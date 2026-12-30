@@ -142,7 +142,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     ],
     leftOut: [],
   },
-  mailPause: { columns: ['channel', 'since', 'untilAt', 'reason'], leftOut: [] },
+  mailPause: { columns: ['channel', 'since', 'untilAt', 'reason', 'isForAll'], leftOut: [] },
   mailTest: {
     columns: ['channel', 'address', 'sender', 'sentAt', 'passedSender', 'passedAt'],
     leftOut: ['token'],

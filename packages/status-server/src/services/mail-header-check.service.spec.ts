@@ -50,6 +50,31 @@ describe('MailHeaderCheckService (F50, task 1793)', () => {
     ).toEqual([MailHeaderFault.leaveHeadersNotSigned]);
   });
 
+  it('does not guess which of two signatures of one domain has passed', () => {
+    const covering = 'from:to:list-unsubscribe:list-unsubscribe-post';
+    const second = (names: string): string =>
+      `DKIM-Signature: v=1; d=larkmoor.example; s=s2; h=${names}; b=Zz9/8765432`;
+    const mixed =
+      'mx.example.com; dkim=fail header.d=larkmoor.example; dkim=pass header.d=larkmoor.example';
+    const { leaveHeadersNotSigned, noVerdict } = MailHeaderFault;
+    expect(check(buildReceivedHeaders({ results: [mixed], more: [second('from:to')] }))).toEqual([
+      noVerdict,
+    ]);
+    const nameless = 'mx.example.com; dkim=pass';
+    expect(check(buildReceivedHeaders({ results: [nameless], more: [second('from:to')] }))).toEqual(
+      [noVerdict],
+    );
+    // It does not matter which one when both cover the two headers, or neither, or all have passed.
+    expect(check(buildReceivedHeaders({ results: [mixed], more: [second(covering)] }))).toEqual([]);
+    expect(
+      check(
+        buildReceivedHeaders({ signedNames: 'from', results: [mixed], more: [second('from:to')] }),
+      ),
+    ).toEqual([leaveHeadersNotSigned]);
+    const both = mixed.replace('dkim=fail', 'dkim=pass');
+    expect(check(buildReceivedHeaders({ results: [both], more: [second('from:to')] }))).toEqual([]);
+  });
+
   it('believes the mailbox, and not a server on the way to it', () => {
     const results = [
       'mx.example.com; dkim=fail (bad signature; altered) header.d=larkmoor.example',

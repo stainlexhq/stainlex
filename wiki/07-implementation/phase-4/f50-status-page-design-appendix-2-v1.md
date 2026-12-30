@@ -223,7 +223,10 @@ is not paused. Only whole forms count: a mistyped address costs nothing and lock
 
 As built (task 1791, 2026-12-30): `countsJson` has each state apart, so `expired`, `refused` and `uncertain` are what was lost or may be.
 `mailPause` has one row from the first failure until a message is taken; `untilAt` says when the queue tries again, and `since` how long
-the next pause is. The message that met the pause goes behind the others. A refusal is permanent only by a known sign of a bad address (RFC 3463
+the next pause is. One message never stops the queue: its first refusal keeps only itself and others that failed before (`isForAll` 0), and
+another message is tried at once; when that fails too, all wait (`isForAll` 1). Until one is taken, one goes at a time, and links to one
+person go last. What failed before goes last, and when others have gone since, its next refusal is its own: 1, 5, 15, 60 minutes. The team
+hears once of each cause for which mail expired, and that it is over with the next notice that loses nobody. A refusal is permanent only by a known sign of a bad address (RFC 3463
 `x.1.1`, `x.1.2`, `x.1.3`, `x.1.6`, `x.1.10`, `x.2.1`, or plain words): a limit can come as a 550 too, and would put every subscriber
 aside. After 60 minutes a message is tried every 60 minutes, until it expires. Whoever has not confirmed is never quarantined.
 

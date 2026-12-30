@@ -99,7 +99,7 @@ export class SmtpStatusMailer implements IStatusMailer {
       return { verdict: StatusMailVerdict.accepted, reason: null };
     } catch (failure) {
       return {
-        verdict: resolveSmtpVerdict(failure, this.wholeSends.has(signal)),
+        verdict: resolveSmtpVerdict(failure, mail.to, this.wholeSends.has(signal)),
         reason: this.describeFailure(failure, mail.to, transportOptions),
       };
     }

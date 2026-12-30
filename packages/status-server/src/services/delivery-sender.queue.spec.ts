@@ -44,7 +44,8 @@ function watchEnds(pieces: Map<number, number[]>): IStatusDatabase {
       const count = counts.reduce((sum, changed) => sum + changed, 0);
       if (isPiece && count > 5) {
         pieces.set(turn, [...(pieces.get(turn) ?? []), count]);
-        setImmediate(() => (turn += 1));
+        // Set before the sender's own timer, so it is over before the next piece.
+        setTimeout(() => (turn += 1), 0);
       }
       return counts;
     },
@@ -206,7 +207,7 @@ describe('a long queue (F50, task 1790)', () => {
       refuse = (): void => resolve({ verdict: StatusMailVerdict.pause, reason: '535 refused' });
     });
     world.provider.answer = ({ to }): Promise<IStatusMailOutcome> | IStatusMailOutcome =>
-      to === 'p1@example.com' ? isRefused : accepted;
+      ['p1@example.com', 'p10@example.com'].includes(to) ? isRefused : accepted;
     let turnCount = 0;
     const waitForTurn = async (): Promise<void> => {
       turnCount += 1;

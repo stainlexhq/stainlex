@@ -24,8 +24,10 @@ const faults: Readonly<Record<MailHeaderFault, FaultAdvice>> = {
     nextStep: `Switch on DKIM for ${domain} at your email provider, and add the DNS records it gives you. Then send another test.`,
   }),
   [MailHeaderFault.noVerdict]: () => ({
-    problem: 'This mailbox does not say whether the DKIM signature is right.',
-    nextStep: 'Send another test, to a Gmail or Outlook address.',
+    problem:
+      'This mailbox does not say whether the DKIM signature is right, or which one of several is.',
+    nextStep:
+      'Send another test, to a Gmail address. If this comes up again, have your email provider sign with one signature that covers both unsubscribe headers.',
   }),
   [MailHeaderFault.signatureInvalid]: (domain) => ({
     problem: 'The DKIM signature is not valid.',

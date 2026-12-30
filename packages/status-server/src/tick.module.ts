@@ -32,6 +32,7 @@ import { LinkedPagePartService } from './services/linked-page-part.service.js';
 import { LinkedPageReaderService } from './services/linked-page-reader.service.js';
 import { LinkedPageTroubleService } from './services/linked-page-trouble.service.js';
 import { MailPauseService } from './services/mail-pause.service.js';
+import { MailTroubleService } from './services/mail-trouble.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { SendSwitchService } from './services/send-switch.service.js';
@@ -47,9 +48,10 @@ function createDeliverySender(
 ): DeliverySenderService | null {
   if (subscriberMail === null) return null;
   const { from, mailer, perSecond, smtpUrl, subscriberUrl } = subscriberMail;
-  const pauses = new MailPauseService(store.reader, alerts, clock);
+  const pauses = new MailPauseService(store.reader, clock);
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
+    troubles: new MailTroubleService(store.reader, alerts),
     sendSwitch: new SendSwitchService(store.reader, { from, smtpUrl }),
     holds: new DeliveryHoldService(store.reader, catchUpGate),
     sweeps: new DeliverySweepService(store, clock),

@@ -23,6 +23,7 @@ import { DeliveryOutcomeService } from '../services/delivery-outcome.service.js'
 import { DeliverySenderService } from '../services/delivery-sender.service.js';
 import { DeliverySweepService } from '../services/delivery-sweep.service.js';
 import { MailPauseService } from '../services/mail-pause.service.js';
+import { MailTroubleService } from '../services/mail-trouble.service.js';
 import { StoppedPartService } from '../services/stopped-part.service.js';
 import { TeamAlertService } from '../services/team-alert.service.js';
 import { AdminAccess } from './admin-access.spec-support.js';
@@ -178,7 +179,7 @@ export class DeliveryWorld {
     const reportFailure = (line: LogLine): void => void this.logLines.push(line);
     const memory = new StoppedPartService(store, clock);
     const alerts = new TeamAlertService([this.team], memory, null, reportFailure);
-    const pauses = new MailPauseService(store.reader, alerts, clock);
+    const pauses = new MailPauseService(store.reader, clock);
     return new DeliverySenderService({
       ...{ reader: store.reader, clock, mailer: this.provider },
       noticeRelease: this.createRelease(database),
@@ -194,6 +195,7 @@ export class DeliveryWorld {
       }),
       outcomes: new DeliveryOutcomeService(store, pauses, clock),
       ...{ pauses, reportFailure },
+      troubles: new MailTroubleService(store.reader, alerts),
       sendSwitch: { isOn: () => Promise.resolve(true) },
       ...parts,
     });
