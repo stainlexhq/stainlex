@@ -68,6 +68,20 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     expect((await sendTo({})).relay.messages[0]).not.toContain('Reply-To');
   });
 
+  it('sends the headers by which a mail program leaves, whole and only when asked to', async () => {
+    const address = `<https://status-mail.example.net/leave/${'x'.repeat(43)}>`;
+    const headers = {
+      'List-Unsubscribe': address,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    } as const;
+    const { relay } = await sendTo({}, undefined, { ...mail, headers });
+
+    const unfolded = relay.messages[0]?.replace(/\r\n[ \t]+/g, ' ').split('\r\n');
+    expect(unfolded).toContain(`List-Unsubscribe: ${address}`);
+    expect(unfolded).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click');
+    expect((await sendTo({})).relay.messages[0]).not.toContain('List-Unsubscribe');
+  });
+
   it('uses TLS or refuses', async () => {
     const withoutTls = await sendTo({ EHLO: '250 loopback', STARTTLS: '502 not here' });
     expect(withoutTls.outcome.verdict).toBe(tryLater);

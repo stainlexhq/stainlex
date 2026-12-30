@@ -82,7 +82,9 @@ async function useIncidents(
   const end = { state: 'resolved' as IncidentState, message: 'Over.' };
   await incidents.update(describeRequest('i3'), other, end);
   await incidents.change(describeRequest('i4'), other, { startedAt });
-  await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', { message: 'New.' });
+  await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', {
+    ...{ message: 'New.', isTellingWanted: false },
+  });
   await incidents.preview(describeRequest('p'), past, startMs);
   await events.read('page', other);
   await events.list('page', { states: [end.state], text: 'over', offset: 0, limit: 9 });
@@ -96,11 +98,13 @@ async function useDowntime(
   componentId: string,
 ): Promise<void> {
   const window = { scheduledFor: startMs, scheduledUntil: startMs + 1000 };
-  const fields = { ...window, componentIds: [componentId], isReleasingComponents: false };
+  const fields = { ...window, componentIds: [], isReleasingComponents: false };
   const opening = { name: 'Upgrade', message: 'Planned work.', ...fields };
   const { id } = (await downtimes.open(describeRequest('d1'), opening)).target;
   await downtimeOverlaps.listOverlaps('page', fields, id);
-  await downtimes.change(describeRequest('d2'), id, { scheduledUntil: startMs + 2000 });
+  await downtimes.change(describeRequest('d2'), id, {
+    ...{ scheduledUntil: startMs + 2000, componentIds: [componentId] },
+  });
   const start = { state: 'in_progress' as IncidentState, message: 'It starts.' };
   await downtimes.update(describeRequest('d3'), id, start);
   const end = { state: 'completed' as IncidentState, updateId: 'endofdowntim' };

@@ -252,9 +252,10 @@ controller (task 1783).
 **Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
 go without a change to the API.
 
-## Proposed 2026-12-30: the hub
+## The status hub, accepted by the user 2026-12-30
 
-Asked for by the user on 2026-12-30, for Core. **D265 to D269 are open** until the user has seen the mock-ups. Design:
+Asked for by the user on 2026-12-30, for Core. **D265 to D269 were
+accepted by the user on 2026-12-30** with the mock-ups, as proposed. The user named the screen "Status hub". Design:
 [the hub](../07-implementation/phase-4/f50-status-page-design-hub-v1.md); research: [raw
 17](../99-method/raw/17-status-hubs-research.md).
 

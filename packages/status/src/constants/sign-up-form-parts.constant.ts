@@ -13,6 +13,8 @@ export const signUpFormParts = {
   someComponents: 'some',
   /** The field with the id of each component that was ticked. */
   componentField: 'part',
+  /** The field that no person sees or fills, and most programs do. No browser knows a value for this name. */
+  trapField: 'topic',
   /** The id of the message on the page that the server sends a browser without a script back to. */
   sentAnchor: 'check-mail',
 } as const;

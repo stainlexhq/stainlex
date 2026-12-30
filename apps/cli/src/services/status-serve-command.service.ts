@@ -22,7 +22,7 @@ import { parsePort } from './parse-port.function.js';
 /** The ports that are open. */
 interface IOpenPorts {
   openAdminPort: number;
-  /** The port for subscribers; `null` while nobody can sign up. */
+  /** The port for subscribers; `null` without a `subscriberUrl`. */
   openSubscriberPort: number | null;
 }
 
@@ -59,7 +59,7 @@ export class StatusServeCommandService {
       .addOption(
         new Option(
           '--subscriber-port <n>',
-          'the port where readers sign up for emails; it is open only with subscriberUrl and email in status.yml',
+          'the port where readers sign up for emails, change them and leave; it is open only with subscriberUrl in status.yml',
         )
           .default(statusDefaultSubscriberPort)
           .argParser(parsePort),

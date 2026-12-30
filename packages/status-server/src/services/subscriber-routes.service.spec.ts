@@ -75,6 +75,11 @@ describe('SubscriberRoutesService (F50, task 1786)', () => {
       ['GET', '/confirm/<token>', 'none'],
       ['POST', '/confirm/<token>', 'none'],
       ['GET', '/healthz', 'none'],
+      ['GET', '/leave/<token>', 'none'],
+      ['POST', '/leave/<token>', 'none'],
+      ['POST', '/manage', 'none'],
+      ['GET', '/manage/<token>', 'none'],
+      ['POST', '/manage/<token>', 'none'],
       ['POST', '/subscribe', 'none'],
     ]);
 

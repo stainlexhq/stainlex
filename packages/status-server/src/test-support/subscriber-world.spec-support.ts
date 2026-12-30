@@ -6,6 +6,8 @@ import {
   StatusMailVerdict,
 } from '@stainlex/status';
 
+import type { ITeamAlert } from '../interfaces/i-team-alert.js';
+import { ConfirmMailPartService } from '../services/confirm-mail-part.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { AdminAccess, createSender, type ITestRequest } from './admin-access.spec-support.js';
 import { testPage } from './screen-browser.spec-support.js';
@@ -51,6 +53,12 @@ export class SubscriberWorld {
   /** What the server logged. */
   readonly logLines: string[] = [];
 
+  /** What the team was told. */
+  readonly alerts: ITeamAlert[] = [];
+
+  /** Keeps what the server sends. */
+  readonly mailer = new FakeMailer();
+
   /** The work that waits for the answers to leave. */
   private readonly waitingWork: Array<() => Promise<void>> = [];
 
@@ -59,8 +67,11 @@ export class SubscriberWorld {
     private readonly getHandler: () => RequestHandlerService,
   ) {}
 
-  /** @returns the port of a page that is set up. */
-  static async open(): Promise<SubscriberWorld> {
+  /**
+   * @param isMailOn - whether the server can send mail.
+   * @returns the port of a page that is set up.
+   */
+  static async open(isMailOn = true): Promise<SubscriberWorld> {
     const access = await AdminAccess.open([]);
     const component = (id: string, name: string, archivedAt: number | null): typeof testPage => ({
       sql: `INSERT INTO component (id, pageId, name, position, createdAt, updatedAt, archivedAt)
@@ -84,6 +95,8 @@ export class SubscriberWorld {
       publicUrl: pageOrigin,
       subscriberUrl: subscriberOrigin,
       trustedProxies: 1,
+      isMailOn,
+      alerts: { tell: (alert) => Promise.resolve(world.alerts.push(alert) > 0) },
       runAfterAnswer: (work) => void world.waitingWork.push(work),
       reportFailure: (line) => void world.logLines.push(line),
     });
@@ -144,6 +157,39 @@ export class SubscriberWorld {
     return this.send({
       ...{ method: 'POST', path: `/confirm/${token}`, form: { agreed } },
       headers: { Origin: subscriberOrigin, ...headers },
+    });
+  }
+
+  /**
+   * Signs somebody up who confirms at once.
+   *
+   * @param email - their address.
+   * @param parts - the components they want; none for the whole page.
+   * @returns the token of their links.
+   */
+  async subscribe(email: string, parts: readonly string[] = []): Promise<string> {
+    await this.signUp(email, parts);
+    const { linkToken = '' } =
+      (await this.listSubscribers()).find(({ address }) => address === email) ?? {};
+    await this.confirm(linkToken);
+    return linkToken;
+  }
+
+  /** Leaves as a mail program does by itself (RFC 8058): no cookie, no origin, one field. */
+  leave(token: string, headers: Record<string, string | null> = {}): Promise<Response> {
+    return this.send({
+      ...{ method: 'POST', path: `/leave/${token}` },
+      form: { 'List-Unsubscribe': 'One-Click' },
+      headers: { Origin: null, 'Sec-Fetch-Site': null, 'Sec-Fetch-Dest': null, ...headers },
+    });
+  }
+
+  /** @returns the part of the server that sends the mails with a person's own link. */
+  createMailPart(): ConfirmMailPartService {
+    return new ConfirmMailPartService({
+      store: this.access.server.store,
+      ...{ clock: this.access.clock, mailer: this.mailer, subscriberUrl: subscriberOrigin },
+      reportFailure: (line): void => void this.logLines.push(line),
     });
   }
 
