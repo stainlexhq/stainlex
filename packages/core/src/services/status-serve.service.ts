@@ -181,16 +181,22 @@ export class StatusServeService {
     });
   }
 
-  /** @returns what answers readers who sign up for emails; `null` when `status.yml` has no address for them, or no mail. */
+  /**
+   * @returns what answers readers who sign up for emails, change them or leave; `null` when `status.yml` has no address for
+   *   them. Without mail the links in earlier emails still work, so that nobody is kept from leaving.
+   */
   private async createSubscriberHandler(
     { config, reportFailure }: IStatusServeRequest,
-    { afterAnswer, mailer, store, target }: ISharedServerParts,
+    { afterAnswer, alerts, mailer, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService | null> {
-    const { publicUrl, subscriberUrl, trustedProxies } = config;
-    if (mailer === null || subscriberUrl === undefined) return null;
+    const { leaveUrl, publicUrl, trustedProxies } = config;
+    const subscriberUrl = config.subscriberUrl ?? leaveUrl;
+    if (subscriberUrl === undefined) return null;
     return this.parts.serverModule.createSubscriberHandler({
       ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
       publishTarget: target,
+      alerts,
+      isMailOn: mailer !== null && config.subscriberUrl !== undefined,
       runAfterAnswer: (work) => afterAnswer.run(work),
     });
   }
@@ -200,7 +206,7 @@ export class StatusServeService {
    * team hear of it, and the rest of the server works.
    */
   private async openSubscriberPort(
-    { reportFailure, subscriberPort }: IStatusServeRequest,
+    { config, reportFailure, subscriberPort }: IStatusServeRequest,
     handler: RequestHandlerService | null,
     { afterAnswer, alerts }: ISharedServerParts,
   ): Promise<IRunningHttpServer | null> {
@@ -211,12 +217,12 @@ export class StatusServeService {
         subscriberPort,
         everyAddress,
       );
-      await alerts.tellBack(part);
+      if (config.subscriberUrl !== undefined) await alerts.tellBack(part);
       return server;
     } catch (error) {
       const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
       const reason = `the port ${String(subscriberPort)} cannot be used (${code})`;
-      reportFailure(logLine`Nobody can sign up by email: ${reason}`);
+      reportFailure(logLine`Nobody can sign up for emails or leave them: ${reason}`);
       await alerts.tellStopped(part, reason);
       return null;
     }

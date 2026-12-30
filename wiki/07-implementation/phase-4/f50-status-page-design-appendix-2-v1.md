@@ -126,7 +126,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database |
 | `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server |
 | `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address |
-| `Status/LinkedPageUnreadable` | Warning | Core, proposed: a status page on the list has given no state for 30 minutes; names it and the reason ([hub](f50-status-page-design-hub-v1.md)) |
+| `Status/LinkedPageUnreadable` | Warning | Core: a status page on the list has given no state for 30 minutes; names it and the reason ([hub](f50-status-page-design-hub-v1.md)) |
 | `Status/ImportIncomplete` | Warning | Something could not be carried; the report lists it |
 | `Status/NotYetHonoured` | Warning | An imported setting belongs to a later release; names it |
 
@@ -205,6 +205,18 @@ Whatever depends on the address is done after the answer. The confirm page sends
 changed since, it asks again. `subscriberUrl` on the host of the page or of the admin is `Status/HostsNotSeparate`. The port's
 own style needs no script, so it serves none.
 
+As built (task 1787, 2026-12-30): one `linkToken` is in all three links. `/leave/<token>` takes a POST from anywhere, counts it for no
+limit, and says 200 for a link of nobody too, with a form (`POST /manage`) that has a new link sent. Its GET does not look the link
+up. The port is also open while `email` is off, without `/subscribe` and `POST /manage`: an old link must still work. Whoever has
+confirmed and signs up again gets the mail with the link to `/manage/<token>`; what was typed changes nothing. A saved choice
+replaces `consentJson`; `confirmedAt` stays. The file of `/manage/<token>?download=json` has all we keep but the token. A mail is
+read from the database just before it goes, so one that waits is not sent after its person has left.
+
+As built (task 1788, 2026-12-30): every sign-up counts for the limit of the whole page, whether a mail follows or not, so the count
+tells nothing of an address; over it `/subscribe` answers 429 and the team hears of it once an hour. The limit for an address holds
+in any 24 hours, for the links to confirm and to change apart, and never shows. `POST /manage` has ten of its own for an IP address, and
+is not paused. Only whole forms count: a mistyped address costs nothing and locks nobody out. A form with the hidden field `topic` filled gets the usual answer, and nothing is kept.
+
 **Delivery:** `waiting` → `sending` → `sent`; `sending` → `waiting` (temporary failure, or a crash); `sending` →
 `refused` (permanent); `waiting` → `replaced` (a newer update of the same incident), or `dropped` (4 hours old).
 
@@ -216,7 +228,7 @@ own style needs no script, so it serves none.
 | **Preview** | M23 the store, the rules, the page, publishing, `--without-admin` | A page made by a test seed and kept up from the CLI alone. The first page a person makes comes with M24 |
 | | M24 the admin, sign-in, incidents, downtime, the monitor link, RSS, the API for them; **security review by a person** | The first release: a team's page, without email |
 | **Core** | M25 email subscribers, the queue, templates | People are told |
-| | M26 import from Statuspage, postmortems, the hub (proposed), load and restore proof, **second review** | A Statuspage team can move |
+| | M26 import from Statuspage, postmortems, the hub, load and restore proof, **second review** | A Statuspage team can move |
 | **R2, Cloudflare, channels and comforts** | M27 the embed, calendar, corrections, the rest of the API and the small tools moved out of Core; SMS, webhook, Slack, Teams | |
 | | M28 Cloudflare | The same product on Cloudflare |
 | **R3, integrations and metrics** | M29 | |
@@ -284,11 +296,12 @@ The user kept the names of the first column.
 | Preview | The release before Core | `beta`; 0.x numbers only |
 | Conflict, catch up | Words on Home and in messages | `needs you`; `take in` |
 
-**To confirm with the hub (proposed 2026-12-30)**
+**The hub, confirmed 2026-12-30.** The user chose "Status hub" and approved the hub; the others follow from it.
 
 | Name | What it is | Other choices |
 |---|---|---|
-| "Other status pages" | The screen, and the list's title until the team gives one | "Status pages"; "Linked pages" |
-| `stainlex status linked` | The commands | `status page`, which reads as the own page; `status hub`, though a page with suppliers is none |
+| "Status hub" | The screen: menu, heading and the way back to it; its address `/status-hub` | "Linked pages" |
+| "Status pages" | The title readers see over the list until the team gives one | — |
+| `stainlex status hub` | The commands | `status linked` |
 | `linkedPage`, `linked_pages` | In code, in the API and in the JSON | `hubPage`, `externalPage` |
 | "No information" | The state of a page that does not answer; the word the uptime bars have already | "Unknown" |

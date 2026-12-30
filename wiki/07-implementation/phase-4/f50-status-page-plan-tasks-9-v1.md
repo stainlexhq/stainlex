@@ -1,7 +1,7 @@
 ---
 title: F50 status page plan, tasks 9 (v1) — the hub, a list of other status pages (M26, 1851–1859)
 version: 1
-status: proposed 2026-12-30, waits for the user
+status: approved by the user 2026-12-30
 milestone: M26
 ---
 
@@ -9,10 +9,10 @@ milestone: M26
 
 Tasks of the [plan][pl] for the **stainlex status page** ([F50][f50]), the self-hosted replacement for Atlassian
 Statuspage in stainlex, an open-source SDK generator with an API monitor. They build the hub: one page that shows the
-live state of several status pages ([design][dh], sections H1 to H13). The plan's rules (§5) and gates (§6) apply.
-**Nothing starts before the user has seen the mock-ups** in `notes/status-hub-2026-12-30/`. Paths: **`S/`** is
-`packages/status/src/`, **`V/`** `packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`C/`**
-`apps/cli/src/`. A bare file name is in the folder of the one before it. A spec sits beside its file.
+live state of several status pages ([design][dh], sections H1 to H13). The plan's rules (§5) and gates (§6) apply. The
+user approved the mock-ups in `notes/status-hub-2026-12-30/` on 2026-12-30. Paths: **`S/`** is `packages/status/src/`,
+**`V/`** `packages/status-server/src/`, **`N/`** `packages/status-runners/src/`, **`C/`** `apps/cli/src/`. A bare file
+name is in the folder of the one before it. A spec sits beside its file.
 
 ## M26, continued — the hub (1851–1859)
 
@@ -133,9 +133,9 @@ live state of several status pages ([design][dh], sections H1 to H13). The plan'
 - **Goal.** Twenty pages are on the list after one paste and two presses.
 - **Files.** Create `V/linked-page-screens.module.ts`, `V/services/linked-page-look-up.service.ts`,
   `linked-page-list-screen.service.ts`, `linked-page-list-content.service.ts`, `linked-page-found-content.service.ts`,
-  `V/constants/linked-page-words.constant.ts`; change `admin-shell.service.ts` (the menu), `route-table.service.ts`,
-  [appendix §D][a1] (its routes, which the test of 1775 compares; that page is at its limit of 400 lines, so first
-  move a part of it to appendix 3).
+  `V/constants/linked-page-words.constant.ts`; change `admin-shell.service.ts` (the menu's "Status hub", on every
+  page), `route-table.service.ts`, [appendix §D][a1] (its routes, which the test of 1775 compares; that page is at its
+  limit of 400 lines, so first move a part of it to appendix 3).
 - **Depends on.** 1852, 1853, 1854.
 - **Build.** [H7][dh]; the list, its title, the order and the name of a group, from [H3.4][dh].
 - **Failing tests first.** `it('finds the name and the state of each address pasted')`; `it('takes an address without
@@ -164,7 +164,7 @@ live state of several status pages ([design][dh], sections H1 to H13). The plan'
 ### Task 1859: the API, the commands and the proof (M)
 - **Goal.** An agent can set up a hub, and the hub's promises run in CI.
 - **Files.** Create `V/services/api-linked-page.service.ts`, `V/interfaces/i-api-linked-page.ts`,
-  `C/services/status-linked-command.service.ts`, `docs/cli/commands/status-linked-add.md` and its peers,
+  `C/services/status-hub-command.service.ts`, `docs/cli/commands/status-hub-add.md` and its peers,
   `docs/cli/guides/status-page-hub.md`, `test/e2e/f50-hub.e2e.spec.ts`; change the OpenAPI document of 1783, [appendix
   §D][a1] (its routes), the command groups and the agent skill.
 - **Depends on.** 1856, 1858.

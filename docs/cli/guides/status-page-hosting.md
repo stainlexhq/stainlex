@@ -201,10 +201,15 @@ https://status-mail.example.net {
 - This port must be public, also when the admin is behind a VPN. It has no sign-in and nothing of the admin.
 - The form is under **Get updates** while both `subscriberUrl` and `email` are set. A reader chooses the whole page or some components.
 - Everybody gets the same answer, "Check your mail", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
+- Whoever has confirmed and signs up again gets a mail with the link to their own page. There they change what they hear of, see and download what you keep about them, and leave.
+- Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in your privacy notice.
+- **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.
 - With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
+- Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours, and one network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
+- **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network.
 - When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
 
-For now only the mail to confirm goes out. **Mails about incidents do not go to readers yet.**
+For now only the mails with such a link go out. **Mails about incidents do not go to readers yet.**
 
 ## When something is wrong
 

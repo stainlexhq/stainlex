@@ -18,6 +18,8 @@ import type { IDowntimeListQuery } from '../interfaces/i-downtime-list-query.js'
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fields.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
+import type { INoticeCause } from '../interfaces/i-notice-cause.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { toChangeTexts } from './change-texts.function.js';
@@ -48,6 +50,14 @@ import { assertIdsFree, createStatusId } from './status-id.function.js';
 /** An update that is decided inside its write. */
 interface IDecidedNewUpdate extends IDecidedUpdate {
   fields: NewDowntimeUpdate;
+}
+
+/** A downtime before and after a change of its fields. */
+interface IChangedDowntime {
+  present: IDowntime;
+  changed: IDowntime;
+  /** Whether people are to be told; they are when its maker does not say. */
+  isTellingWanted: boolean | undefined;
 }
 
 /**
@@ -228,11 +238,10 @@ export class DowntimeService {
       return {
         statements: [
           ...(await this.records.planDowntime(context, pageId, changed, present)),
-          ...this.notices.planUpdateNotice({
-            maker: actor.kind,
-            updateId: newUpdateId,
-            atMs: context.atMs,
-          }),
+          ...this.planChangeNotice(
+            { maker: actor.kind, updateId: newUpdateId, atMs: context.atMs },
+            { present, changed, isTellingWanted },
+          ),
         ],
         replacedTexts: [
           ...toReplacedTexts(toDowntimeFields(present), parts),
@@ -302,6 +311,20 @@ export class DowntimeService {
       const windowTexts = toDowntimeTexts({ scheduledFor, scheduledUntil });
       return this.records.planDeletion(context, pageId, present, windowTexts);
     });
+  }
+
+  /** @returns the statements that write down whom a change of a downtime concerns: with its update, or with the newest one. */
+  private planChangeNotice(
+    cause: INoticeCause,
+    { present, changed, isTellingWanted = true }: IChangedDowntime,
+  ): IStatusStatement[] {
+    const formerComponentIds = present.components.map(({ id }) => id);
+    if (changed.updates !== present.updates) {
+      return this.notices.planUpdateNotice({ ...cause, formerComponentIds });
+    }
+    const isSpreading = changed.components.some(({ id }) => !formerComponentIds.includes(id));
+    if (!isSpreading || !isTellingWanted) return [];
+    return this.notices.planSpreadNotice({ ...cause, incidentId: present.id, formerComponentIds });
   }
 
   /** Writes an update that is worked out inside the write. */

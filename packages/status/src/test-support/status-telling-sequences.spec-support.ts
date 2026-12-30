@@ -7,7 +7,11 @@ import { toSubscriberDeletion } from '../services/subscriber-deletion.function.j
 import { ProcessSwitch } from './process-switch.spec-support.js';
 import { buildClockwork } from './status-clock-fixture.spec-support.js';
 import { say } from './status-incidents-fixture.spec-support.js';
-import { CountingRandom, type IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
+import {
+  CountingRandom,
+  type IStatusStoreDatabases,
+  startMs,
+} from './status-store-fixture.spec-support.js';
 import {
   addPerson,
   addUpdate,
@@ -49,6 +53,9 @@ class TellingSequence {
   private readonly quietIds = new Set<string>();
 
   private incidents: KnownIncident[] = [];
+
+  /** The incidents that began when the servers started. */
+  private readonly earlyIds = new Set<string>();
 
   private readonly people: string[] = [];
 
@@ -108,6 +115,7 @@ class TellingSequence {
     const fields = this.chooseFields(updateId);
     await openIncident(this.servers, name, fields, this.pick([member, token, monitor]));
     this.incidents.push([toId(name), [updateId]]);
+    if (this.servers.firstClock.nowMs === startMs) this.earlyIds.add(toId(name));
   }
 
   private async update(): Promise<void> {
@@ -117,7 +125,10 @@ class TellingSequence {
     const state = this.pick([investigating, identified, resolved]);
     const { components, isTellingWanted } = this.chooseFields(toId(name));
     const said = state === resolved ? {} : { components };
-    await addUpdate(this.servers, incidentId, name, { ...said, state, isTellingWanted });
+    // Some come late: they are dated to when the servers started, right behind the first update of that time.
+    const isLate = this.earlyIds.has(incidentId) && this.pick([true, false]);
+    const time = isLate ? { displayAt: startMs } : {};
+    await addUpdate(this.servers, incidentId, name, { ...said, ...time, state, isTellingWanted });
     updateIds.push(toId(name));
   }
 

@@ -1,3 +1,5 @@
+import type { ILeaveHeaders } from './i-leave-headers.js';
+
 /**
  * One email of the status page (F50, design part 1 §3).
  *
@@ -11,4 +13,8 @@ export interface IStatusMail {
   subject: string;
   /** The plain-text body. */
   text: string;
+  /** The same message as HTML, for mail programs that draw it. Tables and inline styles; it loads nothing but the page's logo. */
+  html?: string;
+  /** How a mail program leaves by itself; every mail to a subscriber has it, and no other. */
+  headers?: ILeaveHeaders;
 }
