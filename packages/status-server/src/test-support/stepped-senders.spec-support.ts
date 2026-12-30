@@ -288,7 +288,7 @@ export class SenderOrders {
     const queue = await this.world.read(
       'SELECT state, leaseUntil, attempts, dueAt FROM delivery ORDER BY rowid',
     );
-    const pause = await this.world.read('SELECT since, untilAt FROM mailPause');
+    const pause = await this.world.read('SELECT since, untilAt, isForAll FROM mailPause');
     const known = senders.map(({ isDead, known: told, waiting }) => [
       isDead,
       [...(isDead ? [] : told)].sort(),

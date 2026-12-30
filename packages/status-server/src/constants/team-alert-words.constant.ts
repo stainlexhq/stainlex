@@ -26,6 +26,19 @@ export const teamAlertWords = {
     text: (reason: string): string =>
       `They wait, and are tried again by themselves. The provider says: ${reason}`,
   },
+  /** That messages to subscribers were given up, by the cause. */
+  mailLost: {
+    untested: {
+      subject: 'emails to subscribers that were never sent, without a test',
+      text: (count: number): string =>
+        `${String(count)} waited for four hours and were given up: no test email has passed for the sender that is in status.yml now. Send one in the settings.`,
+    },
+    refused: {
+      subject: 'emails to subscribers that were never sent',
+      text: (count: number, reason: string): string =>
+        `${String(count)} waited for four hours and were given up. Of one of them we know: ${reason}`,
+    },
+  },
   /** The last line of a message with many lines. */
   andMore: (count: number): string => `And ${count} more.`,
   /** The text of the link in Slack. */

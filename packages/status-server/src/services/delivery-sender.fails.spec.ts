@@ -111,15 +111,20 @@ describe('DeliverySenderService when mail fails (F50, task 1791)', () => {
   });
 
   it('keeps the pause when a message that was on its way is still taken', async () => {
+    const refusedNames = new Set(['p1@example.com', 'p10@example.com']);
     world.provider.answer = ({ to }): IStatusMailOutcome =>
-      to === 'p1@example.com' ? loginRefused : accepted;
-    await world.buildSender().run();
-
+      refusedNames.has(to) ? loginRefused : accepted;
+    // One refusal may be about that message alone. Two in a row stop the queue, although three others were on their way.
+    expect(await countTriesAfter(0)).toBe(5);
     expect(await readPerson('p1')).toMatchObject({ state: 'waiting', attempts: 0 });
     expect(await countTriesAfter(minuteMs - 1)).toBe(0);
-    // Whatever the pause came with goes last, so that one message cannot hold up the others for ever.
-    expect(await countTriesAfter(1)).toBe(20 - 5 + 1);
-    expect(world.provider.mails.at(-1)?.to).toBe('p1@example.com');
+
+    // Those that were refused go last, so that they never hold up the others.
+    expect(await countTriesAfter(1)).toBe(20 - 5 + 2);
+    const lastNames = world.provider.mails.slice(-2).map(({ to }) => to);
+    expect(new Set(lastNames)).toEqual(refusedNames);
+    // Since others have gone meanwhile, the trouble is their own.
+    expect(await readPerson('p1')).toMatchObject({ state: 'waiting', attempts: 1 });
   });
 
   it('tries one address again after 1, 5, 15 and 60 minutes', async () => {

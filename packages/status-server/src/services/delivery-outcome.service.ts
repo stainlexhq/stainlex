@@ -5,6 +5,7 @@ import {
   type IStatusStatement,
   type IStatusStore,
   NoticeKind,
+  NoticeSubjectKind,
   StatusMailVerdict,
   SubscriberChannel,
   SubscriberState,
@@ -14,8 +15,9 @@ import type { IClock } from '@stainlex/writer-kit';
 import {
   deliveryRules,
   droppedReasons,
-  expiredReason,
+  expiredReasons,
 } from '../constants/delivery-rules.constant.js';
+import { isInDoubtSql } from '../constants/mail-pause.constant.js';
 import { isNoticeOverSql } from '../constants/over-notice.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { MailPauseService } from './mail-pause.service.js';
@@ -38,11 +40,13 @@ const retryAfterSql = `CASE attempts ${deliveryRules.retryAfterMs
 
 /**
  * SQL for whether a delivery of the page `?1` has waited for too long at `?2`. One that a sender has is left to it, unless the claim
- * has run out, or was written by a clock that is wrong. One that is set aside is not lost: its person gets a newer update.
+ * has run out, or was written by a clock that is wrong. Up to the row `?3` all are held: nobody knows yet whether they are lost.
+ * A person's own link is never held, so an old one must not go out. One that is set aside is not lost: its person gets a newer update.
  */
 const isExpiredSql = `(state = '${waiting}' OR (state = '${sending}'
     AND (COALESCE(leaseUntil, 0) <= ?2 OR leaseUntil > ?2 + ${String(deliveryRules.longestBelievedMs)})))
-  AND newerNoticeId IS NULL AND noticeId IN (SELECT id FROM notice
+  AND newerNoticeId IS NULL AND (delivery.rowid > ?3 OR noticeId IN (SELECT id FROM notice
+    WHERE pageId = ?1 AND finishedAt IS NULL AND subjectKind = '${NoticeSubjectKind.subscriber}')) AND noticeId IN (SELECT id FROM notice
     WHERE pageId = ?1 AND finishedAt IS NULL AND createdAt <= ?2 - ${String(deliveryRules.longestWaitMs)})`;
 
 /** SQL for whether the claim that ends at `?3` still stands. */
@@ -92,34 +96,39 @@ export class DeliveryOutcomeService {
    * Looks for messages that have waited for too long.
    *
    * @param pageId - the page.
+   * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
    * @returns whether there are any. It is asked every second, and costs one small read.
    */
-  async hasExpired(pageId: string): Promise<boolean> {
+  async hasExpired(pageId: string, heldUpTo: number): Promise<boolean> {
     const rows = await this.store.reader.readAll<object>({
       sql: `SELECT 1 WHERE EXISTS (SELECT 1 FROM delivery WHERE ${isExpiredSql})`,
-      values: [pageId, this.clock.now().getTime()],
+      values: [pageId, this.clock.now().getTime(), heldUpTo],
     });
     return rows.length > 0;
   }
 
   /**
-   * Ends messages that have waited for too long, one piece of them, and finishes the notices of which nothing is left. Let the
+   * Ends messages for which {@link hasExpired} is true, one piece of them, and finishes the notices of which nothing is left. Let the
    * server do other things before the next piece.
    *
    * @param pageId - the page.
-   * @returns whether there were any.
+   * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
+   * @param isTested - whether a test email has passed: when not, that is the cause.
    */
-  async endExpired(pageId: string): Promise<boolean> {
-    if (!(await this.hasExpired(pageId))) return false;
+  async endExpired(pageId: string, heldUpTo: number, isTested: boolean): Promise<void> {
+    const { notTaken, untested } = expiredReasons;
+    const reasonSql = isTested ? "?4 || COALESCE(' The last answer: ' || reason, '')" : '?4';
     await this.store.outsideWrites.write([
       {
-        sql: `UPDATE delivery SET state = '${expired}', leaseUntil = NULL, reason = ?3 WHERE rowid IN (
-    SELECT rowid FROM delivery WHERE ${isExpiredSql} LIMIT ?4)`,
-        values: [pageId, this.clock.now().getTime(), expiredReason, deliveryRules.pieceSize],
+        sql: `UPDATE delivery SET state = '${expired}', leaseUntil = NULL, reason = ${reasonSql} WHERE rowid IN (
+    SELECT rowid FROM delivery WHERE ${isExpiredSql} LIMIT ?5)`,
+        values: [
+          ...[pageId, this.clock.now().getTime(), heldUpTo],
+          ...[isTested ? notTaken : untested, deliveryRules.pieceSize],
+        ],
       },
       this.toFinished(pageId),
     ]);
-    return true;
   }
 
   /**
@@ -147,15 +156,7 @@ export class DeliveryOutcomeService {
       case StatusMailVerdict.accepted:
         return [...this.toSent(claimed, sent, null), this.pauses.toEnd()];
       case StatusMailVerdict.pause:
-        // Due when the pause is over, it goes behind the others, so that one message cannot hold them up for ever.
-        return [
-          this.pauses.toPause(claimed, reason ?? ''),
-          this.toOwnChange(
-            claimed,
-            `state = '${waiting}', reason = ?4, dueAt = COALESCE((SELECT untilAt FROM mailPause WHERE channel = ?5), dueAt)`,
-            [reason, SubscriberChannel.email],
-          ),
-        ];
+        return this.toSetBack(claimed, reason ?? '');
       case StatusMailVerdict.uncertain:
         // A provider that is this slow is given a rest too, or the whole queue would end like this.
         return [
@@ -167,6 +168,22 @@ export class DeliveryOutcomeService {
       case StatusMailVerdict.tryLater:
         return [this.toRetry(claimed, reason)];
     }
+  }
+
+  /**
+   * @returns the statements for a message that met trouble which may be about every message. Without a pause others have gone since it
+   *   failed before: then it is tried again by itself, and that costs an attempt.
+   */
+  private toSetBack(claimed: IClaimedDelivery, reason: string): IStatusStatement[] {
+    return [
+      this.pauses.toPause(claimed, reason),
+      this.toOwnChange(
+        claimed,
+        `state = '${waiting}', reason = ?4, attempts = attempts + NOT ${isInDoubtSql},
+    dueAt = COALESCE((SELECT untilAt FROM mailPause WHERE channel = ?5), ?6 + ${retryAfterSql})`,
+        [reason, SubscriberChannel.email, this.clock.now().getTime()],
+      ),
+    ];
   }
 
   /** @returns the statements for a message that was sent, or perhaps was. From the first one on, its update counts as told. */

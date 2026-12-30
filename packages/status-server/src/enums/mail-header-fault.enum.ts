@@ -8,7 +8,7 @@ export enum MailHeaderFault {
   leaveHeadersChanged = 'leaveHeadersChanged',
   /** It has no DKIM signature. */
   notSigned = 'notSigned',
-  /** The mailbox does not say whether a signature is right. */
+  /** The mailbox does not say whether a signature is right, or which one of several is. */
   noVerdict = 'noVerdict',
   /** The mailbox found no signature right. */
   signatureInvalid = 'signatureInvalid',
