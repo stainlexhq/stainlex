@@ -100,14 +100,17 @@ ${body}
     return safeHtml`lang="${pageWords.language}"${theme} data-status-serial="${isFinal ? 'final' : serial}"${changed} data-status-live="${toPageAddress(page, 'live.json')}" data-status-zone="${page.timeZone}"`;
   }
 
-  /** @returns when the page last changed, and the team's links. */
+  /** @returns when the page last changed, the team's links, and our line unless the team hides it. */
   private renderFooter({ changedAtMs, model }: IPageFrame): SafeHtml {
-    const { links } = model.page;
+    const { isPoweredByHidden, links } = model.page;
     const drawnLinks = links
       .filter(({ url }) => isSafeLink(url))
       .map(({ label, url }) => safeHtml`<a href="${url}">${label}</a> `);
+    const poweredBy = isPoweredByHidden
+      ? ''
+      : safeHtml`<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a>`;
     return safeHtml`<footer class="status-footer"><div class="container">
-${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div class="status-links">${drawnLinks}<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a></div>
+${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div class="status-links">${drawnLinks}${poweredBy}</div>
 </div></footer>`;
   }
 

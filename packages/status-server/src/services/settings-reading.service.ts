@@ -27,6 +27,9 @@ import { listTimeZones } from './time-zones.function.js';
 
 const { custom: customWords, errors: words } = settingsWords;
 
+/** The button that takes the nearest shade that can be read. Like the preview, it saves nothing. */
+export const nearestColourButtonName = 'takeNearestColour';
+
 /** What is wrong, by the name of the field, while a form is read. */
 type Errors = Map<string, string>;
 
@@ -63,8 +66,9 @@ export class SettingsReadingService {
       timeZone: readText(form, 'timeZone'),
       isHiddenFromSearch: form.has('isHiddenFromSearch'),
       theme: theme ?? view.fields.theme,
-      accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
+      accentColour: readAccent(form, theme ?? view.fields.theme),
       isNameInLogo: hasLogo && form.has('isNameInLogo'),
+      isPoweredByHidden: form.has('isPoweredByHidden'),
       customCss: readCode(form, 'customCss'),
       customHeaderHtml: readCode(form, 'customHeaderHtml'),
       customFooterHtml: readCode(form, 'customFooterHtml'),
@@ -195,6 +199,18 @@ function describeLinkProblem(label: string, url: string): string | null {
     return words.linkLabelMissing(url.slice(0, 80));
   }
   return label.length > settingsLimits.linkLabel ? words.tooLong(settingsLimits.linkLabel) : null;
+}
+
+/**
+ * @returns the colour that was sent. The button beside a refused one takes its nearest shade instead, worked out from the field
+ *   itself, so that the button does no harm when somebody has typed another colour since.
+ */
+function readAccent(form: FormData, theme: PageTheme): string | null {
+  const colour = readOptionalText(form, 'accentColour')?.toLowerCase() ?? null;
+  const isNearestTaken = form.has(nearestColourButtonName) && theme !== PageTheme.auto;
+  return colour !== null && isNearestTaken && isColourText(colour)
+    ? resolveReadableAccent(colour, theme)
+    : colour;
 }
 
 /** Refuses a colour in which links could not be read. Where the reader's device decides, each look has a shade of its own. */

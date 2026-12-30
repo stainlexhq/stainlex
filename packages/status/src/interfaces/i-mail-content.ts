@@ -18,6 +18,8 @@ export interface IMailContent {
   pageUrl: string;
   /** The address of the page's logo; `null` without one. */
   logoUrl: string | null;
+  /** The team's own colour, `#rrggbb`, for the links and the button; `null` for ours. */
+  accentColour: string | null;
   /** The mark's colour. */
   tone: MailTone;
   /** The state word beside the mark, such as `Investigating`. */

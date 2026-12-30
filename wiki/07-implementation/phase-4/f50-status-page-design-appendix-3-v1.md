@@ -63,7 +63,8 @@ passes/<serial> { serial, startedAt }        create-only, before a pass writes i
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
                           accentColour, logoKey, darkLogoKey, isNameInLogo, faviconKey,
-                          isHiddenFromSearch, subscriberUrl },  subscriberUrl since version 2; missing without sign-up
+                          isHiddenFromSearch, subscriberUrl,    subscriberUrl since version 2; missing without sign-up
+                          isPoweredByHidden },                  since version 3
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

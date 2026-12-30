@@ -16,6 +16,7 @@ const brand: PageBrand = {
   logoKey: null,
   darkLogoKey: null,
   isNameInLogo: false,
+  accentColour: null,
   faviconKey: null,
 };
 const shell = new AdminShellService(await AdminAssetService.create(), forms, {

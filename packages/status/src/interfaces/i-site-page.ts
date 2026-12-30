@@ -38,6 +38,8 @@ export interface ISitePage {
   faviconKey: string | null;
   /** Whether search engines are asked to stay away. */
   isHiddenFromSearch: boolean;
+  /** Whether the line "Powered by stainlex" is left out of the footer. */
+  isPoweredByHidden: boolean;
   /** The team's own stylesheet, which is loaded after ours; `null` when they wrote none. */
   customCss: string | null;
   /** The team's own header in place of ours, as HTML; `null` for ours. */

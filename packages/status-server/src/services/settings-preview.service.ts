@@ -87,8 +87,8 @@ ${frame}
   }
 
   /** @returns the page's tab in a browser. */
-  private renderTab({ faviconKey, name }: PageFields): SafeHtml {
-    const letter = new TextEncoder().encode(renderLetterIcon(name).toString());
+  private renderTab({ accentColour, faviconKey, name }: PageFields): SafeHtml {
+    const letter = new TextEncoder().encode(renderLetterIcon(name, accentColour).toString());
     const address = faviconKey === null ? toDataAddress('image/svg+xml', letter) : `/${faviconKey}`;
     return safeHtml`<figure><div class="tab-sample"><img src="${address}" alt="" width="16" height="16"><span>${name}</span></div><figcaption class="hint">${words.inTab}</figcaption></figure>`;
   }

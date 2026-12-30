@@ -31,6 +31,7 @@ const model: ISiteModel = {
     logoKey: null,
     darkLogoKey: null,
     isNameInLogo: false,
+    isPoweredByHidden: false,
     faviconKey: null,
     isHiddenFromSearch: false,
     customCss: null,
@@ -48,7 +49,7 @@ const model: ISiteModel = {
 /** @returns the model as a release without the list of other status pages wrote it. */
 function toOlderModel(): object {
   const { linkedPages: _, page, ...rest } = model;
-  const { linkedPagesTitle: __, ...olderPage } = page;
+  const { isPoweredByHidden: __, linkedPagesTitle: ___, ...olderPage } = page;
   return { ...rest, page: olderPage };
 }
 
@@ -78,6 +79,7 @@ describe('site.json as text (F50, task 1729)', () => {
 
     expect(read).toMatchObject({ schemaVersion: 3, linkedPages: [] });
     expect(read.page.linkedPagesTitle).toBeNull();
+    expect(read.page.isPoweredByHidden).toBe(false);
     expect(read).toEqual(model);
   });
 

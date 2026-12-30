@@ -21,7 +21,10 @@ import {
   type SettingsContentService,
   settingsPath,
 } from './settings-content.service.js';
-import type { SettingsReadingService } from './settings-reading.service.js';
+import {
+  nearestColourButtonName,
+  type SettingsReadingService,
+} from './settings-reading.service.js';
 
 /** The screen on which an owner sets the page's name, logo, links and look (F50, design appendix §D, screen 8). */
 export class SettingsScreenService {
@@ -86,7 +89,7 @@ export class SettingsScreenService {
     if (reading.errors.size > 0) {
       return this.showErrors(seenView, reading);
     }
-    if (form.has(previewButtonName)) {
+    if (form.has(previewButtonName) || form.has(nearestColourButtonName)) {
       return this.showPreview(seenView, reading);
     }
     const renewed = await this.readings.renewImages(reading.fields, view);

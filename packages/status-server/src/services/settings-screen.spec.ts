@@ -77,6 +77,7 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
       logoKey: null,
       darkLogoKey: null,
       isNameInLogo: false,
+      isPoweredByHidden: false,
       faviconKey: null,
       isHiddenFromSearch: false,
       linkedPagesTitle: null,
@@ -128,6 +129,44 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     expect((await save({ accentColour: nearest })).status).toBe(303);
     expect((await save({ accentColour: '#1a1a80', theme: 'light' })).status).toBe(303);
     expect((await save({ accentColour: 'red;}' })).status).toBe(422);
+  });
+
+  it('refuses a pair that is hard to read and names the nearest that passes', async () => {
+    const refused = await (await save({ accentColour: '#1a1a80' })).text();
+    const nearest = /The nearest shade that works is (#[\da-f]{6})\./.exec(refused)?.[1] ?? '';
+    expect(refused).toMatch(
+      new RegExp(`<button [^>]*name="takeNearestColour"[^>]*>.*Use ${nearest}</`),
+    );
+
+    // One press takes it over and shows it. Nothing is on the page before Save.
+    const taken = await submit(refused, { takeNearestColour: 'yes' });
+    const page = await taken.text();
+    expect(taken.status).toBe(200);
+    expect(page).toContain(`value="${nearest}"`);
+    expect(page).not.toContain('takeNearestColour');
+    expect((await readSettings()).accentColour).toBeNull();
+    expect((await submit(page, {})).status).toBe(303);
+    expect((await readSettings()).accentColour).toBe(nearest);
+  });
+
+  it('takes no other colour for one that was typed since, and offers none for what is no colour', async () => {
+    const refused = await (await save({ accentColour: '#1a1a80' })).text();
+    const typed = await submit(refused, { accentColour: '#ffd400', takeNearestColour: 'yes' });
+    expect(await typed.text()).toContain('name="accentColour" value="#ffd400"');
+
+    const wrong = await (await save({ accentColour: 'red' })).text();
+    expect(wrong).not.toContain('takeNearestColour');
+  });
+
+  it('hides the line "Powered by stainlex" when told so, in the preview first', async () => {
+    const preview = await save({ isPoweredByHidden: 'on', showPreview: 'yes' });
+    const page = await preview.text();
+    expect(await (await openFrame(page)).text()).not.toContain('Powered by');
+    expect((await submit(page, {})).status).toBe(303);
+
+    expect((await readSettings()).isPoweredByHidden).toBe(true);
+    await save({ isPoweredByHidden: null });
+    expect((await readSettings()).isPoweredByHidden).toBe(false);
   });
 
   it('refuses an SVG by its bytes, whatever its name says', async () => {

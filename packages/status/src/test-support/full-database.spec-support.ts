@@ -49,6 +49,7 @@ const settings = {
   logoKey: 'assets/logo1.png',
   darkLogoKey: 'assets/logo2.png',
   isNameInLogo: true,
+  isPoweredByHidden: true,
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
   customCss: ':root { --status-radius: 2px; }',

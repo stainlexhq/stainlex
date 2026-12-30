@@ -1,4 +1,4 @@
-import { type PageFields, PageTheme } from '@stainlex/status';
+import { isColourText, type PageFields, PageTheme, resolveReadableAccent } from '@stainlex/status';
 
 import { customStyleHelp } from '../constants/custom-style-help.constant.js';
 import { customTextFields } from '../constants/custom-text-fields.constant.js';
@@ -10,6 +10,7 @@ import type { IImageSlot } from '../interfaces/i-image-slot.js';
 import type { ISettingsReading, ISettingsScreenTools } from '../interfaces/i-settings-screen.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { nearestColourButtonName } from './settings-reading.service.js';
 import { listTimeZones } from './time-zones.function.js';
 
 const { custom: customWords, fields: labels, images: imageWords } = settingsWords;
@@ -140,7 +141,7 @@ export class SettingsFormService {
       ...toError(errors, 'accentColour'),
     });
     // The script shows the picker and keeps the two in step. Without it, the colour of an empty field could not be told apart.
-    return safeHtml`${theme}<div class="colour-field">${accentColour}<input class="input" type="color" value="${fields.accentColour ?? usualAccentColour}" aria-label="${labels.pickColour}" data-colour-of="accentColour" hidden></div>`;
+    return safeHtml`${theme}<div class="colour-field">${accentColour}<input class="input" type="color" value="${fields.accentColour ?? usualAccentColour}" aria-label="${labels.pickColour}" data-colour-of="accentColour" hidden></div>${renderNearestColour(fields, errors)}`;
   }
 
   /** @returns a row for each link and at least one empty one, so that a link can be added without a script. */
@@ -183,7 +184,12 @@ ${rows}${problem}<p class="hint" id="links-hint">${labels.linksHint(settingsLimi
       label: labels.isHiddenFromSearch,
       isOn: fields.isHiddenFromSearch,
     });
-    return safeHtml`${timeZone}${search}`;
+    const poweredBy = forms.renderSwitch({
+      name: 'isPoweredByHidden',
+      label: labels.isPoweredByHidden,
+      isOn: fields.isPoweredByHidden,
+    });
+    return safeHtml`${timeZone}<div>${search}${poweredBy}</div>`;
   }
 
   /** @returns the team's own CSS and HTML, folded away: most teams never need them. They are open while one has a problem. */
@@ -208,6 +214,17 @@ ${renderStyleHelp()}
 function toError(errors: ReadonlyMap<string, string>, name: string): Pick<IFormField, 'error'> {
   const error = errors.get(name);
   return error === undefined ? {} : { error };
+}
+
+/** @returns the button that takes the nearest shade over for a colour that was refused, with the shade on it. */
+function renderNearestColour(
+  { accentColour, theme }: PageFields,
+  errors: ReadonlyMap<string, string>,
+): SafeHtml | string {
+  const isRefused = accentColour !== null && isColourText(accentColour);
+  if (!isRefused || !errors.has('accentColour') || theme === PageTheme.auto) return '';
+  const nearest = resolveReadableAccent(accentColour, theme);
+  return safeHtml`<button class="button button-secondary" name="${nearestColourButtonName}" value="yes" formaction="#preview"><svg class="icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="${nearest}" stroke="none"/></svg>${labels.takeNearestColour(nearest)}</button>`;
 }
 
 /** @returns the names a style can rely on, with an example to begin with. */

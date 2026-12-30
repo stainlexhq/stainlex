@@ -102,10 +102,10 @@ export class DeliveryMailService {
 
   /** @returns what a mail needs to know of the page. A mail is light, so the logo is the one for a light page. */
   private toMailPage(row: IDeliveryMailRow): IMailPage {
-    const { darkLogoKey, logoKey, name, timeZone } = readPageFields(row);
+    const { accentColour, darkLogoKey, logoKey, name, timeZone } = readPageFields(row);
     const key = logoKey ?? darkLogoKey;
     return {
-      ...{ name, timeZone, url: this.pageUrl },
+      ...{ accentColour, name, timeZone, url: this.pageUrl },
       subscriberUrl: this.addresses.subscriberUrl,
       logoUrl: key === null ? null : `${this.pageUrl}/${key}`,
     };

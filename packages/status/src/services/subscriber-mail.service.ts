@@ -84,6 +84,7 @@ export class SubscriberMailService {
       pageName: name,
       pageUrl: page.url,
       logoUrl: page.logoUrl,
+      accentColour: page.accentColour,
       tone: MailTone.unknown,
       stateWord: '',
       title: words.title,
@@ -155,6 +156,7 @@ export class SubscriberMailService {
       pageName: name,
       pageUrl: page.url,
       logoUrl: page.logoUrl,
+      accentColour: page.accentColour,
       tone: tonesByKind[mailKind] ?? this.resolveTone(event),
       stateWord:
         mailKind === MailKind.reminder

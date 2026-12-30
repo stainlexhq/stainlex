@@ -71,6 +71,15 @@ describe('DeliveryMailService (F50, tasks 1790 and 1792)', () => {
     expect(html).toContain('<img src="https://status.example.com/assets/logo.png"');
   });
 
+  it("has its links and its button in the team's own colour", async () => {
+    await world.run(`UPDATE page SET settingsJson = '{"accentColour":"#1f4fd6"}'`);
+    await world.addUpdate('first');
+    const { html } = await sendOne();
+
+    expect(html).toContain('<td bgcolor="#1f4fd6"');
+    expect(html).not.toContain('bgcolor="#0e1a14"');
+  });
+
   it('shows no note that is only for the team', async () => {
     await world.addUpdate('first');
     await world.run(

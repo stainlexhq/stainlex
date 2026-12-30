@@ -50,7 +50,7 @@ export function createBrokenDayModel(): ISiteModel {
       ...{ id: 'larkmoorpage', name: 'Larkmoor', url: 'https://status.example.com' },
       ...{ timeZone: 'Etc/UTC', headline: null, description: null, links: [] },
       ...{ theme: PageTheme.dark, accentColour: null, logoKey: null, faviconKey: null },
-      ...{ darkLogoKey: null, isNameInLogo: false },
+      ...{ darkLogoKey: null, isNameInLogo: false, isPoweredByHidden: false },
       ...{ customCss: null, customHeaderHtml: null, customFooterHtml: null },
       isHiddenFromSearch: false,
       linkedPagesTitle: null,

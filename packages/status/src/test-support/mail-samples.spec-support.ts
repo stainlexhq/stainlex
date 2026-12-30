@@ -17,6 +17,7 @@ export const larkmoorPage: IMailPage = {
   subscriberUrl: 'https://status-mail.larkmoor.example',
   timeZone: 'Europe/London',
   logoUrl: null,
+  accentColour: null,
 };
 
 /** A second company, with a logo, in another zone. */
@@ -28,6 +29,7 @@ export const haverstockPage: IMailPage = {
   logoUrl: `data:image/svg+xml,${encodeURIComponent(
     "<svg xmlns='http://www.w3.org/2000/svg' width='140' height='28' viewBox='0 0 140 28'><rect x='0' y='4' width='20' height='20' rx='4' fill='#0c7552'/><text x='28' y='20' font-family='Helvetica,Arial,sans-serif' font-size='16' font-weight='600' fill='#4a9c7b'>Haverstock</text></svg>",
   )}`,
+  accentColour: null,
 };
 
 /** A person who chose the whole page. */

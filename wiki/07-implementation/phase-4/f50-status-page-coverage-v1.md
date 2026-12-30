@@ -238,12 +238,12 @@ to build.
 | SP-149 | Free TLS certificate | Preview | From the CDN or store, or the proxy in our compose file. Any certificate can be used | The team's own certificate works |
 | SP-150 | Logo, cover image and favicon | Preview | Same; no SVG files |  |
 | SP-151 | Page headline and description | Preview | Same |  |
-| SP-152 | Colours | Core | The same twelve; imported. Preview has a light and a dark look of its own | A pair that is hard to read is refused |
+| SP-152 | Colours | Core | One colour; links, buttons and emails follow it. The link colour is imported; the others through the CSS | A colour that is hard to read is refused, with the nearest that is not |
 | SP-153 | Custom CSS | Preview | Same | No domain or plan needed |
 | SP-154 | Custom HTML header and footer | Preview | Same, on the public host only, without scripts |  |
 | SP-155 | Custom JavaScript | R4 | Same, owners only, never run in the admin |  |
 | SP-156 | Web fonts | R4 | Through the CSS, or a font file kept in the store | Need not call Google |
-| SP-157 | Hiding the "Powered by" line | Core | A switch, for page and mail | A setting, not a trick |
+| SP-157 | Hiding the "Powered by" line | Core | A switch for the page; emails never have the line | A setting, not a trick |
 | SP-158 | Page translation | R4 | Fixed words translated in the tool; a second text per incident | No outside service to pay |
 | SP-159 | Phone and tablet layout | Preview | Same | The admin too |
 | SP-160 | Time zone | Preview | Same | The reader's own zone beside it |

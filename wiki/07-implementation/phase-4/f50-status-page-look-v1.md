@@ -316,7 +316,7 @@ colours.
 | Level | What | From |
 |---|---|---|
 | Settings | Name, logo, a second logo for a dark page, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour, checked for contrast | Preview |
-| Settings | The other colours of Statuspage's twelve; the "Powered by" line | Core |
+| Settings | The "Powered by" line, which can be hidden | Core |
 | Their own CSS | One stylesheet, loaded after ours, on the public page only (D263) | Preview |
 | Their own HTML | A header and a footer, in place of `.status-header` and `.status-footer`, without scripts (D263) | Preview |
 | Their own JavaScript | On the public page only, after a security review | R4 |
@@ -326,18 +326,29 @@ page that says no. Without a logo the name stands alone, and without a favicon t
 the "Powered by" line only. A logo is 28 px high. For one that shows the name already, a switch
 hides the name beside it, and the name becomes the text of the image. The admin follows the page's theme.
 
-**The accent colour** colours the links, the focus ring, and the light and the dots behind the headline. It never colours a state
-or the highlighted words of the headline, because there a colour is news. It is refused when links in it could not be read, with
-the nearest shade that can. With the theme `auto`, each look gets its own readable shade, since no one colour is readable on both.
+**The accent colour** is the one colour a team sets, and everything a reader meets follows it (the user, 2026-12-30): the public
+page, the emails, the pages to confirm, change and leave, and the letter in the browser's tab. The rest is worked out from it, in
+one place, `resolveBrandColours`:
+
+- Links, ticks and the focus ring take the colour, or its nearest shade in which a link can be read. Each theme has its own.
+- The primary button takes the very colour, with white or dark text, whichever is easier to read. Where the button would be lost
+  on the page, such as a black one on the dark theme, it gets an edge in the shade of the links.
+- The light and the dots behind the headline take it too.
+- The neutrals, which are the backgrounds, the lines and the text, lean to its hue instead of to our green, as light and as little
+  coloured as before; for a black, white or grey brand they are plain greys. No contrast gets less than the approved one.
+
+It never colours a state or the highlighted words of the headline, because there a colour is news: the page of a red brand must
+not look like an outage. With the theme `dark` or `light` it is refused when links in it could not be read, and one press takes
+the nearest shade that can. With `auto` nothing is refused, since each look gets its own shade. Without a colour everything
+stays as approved.
 
 The light in the accent changes the brightness of the page as much as the green one, and never more: the server works out how
 strong it may be. Contrast depends on brightness alone, so the texts on it can be read as well with a yellow, a dark blue or a
 grey. Without an accent colour the light is green.
 
-**The twelve colours** set properties, for both themes at once. Their Statuspage names are UNCONFIRMED until task 1798
-reads them from the API: body background → `surface`; font → `text`; light font → `text-muted`; border → `line`; link →
-`accent` and `focus`; graph → `bar`; no data → `bar-none`; greens → `ok`; yellows → `degraded`; oranges → `partial`; reds
-→ `major`; blues → `maintenance`.
+**Statuspage's twelve colours** are not settings here (changed 2026-12-30, task 1798: one colour is enough, and those of the states
+never change). An import takes the link colour as the accent colour; whoever wants the others sets the properties in their own
+CSS.
 
 **Their own CSS** can set any `--status-*` property: one value holds for both themes, `light-dark()` gives two. That is
 enough for another brand, as `overrides.css` shows. For more, these class names are **promised**: they keep their meaning
