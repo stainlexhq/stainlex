@@ -37,7 +37,7 @@ several tasks is built in steps; the first task is in the row's release. The num
 - 8 new environment variables, each created by one task. The rest are the monitor's own, the standard AWS ones, or named
   by the user in `status.yml`.
 - 67 failure cases, each with a named test that is in the brief of its task.
-- *Added by hand 2026-12-30 with the hub (1851 to 1859, proposed), and not in the counts above:* 9 tasks, 2 tables, 1 code, 3 commands, 11
+- *Added by hand 2026-12-30 with the hub (1851 to 1859), and not in the counts above:* 9 tasks, 2 tables, 1 code, 3 commands, 11
   failure cases, 8 acceptance lines. The dependency table was read by a script again: no unknown dependency, no circle, and the
   longest chain through Core still has 25 tasks.
 - Every route of appendix §D is created by one task. Public files were compared with appendix §E by eye.
@@ -112,7 +112,7 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 | 1794 | `status subscribers export\|delete` |
 | 1806 | `status subscribers import` |
 | 1808 | `status import statuspage` |
-| 1859 | `status linked list\|add\|remove` |
+| 1859 | `status hub list\|add\|remove` |
 
 ### Routes
 
@@ -123,7 +123,7 @@ Each has its role, limit and scope in [appendix §D][a1].
 | 1768, 1751, 1752, 1750 | Screens 1 and 9; 2 and 3; 4 and 5; 6 |
 | 1759, 1753 | Screens 7; 8 with `/settings/preview/<key>` |
 | 1794, 1808, 1797 | Screens 10; 11; 12 |
-| 1857, 1858 | Screen 13: `/linked-pages`; `/linked-pages/<id>` |
+| 1857, 1858 | Screen 13: `/status-hub`; `/status-hub/<id>` |
 | 1749 | `/set-up` |
 | 1745 | `/assets/<hash>.<ext>` and `/favicon.ico` on the admin port |
 | 1747 | `/sign-in/link/<token>`, `/sign-out` |

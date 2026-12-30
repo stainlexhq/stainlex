@@ -269,7 +269,7 @@ to build.
 
 ## Beyond Statuspage's list
 
-Ours, with no SP number and in no count above. Proposed 2026-12-30 ([design](f50-status-page-design-hub-v1.md), D265 to D269).
+Ours, with no SP number and in no count above. Approved 2026-12-30 ([design](f50-status-page-design-hub-v1.md), D265 to D269).
 
 | Feature | Release | How | At Statuspage |
 |---|---|---|---|

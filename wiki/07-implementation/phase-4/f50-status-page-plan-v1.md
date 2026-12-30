@@ -27,7 +27,7 @@ the design is corrected to match.
 | [Tasks 6](f50-status-page-plan-tasks-6-v1.md) | M25, email subscribers (1785–1799) |
 | [Tasks 7](f50-status-page-plan-tasks-7-v1.md) | M26, the import, load, the Core gate (1800–1814) |
 | [Tasks 8](f50-status-page-plan-tasks-8-v1.md) | R2 to R5 in outline (1820–1904) |
-| [Tasks 9](f50-status-page-plan-tasks-9-v1.md) | M26, the hub, a list of other status pages (1851–1859). **Proposed 2026-12-30**, not approved yet; its [design](f50-status-page-design-hub-v1.md) |
+| [Tasks 9](f50-status-page-plan-tasks-9-v1.md) | M26, the hub, a list of other status pages (1851–1859). Approved 2026-12-30; its [design](f50-status-page-design-hub-v1.md) |
 | [Checks][ck] | Proof that every Statuspage row, shape and failure case has a task |
 
 Short paths, here and in the tasks: `S/` is `packages/status/src/`, `V/` `packages/status-server/src/`, `N/`
@@ -79,7 +79,7 @@ given, and one may start when its dependencies in §4 are merged.
 | 5. Mail | 1785, 1786, 1787, 1788 | 1789, 1790, 1791 | 1792, 1793, 1798 | 1797, 1804, 1801, 1802 |
 | 6. Core | 1794, 1795, 1796, 1799, 1810 | 1803, 1805 | 1806, 1807, 1808 | 1809, 1811, then the gates 1812, 1813, 1814 |
 
-**The hub (proposed 2026-12-30)** is two lanes beside stages 5 and 6: E is 1851, 1853, 1854, 1857, 1858, and F is 1852, 1855, 1856,
+**The hub (approved 2026-12-30)** is two lanes beside stages 5 and 6: E is 1851, 1853, 1854, 1857, 1858, and F is 1852, 1855, 1856,
 1859. Both can begin at once, since 1785 is built. With four lanes at most they take the place of the first two that run out. 1852 goes
 first, because 1803 needs it; 1857 before 1808; 1859 before 1811 and 1813.
 

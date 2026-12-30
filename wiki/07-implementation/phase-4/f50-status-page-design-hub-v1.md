@@ -1,7 +1,7 @@
 ---
 title: F50 status page design (v1), the hub — one page that shows the live state of several status pages
 version: 1
-status: proposed 2026-12-30, waits for the user; nothing is built
+status: approved by the user 2026-12-30
 milestone: M26 (Core)
 ---
 
@@ -14,7 +14,7 @@ status.atlassian.com. Read [part 1](f50-status-page-design-v1.md) (publishing, w
 3](f50-status-page-design-3-v1.md) §15 (security) first. The research is [raw
 17](../../99-method/raw/17-status-hubs-research.md), the tasks are [1851 to 1859](f50-status-page-plan-tasks-9-v1.md),
 the decisions D265 to D269 in [the log](../../06-decisions/decision-log-phase-4-f50-v1.md). The mock-ups are outside
-the repository, in `notes/status-hub-2026-12-30/`; with the user's yes they move beside the others.
+the repository, in `notes/status-hub-2026-12-30/`; the user approved them on 2026-12-30.
 
 This page holds the shapes of the hub, once. "Linked page" is the word in code; people read "status page".
 
@@ -75,7 +75,7 @@ CREATE TABLE linkedPageRead (            -- what the reads found: no content, so
 );
 ```
 
-- `page.settingsJson` gets `linkedPagesTitle`, the title of the list; "Other status pages" without one.
+- `page.settingsJson` gets `linkedPagesTitle`, the title of the list; "Status pages" without one.
 - **`notice.subjectKind` allows `linkedPage` too,** in step 2, which no release has shipped. SQLite cannot change a
   CHECK later without copying the table. It is the one thing built ahead (H9).
 - A group is a name on the line. It exists while a line has it, and stands where its first line stands.
@@ -114,10 +114,14 @@ for the whole page: what is not unknown was read less than five minutes before i
 
 | Where | What | Role or scope |
 |---|---|---|
-| Screen 13 `GET, POST /linked-pages` | The list; paste addresses, look them up, add; order; rename a group; the title | viewer; editor to post |
-| Screen 13 `GET, POST /linked-pages/<id>` | One line: name, address, group, logo, "Show its state", what was read; remove | viewer; editor to post |
+| Screen 13, **Status hub**, `GET, POST /status-hub` | The list; paste addresses, look them up, add; order; rename a group; the title | viewer; editor to post |
+| Screen 13, one line of it, `GET, POST /status-hub/<id>` | One line: name, address, group, logo, "Show its state", what was read; remove | viewer; editor to post |
 | `GET, POST P/linked-pages`, `GET, PATCH, PUT, DELETE P/linked-pages/{id}` | The same, in the manner of `P/components`; the body is `linked_page: { url, name, group, position, is_read }` | read, write |
-| `status linked list`, `status linked add <address>… [--name] [--group] [--link-only]`, `status linked remove <id>` | **A**, through that API; `--dry-run` looks up and adds nothing | |
+| `status hub list`, `status hub add <address>… [--name] [--group] [--link-only]`, `status hub remove <id>` | **A**, through that API; `--dry-run` looks up and adds nothing | |
+
+**"Status hub" is the name of the screen in the admin's menu, on every page:** also on one that lists only its
+suppliers, as nobody should have to look for it under another name. Readers never see it: they see the title the team
+gives the list. In code, in the API and in the JSON one entry is a linked page.
 
 One new code: **`Status/LinkedPageUnreadable`** (Warning): a linked page has given no state for 30 minutes; names it
 and the reason. Told once until it answers again, all in one message. `doctor` finds it at once.

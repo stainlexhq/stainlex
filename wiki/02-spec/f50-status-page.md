@@ -70,7 +70,7 @@ from Statuspage.
 - **Import from Statuspage** with a preview: settings, components, history, postmortems, templates and subscribers ([the
   move](../04-migration/from-atlassian-statuspage-v1.md)). It can be run again safely.
 - **Templates and postmortems,** the page's colours, and the API for subscribers.
-- **A hub** (proposed 2026-12-30): paste the addresses of other status pages, and the page shows each one's live state. A page with nothing
+- **A status hub:** paste the addresses of other status pages, and the page shows each one's live state. A page with nothing
   else is a hub for a company with many products; on a normal page the same list shows the suppliers. A page that does not
   answer is never shown as working. [Design](../07-implementation/phase-4/f50-status-page-design-hub-v1.md).
 
@@ -184,7 +184,7 @@ Each line is a test that runs in CI unless it says otherwise.
 31. A page of 1,100 components and 25,000 subscribers stays inside the budgets in the design's load section.
 32. **Before Core ships, a person has reviewed sign-up, the queue, the import and the hub's calls to other hosts,** and signed the review.
 
-**Core, the hub** (proposed 2026-12-30)
+**Core, the status hub**
 
 33. A person pastes twenty addresses and presses two buttons. Within two minutes the public page has every name, state and link.
 34. With every mix of states, the headline says "all" and `/api/v2` says `none` only when every page was read and is well.
