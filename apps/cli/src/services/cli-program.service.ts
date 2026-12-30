@@ -326,7 +326,9 @@ export class CliProgramService {
    */
   private createProgram(version: string, reporter: DiagnosticsReporterService): Command {
     return new Command('stainlex')
-      .description('Generate SDKs from an OpenAPI spec and a stainlex.yml.')
+      .description(
+        'Generate SDKs, an MCP server, a CLI and docs from an OpenAPI spec, watch your API, and run a status page.',
+      )
       .version(version)
       .addOption(
         new Option(
