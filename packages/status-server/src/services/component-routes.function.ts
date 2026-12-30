@@ -4,7 +4,7 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IScreenPostRoute, IScreenRoute, Route } from '../interfaces/i-route.js';
 
 /**
- * Makes the two routes of a screen of the components (F50, design appendix §D): a reader may open it, and an editor post
+ * Makes the two routes of a screen of the components (F50, design appendix §D): a viewer may open it, and an editor post
  * to it.
  *
  * @param path - the address of the screen.
@@ -19,7 +19,7 @@ export function createScreenRoutes(
 ): readonly Route[] {
   const scope = RouteScope.session;
   return [
-    { method: 'GET', path, role: MemberRole.reader, limit: RouteLimit.read, scope, handle: show },
+    { method: 'GET', path, role: MemberRole.viewer, limit: RouteLimit.read, scope, handle: show },
     {
       method: 'POST',
       path,

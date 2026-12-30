@@ -19,7 +19,7 @@ import { WebCryptoSecretSource } from './web-crypto.secret-source.js';
 const app = {
   clientId: testClient.id,
   clientSecret: testClient.secret,
-  newMembers: NewMemberRole.reader,
+  newMembers: NewMemberRole.viewer,
 };
 const signIn = {
   google: { ...app, domain: 'example.com' },
@@ -139,7 +139,7 @@ describe('SignInScreenService (F50, task 1756)', () => {
     expect(answer.headers.get('Set-Cookie')).toMatch(/^__Host-session=/);
     expect(await access.readMember(readCookie(answer))).toMatchObject({
       name: 'Anna',
-      role: 'reader',
+      role: 'viewer',
     });
     expect(reports).toEqual([]);
   });

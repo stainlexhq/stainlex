@@ -48,7 +48,7 @@ describe('RateLimitService (F50, task 1746)', () => {
   });
 
   it('allows 300 reads a minute for a session and 300 requests for an address', async () => {
-    const cookie = await access.signIn('reader');
+    const cookie = await access.signIn('viewer');
     for (const request of [{ path: '/me', cookie }, { path: '/healthz' }]) {
       const statuses = await sendTimes(301, request);
 

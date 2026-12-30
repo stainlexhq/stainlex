@@ -40,7 +40,7 @@ export class ApiScreenService {
   /** @returns the lines for the route table. */
   buildRoutes(): readonly IScreenRoute[] {
     const access = {
-      role: MemberRole.reader,
+      role: MemberRole.viewer,
       limit: RouteLimit.read,
       scope: RouteScope.session,
     } as const;

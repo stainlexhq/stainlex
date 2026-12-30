@@ -88,7 +88,7 @@ node ../stainlex/apps/cli/dist/main.js status sign-in-link --email you@example.c
 ```
 
 Open the link, name the page and publish it. The public files are in `./page`; `python -m http.server 8490 -d page`
-shows them at `http://localhost:8490`. More people and API keys: the screen "People and keys". A reader and an editor
+shows them at `http://localhost:8490`. More people and API keys: the screen "People and keys". A viewer and an editor
 get in with the same command and `--role`.
 
 `init` writes `trustedProxies: 1`, for the proxy of its `compose.yml`. This try has no proxy, so set it to 0, or the

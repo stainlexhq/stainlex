@@ -404,22 +404,22 @@ describe("a group's screen (F50, task 1750)", () => {
 });
 
 describe('who may do what with components (F50, task 1750)', () => {
-  it('shows a reader everything and no form, and refuses what a reader sends', async () => {
+  it('shows a viewer everything and no form, and refuses what a viewer sends', async () => {
     const { id } = await screens.find('Refunds');
     const groupId = await screens.findGroupId('Payments');
     const paths = ['/components', `/components/${id}`, `/components/groups/${groupId}`];
 
     for (const path of [...paths, '/components?view=order']) {
-      const html = await screens.openScreen(path, 'reader');
+      const html = await screens.openScreen(path, 'viewer');
       expect(readWords(html)).toContain('Refunds');
       expect(html.match(/<form/g)).toHaveLength(1);
       expect(html).toContain('action="/sign-out"');
     }
     for (const path of paths) {
-      const { form } = readSentForm(await screens.openScreen(path, 'reader'), 'formToken');
+      const { form } = readSentForm(await screens.openScreen(path, 'viewer'), 'formToken');
       form.set('setStatus', id);
       form.set(`status-${id}`, 'major_outage');
-      expect((await screens.send(path, form, 'reader')).status).toBe(403);
+      expect((await screens.send(path, form, 'viewer')).status).toBe(403);
     }
     expect((await screens.find('Refunds')).ownStatus).toBe('operational');
   });

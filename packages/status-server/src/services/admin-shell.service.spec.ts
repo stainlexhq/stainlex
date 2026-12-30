@@ -51,7 +51,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
   it('shows in the menu the screens a role opens, and marks the current one', () => {
     const page = shell.renderScreen(screen).toString();
 
-    expect(readMenu(MemberRole.reader)).toEqual([
+    expect(readMenu(MemberRole.viewer)).toEqual([
       'Home',
       'Incidents',
       'Downtime',
@@ -91,7 +91,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       shell.renderScreen({ ...screen, member: { ...owner, role } }).toString();
 
     expect(render(MemberRole.editor)).toContain('admin-report" href="/incidents/new"');
-    expect(render(MemberRole.reader)).not.toContain('/incidents/new');
+    expect(render(MemberRole.viewer)).not.toContain('/incidents/new');
     // A group without an entry would leave its line behind.
     expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(2);
   });

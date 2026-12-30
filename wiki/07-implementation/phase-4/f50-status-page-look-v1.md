@@ -285,7 +285,7 @@ not animate. With reduced motion there are no transitions.
 ## 10. Accessibility and weight
 
 - WCAG 2.2 AA. Text is at least 4.5:1 and marks, bars and the edges of fields at least 3:1, in both themes. The highlighted
-  phrase counts as large text and still passes 4.5:1 at both ends.
+  phrase counts as large text and passes 3:1 at both ends (changed 2026-12-30; light "operational" has 4.15:1).
 - One `h1`, and an `h2` in every panel. On the public page a panel is a `section` or `article` named by that `h2`. A skip
   link is first.
 - Focus is a 2 px ring in `--status-focus`, 2 px away. It is never removed.

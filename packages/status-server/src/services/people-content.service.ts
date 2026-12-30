@@ -91,7 +91,7 @@ ${this.renderZone(view)}</section>`;
           value: typed.values.get('email') ?? '',
           maxLength: peopleTextLimits.email,
           isRequired: true,
-        })}${this.renderRoles(typed, MemberRole.reader)}`,
+        })}${this.renderRoles(typed, MemberRole.viewer)}`,
       ],
       consequence: `${words.addConsequence} ${new URL(this.adminUrl).host}.`,
       buttonLabel: words.addButton,
@@ -204,8 +204,8 @@ ${this.renderZone(view)}</section>`;
   /** @returns the tick that ends the keys that reach further than a new role; nothing when no lower role would shorten one. */
   private renderRoleKeyTick(view: IPeopleView, { id, role }: IListedMember): SafeHtml | string {
     const isShortened =
-      role !== MemberRole.reader &&
-      listLiveKeys(view, id).some(({ scope }) => isScopeBeyondRole(scope, MemberRole.reader));
+      role !== MemberRole.viewer &&
+      listLiveKeys(view, id).some(({ scope }) => isScopeBeyondRole(scope, MemberRole.viewer));
     return isShortened
       ? this.forms.renderSwitch({ name: 'endKeys', label: words.endKeysBeyondRole, isOn: true })
       : '';

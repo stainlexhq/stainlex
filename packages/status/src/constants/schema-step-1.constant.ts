@@ -115,7 +115,7 @@ export const schemaStep1: ISchemaStep = {
   documentJson TEXT NOT NULL, seenAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0
 )`,
     `CREATE TABLE member (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','reader')),
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')),
   createdAt INTEGER NOT NULL, lastSignInAt INTEGER, disabledAt INTEGER
 )`,
     `CREATE UNIQUE INDEX memberByEmail ON member (email) WHERE email IS NOT NULL`,

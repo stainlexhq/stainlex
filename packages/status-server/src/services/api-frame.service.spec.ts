@@ -181,7 +181,7 @@ describe('the frame of the API (F50, task 1760)', () => {
 
   it('refuses a write with a read key', async () => {
     const headers = {
-      Authorization: `OAuth ${await api.makeKey({ id: 'reader', scope: 'read' })}`,
+      Authorization: `OAuth ${await api.makeKey({ id: 'viewer', scope: 'read' })}`,
     };
     expect((await api.call({ path: '/components', headers })).status).toBe(200);
     const { id } = await api.screens.find('Sandbox');

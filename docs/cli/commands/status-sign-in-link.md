@@ -28,7 +28,7 @@ stainlex status sign-in-link [flags]
 
   what the person may do; the first person is always an owner, and somebody who is known keeps their role without it
 
-  Choices: owner, editor, reader
+  Choices: owner, editor, viewer
 
 - `--state <file>`
 

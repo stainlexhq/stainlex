@@ -5,7 +5,7 @@ import type { IAdminState } from './status-access-screens.ts';
 import type { AdminVisitor } from './status-access-visitor.ts';
 
 /** An app at a provider. No test here signs in with one: the buttons are what counts. */
-const app = { clientId: 'client', clientSecret: 'not-a-secret', newMembers: 'reader' };
+const app = { clientId: 'client', clientSecret: 'not-a-secret', newMembers: 'viewer' };
 
 /** An admin with every way to sign in, whose mails go nowhere. */
 export const doorOptions = {
@@ -112,7 +112,7 @@ export function listDoorStates(access: AdminAccess): IAdminState[] {
     {
       name: 'For owners only',
       visit: async (visitor): Promise<void> => {
-        await signInWithLink(access, visitor, MemberRole.reader);
+        await signInWithLink(access, visitor, MemberRole.viewer);
         await visitor.open('/people');
       },
     },

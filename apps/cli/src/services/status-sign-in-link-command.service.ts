@@ -45,7 +45,7 @@ export class StatusSignInLinkCommandService {
         new Option(
           '--role <role>',
           'what the person may do; the first person is always an owner, and somebody who is known keeps their role without it',
-        ).choices(['owner', 'editor', 'reader']),
+        ).choices(['owner', 'editor', 'viewer']),
       )
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
       .action(async (options: IStatusSignInLinkCommandOptions, command: Command) => {

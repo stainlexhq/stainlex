@@ -72,7 +72,7 @@ export class MemberService {
   }
 
   /**
-   * Lists everybody: first those who may come in, the owners before the editors and the readers, each by name.
+   * Lists everybody: first those who may come in, the owners before the editors and the viewers, each by name.
    *
    * @returns the people of the team.
    */

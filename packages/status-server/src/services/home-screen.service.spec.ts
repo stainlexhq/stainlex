@@ -14,7 +14,7 @@ import { IncidentScreens } from '../test-support/incident-screens.spec-support.j
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 
-/** What the public store answers in these tests, with the address no reader may see. */
+/** What the public store answers in these tests, with the address no viewer may see. */
 const refusal = 'The store s3://larkmoor-page refused to write index.html: 403.';
 
 let screens: IncidentScreens;
@@ -115,10 +115,10 @@ describe('HomeScreenService (F50, task 1768)', () => {
     );
   });
 
-  it('keeps the public store and the log apart for a reader', async () => {
+  it('keeps the public store and the log apart for a viewer', async () => {
     await notePublishing(Date.parse('2026-12-29T14:11:00Z'), refusal);
 
-    for (const role of [MemberRole.reader, MemberRole.editor]) {
+    for (const role of [MemberRole.viewer, MemberRole.editor]) {
       const words = await readHome(role);
       expect(words).toContain('Not published yet');
       expect(words).not.toContain('larkmoor-page');
@@ -127,17 +127,17 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(await readHome(MemberRole.owner)).toContain(refusal);
   });
 
-  it('has the two buttons one press away, and offers a reader neither', async () => {
+  it('has the two buttons one press away, and offers a viewer neither', async () => {
     const html = await screens.open('/');
     expect(html).toContain('<a class="button" href="/incidents/new">Report a problem</a>');
     expect(html).toContain(
       '<a class="button button-secondary" href="/downtime/new">Add downtime</a>',
     );
 
-    const reader = await screens.open('/', MemberRole.reader);
-    expect(reader).not.toContain('/incidents/new');
-    expect(reader).not.toContain('/downtime/new');
-    expect(reader).not.toContain('Finish setting up');
+    const viewerHtml = await screens.open('/', MemberRole.viewer);
+    expect(viewerHtml).not.toContain('/incidents/new');
+    expect(viewerHtml).not.toContain('/downtime/new');
+    expect(viewerHtml).not.toContain('Finish setting up');
   });
 
   it('shows an open incident, and a component that is set by hand', async () => {
@@ -182,9 +182,9 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(state).toBe(IncidentState.investigating);
   });
 
-  it('tells a reader of a draft without the buttons', async () => {
+  it('tells a viewer of a draft without the buttons', async () => {
     await screens.openDraft();
-    const html = await screens.open('/', MemberRole.reader);
+    const html = await screens.open('/', MemberRole.viewer);
     expect(readWords(html)).toContain('Waiting for an editor Problem with Payments API');
     expect(html).not.toContain('value="publish"');
   });
@@ -198,7 +198,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(editor).toContain('The planned start has passed. Press "Start now"');
     expect(editor).toContain('Planned Nothing else is planned.');
     expect(editor.match(/Database upgrade/g)).toHaveLength(1);
-    expect(await readHome(MemberRole.reader)).not.toContain('Press "Start now"');
+    expect(await readHome(MemberRole.viewer)).not.toContain('Press "Start now"');
   });
 
   it('waits for nobody when the clock starts downtime in a minute', async () => {
@@ -285,7 +285,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
       reportFailure: () => undefined,
     });
-    const cookie = await access.signIn(MemberRole.reader);
+    const cookie = await access.signIn(MemberRole.viewer);
     const readSystem = async (): Promise<string> => {
       const request = new Request('https://admin.example.com/', { headers: { Cookie: cookie } });
       return readWords(await (await handler.handle(request, '192.0.2.1')).text());
@@ -318,7 +318,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(words).toContain('Add one more owner');
 
     await screens.access.server.store.outsideWrites.write([
-      { sql: "UPDATE member SET role = 'owner' WHERE id = 'reader'", values: [] },
+      { sql: "UPDATE member SET role = 'owner' WHERE id = 'viewer'", values: [] },
     ]);
     const send = await screens.access.openAdmin({ hasTeamAlerts: true, hasBackups: true });
     const cookie = await screens.access.signIn(MemberRole.owner);

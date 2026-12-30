@@ -115,7 +115,7 @@ function createForms(sessions: SessionService): readonly IScreenPostRoute[] {
     {
       ...post,
       path: '/sign-out',
-      role: MemberRole.reader,
+      role: MemberRole.viewer,
       isRecentSignInNeeded: false,
       handle: async (request): Promise<Response> =>
         new Response(null, { headers: { 'Set-Cookie': await sessions.endSession(request) } }),
@@ -162,7 +162,7 @@ function createRoutes(sessions: SessionService): readonly Route[] {
   return [
     createSignIn(sessions),
     ...createForms(sessions),
-    createScreen('/me', MemberRole.reader),
+    createScreen('/me', MemberRole.viewer),
     createScreen('/incidents/new', MemberRole.editor),
     createScreen('/people', MemberRole.owner),
     {

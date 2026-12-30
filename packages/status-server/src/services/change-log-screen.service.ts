@@ -66,7 +66,7 @@ export class ChangeLogScreenService {
       {
         method: 'GET',
         path,
-        role: MemberRole.reader,
+        role: MemberRole.viewer,
         limit: RouteLimit.read,
         scope: RouteScope.session,
         handle: (request, context) => this.show(request, context),

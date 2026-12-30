@@ -153,7 +153,7 @@ describe('SignInLinkService (F50, task 1747)', () => {
   });
 
   it('answers only with the instruction while there is no owner', async () => {
-    await startWith([MemberRole.reader, MemberRole.editor]);
+    await startWith([MemberRole.viewer, MemberRole.editor]);
     const requests = [
       { path: '/' },
       { path: '/no-such-screen' },
@@ -222,7 +222,7 @@ describe('SignInLinkService (F50, task 1747)', () => {
   });
 
   it('keeps the token and the address out of the database and the log', async () => {
-    const link = await createLink({ role: 'reader' });
+    const link = await createLink({ role: 'viewer' });
     const token = toPath(link).split('/').at(-1) ?? '';
 
     expect(token).toMatch(/^[\w-]{43}$/);
@@ -246,17 +246,17 @@ describe('SignInLinkService (F50, task 1747)', () => {
   });
 
   it('gives a new person, a known one and a disabled one the role that is named', async () => {
-    await runSql("UPDATE member SET disabledAt = 1 WHERE id = 'reader'");
+    await runSql("UPDATE member SET disabledAt = 1 WHERE id = 'viewer'");
     await createLink({ role: 'editor' });
     await createLink({ email: 'editor@example.com', role: 'owner' });
-    await createLink({ email: 'reader@example.com', role: 'reader' });
+    await createLink({ email: 'viewer@example.com', role: 'viewer' });
 
     const members = await readMembers();
     expect(Object.fromEntries(members.map(({ email, role }) => [email, role]))).toEqual({
       'ada@example.com': 'editor',
       'editor@example.com': 'owner',
       'owner@example.com': 'owner',
-      'reader@example.com': 'reader',
+      'viewer@example.com': 'viewer',
     });
     expect(members.every(({ disabledAt }) => disabledAt === null)).toBe(true);
   });
@@ -284,7 +284,7 @@ describe('SignInLinkService (F50, task 1747)', () => {
   });
 
   it('ends the session that the browser had before', async () => {
-    const before = await access.signIn('reader');
+    const before = await access.signIn('viewer');
     const link = await createLink({ email: 'editor@example.com' });
     const answer = await send({ method: 'POST', path: toPath(link), cookie: before });
 

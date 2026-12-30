@@ -175,11 +175,11 @@ describe('the checks that watch a component (F50, task 1763)', () => {
     expect((await sendTicks(html, { login: ComponentStatus.operational })).status).toBe(400);
   });
 
-  it('shows a reader the checks without a form', async () => {
+  it('shows a viewer the checks without a form', async () => {
     await keepFeeds(record({ login: 'ppp', payments: 'ppp' }));
     await watch('Payments API', 'login');
     const path = await findPath('Payments API');
-    const html = await screens.openScreen(path, MemberRole.reader);
+    const html = await screens.openScreen(path, MemberRole.viewer);
     expect(html).not.toContain(checksForm);
     expect(readWords(html)).toContain(`${checkWords.title} login`);
     expect(html).not.toContain('payments');

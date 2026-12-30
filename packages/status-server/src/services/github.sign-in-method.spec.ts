@@ -17,7 +17,7 @@ import { MemberService } from './member.service.js';
 const organisationConfig: IGithubSignInConfig = {
   ...githubApp,
   organisation: 'acme-example',
-  newMembers: NewMemberRole.reader,
+  newMembers: NewMemberRole.viewer,
 };
 const teamConfig: IGithubSignInConfig = { ...organisationConfig, team: 'on-call' };
 const organisationPath = '/user/memberships/orgs/acme-example';
@@ -123,13 +123,13 @@ describe('GithubSignInMethod and who may come in (F50, task 1757)', () => {
     const world = await SignInWorld.open();
     try {
       const matches = createMatches(world);
-      const before = await matches.match(await signIn(), NewMemberRole.reader);
+      const before = await matches.match(await signIn(), NewMemberRole.viewer);
       github.answers.set('/user', { body: { id: 1001, login: 'anna-new', name: 'Anna New' } });
-      const after = await matches.match(await signIn(), NewMemberRole.reader);
+      const after = await matches.match(await signIn(), NewMemberRole.viewer);
       // Somebody else takes the name that is free now.
       github.answers.set('/user', { body: { id: 2002, login: 'anna-example', name: 'Anna' } });
       github.answers.set('/user/emails', { body: [] });
-      const other = await matches.match(await signIn(), NewMemberRole.reader);
+      const other = await matches.match(await signIn(), NewMemberRole.viewer);
 
       expect(after).toBe(before);
       expect(other).not.toBe(before);
@@ -170,7 +170,7 @@ describe('GithubSignInMethod and the email address (F50, task 1757)', () => {
     const world = await SignInWorld.open();
     try {
       await world.addMember({ id: 'anna', email: 'anna@example.com', role: 'editor' });
-      const memberId = await createMatches(world).match(await signIn(), NewMemberRole.reader);
+      const memberId = await createMatches(world).match(await signIn(), NewMemberRole.viewer);
 
       expect(memberId).toBe('anna');
       expect(await world.readTable('member')).toHaveLength(1);

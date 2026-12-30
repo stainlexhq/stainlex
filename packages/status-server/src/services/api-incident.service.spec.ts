@@ -249,7 +249,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
       ...{ name: 'Refunds fail', body: 'We are **looking**.' },
       components: { [id]: 'major_outage' },
     };
-    const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
+    const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const { status, body } = await api.call<IApiIncidentPreview>({
       ...{ method: 'POST', path: '/incidents/preview', body: { incident } },
       headers: { Authorization: `OAuth ${readKey}` },

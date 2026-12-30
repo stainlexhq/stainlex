@@ -7,7 +7,7 @@ import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js'
 import type { IIncidentRequest } from '../interfaces/i-incident-request.js';
 import type { IIncidentScreenTools } from '../interfaces/i-incident-screen-tools.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
-import { isPublicIncident, toIncidentPath } from './incident-facts.function.js';
+import { buildResolvedText, isPublicIncident, toIncidentPath } from './incident-facts.function.js';
 import {
   renderHeldMessage,
   renderSetback,
@@ -48,11 +48,11 @@ export class IncidentUpdateService {
    * @returns the answer.
    */
   async post(request: IIncidentRequest): Promise<Response> {
-    const { form } = request;
-    const sent = readIncidentForm(form);
-    if (!isPublicIncident(request.incident)) {
+    const { form, view, incident } = request;
+    if (!isPublicIncident(incident)) {
       throw new RequestRefusedException(400);
     }
+    const sent = fillResolvedText(readIncidentForm(form), buildResolvedText(view, incident));
     if (form.has('isPreview')) {
       return this.showForm(request, repeatForm(form, sent));
     }
@@ -133,6 +133,13 @@ export class IncidentUpdateService {
       status,
     });
   }
+}
+
+/** @returns the form, with the ready text in the message when Resolved is chosen and nothing is typed. */
+function fillResolvedText(sent: ISentIncidentForm, text: string): ISentIncidentForm {
+  const { values } = sent;
+  const isReady = values.state === String(IncidentState.resolved) && values.message === '';
+  return isReady ? { ...sent, values: { ...values, message: text } } : sent;
 }
 
 /** @returns what an update did, for the message after it. It follows from the form alone, so a repeat says the same. */

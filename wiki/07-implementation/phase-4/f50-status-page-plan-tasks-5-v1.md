@@ -89,7 +89,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Build.** Screens 1 and 9 of [appendix §D][a1]; [part 2 §9.1][d2].
 - **Failing tests first.** `it('shows a conflict until a person adds or discards it')`; `it('shows not published yet
   while the store refuses')`; `it('shows the page as healthy when nothing waits')`; `it('keeps the public store and the
-  log apart for a reader')`.
+  log apart for a viewer')`.
 - **Done when.** Every state of [part 1 §2][d1] that the team must act on has a line on Home.
 - **Risk.** Low.
 

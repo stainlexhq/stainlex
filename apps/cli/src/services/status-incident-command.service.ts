@@ -1,4 +1,5 @@
 import {
+  buildUsualResolvedMessage,
   EmergencyAction,
   EventKind,
   type IAddUpdateFields,
@@ -128,14 +129,18 @@ export class StatusIncidentCommandService {
     this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, options: IStatusIncidentCommandOptions) => {
-        await this.changeService.change(command, commandRun, ({ events }) => ({
-          change: {
-            action: EmergencyAction.resolve,
-            fields: { message: options.message ?? pageWords.usualUpdates.resolved },
-          },
-          incidentId: findStatusEvent(id, EventKind.incident, events).id,
-          readBack: [],
-        }));
+        await this.changeService.change(command, commandRun, ({ events }) => {
+          const incident = findStatusEvent(id, EventKind.incident, events);
+          const usualText = buildUsualResolvedMessage(incident.components.map(({ name }) => name));
+          return {
+            change: {
+              action: EmergencyAction.resolve,
+              fields: { message: options.message ?? usualText },
+            },
+            incidentId: incident.id,
+            readBack: [],
+          };
+        });
       });
   }
 }

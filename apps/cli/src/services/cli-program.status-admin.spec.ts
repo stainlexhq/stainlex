@@ -2,7 +2,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { cliResultSchemaVersion } from '@stainlex/core';
-import type { IPublishManifest } from '@stainlex/status';
+import { IncidentState, type IPublishManifest } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -81,6 +81,9 @@ Next:
     expect(incident?.updates.map(({ isTellingWanted }) => isTellingWanted)).toEqual([
       ...[true, true, false],
     ]);
+    expect(incident?.updates.find(({ state }) => state === IncidentState.resolved)?.body).toBe(
+      'This is resolved. Payments API works normally again.',
+    );
   });
 
   it('says after a change that the server publishes nothing from an old copy of the database', async () => {

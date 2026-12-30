@@ -91,7 +91,7 @@ describe('what the screen says of a planned time that has passed (F50, task 1754
     expect(running.status).toBe(303);
     goTo(61);
     expect(readWords(await screens.open(address))).toContain('The end is waiting.');
-    expect(readWords(await screens.open(address, 'reader'))).not.toContain('The end is waiting.');
+    expect(readWords(await screens.open(address, 'viewer'))).not.toContain('The end is waiting.');
   });
 
   it('asks what to do while checks still fail, and leads to a new incident', async () => {

@@ -47,7 +47,7 @@ describe('resolveReturnPath (F50, task 1759)', () => {
 });
 
 describe('the page a person wanted before the sign-in (F50, task 1759)', () => {
-  const wanted = '/people?person=reader';
+  const wanted = '/people?person=viewer';
   let access: AdminAccess;
   let issuer: FakeIssuer;
   let send: ITestServer['send'];
@@ -60,7 +60,7 @@ describe('the page a person wanted before the sign-in (F50, task 1759)', () => {
     const google = {
       clientId: testClient.id,
       clientSecret: testClient.secret,
-      newMembers: NewMemberRole.reader,
+      newMembers: NewMemberRole.viewer,
       domain: 'example.com',
     };
     send = await access.openAdmin({ signIn: { google }, fetchFromProvider: issuer.fetch });
