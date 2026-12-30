@@ -6,7 +6,7 @@ import { connect, type ConnectionOptions, type TLSSocket } from 'node:tls';
 import { gzipSync } from 'node:zlib';
 
 import { GuardedFetchProblem, type IGuardedRequest } from '@stainlex/status-server';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NodeGuardedFetchService } from './node-guarded-fetch.service.js';
 import {
@@ -21,6 +21,9 @@ const movedSite = 'https://moved.example.com';
 const publicAddress = '1.0.0.1';
 const otherPublicAddress = '2606:2800::1';
 const privateAddress = '10.0.0.7';
+
+/** Packed bytes that unpack to nothing, however many there are. */
+const emptyMembers = Buffer.concat(Array.from({ length: 500 }, () => gzipSync('')));
 
 let server: Server;
 /** What the server answers on each path; 404 elsewhere. */
@@ -52,6 +55,18 @@ function connectToTestServer(options: ConnectionOptions): TLSSocket {
     });
   };
   return connect({ ...options, port, lookup, ca: testOnlyHttpsCertificate });
+}
+
+/**
+ * Opens a connection that fails in the moment its addresses are known, as on a machine without a way to them: no machine
+ * has the address of its own that is asked for, which every system says at once.
+ */
+function failAtOnce(options: ConnectionOptions): TLSSocket {
+  const lookup: LookupFunction = (name, lookupOptions, callback) => {
+    options.lookup?.(name, lookupOptions, (error) => callback(error, '127.0.0.1', 4));
+  };
+  const local = { localAddress: '192.0.2.1' };
+  return connect({ ...options, ...local, lookup });
 }
 
 /** Has a path lead on to another address. */
@@ -108,6 +123,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   server.closeAllConnections();
   await new Promise<void>((resolve) => {
     server.close(() => resolve());
@@ -124,7 +140,7 @@ describe('NodeGuardedFetchService (F50, task 1852)', () => {
 
     const found = await guardedFetch.fetch({
       address: `${site}/a#part`,
-      maxBytes: 5,
+      maxBytes: 100,
       timeoutMs: 20_000,
     });
 
@@ -195,6 +211,39 @@ describe('NodeGuardedFetchService (F50, task 1852)', () => {
     });
     expect(requests).toEqual([]);
   });
+
+  it('checks the certificate also where the environment switches that off', async () => {
+    vi.stubEnv('NODE_TLS_REJECT_UNAUTHORIZED', '0');
+    names.set('other.example.com', [[publicAddress]]);
+
+    await expect(read('https://other.example.com')).rejects.toMatchObject({
+      problem: GuardedFetchProblem.noAnswer,
+    });
+    expect(requests).toEqual([]);
+  });
+
+  it('survives a connection that fails at once', async () => {
+    const dns = { readAddresses: (): Promise<string[]> => Promise.resolve([otherPublicAddress]) };
+    guardedFetch = new NodeGuardedFetchService(dns, '1.2.3', failAtOnce);
+
+    await expect(read(site, { timeoutMs: 2_000 })).rejects.toMatchObject({
+      problem: GuardedFetchProblem.noAnswer,
+    });
+  });
+
+  it.each(['gzip', 'br'])(
+    'takes an answer without a byte as empty, also as %s',
+    async (packing) => {
+      pages.set('/', (_request, response) => {
+        response.writeHead(503, { 'Content-Encoding': packing, 'Retry-After': '60' }).end();
+      });
+
+      const found = await guardedFetch.fetch({ address: site, maxBytes: 5, timeoutMs: 20_000 });
+
+      expect(found).toMatchObject({ status: 503, retryAfter: '60' });
+      expect(found.body).toHaveLength(0);
+    },
+  );
 
   it('checks each redirect again and stops at the fourth', async () => {
     redirect('/1', '/2', 301);
@@ -285,6 +334,17 @@ describe('NodeGuardedFetchService (F50, task 1852)', () => {
     await hungUp;
   });
 
+  it('cuts an answer that never unpacks to anything', async () => {
+    pages.set('/', (_request, response) => {
+      response.writeHead(200, { 'Content-Encoding': 'gzip' });
+      writeForEver(response, emptyMembers);
+    });
+
+    await expect(read(site, { timeoutMs: 3_000 })).rejects.toMatchObject({
+      problem: GuardedFetchProblem.answerTooLarge,
+    });
+  });
+
   it('gives up after its time, also when bytes keep coming', async () => {
     let hungUp: Promise<void> | undefined;
     pages.set('/drip', (_request, response) => {
@@ -346,7 +406,7 @@ describe('NodeGuardedFetchService (F50, task 1852)', () => {
 });
 
 /** Writes as fast as the reader takes it, until it hangs up. */
-function writeForEver(response: ServerResponse): void {
-  while (!response.destroyed && response.write('x'.repeat(10_000)));
-  response.once('drain', () => writeForEver(response));
+function writeForEver(response: ServerResponse, piece: string | Buffer = 'x'.repeat(10_000)): void {
+  while (!response.destroyed && response.write(piece));
+  response.once('drain', () => writeForEver(response, piece));
 }

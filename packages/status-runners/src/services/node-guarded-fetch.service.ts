@@ -1,9 +1,10 @@
 import type { IncomingMessage } from 'node:http';
 import { request as openRequest } from 'node:https';
 import { isIP, type TcpNetConnectOpts } from 'node:net';
+import { PassThrough, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { connect, type ConnectionOptions, type TLSSocket } from 'node:tls';
-import { createGunzip, type Gunzip } from 'node:zlib';
+import { createGunzip } from 'node:zlib';
 
 import {
   GuardedFetchFailedException,
@@ -21,9 +22,6 @@ const maxRedirects = 3;
 
 /** The statuses that send the reader to another address. */
 const redirectStatuses = [301, 302, 303, 307, 308];
-
-/** Nothing changed since the entity tag that was sent. */
-const notModifiedStatus = 304;
 
 /** The only port that is called. */
 const httpsPort = 443;
@@ -148,7 +146,10 @@ export class NodeGuardedFetchService implements IGuardedFetch {
       rejectUnauthorized: true,
       autoSelectFamily: true,
       autoSelectFamilyAttemptTimeout: nextAddressAfterMs,
-      lookup: (_name, _options, callback) => callback(null, checked),
+      // Not at once: a connection that fails there and then would report it before `https` listens, which ends the process.
+      lookup: (_name, _options, callback) => {
+        setImmediate(callback, null, checked);
+      },
     });
   }
 }
@@ -181,23 +182,24 @@ function hasAllowedParts({ protocol, port, username, password, hostname }: URL):
   return isPlainHttps && isDottedName && !hostname.startsWith('[') && isIP(hostname) === 0;
 }
 
-/** @returns what unpacks the body; `null` when it is not packed. Only `gzip` was asked for. */
-function createDecoder(response: IncomingMessage): Gunzip | null {
-  const { 'content-encoding': encoding = 'identity' } = response.headers;
-  // An answer without news has no body to unpack, but may name the packing of the last one.
-  switch (response.statusCode === notModifiedStatus ? 'identity' : encoding.toLowerCase()) {
+/** @returns what unpacks the body. Only `gzip` was asked for: another packing fails at its first byte. */
+function createDecoder({ headers }: IncomingMessage): Transform {
+  switch (headers['content-encoding']?.toLowerCase() ?? 'identity') {
     case 'identity':
-      return null;
+      return new PassThrough();
     case 'gzip':
       return createGunzip();
     default:
-      response.destroy();
-      throw toFailure(GuardedFetchProblem.noAnswer);
+      return new Transform({
+        transform: (_piece, _encoding, callback) =>
+          callback(toFailure(GuardedFetchProblem.noAnswer)),
+      });
   }
 }
 
 /**
- * Reads a body, and hangs up as soon as it has more bytes than it may.
+ * Reads a body, and hangs up as soon as it has more bytes than it may, packed or unpacked: packed bytes without end can
+ * unpack to nothing.
  *
  * @remarks
  * The bytes are copied into one piece of memory of a fixed size: a body sent byte by byte would otherwise take many times
@@ -205,17 +207,36 @@ function createDecoder(response: IncomingMessage): Gunzip | null {
  */
 async function readBody(response: IncomingMessage, maxBytes: number): Promise<Uint8Array> {
   const body = new Uint8Array(maxBytes);
+  let packedLength = 0;
   let length = 0;
+  const count = async function* (pieces: AsyncIterable<Uint8Array>): AsyncGenerator<Uint8Array> {
+    for await (const piece of pieces) {
+      packedLength += piece.length;
+      assertWithin(packedLength, maxBytes);
+      yield piece;
+    }
+  };
   const keep = async (pieces: AsyncIterable<Uint8Array>): Promise<void> => {
     for await (const piece of pieces) {
-      if (length + piece.length > maxBytes) {
-        throw toFailure(GuardedFetchProblem.answerTooLarge);
-      }
+      assertWithin(length + piece.length, maxBytes);
       body.set(piece, length);
       length += piece.length;
     }
   };
-  const decoder = createDecoder(response);
-  await (decoder === null ? pipeline(response, keep) : pipeline(response, decoder, keep));
+  try {
+    await pipeline(response, count, createDecoder(response), keep);
+  } catch (error) {
+    // A whole answer without a body, such as a 503, may name a packing, and nothing is no packed text.
+    if (!response.complete || packedLength > 0) {
+      throw error;
+    }
+  }
   return body.slice(0, length);
+}
+
+/** Refuses a length over the limit. */
+function assertWithin(length: number, maxBytes: number): void {
+  if (length > maxBytes) {
+    throw toFailure(GuardedFetchProblem.answerTooLarge);
+  }
 }
