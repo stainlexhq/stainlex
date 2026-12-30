@@ -1,16 +1,21 @@
 import {
   ComponentSignalService,
+  type IStatusClockServices,
+  mailRules,
   type PublishPassService,
   RetentionService,
 } from '@stainlex/status';
-import type { IClock } from '@stainlex/writer-kit';
 
 import { createBackupService } from './backup.module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
-import { ConfirmMailPartService } from './services/confirm-mail-part.service.js';
+import { DeliveryLeaseService } from './services/delivery-lease.service.js';
+import { DeliveryMailService } from './services/delivery-mail.service.js';
+import { DeliveryOutcomeService } from './services/delivery-outcome.service.js';
+import { DeliveryRateService } from './services/delivery-rate.service.js';
+import { DeliverySenderService } from './services/delivery-sender.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -18,20 +23,31 @@ import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
+import { MailPauseService } from './services/mail-pause.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
 
-/** @returns what sends the mails to new subscribers; `null` while nobody can sign up. */
-function createConfirmMails(
-  { reportFailure, store, subscriberMail = null }: ITickLoopOptions,
-  clock: IClock,
-): ConfirmMailPartService | null {
-  return subscriberMail === null
-    ? null
-    : new ConfirmMailPartService({ store, clock, reportFailure, ...subscriberMail });
+/** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
+function createDeliverySender(
+  { alerts, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  { noticeRelease }: Pick<IStatusClockServices, 'noticeRelease'>,
+  { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
+): DeliverySenderService | null {
+  if (subscriberMail === null) return null;
+  const { mailer, perSecond, subscriberUrl } = subscriberMail;
+  const pauses = new MailPauseService(store.reader, alerts, clock);
+  return new DeliverySenderService({
+    ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
+    leases: new DeliveryLeaseService(store, clock),
+    rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
+    mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
+      ...{ publicUrl, subscriberUrl },
+    }),
+    outcomes: new DeliveryOutcomeService(store, pauses, clock),
+  });
 }
 
 /**
@@ -99,6 +115,6 @@ export function createTickLoop(
     heartbeat,
     reportFailure,
   });
-  const confirmMails = createConfirmMails(options, clock);
-  return new TickLoopService(ticks, publishing, confirmMails);
+  const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
+  return new TickLoopService(ticks, publishing, deliveries);
 }

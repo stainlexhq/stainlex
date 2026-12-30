@@ -353,8 +353,8 @@ visitor's data to a third party.
   full text. Notices the clock or the monitor started wait for the catch-up instead (§5.4).
 - One SQL statement then makes one `delivery` row per matching person. With the appendix's own tables, on disk on Node
   24, 10,000 rows took under 30 ms (measured 2026-12-28).
-- **The sender** takes 50 rows, marks them "sending" with a lease, sends them over 5 kept-open connections at
-  `perSecond` (default 10), and marks each. One message per person, never a shared "To".
+- **The sender** claims each message right before it goes out, by one `UPDATE` whose row count decides (task 1790). It uses 5
+  kept-open connections at `perSecond` (default 10). One message per person, never a shared "To".
 - **One newest update wins.** If a second update is saved while the first is still going out, people not yet reached by
   the first get only the second, whose text has the earlier ones below it. So a fast-moving incident with 10,000 people
   does not turn into 40,000 emails that arrive out of order.
@@ -366,10 +366,10 @@ visitor's data to a third party.
 | Failure | What happens |
 |---|---|
 | The provider refuses our login, or cannot be reached | The **whole queue** pauses and tries again after 1, 2, 5, then every 10 minutes. Nobody's row loses an attempt. The team is told at once |
-| "Slow down" or a daily limit | The same, and the alert names the provider's words |
+| "Slow down" or a daily limit | The same, and the alert names the provider's words. No answer to a whole message does the same; that one may have arrived, so it is not sent again and counts as `uncertain` |
 | A temporary failure for one address | Again after 1, 5, 15 and 60 minutes |
 | A permanent failure for one address | Quarantined, kept 90 days, shown to owners, can be put back |
-| Still unsent after 4 hours | Dropped and counted. The newest text of an open incident is worth sending late; a four-hour-old one is not |
+| Still unsent after 4 hours | Dropped and counted, as `expired`. The newest text of an open incident is worth sending late; a four-hour-old one is not |
 
 - **One-click leaving only works if the provider signs both headers.** Mail programs ignore them unless the DKIM
   signature covers `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058 §4), and only the received message shows

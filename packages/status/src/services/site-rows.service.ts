@@ -8,7 +8,7 @@ import type { ISiteGroup } from '../interfaces/i-site-group.js';
 import type { ISiteImportedDayRow } from '../interfaces/i-site-imported-day-row.js';
 import type { ISiteLinkedPageRow } from '../interfaces/i-site-linked-page-row.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteSpanRow } from '../interfaces/i-site-span-row.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
@@ -87,6 +87,28 @@ export class SiteRowsService {
       this.readUpdates(eventIdsJson),
     ]);
     return { ...rows, events, eventComponents, updates };
+  }
+
+  /**
+   * Reads one event as it is now, however old.
+   *
+   * @param pageId - the page.
+   * @param eventId - the event.
+   * @returns its rows, with every component of the page; no event when readers cannot see it.
+   */
+  async readEvent(pageId: string, eventId: string): Promise<SiteEventRows> {
+    const eventIdsJson = JSON.stringify([eventId]);
+    const [components, events, eventComponents, updates] = await Promise.all([
+      this.readComponents(pageId),
+      this.reader.readAll<ISiteEventRow>({
+        sql: `SELECT ${eventColumns} FROM incident
+  WHERE pageId = ?1 AND id = ?2 AND state IN (SELECT value FROM json_each(?3))`,
+        values: [pageId, eventId, publicStatesJson],
+      }),
+      this.readEventComponents(eventIdsJson),
+      this.readUpdates(eventIdsJson),
+    ]);
+    return { components, events, eventComponents, updates };
   }
 
   /** Reads the page's own row. */

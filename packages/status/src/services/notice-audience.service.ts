@@ -1,14 +1,9 @@
-import { finalDowntimeStates } from '../constants/downtime-moves.constant.js';
 import { countedDeliveriesSql } from '../constants/counted-deliveries.constant.js';
+import { isFromBeforeEndSql } from '../constants/ended-incident.constant.js';
 import { newsOrderSql } from '../constants/news-order.constant.js';
-import { IncidentState } from '../enums/incident-state.enum.js';
 import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
 import type { INotice } from '../interfaces/i-notice.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
-
-const finalStatesSql = [IncidentState.resolved, ...finalDowntimeStates]
-  .map((state) => `'${state}'`)
-  .join(', ');
 
 /** @returns SQL for whether a subscriber chose one of the components in a list of the notice. */
 function toChoiceSql(list: 'componentIds' | 'toldComponentIds'): string {
@@ -45,9 +40,7 @@ const isOvertakenSql = `(notice.subjectKind = 'incident' AND notice.kind IN ('up
       WHERE newer.subjectKind = 'incident' AND newer.subjectId = notice.subjectId AND newer.kind = 'update'
         AND (newerUpdate.displayAt, newerUpdate.rowid) > (${newsOrderSql.join(', ')})
         AND (newer.fannedOutAt IS NOT NULL OR json_extract(newer.detailJson, '$.toldComponentIds') IS NOT NULL))
-    OR EXISTS (SELECT 1 FROM incidentUpdate JOIN incident ON incident.id = incidentUpdate.incidentId
-      WHERE incidentUpdate.id = notice.occasion AND incident.state IN (${finalStatesSql})
-        AND incidentUpdate.state NOT IN (${finalStatesSql}))))`;
+    OR ${isFromBeforeEndSql}))`;
 
 /** SQL for whether somebody is still to get the notice. */
 const isOpenSql =

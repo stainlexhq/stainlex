@@ -11,7 +11,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteModelSource } from '../interfaces/i-site-model-source.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
@@ -139,7 +139,7 @@ export class SiteModelMapperService {
    * @param rows - the page's rows, with the events wanted.
    * @returns the events, in the order of their rows.
    */
-  mapEvents(rows: ISiteRows): ISiteEvent[] {
+  mapEvents(rows: SiteEventRows): ISiteEvent[] {
     const componentsByEvent = Map.groupBy(rows.eventComponents, ({ eventId }) => eventId);
     const updatesByEvent = Map.groupBy(rows.updates, ({ eventId }) => eventId);
     return rows.events.map((event) => {

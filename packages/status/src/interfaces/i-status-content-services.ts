@@ -11,6 +11,7 @@ import type { IncidentService } from '../services/incident.service.js';
 import type { IncidentCheckReadingService } from '../services/incident-check-reading.service.js';
 import type { LinkedPageService } from '../services/linked-page.service.js';
 import type { PageSettingsService } from '../services/page-settings.service.js';
+import type { TemplateService } from '../services/template.service.js';
 
 /** The services that read and change what the page shows (F50, design part 1 §3). Later tasks add theirs. */
 export interface IStatusContentServices {
@@ -40,4 +41,6 @@ export interface IStatusContentServices {
   readonly emergencyConflicts: EmergencyConflictService;
   /** The list of other status pages, the hub. */
   readonly linkedPages: LinkedPageService;
+  /** The ready texts for incidents and downtime. */
+  readonly templates: TemplateService;
 }
