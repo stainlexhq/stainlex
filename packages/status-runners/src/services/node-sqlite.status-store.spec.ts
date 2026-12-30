@@ -13,6 +13,7 @@ import { describeStatusNoticesContract } from '@stainlex/status/test-support/sta
 import { describeStatusRetentionContract } from '@stainlex/status/test-support/status-retention-contract';
 import { describeStatusStoreContract } from '@stainlex/status/test-support/status-store-contract';
 import type { IStatusStoreDatabases } from '@stainlex/status/test-support/status-store-fixture';
+import { describeStatusTellingContract } from '@stainlex/status/test-support/status-telling-contract';
 
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
 
@@ -55,3 +56,4 @@ describeStatusClockContract('NodeSqliteStatusDatabase', databases);
 describeStatusDraftsContract('NodeSqliteStatusDatabase', databases);
 describeStatusNoticesContract('NodeSqliteStatusDatabase', databases);
 describeStatusRetentionContract('NodeSqliteStatusDatabase', databases);
+describeStatusTellingContract('NodeSqliteStatusDatabase', databases);

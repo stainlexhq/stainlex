@@ -70,6 +70,7 @@ const indexNames = [
   ...[
     'memberByEmail',
     'openClaim',
+    'openNotice',
     'openSpan',
     'spanByTime',
     'subscriberByAddress',

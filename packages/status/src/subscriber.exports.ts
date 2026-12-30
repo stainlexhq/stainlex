@@ -19,5 +19,7 @@ export { hashSubscriberAddress } from './services/address-hash.function.js';
 export { labelComponents } from './services/component-labels.function.js';
 export { toLeaveHeaders } from './services/leave-headers.function.js';
 export { renderChoices } from './services/sign-up-choices.function.js';
+export type { NoticeReleaseService } from './services/notice-release.service.js';
+export { toNoticeClosing } from './services/notice-closing.function.js';
 export { toSubscriberDeletion } from './services/subscriber-deletion.function.js';
 export { SuppressionService } from './services/suppression.service.js';

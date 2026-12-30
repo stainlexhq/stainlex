@@ -12,6 +12,8 @@ import { DraftRuleService } from './services/draft-rule.service.js';
 import { DraftTextService } from './services/draft-text.service.js';
 import { DraftWriteService } from './services/draft-write.service.js';
 import { IncidentReminderService } from './services/incident-reminder.service.js';
+import { NoticeAudienceService } from './services/notice-audience.service.js';
+import { NoticeReleaseService } from './services/notice-release.service.js';
 import { TeamReminderService } from './services/team-reminder.service.js';
 import { TimeStepsService } from './services/time-steps.service.js';
 import { WaitingStepsService } from './services/waiting-steps.service.js';
@@ -52,5 +54,6 @@ export function createStatusClockServices(
       clock,
     ),
     teamReminders: reminders,
+    noticeRelease: new NoticeReleaseService(store, new NoticeAudienceService(), gate, clock),
   };
 }

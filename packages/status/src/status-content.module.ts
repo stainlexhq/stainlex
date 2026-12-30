@@ -18,6 +18,7 @@ import { IncidentCheckReadingService } from './services/incident-check-reading.s
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
+import { NoticeService } from './services/notice.service.js';
 import { PageSettingsService } from './services/page-settings.service.js';
 
 /**
@@ -35,17 +36,18 @@ export function createStatusContentServices(
   const history = new ComponentHistoryService(random);
   const startDates = new ComponentStartDateService(new LocalTimeService(clock), history);
   const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
+  const notices = new NoticeService();
   return {
     pageSettings: new PageSettingsService(store, statuses, random),
     components: new ComponentService(store, statuses, startDates, random),
     componentChecks: new ComponentCheckService(store),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
-    incidents: new IncidentService(store, records, random),
+    incidents: new IncidentService(store, records, notices, random),
     incidentChecks: new IncidentCheckReadingService(store.reader),
     events: new EventReadService(store),
     changeLog: new ChangeLogService(store.reader),
-    downtimes: new DowntimeService(store, records, random),
+    downtimes: new DowntimeService(store, records, notices, random),
     downtimeOverlaps: new DowntimeOverlapService(store),
     emergencyConflicts: new EmergencyConflictService(store),
   };

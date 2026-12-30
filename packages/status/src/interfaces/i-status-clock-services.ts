@@ -2,6 +2,7 @@ import type { DowntimeNoticeService } from '../services/downtime-notice.service.
 import type { DraftNoticeService } from '../services/draft-notice.service.js';
 import type { DraftWriteService } from '../services/draft-write.service.js';
 import type { IncidentReminderService } from '../services/incident-reminder.service.js';
+import type { NoticeReleaseService } from '../services/notice-release.service.js';
 import type { TeamReminderService } from '../services/team-reminder.service.js';
 import type { TimeStepsService } from '../services/time-steps.service.js';
 import type { WaitingStepsService } from '../services/waiting-steps.service.js';
@@ -22,4 +23,6 @@ export interface IStatusClockServices {
   readonly draftNotices: DraftNoticeService;
   /** Remembers what the team was told. */
   readonly teamReminders: TeamReminderService;
+  /** Lets what subscribers are to be told go to them. */
+  readonly noticeRelease: NoticeReleaseService;
 }

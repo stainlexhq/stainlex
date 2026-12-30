@@ -51,7 +51,7 @@ describe('LeaveService (F50, task 1787)', () => {
   });
 
   it('takes the click of a person, of a mail program and of a web mail on another site', async () => {
-    const senders = [
+    const senders: ReadonlyArray<Record<string, string>> = [
       { Origin: subscriberOrigin, 'Sec-Fetch-Site': 'same-origin' },
       { Origin: 'null' },
       { Origin: 'https://mail.example.org', 'Sec-Fetch-Site': 'cross-site' },

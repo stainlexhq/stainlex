@@ -5,6 +5,7 @@ import {
   type IChange,
   type IStatusStore,
   restoreActions,
+  toNoticeClosing,
 } from '@stainlex/status';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
@@ -43,7 +44,7 @@ export class RestoreMarkService {
    * @remarks
    * Whoever was signed in signs in again, since a session in the backup may have been ended after it. What servers note about
    * themselves is forgotten: the leases, the counts of requests, the parts that did not work and a pause of the mail are of
-   * another time.
+   * another time. What waited for subscribers in the backup is ended: the lost server has probably sent it since.
    *
    * @param pageId - the page in it.
    */
@@ -69,6 +70,7 @@ export class RestoreMarkService {
     takenBackChangeMark = NULL, ownAfterRevision = NULL, behindSince = NULL, failingSince = NULL, lastError = NULL`,
         values: [pageId, createStatusId(this.random), this.clock.now().getTime()],
       },
+      ...toNoticeClosing(this.clock.now().getTime()),
       ...forgotten.map((table) => ({ sql: `DELETE FROM ${table}`, values: [] })),
     ]);
   }

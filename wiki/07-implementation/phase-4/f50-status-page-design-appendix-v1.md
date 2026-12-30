@@ -166,7 +166,7 @@ CREATE TABLE notice (                    -- one thing to tell people. The subjec
   occasion TEXT NOT NULL,                -- the update's id; a reminder's own due time; the change's id
   isByPerson INTEGER NOT NULL, detailJson TEXT NOT NULL, createdAt INTEGER NOT NULL, fannedOutAt INTEGER,
   finishedAt INTEGER, countsJson TEXT, UNIQUE (subjectKind, subjectId, kind, occasion)
-);
+); CREATE INDEX openNotice ON notice (pageId) WHERE finishedAt IS NULL;
 CREATE TABLE delivery (                  -- one person, one notice
   noticeId TEXT NOT NULL REFERENCES notice(id) ON DELETE CASCADE,
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE,
@@ -205,7 +205,7 @@ and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part ke
 component would have shown without that incident, and the spans hold only the worst status of each moment.
 `incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
 Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2026-12-30 (task 1785): without it, each leave
-reads every delivery. `countsJson` is `{ sent: 2, refused: 1 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
+reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.

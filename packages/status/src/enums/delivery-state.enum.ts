@@ -10,6 +10,6 @@ export enum DeliveryState {
   refused = 'refused',
   /** A newer update of the same incident went in its place. */
   replaced = 'replaced',
-  /** It was four hours old, and nobody was told. */
+  /** It was four hours old, or was waiting in a database that was restored. The person was not told by this server. */
   dropped = 'dropped',
 }
