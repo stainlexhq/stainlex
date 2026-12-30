@@ -38,7 +38,8 @@ export class SubscriptionService {
    * Finds a subscription. It changes nothing, because programs that only look at links ask too.
    *
    * @param linkToken - the token of the link.
-   * @returns the subscription; `null` when there is none, or nothing that it was for is on the page any more.
+   * @returns the subscription; `null` when there is none, or when nobody confirmed it and nothing that it was for is on the page
+   *   any more.
    */
   async find(linkToken: string): Promise<ISubscription | null> {
     const [row] = await this.store.reader.readAll<ISubscriptionRow>({
@@ -48,9 +49,11 @@ export class SubscriptionService {
     });
     if (row === undefined) return null;
     const componentNames = row.isWholePage === 1 ? null : await this.listChosen(row.id);
-    if (componentNames?.length === 0) return null;
+    const isChoiceGone = componentNames?.length === 0;
+    if (isChoiceGone && row.state === SubscriberState.unconfirmed) return null;
     return {
       isActive: row.state === SubscriberState.active,
+      isChoiceGone,
       createdAt: row.createdAt,
       consentText: pageWords.signUp.consent(row.pageName, componentNames),
     };

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { adminDoorStyle } from '../constants/admin-door-style.constant.js';
 import {
   readerAddress,
   subscriberOrigin,
@@ -159,6 +160,30 @@ describe('ManagePageService (F50, task 1787)', () => {
     }
     expect(await world.readSubscriber()).toEqual(before);
     expect(await listChosen()).toEqual(['webhooks0001']);
+  });
+
+  it('shows again what was sent when no component was ticked', async () => {
+    const token = await world.subscribe(readerAddress);
+    const page = await (await save(token, [['what', 'some']])).text();
+    expect(page).toMatch(/value="some" id="only-parts" checked/);
+    expect(page).not.toMatch(/value="all" checked/);
+  });
+
+  it('has every chosen component in the file, also one that has left the page', async () => {
+    const token = await world.subscribe(readerAddress, ['webhooks0001', 'paymentsapi1']);
+    await world.access.server.database.writeBatch([
+      { sql: "UPDATE component SET archivedAt = 1 WHERE id = 'webhooks0001'", values: [] },
+    ]);
+    const file = await world.send({ path: `/manage/${token}?download=json` });
+    expect(await file.json()).toMatchObject({ components: ['Payments API', 'Webhooks'] });
+  });
+
+  it('leaves the room between the fields and the button that the form asks for', () => {
+    const room = '.door .subscribe { gap: var(--status-space-4); }';
+    // It is as specific as the rule for every form of these pages, so it has to come later.
+    expect(adminDoorStyle.indexOf(room)).toBeGreaterThan(
+      adminDoorStyle.indexOf('.door :is(form, .door-next)'),
+    );
   });
 
   it('takes a change and a question for the link only from its own pages', async () => {

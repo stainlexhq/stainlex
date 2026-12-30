@@ -37,7 +37,7 @@ export const subscriberWords = {
   },
   linkAsked: {
     title: 'Check your mail',
-    text: 'If this address gets our emails, we send it a link to change them or to leave.',
+    text: 'If this address gets our emails, we send it a link to change them or to leave. If no mail comes, try again in ten minutes.',
   },
   linkRefused: { title: 'That did not work', text: 'Check the address, and try again.' },
   manage: {

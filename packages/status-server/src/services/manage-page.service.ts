@@ -1,4 +1,4 @@
-import { renderChoices, SubscriberState } from '@stainlex/status';
+import { renderChoices, signUpFormParts, SubscriberState } from '@stainlex/status';
 
 import { adminIcons } from '../constants/admin-icons.constant.js';
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
@@ -63,7 +63,7 @@ export class ManagePageService {
       return this.show(linkToken, false);
     }
     const choice = await this.choices.readChoice(form);
-    if (choice === null) return this.answerRecord(linkToken, record, 'missing');
+    if (choice === null) return this.answerRecord(linkToken, toSentRecord(record, form), 'missing');
     await this.records.change(linkToken, record, choice);
     const changed = await this.records.find(linkToken);
     return changed === null
@@ -101,6 +101,13 @@ ${renderKept(record)}
       outcome === 'missing' ? 400 : 200,
     );
   }
+}
+
+/** @returns the person with the choice as the form had it: "Only these" with none, or, without any answer, what is kept. */
+function toSentRecord(record: ISubscriberRecord, form: FormData): ISubscriberRecord {
+  if (form.get(signUpFormParts.scopeField) !== signUpFormParts.someComponents) return record;
+  const choices = record.choices.map((choice) => ({ ...choice, isChosen: false }));
+  return { ...record, isWholePage: false, choices };
 }
 
 /** @returns the way to the page with the button, for a sign-up that nobody has confirmed. */

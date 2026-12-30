@@ -117,12 +117,10 @@ export class SubscriberRecordService {
    * @returns it, with the emails to them that are still known of.
    */
   async collectExport(record: ISubscriberRecord): Promise<ISubscriberExport> {
-    const { address, choices, confirmedAt, consent, createdAt, isWholePage, quarantinedAt } =
-      record;
-    const chosen = isWholePage ? [] : choices.filter(({ isChosen }) => isChosen);
+    const { address, confirmedAt, consent, createdAt, isWholePage, quarantinedAt } = record;
     return {
       ...{ address, isWholePage },
-      components: chosen.map(({ label }) => label),
+      components: await this.choices.listChosenNames(record.id),
       signedUpAt: toIsoTime(createdAt),
       confirmedAt: confirmedAt === null ? null : toIsoTime(confirmedAt),
       refusedSince: quarantinedAt === null ? null : toIsoTime(quarantinedAt),

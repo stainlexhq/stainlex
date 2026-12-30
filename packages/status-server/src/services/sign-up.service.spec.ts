@@ -57,6 +57,23 @@ describe('SignUpService (F50, task 1786)', () => {
     ]);
   });
 
+  it('keeps the choice of a refused address when a stranger types it, and still sends the mail', async () => {
+    const token = await world.subscribe(readerAddress, ['webhooks0001']);
+    await world.write("UPDATE subscriber SET state = 'quarantined', quarantinedAt = 5");
+    await world.write("UPDATE delivery SET state = 'sent'");
+    const before = await world.readSubscriber();
+    world.access.clock.advance(3_600_000);
+    await world.signUp(readerAddress);
+
+    expect(await world.readSubscriber()).toEqual(before);
+    expect(await world.read('SELECT componentId FROM subscriberComponent')).toEqual([
+      { componentId: 'webhooks0001' },
+    ]);
+    expect(await world.read("SELECT state FROM delivery WHERE state = 'waiting'")).toHaveLength(1);
+    await world.confirm(token);
+    expect(await world.readSubscriber()).toMatchObject({ state: 'active', isWholePage: 0 });
+  });
+
   it('moves no revision and writes nothing in the change log', async () => {
     await world.signUp(readerAddress);
     await world.confirm((await world.readSubscriber()).linkToken);
