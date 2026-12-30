@@ -161,8 +161,10 @@ Each line is a test that runs in CI unless it says otherwise.
     from Core, in email.
 21. No draft, team member's name or note appears in any published file, `emergency/` included; from Core, no
     subscriber's address either, nor in any log line.
-22. The public page passes an automated WCAG 2.2 AA check, and a person has used it by keyboard and screen reader.
-23. **Before Preview ships, a person, not an agent, has reviewed the admin's security** and signed the review.
+22. The public page passes an automated WCAG 2.2 AA check. *(Until 2026-12-30 also: a person has used it by keyboard and
+    screen reader. Waived by the user, D270.)*
+23. **A person, not an agent, has reviewed the admin's security** and signed the review. *(Until 2026-12-30 this came before
+    the release. It now follows it, D270, and users are told that it is open.)*
 
 **Core**
 

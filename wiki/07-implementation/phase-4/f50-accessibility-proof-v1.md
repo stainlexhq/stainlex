@@ -1,7 +1,7 @@
 ---
 title: The F50 accessibility proof (v1)
 version: 1
-status: machine part passed 2026-12-29; walk rewritten and tried by keyboard 2026-12-30; waiting for a person with a screen reader
+status: machine part passed 2026-12-29; walk rewritten and tried by keyboard 2026-12-30; not yet tried by a person with a screen reader; the release does not wait for that (D270)
 milestone: M24
 ---
 
@@ -10,7 +10,8 @@ milestone: M24
 This page is for the person who tries the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)) with a
 keyboard and a screen reader. It is the self-hosted page on which a team tells its readers what is broken, with an admin to
 write it in; stainlex itself is an open-source SDK generator. A machine has checked every screen against WCAG 2.2 AA (§4).
-It cannot tell whether what a screen reader says makes sense.
+It cannot tell whether what a screen reader says makes sense. **No person has tried that yet.** The user waived this walk for the release on
+2026-12-30 ([D270](../../06-decisions/decision-log-phase-4-f50-v1.md)). It stays here for whoever offers to do it.
 
 **You need never have used a screen reader.** The walk of §2 takes 20 minutes, after 5 minutes of practice. The quick look at other browsers
 and at a phone (§2.8) takes 10 more. Somebody else prepares it (§1) and sits beside you. You sign in §3.
@@ -161,7 +162,8 @@ Only the person who did §2 fills this in. An empty table means that nobody has.
 | Everyone can use the public page (yes or no) | |
 | Everyone can use the downtime form (yes or no) | |
 
-Task 1776 is done when the last two say yes. A step that was not right becomes a repair, and is tried again.
+Task 1776 does not wait for this table (D270). While it is empty, we say only this: checked by automated tests against WCAG 2.2 AA, and not
+yet tried by a person with a screen reader. A step that was not right becomes a repair, and is tried again.
 
 ## 4. What the machine checked
 

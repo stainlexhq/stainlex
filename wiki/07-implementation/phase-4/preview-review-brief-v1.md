@@ -1,7 +1,7 @@
 ---
 title: Brief for the outside security review of Preview (v1)
 version: 1
-status: ready to send 2026-12-30; no reviewer yet
+status: ready to send 2026-12-30; no reviewer yet; the review follows the release (D270)
 milestone: M24
 ---
 
@@ -9,7 +9,8 @@ milestone: M24
 
 This page is for **you, the person who may review the stainlex status page** ([F50](../../02-spec/f50-status-page.md)).
 It is all you need to say yes or no, and to begin. Stainlex is an open-source SDK generator (AGPL-3.0-or-later) with an API
-monitor, and the status page is its first part with accounts. **The release waits for your signature** (gate G3, task 1779). Agents wrote the
+monitor, and the status page is its first part with accounts. **The review comes after the release** (gate G3, task 1779): people may
+use the status page already, its guides say that no outside person has reviewed it, and what you find leads to a fix release. Agents wrote the
 code and its tests, and no person has read it for security. That is why we ask a person.
 
 ## 1. What it is
@@ -109,16 +110,16 @@ Please spend your time here first.
 
    | Severity | Means | What we do |
    |---|---|---|
-   | Critical | A stranger writes on the page, or becomes a member | No release until it is mended and you have looked again |
-   | High | A member gets a higher role; private text or a secret gets out | The same |
-   | Medium | It needs luck, or a mistake of the team | Mended before the release, or a reason in writing that you accept |
+   | Critical | A stranger writes on the page, or becomes a member | A fix release at once, and word to our users. You look again at the fix |
+   | High | A member gets a higher role; private text or a secret gets out | A fix release, before any other work. You look again |
+   | Medium | It needs luck, or a mistake of the team | Mended in the next release, or a reason in writing that you accept |
    | Low, or a remark | Worth knowing | A task |
 
    Send them **in private**: to whoever sent you this, or as a [private report](https://github.com/stainlexhq/stainlex/security) on GitHub. Not as an issue.
 2. **What you looked at and what you did not,** in a few lines. "I did not get to the feeds" is a good sentence.
 3. **A second look** at what we mended. Each finding gets a test that fails first.
 4. **Your signature** in [§11 of the evidence](preview-security-evidence-v1.md): your name, the date, and **the commit that you reviewed**. If you would not sign, say
-   so, and we do not release. You sign that you have looked, not that it is safe.
+   so and why, and our guides go on saying that the review is open. You sign that you have looked, not that it is safe.
 
 We should like to name you in the release notes, if you agree.
 

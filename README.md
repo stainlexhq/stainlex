@@ -110,6 +110,10 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
 It does not send email to your users yet, and it cannot import a page from Atlassian Statuspage. Both come with the next
 release.
 
+AI agents wrote the status page, automated tests check it, and **no outside person has reviewed its security yet**. Read
+[what to do until then](docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet) before you put its admin on the
+internet.
+
 ## Quick start
 
 You need [Node](https://nodejs.org) 24.18 or later and an OpenAPI spec. No spec at hand? Take this one:
@@ -196,8 +200,8 @@ stainlex is young, and we count in the open. In version 0.5, of the 50 features 
 | **In use, not finished** | **11** | The TypeScript SDK, the MCP server, the monitor, the shared test suite, custom code, releases, publishing, previews, breaking changes, the move from Stainless, the status page. Each has open items on its page |
 | **Not started** | **9** | SDKs in Java, Kotlin, Ruby, PHP and C#, a Terraform provider, a SQL extension, a self-hosted web app, an editor language server |
 
-**Next:** the security reviews of `execute` and of the status page's admin, email and the import for the status page, then
-the web app and the language server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
+**Next:** security reviews by outside people, of `execute` and of the status page's admin; email and the import for the status
+page; then the web app and the language server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
 
 ## Verify a release
 

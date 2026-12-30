@@ -1,7 +1,7 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 24
-date: 2026-12-28
+count: 25
+date: 2026-12-30
 ---
 
 # Decision log — phase 4, F50
@@ -181,6 +181,8 @@ take their own advice.
 
 ### D260 — A named person reviews the admin's security before Preview ships, and again before Core
 
+*Changed by [D270](#d270--the-status-page-is-released-before-the-outside-review-and-without-the-walk-by-a-person) on 2026-12-30: the first review follows the release.*
+
 **Options.** Agents' reviews only; a person on the team; an outside reviewer. **Proposed: a person, outside if
 possible,** with design §15 as the list. Preview has accounts and can change a public page; Core brings personal data.
 It is the first code here with accounts and personal data, and the closest projects have dozens of advisories. The same
@@ -251,3 +253,20 @@ controller (task 1783).
 
 **Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
 go without a change to the API.
+
+### D270 — The status page is released before the outside review, and without the walk by a person
+
+Ruled by the user on 2026-12-30. It changes D260 for the first release. D265 to D269 are not part of this log.
+
+- **Gate G3 no longer holds the release back.** A named person, never an agent, still reviews the admin's security
+  (task 1779), after the release. Each finding gets a test that fails first, and goes out in a fix release.
+- **Users read it before they put the admin on the internet:** that AI agents wrote the code, that automated tests check
+  it, that no outside person has reviewed its security yet, what to do until then, and how to report a problem in private.
+  It is in the README, the quickstart, the hosting guide, the sign-in guide and the page for agents.
+- **The walk with a screen reader (task 1776) is waived for the release.** Wherever we speak of accessibility, we say that
+  it was checked by automated tests against WCAG 2.2 AA and not yet tried by a person with a screen reader.
+- **What stays:** the outage drill (G2) comes before the release. The second review before Core (G4) is not changed.
+
+**Options.** Wait for a reviewer; release and say nothing; release and say it plainly. **Cost if wrong.** High: somebody
+could get into an admin that a review would have closed. The advice to keep the admin behind a VPN or an identity proxy
+makes that less likely, and only for those who follow it.
