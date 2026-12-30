@@ -1,3 +1,4 @@
+import { linkedPageLimits } from '../constants/linked-page-limits.constant.js';
 import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
 import type { ILinkedPage } from '../interfaces/i-linked-page.js';
 import type { ISiteLinkedPage } from '../interfaces/i-site-linked-page.js';
@@ -14,7 +15,8 @@ const listedIds = 'SELECT value FROM json_each(?1)';
  *
  * @remarks
  * An address is on the list once. So a line of the backup is deleted when the page has its address on another line and does not
- * have the line any more. What was read at an old address is forgotten: it says nothing about the new one. The state of a line
+ * have the line any more. Any other line that the page does not have waits for an owner, as far as the list has room for it: the
+ * last ones go, which the page has not shown since. What was read at an old address is forgotten: it says nothing about the new one. The state of a line
  * that comes back is unknown until the admin has read it.
  *
  * @param reader - the content write's reader.
@@ -33,9 +35,11 @@ export async function planLinkedPages(
   if (lacking.length === 0) return [];
   const wantedIds = new Set(wanted.map(({ id }) => id));
   const wantedUrls = new Set(wanted.map(({ url }) => url));
-  const replacedIds = [...present.values()]
-    .filter(({ id, url }) => !wantedIds.has(id) && wantedUrls.has(url))
-    .map(({ id }) => id);
+  const vanished = [...present.values()].filter(({ id }) => !wantedIds.has(id));
+  const waiting = vanished
+    .filter(({ url }) => !wantedUrls.has(url))
+    .slice(0, Math.max(0, linkedPageLimits.maximumLines - wanted.length));
+  const replacedIds = vanished.filter((line) => !waiting.includes(line)).map(({ id }) => id);
   const movedIds = lacking
     .filter(({ id, url }) => present.has(id) && present.get(id)?.url !== url)
     .map(({ id }) => id);

@@ -16,7 +16,8 @@ import { readWords } from '../test-support/sent-page.spec-support.js';
 import { RestoreMarkService } from './restore-mark.service.js';
 
 const nothingFound: IRestoreFindings = {
-  ...{ incidents: [], groups: [], components: [], unknownPageCount: 0, ownChanges: [] },
+  ...{ incidents: [], groups: [], components: [], linkedPages: [] },
+  ...{ unknownPageCount: 0, ownChanges: [] },
 };
 
 let screens: IncidentScreens;
@@ -145,6 +146,7 @@ describe('HomeRestoredService (F50, task 1769)', () => {
       ],
       groups: [{ id: 'groupoftwo01', name: 'Front' }],
       components: [{ id: 'component001', name: 'Reports' }],
+      linkedPages: [{ id: 'vendor000001', name: 'Vendor' }],
       unknownPageCount: 3,
       ownChanges: [
         { id: 'one', texts: ['Written <here>'] },
@@ -158,6 +160,7 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(html).toContain('href="/downtime/downtime0001">Upgrade</a>');
     expect(html).toContain('href="/components/component001">Reports</a>');
     expect(html).toContain('href="/components">Front</a>');
+    expect(html).toContain('href="/status-hub/vendor000001">Vendor</a>');
     expect(readWords(html)).toContain('nothing of 3 older pages');
     expect(readWords(html)).toContain('2 changes were made here');
     expect(html).toContain('“Written &lt;here&gt;”');
