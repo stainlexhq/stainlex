@@ -46,7 +46,9 @@ export function describeDraftDecision(
   const toLine = (...words: readonly string[]): string =>
     `  ${toShellLine('stainlex', 'status', 'incident', ...words, ...adminArguments)}`;
   return [
-    problem === null ? statusAdminWords.saved(shortlink ?? '') : statusAdminWords.savedOnly,
+    problem === null
+      ? statusAdminWords.saved(shortlink ?? '')
+      : statusAdminWords.savedOnly(problem),
     ...[`  ${name}`, ...listDraftText(incident)],
     ...[statusAdminWords.notTold, statusCommandWords.next],
     toLine('update', id, '--message', 'What readers should know now'),

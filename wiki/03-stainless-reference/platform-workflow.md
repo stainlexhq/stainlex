@@ -18,8 +18,7 @@ retrieved: 2026-10-28
 
 # Platform workflow
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page describes the hosted tooling around Stainless's generator:
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page describes the hosted tooling around Stainless's generator:
 
 - the Studio and the `stl` CLI
 - the workspace file and the language server

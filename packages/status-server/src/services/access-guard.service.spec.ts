@@ -66,7 +66,7 @@ describe('AccessGuardService (F50, task 1746)', () => {
       return answers.map(({ status }) => status);
     };
 
-    expect(await statusesOf('reader')).toEqual([200, 403, 403]);
+    expect(await statusesOf('viewer')).toEqual([200, 403, 403]);
     expect(await statusesOf('editor')).toEqual([200, 200, 403]);
     expect(await statusesOf('owner')).toEqual([200, 200, 200]);
   });

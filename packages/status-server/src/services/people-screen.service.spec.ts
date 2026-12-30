@@ -41,6 +41,12 @@ async function listChanges(): Promise<string[]> {
   return rows.map((row) => Object.values(row).join(' '));
 }
 
+/** @returns the ids of the API keys that were ended. */
+async function listEndedKeys(): Promise<unknown[]> {
+  const rows = await read('SELECT id FROM apiToken WHERE revokedAt IS NOT NULL ORDER BY id');
+  return rows.map(({ id }) => id);
+}
+
 /** Does something to one person, from their own screen. */
 async function act(memberId: string, action: string, role = ''): Promise<Response> {
   await browser.open(`/people?person=${memberId}`);
@@ -60,8 +66,8 @@ describe('PeopleScreenService (F50, task 1759)', () => {
     const html = await browser.open('/people');
 
     expect(html).toContain('<h1>People and keys</h1>');
-    expect(html).toContain('reader@example.com');
-    for (const role of [MemberRole.editor, MemberRole.reader]) {
+    expect(html).toContain('viewer@example.com');
+    for (const role of [MemberRole.editor, MemberRole.viewer]) {
       const cookie = await access.signIn(role);
       expect((await send({ path: '/people', cookie })).status).toBe(403);
     }
@@ -87,7 +93,7 @@ describe('PeopleScreenService (F50, task 1759)', () => {
       [{ email: 'ines' }, 'Write it like name@example.com.'],
       [{ name: ' ' }, 'Write a name.'],
       [{ role: 'king' }, 'Choose one.'],
-      [{ email: 'READER@example.com' }, 'is here already'],
+      [{ email: 'VIEWER@example.com' }, 'is here already'],
     ] as const;
     for (const [fields, words] of cases) {
       const answer = await add(fields);
@@ -96,7 +102,7 @@ describe('PeopleScreenService (F50, task 1759)', () => {
       expect(answer.status).toBe(422);
       expect(html).toContain(words);
       expect(html).toContain('aria-invalid="true"');
-      expect(html).toMatch(/value="(ines|READER|Ines Falk)/);
+      expect(html).toMatch(/value="(ines|VIEWER|Ines Falk)/);
     }
     expect(await listChanges()).toEqual([]);
   });
@@ -111,25 +117,25 @@ describe('PeopleScreenService (F50, task 1759)', () => {
     const email = 'ines@example.com';
 
     const unverified = { ...identity, subject: 'x', email: null };
-    const strangerId = await matches.match(unverified, NewMemberRole.reader);
-    const inesId = await matches.match({ ...identity, email }, NewMemberRole.reader);
+    const strangerId = await matches.match(unverified, NewMemberRole.viewer);
+    const inesId = await matches.match({ ...identity, email }, NewMemberRole.viewer);
 
     expect(await read('SELECT name, role FROM member WHERE id = ?1', inesId)).toEqual([
       { name: 'Ines Falk', role: 'editor' },
     ]);
     expect(strangerId).not.toBe(inesId);
     await expect(
-      matches.match({ ...identity, subject: 'ines-2', email }, NewMemberRole.reader),
+      matches.match({ ...identity, subject: 'ines-2', email }, NewMemberRole.viewer),
     ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod' });
   });
 
   it('changes what somebody is called', async () => {
     // The name is somebody else's, so the browser offers the person's own nowhere.
-    expect(await browser.open('/people?person=reader')).not.toContain('autocomplete="name"');
+    expect(await browser.open('/people?person=viewer')).not.toContain('autocomplete="name"');
 
     const answer = await browser.submit('/people', {
       action: 'rename',
-      memberId: 'reader',
+      memberId: 'viewer',
       name: 'Rui Alves',
     });
 
@@ -139,21 +145,21 @@ describe('PeopleScreenService (F50, task 1759)', () => {
   });
 
   it('changes a role, and says who did it', async () => {
-    const answer = await act('reader', 'changeRole', 'editor');
+    const answer = await act('viewer', 'changeRole', 'editor');
 
     expect(answer.status).toBe(303);
-    expect(await readMember('reader')).toMatchObject({ role: 'editor' });
-    expect(await listChanges()).toEqual(['owner changeRole member reader']);
+    expect(await readMember('viewer')).toMatchObject({ role: 'editor' });
+    expect(await listChanges()).toEqual(['owner changeRole member viewer']);
     // The same role again is no change.
-    await act('reader', 'changeRole', 'editor');
+    await act('viewer', 'changeRole', 'editor');
     expect(await listChanges()).toHaveLength(1);
-    expect((await act('reader', 'changeRole', 'king')).status).toBe(422);
+    expect((await act('viewer', 'changeRole', 'king')).status).toBe(422);
     expect((await act('nobody', 'changeRole', 'owner')).status).toBe(404);
   });
 
   it('never removes the last owner', async () => {
     for (const [action, role] of [
-      ['changeRole', 'reader'],
+      ['changeRole', 'viewer'],
       ['switchOff', ''],
     ] as const) {
       const answer = await act('owner', action, role);
@@ -175,7 +181,7 @@ describe('PeopleScreenService (F50, task 1759)', () => {
 
     await Promise.all([
       browser.submit('/people', { action: 'switchOff', memberId: 'editor' }),
-      other.submit('/people', { action: 'changeRole', memberId: 'owner', role: 'reader' }),
+      other.submit('/people', { action: 'changeRole', memberId: 'owner', role: 'viewer' }),
     ]);
 
     expect(
@@ -219,26 +225,59 @@ describe('PeopleScreenService (F50, task 1759)', () => {
       addKey('ended', 'editor', nowMs + 1000, 5),
       addKey('mine', 'owner', nowMs + 1000, null),
     ]);
-    const listEnded = async (): Promise<unknown[]> =>
-      (await read('SELECT id FROM apiToken WHERE revokedAt IS NOT NULL ORDER BY id')).map(
-        ({ id }) => id,
-      );
 
     const html = await browser.open('/people?person=editor');
     expect(html).toMatch(/name="endKeys" checked>Also end the 2 API keys they made/);
 
     // Whoever takes the tick away keeps the keys.
     await browser.submit('/people', { action: 'switchOff', memberId: 'editor' });
-    expect(await listEnded()).toEqual(['ended']);
+    expect(await listEndedKeys()).toEqual(['ended']);
     await act('editor', 'letBackIn');
 
     await browser.open('/people?person=editor');
     const form = { action: 'switchOff', memberId: 'editor', endKeys: 'on' };
     const answer = await browser.submit('/people', form);
-    expect(await listEnded()).toEqual(['ended', 'first', 'second']);
+    expect(await listEndedKeys()).toEqual(['ended', 'first', 'second']);
     expect(await browser.open(answer.headers.get('Location') ?? '')).toContain('keys they made');
     const [change] = await read('SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1');
     expect(String(change?.detailJson)).toContain('first, second');
+  });
+
+  it('offers to end the keys that can do more than a lower role, ticked', async () => {
+    const nowMs = access.clock.now().getTime();
+    await access.server.database.writeBatch([
+      { sql: "UPDATE member SET role = 'owner' WHERE id = 'editor'", values: [] },
+      ...(['read', 'write', 'admin'] as const).map((scope) => ({
+        sql: `INSERT INTO apiToken (id, name, tokenHash, scope, createdBy, createdAt, expiresAt)
+          VALUES (?1, ?1, ?1, ?1, 'editor', 0, ?2)`,
+        values: [scope, nowMs + 1000],
+      })),
+    ]);
+    const lower = async (role: string, more: Record<string, string>): Promise<string> => {
+      const html = await browser.open('/people?person=editor');
+      expect(html).toMatch(/name="endKeys" checked>Also end the API keys they made that can do/);
+      const form = { action: 'changeRole', memberId: 'editor', role, ...more };
+      const answer = await browser.submit('/people', form);
+      return browser.open(answer.headers.get('Location') ?? '');
+    };
+
+    // Whoever takes the tick away keeps the keys, which then do no more than the role.
+    expect(await lower('editor', {})).toContain('has a new role.');
+    expect(await listEndedKeys()).toEqual([]);
+    expect(await browser.open('/people')).toContain('Does no more than an editor may');
+
+    // The keys can go later as well, with the role as it is.
+    expect(await lower('editor', { endKeys: 'on' })).toContain(
+      'could do more than that have ended',
+    );
+    expect(await listEndedKeys()).toEqual(['admin']);
+    const [change] = await read('SELECT detailJson FROM change ORDER BY rowid DESC LIMIT 1');
+    expect(String(change?.detailJson)).toContain('admin');
+
+    await lower('viewer', { endKeys: 'on' });
+    expect(await listEndedKeys()).toEqual(['admin', 'write']);
+    // Nothing is left that a lower role would shorten.
+    expect(await browser.open('/people?person=editor')).not.toContain('that can do more');
   });
 
   it('signs a person out everywhere, and writes it into the log', async () => {
@@ -256,7 +295,7 @@ describe('PeopleScreenService (F50, task 1759)', () => {
 
     expect((await act('owner', 'endSessions')).headers.get('Location')).toBe('/sign-in');
     browser = new ScreenBrowser(send, await access.signIn('owner'));
-    const location = (await act('owner', 'changeRole', 'reader')).headers.get('Location') ?? '';
+    const location = (await act('owner', 'changeRole', 'viewer')).headers.get('Location') ?? '';
     expect((await send({ path: location, cookie: browser.cookie })).status).toBe(200);
   });
 

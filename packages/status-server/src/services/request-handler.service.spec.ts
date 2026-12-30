@@ -229,7 +229,7 @@ describe('RequestHandlerService (F50, task 1745)', () => {
     };
 
     expect(await statusFor(null)).toBe(401);
-    expect(await statusFor(MemberRole.reader)).toBe(403);
+    expect(await statusFor(MemberRole.viewer)).toBe(403);
     expect(await statusFor(MemberRole.editor)).toBe(403);
     expect(await statusFor(MemberRole.owner)).toBe(200);
   });

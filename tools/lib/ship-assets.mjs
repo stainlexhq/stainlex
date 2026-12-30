@@ -15,6 +15,8 @@ import { createRequire } from 'node:module';
 import { shippedMergeGrammarDirectory } from '../../packages/repo/src/constants/merge-grammar-directory.constant.ts';
 import { dirname, join, relative, sep } from 'node:path';
 
+import { createBarrelImportRewriter } from './barrel-imports.mjs';
+
 /** Where, under `dist/`, the repository-relative layout is shipped. */
 export const shippedTreeDirectory = 'tree';
 
@@ -105,20 +107,26 @@ const toPosix = (path) => path.split(sep).join('/');
  * at that module's place under `dist/tree/`.
  *
  * @param {string} repositoryRoot the repository root
+ * @param {{ hasDirectImports?: boolean }} [options] `hasDirectImports`: also point each workspace import at the file
+ *   that declares it (`barrel-imports.mjs`), which a bundle split into chunks needs. It is an option here because
+ *   esbuild lets only one plugin load a file.
  * @returns {import('esbuild').Plugin}
  */
-export function createAssetTreePlugin(repositoryRoot) {
+export function createAssetTreePlugin(repositoryRoot, { hasDirectImports = false } = {}) {
   const packagesRoot = join(repositoryRoot, 'packages') + sep;
   return {
     name: 'asset-tree',
     setup(build) {
+      const rewriteImports = hasDirectImports
+        ? createBarrelImportRewriter(build)
+        : (source) => source;
       build.onLoad({ filter: /\.ts$/ }, async ({ path }) => {
-        if (!path.startsWith(packagesRoot) || path.includes(`${sep}node_modules${sep}`)) {
+        if (path.includes(`${sep}node_modules${sep}`)) {
           return undefined;
         }
-        const source = await readFile(path, 'utf8');
-        if (!source.includes('import.meta.')) {
-          return undefined;
+        const source = await rewriteImports(await readFile(path, 'utf8'), path);
+        if (!path.startsWith(packagesRoot) || !source.includes('import.meta.')) {
+          return { contents: source, loader: 'ts' };
         }
         const modulePath = `./${shippedTreeDirectory}/${toPosix(relative(repositoryRoot, path))}`;
         const directoryPath = `./${shippedTreeDirectory}/${toPosix(relative(repositoryRoot, dirname(path)))}`;

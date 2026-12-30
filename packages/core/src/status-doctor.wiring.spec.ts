@@ -96,12 +96,14 @@ function handle(request: IncomingMessage, response: ServerResponse): void {
 }
 
 /** Runs the doctor on a page whose stores are the three buckets. */
-function examine(): Promise<IDoctorReport> {
+async function examine(): Promise<IDoctorReport> {
   const origin = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
-  return createStainlexCore({
-    clock: new FakeClock(now),
-    random: new CryptoRandom(),
-  }).status.doctor({
+  return (
+    await createStainlexCore({
+      clock: new FakeClock(now),
+      random: new CryptoRandom(),
+    }).loadStatus()
+  ).doctor({
     config: {
       ...{ publicUrl: `${origin}/page-owner`, adminUrl: `${origin}/admin`, trustedProxies: 1 },
       ...{ publishTo: 's3://page-owner', backupTo: 's3://backup-owner/status' },

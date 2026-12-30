@@ -12,8 +12,7 @@ stainless_keys: [client_settings.omit_stainless_headers, client_settings.respons
 
 **Area: runtime · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. An **escape hatch** is any SDK facility that reaches beyond the typed surface. Escape hatches
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. An **escape hatch** is any SDK facility that reaches beyond the typed surface. Escape hatches
 mean users never have to abandon the SDK when the spec lags the API. This feature specifies:
 - raw responses;
 - undocumented endpoints and parameters;

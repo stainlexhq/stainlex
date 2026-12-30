@@ -208,7 +208,7 @@ to build.
 | SP-129 | Role: manage incidents | R4 | A role of its own; until then it is part of editor |  |
 | SP-130 | Role: manage maintenances | R4 | A role of its own; until then it is part of editor | Works without the incident role, unlike STATUS-567 |
 | SP-131 | Role: configure page | R4 | A role of its own; until then it is owner |  |
-| SP-132 | Read-only member | Preview | The reader role, also the first role of a new person |  |
+| SP-132 | Read-only member | Preview | The viewer role, also the first role of a new person |  |
 | SP-133 | Team SSO | Preview | Google, GitHub, Microsoft, Okta and any OpenID Connect provider, and an email link. R5 adds SAML | No Guard subscription |
 | SP-134 | Two-step verification for the team | R4 | Passkeys and codes for the email link. With a provider, its own second step works from Preview |  |
 | SP-135 | Activity log | Preview | Every change, kept 400 days | Can be exported |

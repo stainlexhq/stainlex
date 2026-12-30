@@ -59,9 +59,11 @@ async function change<T>(
   host: string,
   work: (content: IStatusContentServices, request: ReturnType<typeof next>) => Promise<T>,
 ): Promise<T> {
-  const database = await core.status.openDatabase(join(folder, host, 'status.sqlite'));
+  const database = await (
+    await core.loadStatus()
+  ).openDatabase(join(folder, host, 'status.sqlite'));
   try {
-    const { statusModule } = core.status;
+    const { statusModule } = await core.loadStatus();
     const store = statusModule.createStore(database);
     return await work(statusModule.createContentServices(store), next());
   } finally {
@@ -87,7 +89,9 @@ async function isOnPage(text: string): Promise<boolean> {
 
 /** @returns whether the new host has taken the public page back, and has found nothing left to publish. */
 async function isCaughtUp(): Promise<boolean> {
-  const database = await core.status.openDatabase(join(folder, 'new', 'status.sqlite'));
+  const database = await (
+    await core.loadStatus()
+  ).openDatabase(join(folder, 'new', 'status.sqlite'));
   try {
     const rows = await database.readAll({
       sql: `SELECT 1 FROM publication JOIN page ON page.id = pageId

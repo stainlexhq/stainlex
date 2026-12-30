@@ -316,14 +316,14 @@ describe('the switch of a component (F50, task 1765)', () => {
     expect((await world.screens.find('Payments API')).isAutomatic).toBe(false);
   });
 
-  it('is only told to a reader, who cannot press it', async () => {
-    const html = await openScreen('reader');
+  it('is only told to a viewer, who cannot press it', async () => {
+    const html = await openScreen('viewer');
     expect(html).not.toContain('name="isAutomatic"');
     expect(html).toContain('A failure prepares a draft.');
     const { id } = await world.screens.find('Payments API');
 
     const form = new URLSearchParams({ action: 'automatic', isAutomatic: 'on' });
-    const answer = await world.screens.send(`/components/${id}`, form, 'reader');
+    const answer = await world.screens.send(`/components/${id}`, form, 'viewer');
 
     expect(answer.status).toBe(403);
     expect((await world.screens.find('Payments API')).isAutomatic).toBe(false);

@@ -66,13 +66,13 @@ describe('stainlex status init (F50, task 1771)', () => {
     });
     const stainlexCore: IStainlexCore = {
       ...core,
-      status: {
-        ...core.status,
-        init: (request) => {
+      loadStatus: async (): ReturnType<IStainlexCore['loadStatus']> => ({
+        ...(await core.loadStatus()),
+        init: (request): Promise<IStatusInitOutcome> => {
           requests.push(request);
           return Promise.resolve(outcome);
         },
-      },
+      }),
     };
     const reporter = new CapturingReporter();
     const exitCode = await new CliProgramService(

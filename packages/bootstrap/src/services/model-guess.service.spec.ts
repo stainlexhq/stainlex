@@ -158,6 +158,65 @@ describe('ModelGuessService', () => {
     expect(guess.shared.map(({ name }) => name)).toEqual(['order']);
   });
 
+  it('shares a model of a resource that a shared model uses', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/items/{id}', { get: jsonResponse(ref('Item')) }],
+          ['/orders/{id}', { get: jsonResponse(ref('Order')) }],
+          ['/drafts/{id}', { get: jsonResponse(ref('Order')) }],
+        ],
+        { Item: { type: 'object' }, Order: { properties: { item: ref('Item') } } },
+      ),
+    );
+
+    expect(guess.shared.map(({ name }) => name)).toEqual(['item', 'order']);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
+  });
+
+  it('shares the models a shared model uses through others, declared or not', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/makers/{id}', { get: jsonResponse(ref('Maker')) }],
+          ['/items/{id}', { get: jsonResponse(ref('Item')) }],
+          ['/orders/{id}', { get: jsonResponse(ref('Order')) }],
+          ['/drafts/{id}', { get: jsonResponse(ref('Order')) }],
+          ['/users/{id}', { get: jsonResponse(ref('User')) }],
+        ],
+        {
+          Item: { properties: { origin: ref('Origin') } },
+          Maker: { type: 'object' },
+          Order: { properties: { items: { type: 'array', items: ref('Item') } } },
+          Origin: { properties: { maker: ref('Maker') } },
+          User: { properties: { order: ref('Order') } },
+        },
+      ),
+    );
+
+    expect(guess.shared.map(({ name }) => name)).toEqual(['item', 'maker', 'order']);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual(['users:user']);
+  });
+
+  it('shares every model of a cycle that a shared model is in', () => {
+    const guess = guessModelsOf(
+      documentOf(
+        [
+          ['/items/{id}', { get: jsonResponse(ref('Item')) }],
+          ['/orders/{id}', { get: jsonResponse(ref('Order')) }],
+          ['/drafts/{id}', { get: jsonResponse(ref('Order')) }],
+        ],
+        {
+          Item: { properties: { order: ref('Order') } },
+          Order: { properties: { item: ref('Item') } },
+        },
+      ),
+    );
+
+    expect(guess.shared.map(({ name }) => name)).toEqual(['item', 'order']);
+    expect(guess.resources.flatMap((resource) => describeModels(resource))).toEqual([]);
+  });
+
   it('leaves undeclared a shared model named like a top-level resource class', () => {
     const guess = guessModelsOf(
       documentOf(

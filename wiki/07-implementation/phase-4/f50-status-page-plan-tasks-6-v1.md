@@ -142,7 +142,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Failing tests first.** `it('finds one person and deletes every trace but the hash')`; `it('asks for a fresh sign-in
   before an export')`; `it('writes a cell that starts with = as text in the CSV')`; `it('logs the id and never the
   address')`; `it('puts one quarantined address back')`.
-- **Done when.** An editor and a reader see counts only.
+- **Done when.** An editor and a viewer see counts only.
 - **Risk.** Personal data on a screen. Part of the second review.
 - **SP rows.** SP-88, SP-89, SP-90.
 

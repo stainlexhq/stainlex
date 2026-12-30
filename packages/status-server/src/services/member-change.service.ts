@@ -103,19 +103,23 @@ export class MemberChangeService {
    * @param request - who changes it.
    * @param memberId - the person, who exists.
    * @param role - the new role.
+   * @param endedKeyIds - the API keys to end with it, for the change log; empty to leave all of theirs alone.
    * @throws {MemberChangeRefusedException} `lastOwner`.
    */
-  async changeRole(request: IContentRequest, memberId: string, role: MemberRole): Promise<void> {
-    await this.writeWithOwnerLeft(
-      request,
-      { action: memberActions.changeRole, id: memberId, role },
-      [
-        {
-          sql: `UPDATE member SET role = CASE WHEN ?2 = 'owner' OR ${hasOtherOwner} THEN ?2 END WHERE id = ?1`,
-          values: [memberId, role],
-        },
-      ],
-    );
+  async changeRole(
+    request: IContentRequest,
+    memberId: string,
+    role: MemberRole,
+    endedKeyIds: readonly string[],
+  ): Promise<void> {
+    const step = { action: memberActions.changeRole, id: memberId, role, endedKeyIds };
+    await this.writeWithOwnerLeft(request, step, [
+      {
+        sql: `UPDATE member SET role = CASE WHEN ?2 = 'owner' OR ${hasOtherOwner} THEN ?2 END WHERE id = ?1`,
+        values: [memberId, role],
+      },
+      ...this.buildKeyEnds(endedKeyIds),
+    ]);
   }
 
   /**
@@ -139,10 +143,7 @@ export class MemberChangeService {
         sql: `UPDATE member SET disabledAt = ?2, role = CASE WHEN ${hasOtherOwner} THEN role END WHERE id = ?1`,
         values: [memberId, nowMs],
       },
-      ...endedKeyIds.map((keyId) => ({
-        sql: 'UPDATE apiToken SET revokedAt = ?1 WHERE id = ?2 AND revokedAt IS NULL',
-        values: [nowMs, keyId],
-      })),
+      ...this.buildKeyEnds(endedKeyIds),
       this.sessions.buildMemberSessionsEnd(memberId),
     ]);
   }
@@ -169,6 +170,15 @@ export class MemberChangeService {
     await this.write(request, { action: memberActions.endSessions, id: memberId }, [
       this.sessions.buildMemberSessionsEnd(memberId),
     ]);
+  }
+
+  /** @returns what ends API keys at once, for the batch of a change to who made them. */
+  private buildKeyEnds(keyIds: readonly string[]): IStatusStatement[] {
+    const nowMs = this.sources.clock.now().getTime();
+    return keyIds.map((keyId) => ({
+      sql: 'UPDATE apiToken SET revokedAt = ?1 WHERE id = ?2 AND revokedAt IS NULL',
+      values: [nowMs, keyId],
+    }));
   }
 
   /** Makes a change that the database refuses when it would leave no owner. */

@@ -50,7 +50,9 @@ export class StatusAdminService {
     work: (session: IStatusAdminSession) => Promise<T>,
   ): Promise<T> {
     const { admin, config } = command.optsWithGlobals<IStatusWriteCommandOptions & ICliOptions>();
-    const client = await commandRun.stainlexCore.status.openAdminClient({
+    const client = await (
+      await commandRun.stainlexCore.loadStatus()
+    ).openAdminClient({
       adminAddress: admin ?? (await this.readAdminUrl(config, commandRun)),
       commandArguments: commandRun.commandArguments,
       signal: commandRun.interruptSignal,

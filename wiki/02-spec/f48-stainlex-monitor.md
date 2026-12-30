@@ -1,7 +1,7 @@
 ---
 id: F48
 title: stainlex monitor
-status: specified
+status: in-progress
 area: platform
 phase: 3
 depends_on: [F1, F4, F6, F10, F11, F12, F20, F35, F42]
@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: platform · Phase 3 (D132, built first) · Stainless parity: none (Stainless had no monitoring; replaces Runscope / BlazeMeter API Monitoring)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is an **API monitor**: scheduled, multi-step checks that report to Slack. It has no UI.
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is an **API monitor**: scheduled, multi-step checks that report to Slack. It has no UI.
 It is a CLI, `stainlex monitor`, built for AI agents to manage. It is the stainlex answer to Runscope, now "API
 Monitoring" inside BlazeMeter ([raw 10 §1.1](../99-method/raw/10-monitor-research.md)).
 
@@ -346,3 +345,5 @@ and going back to 0.4.x shows no uptime until the next upgrade. The proof is
 [F10](f10-client-and-environments.md), [F11](f11-authentication.md), [F12](f12-retries-timeouts-idempotency.md),
 [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md), [F42](f42-stainlex-cli.md)
 **Applies:** [P1, P3, P8](../01-principles/principles.md) · **Catalogue:** [all features](index.md)
+
+**2026-12-29 (status).** `in-progress`: the monitor ships in 0.4. Acceptance 4, 5 and 7 pass. Acceptance 1 (real Runscope exports), 2 (a timed first-Slack-message walk), 3 (the 24-hour daemon soak) and 6 (a recorded fresh-agent trial) pass only on synthetic or parse-level tests and wait on the maintainer (tasks 989, 981, 983 and 986). Proof: [M15 proof](../07-implementation/phase-3/m15-monitor-proof-v1.md), with the runners in [M16](../07-implementation/phase-3/m16-serverless-runners-proof-v1.md) and the gaps in [M17](../07-implementation/phase-3/m17-monitor-gaps-proof-v1.md).

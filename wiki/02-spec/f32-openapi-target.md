@@ -12,8 +12,7 @@ stainless_keys: [targets.openapi, "targets.openapi.options.files.*", "targets.op
 
 **Area: target · Phase 3 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature writes **decorated copies of the OpenAPI spec** into their own repository: the
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature writes **decorated copies of the OpenAPI spec** into their own repository: the
 spec after `openapi.transforms` have run, and the spec with per-language code samples added. Docs tools
 such as ReadMe, Mintlify or Redocly then read that file, so their pages show the same SDK snippets as the
 SDKs' own docs.

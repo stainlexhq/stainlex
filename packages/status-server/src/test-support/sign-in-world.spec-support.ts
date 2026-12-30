@@ -32,7 +32,7 @@ export interface ITestMember {
   id: string;
   /** `member.email`. */
   email?: string;
-  /** `member.role`; `reader` when left out. */
+  /** `member.role`; `viewer` when left out. */
   role?: string;
   /** Whether an owner has switched them off. */
   isDisabled?: boolean;
@@ -101,7 +101,7 @@ export class SignInWorld {
     await this.store.outsideWrites.write([
       {
         sql: 'INSERT INTO member (id, name, email, role, createdAt, disabledAt) VALUES (?1, ?1, ?2, ?3, 0, ?4)',
-        values: [id, email ?? null, role ?? 'reader', isDisabled === true ? 1 : null],
+        values: [id, email ?? null, role ?? 'viewer', isDisabled === true ? 1 : null],
       },
     ]);
     if (identity !== undefined) {

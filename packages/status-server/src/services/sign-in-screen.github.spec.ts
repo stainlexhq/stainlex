@@ -22,7 +22,7 @@ beforeEach(async () => {
   reports = [];
   send = await access.openAdmin({
     signIn: {
-      github: { ...githubApp, organisation: 'acme-example', newMembers: NewMemberRole.reader },
+      github: { ...githubApp, organisation: 'acme-example', newMembers: NewMemberRole.viewer },
     },
     fetchFromProvider: github.fetch,
     reportFailure: (line) => {
@@ -89,7 +89,7 @@ describe('SignInScreenService with GitHub (F50, task 1757)', () => {
     expect(answer.status).toBe(303);
     expect(await access.readMember(readCookie(answer))).toMatchObject({
       name: 'Anna',
-      role: 'reader',
+      role: 'viewer',
     });
     expect(await countRows('memberIdentity')).toEqual([
       expect.objectContaining({ issuer: 'https://github.com/login/oauth', subject: '1001' }),

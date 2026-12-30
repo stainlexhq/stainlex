@@ -3,6 +3,7 @@ export type { IClassificationRequest } from './interfaces/i-classification-reque
 export type { IClassifiedKey } from './interfaces/i-classified-key.js';
 export type { IMigrateModule } from './interfaces/i-migrate-module.js';
 export type { IMigrationClassification } from './interfaces/i-migration-classification.js';
+export { createMigrationClassificationService } from './migration-classification.wiring.js';
 export { createMigrateModule } from './migrate.module.js';
 export { MigrationClassificationService } from './services/migration-classification.service.js';
 export type { IMigrationFinding } from './interfaces/i-migration-finding.js';

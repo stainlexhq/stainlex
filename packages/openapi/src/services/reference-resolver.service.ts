@@ -192,27 +192,35 @@ export class ReferenceResolverService {
    * @param spec - the loaded spec.
    * @param collector - holds what the lookups reported, and receives one `OAS/ReferenceNotFound`
    *   Warning per broken reference, at the first `$ref` that has it.
+   * @returns the references reported here, as the spec writes them, for the mock spec to leave out. One
+   *   a lookup has reported is not among them, because something generated reads it.
    * @remarks
    * Run it after the SDK model is built, when every reference a method uses has been looked up.
    * Only a JSON pointer (`#/…`) is checked. An example, a default, an enum, a constant, an `x-`
    * extension and what a link sends hold data, so a `$ref` inside one is not a reference. Nothing
    * below a schema with its own `$id` is checked.
    */
-  reportUnusedBrokenReferences(spec: ISpecDocument, collector: DiagnosticCollector): void {
+  reportUnusedBrokenReferences(
+    spec: ISpecDocument,
+    collector: DiagnosticCollector,
+  ): readonly string[] {
+    const unusedReferences: string[] = [];
     const references: Array<[string, string]> = [];
     this.collectReferences(spec.bundledDocument, '', null, references);
     // Reversed, so a reference written several times keeps its first pointer.
     for (const [reference, jsonPointer] of new Map(references.reverse())) {
       const segments = reference.startsWith('#/') ? this.parseFragment(reference.slice(1)) : null;
       if (segments !== null && this.walk(spec.bundledDocument, segments) === null) {
-        this.reportNotFound(
+        const isNewlyReported = this.reportNotFound(
           collector,
           this.specPointerService.locateNode(spec.positions, jsonPointer),
           reference,
           DiagnosticSeverity.warning,
         );
+        unusedReferences.push(...(isNewlyReported ? [reference] : []));
       }
     }
+    return unusedReferences;
   }
 
   /**
@@ -247,20 +255,24 @@ export class ReferenceResolverService {
 
   /**
    * Records a reference that does not resolve, once per run however many `$ref`s have it.
+   *
+   * @returns whether this call recorded it; `false` when an earlier one had.
    */
   private reportNotFound(
     collector: DiagnosticCollector,
     location: IDiagnosticLocation,
     reference: string,
     severity: DiagnosticSeverity.error | DiagnosticSeverity.warning,
-  ): void {
+  ): boolean {
     const message = `The reference '${reference}' points at nothing, or at the wrong kind of node, in this spec.`;
     const reportedMessages = this.reportedMessagesByRun.get(collector) ?? new Set<string>();
     this.reportedMessagesByRun.set(collector, reportedMessages);
-    if (!reportedMessages.has(message)) {
-      reportedMessages.add(message);
-      this.specDiagnosticService.reportReferenceNotFound(collector, location, message, severity);
+    if (reportedMessages.has(message)) {
+      return false;
     }
+    reportedMessages.add(message);
+    this.specDiagnosticService.reportReferenceNotFound(collector, location, message, severity);
+    return true;
   }
 
   /**

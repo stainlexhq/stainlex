@@ -45,8 +45,13 @@ export interface IStainlexCore {
   /** The Postman collection generator (F49, design §2.4): `postman setup` so far. */
   readonly postman: IPostmanModule;
 
-  /** The status page (F50): its rules, and its admin when a command asks for it. */
-  readonly status: IStatusCore;
+  /**
+   * Loads the status page (F50, design part 1 §3): its rules, and the ways to its admin and its stores. The rules are
+   * large and only the `status` commands need them, so they are imported by the first call.
+   *
+   * @returns the status page's part of the pipeline, the same one on every call.
+   */
+  loadStatus(): Promise<IStatusCore>;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.

@@ -12,7 +12,6 @@ import type { IClosableStatusDatabase } from '@stainlex/status-runners';
 import type { IDoctorReport, IMadeBackup, IStatusServerModule } from '@stainlex/status-server';
 
 import type { ICoreOptions } from './interfaces/i-core-options.js';
-import type { IStainlexCore } from './interfaces/i-stainlex-core.js';
 import type { IStatusCore } from './interfaces/i-status-core.js';
 import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
@@ -28,16 +27,17 @@ import { createStatusConfigReader } from './status-config.wiring.js';
  * @param options - the front end's clock and randomness.
  * @param yamlSourceService - parses `status.yml` with source positions.
  * @param httpRequester - opens the page's address for `status init`, and calls Slack and the heartbeat for `status serve`.
- * @returns the pipeline field.
+ * @returns what `IStainlexCore.loadStatus` gives.
  * @remarks
+ * `core.module.ts` imports this file when a command first asks for the status page, so no other command loads its rules.
  * The admin and the adapters are loaded only when a command asks for them, because writing without the admin must not
  * depend on a server that loads.
  */
-export function createStatusMethods(
+export function createStatusCore(
   options: ICoreOptions,
   yamlSourceService: YamlSourceService,
   httpRequester: IHttpRequester,
-): Pick<IStainlexCore, 'status'> {
+): IStatusCore {
   const parts: IStatusModuleParts = { clock: options.clock, random: options.random };
   const statusModule = createStatusModule(parts);
   const loadServerModule = (): Promise<IStatusServerModule> => loadServer(parts, statusModule);
@@ -46,44 +46,39 @@ export function createStatusMethods(
     return createStatusPublishService(options, httpRequester, statusModule);
   };
   return {
-    status: {
-      statusModule,
-      commandTimeService: createCommandTimeService(options.clock),
-      ...createEmergencyMethods(options, httpRequester, statusModule),
-      ...createAdminClientMethods(httpRequester),
-      statusConfigService: createStatusConfigReader(yamlSourceService),
-      openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
-        const { createStatusRunnersModule } = await import('@stainlex/status-runners');
-        return createStatusRunnersModule().openStatusDatabase(filePath);
-      },
-      loadServerModule,
-      serve: async (request, signal): Promise<void> => {
-        const { createStatusServeService } = await import('./status-serve.wiring.js');
-        const serverModule = await loadServerModule();
-        await createStatusServeService(options, httpRequester, statusModule, serverModule).serve(
-          request,
-          signal,
-        );
-      },
-      publish: async (request): Promise<IStorePublishOutcome> =>
-        (await loadPublishService()).publish(request),
-      preview: async (request): Promise<IStorePublishOutcome> =>
-        (await loadPublishService()).preview(request),
-      ...createDatabaseCommands(options, httpRequester, statusModule, loadServerModule),
-      doctor: async (request): Promise<IDoctorReport> => {
-        const { createStatusDoctorService } = await import('./status-doctor.wiring.js');
-        const serverModule = await loadServerModule();
-        return createStatusDoctorService(
-          options,
-          httpRequester,
-          statusModule,
-          serverModule,
-        ).examine(request);
-      },
-      init: async (request): Promise<IStatusInitOutcome> => {
-        const { createStatusInitService } = await import('./status-init.wiring.js');
-        return createStatusInitService(options, httpRequester).init(request);
-      },
+    statusModule,
+    commandTimeService: createCommandTimeService(options.clock),
+    ...createEmergencyMethods(options, httpRequester, statusModule),
+    ...createAdminClientMethods(httpRequester),
+    statusConfigService: createStatusConfigReader(yamlSourceService),
+    openDatabase: async (filePath): Promise<IClosableStatusDatabase> => {
+      const { createStatusRunnersModule } = await import('@stainlex/status-runners');
+      return createStatusRunnersModule().openStatusDatabase(filePath);
+    },
+    loadServerModule,
+    serve: async (request, signal): Promise<void> => {
+      const { createStatusServeService } = await import('./status-serve.wiring.js');
+      const serverModule = await loadServerModule();
+      await createStatusServeService(options, httpRequester, statusModule, serverModule).serve(
+        request,
+        signal,
+      );
+    },
+    publish: async (request): Promise<IStorePublishOutcome> =>
+      (await loadPublishService()).publish(request),
+    preview: async (request): Promise<IStorePublishOutcome> =>
+      (await loadPublishService()).preview(request),
+    ...createDatabaseCommands(options, httpRequester, statusModule, loadServerModule),
+    doctor: async (request): Promise<IDoctorReport> => {
+      const { createStatusDoctorService } = await import('./status-doctor.wiring.js');
+      const serverModule = await loadServerModule();
+      return createStatusDoctorService(options, httpRequester, statusModule, serverModule).examine(
+        request,
+      );
+    },
+    init: async (request): Promise<IStatusInitOutcome> => {
+      const { createStatusInitService } = await import('./status-init.wiring.js');
+      return createStatusInitService(options, httpRequester).init(request);
     },
   };
 }

@@ -2,7 +2,7 @@ import { ChangeActorKind, createStatusId, type IStatusReader } from '@stainlex/s
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { apiRules } from '../constants/api-rules.constant.js';
-import { behindWords } from '../constants/behind-words.constant.js';
+import { publishingProblemWords as words } from '../constants/publishing-problem-words.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
@@ -15,9 +15,11 @@ import { readApiForm } from './api-form-body.function.js';
 import { createApiRefusal, toApiRefusal } from './api-refusal.function.js';
 import { readPage } from './read-page.function.js';
 
-/** Since when the database is known to be an old copy. */
-interface IBehindRow {
-  behindSince: number;
+/** What keeps readers from getting what is saved. */
+interface IPublishingNoteRow {
+  behindSince: number | null;
+  restoredAt: number | null;
+  failingSince: number | null;
 }
 
 /** Reads JSON that a stranger sent; `undefined` for what is none. */
@@ -77,11 +79,7 @@ export class ApiFrameService {
    * no body, as at Statuspage.
    */
   private async addProblem(response: Response): Promise<Response> {
-    const [note] = await this.reader.readAll<IBehindRow>({
-      sql: 'SELECT behindSince FROM publication WHERE behindSince IS NOT NULL LIMIT 1',
-      values: [],
-    });
-    const problem = note === undefined ? null : `${behindWords.title} ${behindWords.text}`;
+    const problem = await this.findProblem();
     const { status } = response;
     if (response.body === null) {
       const headers = problem === null ? {} : { [apiRules.problemHeader]: problem };
@@ -89,6 +87,18 @@ export class ApiFrameService {
     }
     const answer = (await response.json()) as IJsonObject;
     return Response.json({ ...answer, publishing_problem: problem }, { status });
+  }
+
+  /** @returns why readers do not get what was saved now, and what helps; `null` when nothing is known to be in the way. */
+  private async findProblem(): Promise<string | null> {
+    const [note] = await this.reader.readAll<IPublishingNoteRow>({
+      sql: 'SELECT behindSince, restoredAt, failingSince FROM publication LIMIT 1',
+      values: [],
+    });
+    if (note === undefined) return null;
+    if (note.behindSince !== null) return words.behind;
+    if (note.restoredAt !== null) return words.restored;
+    return note.failingSince === null ? null : words.failing;
   }
 
   /** @returns the call; rejects with 404 for a page that is not this one. */

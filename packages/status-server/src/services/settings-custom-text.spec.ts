@@ -120,7 +120,7 @@ describe("the team's own CSS on the settings screen (F50, task 1781)", () => {
 
   it('lets only an owner change it', async () => {
     const open = await screens.openScreen('/settings', owner);
-    for (const role of ['reader', 'editor']) {
+    for (const role of ['viewer', 'editor']) {
       const [, formToken = ''] =
         / name="formToken" value="([^"]+)"/.exec(await screens.openScreen('/components', role)) ??
         [];
@@ -261,7 +261,7 @@ describe("the team's own header and footer on the settings screen (F50, task 178
   it('lets only an owner change it', async () => {
     const open = await screens.openScreen('/settings', owner);
     const change = { customHeaderHtml: '<p>Hi</p>', customFooterHtml: '<p>Bye</p>' };
-    for (const role of ['reader', 'editor']) {
+    for (const role of ['viewer', 'editor']) {
       const [, formToken = ''] =
         / name="formToken" value="([^"]+)"/.exec(await screens.openScreen('/components', role)) ??
         [];

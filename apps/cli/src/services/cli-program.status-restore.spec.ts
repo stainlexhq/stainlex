@@ -57,14 +57,14 @@ function restore(file: string, ...args: readonly string[]): ReturnType<typeof ru
 
 /** Opens a file of the folder as a server does; the test closes it, or its end does. */
 async function openFile(name: string): Promise<IClosableStatusDatabase> {
-  const database = await core.status.openDatabase(join(folder, name));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, name));
   openDatabases.push(database);
   return database;
 }
 
 /** Runs one statement in a file of the folder. */
 async function change(name: string, sql: string): Promise<void> {
-  const database = await core.status.openDatabase(join(folder, name));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, name));
   await database.writeBatch([{ sql, values: [] }]);
   database.close();
 }
@@ -78,7 +78,7 @@ async function exportTables(name: string): Promise<IStatusExportJsonReport['tabl
 /** Makes a status database with something in every table. */
 async function makeDatabase(name: string): Promise<void> {
   await writeFile(join(folder, name), '');
-  const database = await core.status.openDatabase(join(folder, name));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, name));
   await new SchemaStepService(database, clock).applyPendingSteps();
   await fillFullDatabase(database);
   database.close();
@@ -251,7 +251,9 @@ describe('stainlex status restore (F50, task 1769)', () => {
     [
       'from another page',
       async (): Promise<void> => {
-        const database = await core.status.openDatabase(join(folder, 'backup.sqlite'));
+        const database = await (
+          await core.loadStatus()
+        ).openDatabase(join(folder, 'backup.sqlite'));
         const statements = [
           'PRAGMA defer_foreign_keys = ON',
           "UPDATE page SET id = 'another'",

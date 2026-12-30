@@ -1,4 +1,5 @@
 import {
+  buildUsualResolvedMessage,
   type IIncident,
   type IIncidentListEntry,
   type IIncidentUpdate,
@@ -34,6 +35,22 @@ export function isOpenIncident({ state }: Pick<IIncident, 'state'>): boolean {
 /** @returns whether readers see an incident. */
 export function isPublicIncident(incident: Pick<IIncident, 'state'>): boolean {
   return isOpenIncident(incident) || incident.state === IncidentState.resolved;
+}
+
+/**
+ * Writes what readers are told when somebody resolves an incident and writes nothing.
+ *
+ * @param view - the page, whose components are in the page's order.
+ * @param incident - the incident, whose components are the ones it is about.
+ * @returns the usual sentence of Resolved and the names of those components.
+ */
+export function buildResolvedText(
+  { components }: Pick<IIncidentScreenView, 'components'>,
+  incident: Pick<IIncident, 'components'>,
+): string {
+  const claimed = new Set(incident.components.map(({ id }) => id));
+  const names = components.filter(({ id }) => claimed.has(id)).map(({ name }) => name);
+  return buildUsualResolvedMessage(names);
 }
 
 /** @returns the mark of an incident with the word for its state. */

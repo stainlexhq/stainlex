@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 /** Opens the log and gives what a person reads there, without the menu. */
-async function readLog(query = '', role: string = MemberRole.reader): Promise<string> {
+async function readLog(query = '', role: string = MemberRole.viewer): Promise<string> {
   const html = await screens.open(`/log${query}`, role);
   return readWords(html.slice(html.indexOf('<main')));
 }
@@ -65,7 +65,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     );
 
     await incidents.delete(screens.asMember('editor'), toId(address));
-    const html = await screens.open('/log', MemberRole.reader);
+    const html = await screens.open('/log', MemberRole.viewer);
     const words = readWords(html);
     expect(words).toContain('The editor deleted Some card payments are failing What was deleted');
     expect(words).toContain('We found it.');
@@ -126,7 +126,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     await downtimes.update(screens.asMember('editor'), toId(address), {
       state: IncidentState.cancelled,
     });
-    const html = await screens.open('/log', MemberRole.reader);
+    const html = await screens.open('/log', MemberRole.viewer);
     const words = readWords(html);
     expect(words).toContain('The editor cancelled Database upgrade');
     expect(words).toContain(
@@ -152,7 +152,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
       { name: 'Search' },
     );
 
-    const html = await screens.open('/log', MemberRole.reader);
+    const html = await screens.open('/log', MemberRole.viewer);
     expect(readWords(html)).toContain('The owner made the API key Deploy script');
     expect(readWords(html)).toContain('The API key Deploy script added Search');
     expect(html).not.toContain(secret ?? 'no key was made');
@@ -160,7 +160,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
 
   it('filters without a script', async () => {
     await screens.openIncident();
-    const html = await screens.open('/log?about=components', MemberRole.reader);
+    const html = await screens.open('/log?about=components', MemberRole.viewer);
     const words = readWords(html.slice(html.indexOf('<main')));
     expect(html).toContain('<option value="components" selected>');
     expect(html).toContain('method="get" action="/log"');
@@ -176,10 +176,10 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
         name: `Part ${String(count)}.`,
       });
     }
-    const first = await screens.open('/log?about=components', MemberRole.reader);
+    const first = await screens.open('/log?about=components', MemberRole.viewer);
     const older = /href="(\/log\?[^"]*after=[^"]+)"/.exec(first)?.[1]?.replaceAll('&amp;', '&');
     expect(older).toContain('about=components');
-    const second = await screens.open(older ?? '', MemberRole.reader);
+    const second = await screens.open(older ?? '', MemberRole.viewer);
 
     const names = [...`${first}${second}`.matchAll(/>(Part \d+\.)</g)].map(([, name]) => name);
     expect(names).toHaveLength(60);

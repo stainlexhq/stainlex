@@ -102,6 +102,29 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect(deleted.headers.get('Publishing-Problem')).toContain('stainlex status restore');
   });
 
+  it('names what keeps a change from the readers, and is quiet once nothing does', async () => {
+    const { store } = api.screens.access.server;
+    const askWhile = async (column: string, value: number | null): Promise<unknown> => {
+      await store.outsideWrites.write([
+        {
+          sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, ${column})
+  SELECT id, 'p', 0, ?1 FROM page WHERE true ON CONFLICT (pageId) DO UPDATE SET ${column} = ?1`,
+          values: [value],
+        },
+      ]);
+      const name = `Search ${column} ${String(value)}`;
+      return (await api.call(toMake(name, name))).body.publishing_problem;
+    };
+    expect(await askWhile('failingSince', 1)).toContain('stainlex status doctor');
+    // No key works while a restored page waits. Only a call that had begun before gets this far, and then it says so.
+    await store.outsideWrites.write([{ sql: 'UPDATE publication SET restoredAt = 1', values: [] }]);
+    expect((await api.call(toMake('Shut', 'shut'))).status).toBe(403);
+    await store.outsideWrites.write([
+      { sql: 'UPDATE publication SET restoredAt = NULL', values: [] },
+    ]);
+    expect(await askWhile('failingSince', null)).toBeNull();
+  });
+
   it('gives the first result for a repeated Idempotency-Key', async () => {
     const first = await api.call(toMake('Search', 'deploy 42'));
     const again = await api.call(toMake('Search', 'deploy 42'));
@@ -158,7 +181,7 @@ describe('the frame of the API (F50, task 1760)', () => {
 
   it('refuses a write with a read key', async () => {
     const headers = {
-      Authorization: `OAuth ${await api.makeKey({ id: 'reader', scope: 'read' })}`,
+      Authorization: `OAuth ${await api.makeKey({ id: 'viewer', scope: 'read' })}`,
     };
     expect((await api.call({ path: '/components', headers })).status).toBe(200);
     const { id } = await api.screens.find('Sandbox');

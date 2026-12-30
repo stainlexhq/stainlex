@@ -20,8 +20,7 @@ retrieved: 2026-12-24
 
 # MCP server generation — comparison matrix
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page compares how competitors generate MCP servers from an API
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page compares how competitors generate MCP servers from an API
 description, and ends with recommendations for stainlex's MCP design (feature [F31](../02-spec/f31-mcp-server.md)),
 as required by [P11 and P12](../01-principles/principles.md).
 

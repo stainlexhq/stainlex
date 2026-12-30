@@ -280,14 +280,21 @@ describe('pack-cli', () => {
   });
 
   it('finds hosted-Stainless names only where the detection constant puts them', () => {
-    const bundle = entries.find((entry) => entry.path === 'package/dist/stainlex.mjs');
-    const bundleText = bundle?.content.toString('utf8').toLowerCase() ?? '';
+    const chunks = entries.filter((entry) => /^package\/dist\/[^/]+\.mjs$/.test(entry.path));
+    const bundleText = chunks
+      .map((entry) => entry.content.toString('utf8'))
+      .join('\n')
+      .toLowerCase();
 
     expect(findHostedNames(entries)).toEqual([]);
     // The detection constant is inlined, so the bundle's allowance is in use, not vacuous.
     for (const identifier of hostedStainlessIdentifiers) {
       expect(bundleText, identifier).toContain(identifier);
     }
+    // The chunks share one allowance: a second copy of the names in another chunk is a problem.
+    const holder = chunks.find((entry) => findHostedNames([{ ...entry, path: 'x' }]).length > 0);
+    const copy = { path: 'package/dist/copy.mjs', content: holder?.content ?? Buffer.alloc(0) };
+    expect(findHostedNames([...entries, copy])).not.toEqual([]);
   });
 
   it('packs npm-shrinkwrap.json', () => {

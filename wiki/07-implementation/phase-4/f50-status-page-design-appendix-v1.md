@@ -127,7 +127,7 @@ CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/;
 );
 
 CREATE TABLE member (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','reader')),
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')),
   createdAt INTEGER NOT NULL, lastSignInAt INTEGER, disabledAt INTEGER
 );
 CREATE UNIQUE INDEX memberByEmail ON member (email) WHERE email IS NOT NULL;
@@ -237,7 +237,7 @@ email: { smtpUrl: "{{env.SMTP_URL}}", from: "Acme status <…>", replyTo: "…",
 teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["…"] }
 ```
 
-Defaults: `email.perSecond` 10; `newMembers` `reader`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
+Defaults: `email.perSecond` 10; `newMembers` `viewer`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
 database is `/state/status.sqlite` (`--state`). The smallest file that runs has `publicUrl`, `adminUrl` and `publishTo`;
 `init` writes it.
 
@@ -305,22 +305,24 @@ scope is the session: no API key opens it.
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 
-Screens have `read` for a GET and `write` for a POST.
+Screens have `read` for a GET and `write` for a POST. A test compares the tables below with the routes the admin has (task
+1775): each stands there with its method and whole address, and a planned one says "not built yet" until it is there.
 
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
-| 1 | Home | `/` | reader | Preview |
-| 2 | Report a problem | `/incidents/new` | editor | Preview |
-| 3 | Incidents, one incident, a draft | `/incidents`, `/incidents/<id>` | reader; editor to post | Preview |
-| 4 | Add downtime | `/downtime/new` | editor | Preview |
-| 5 | Planned downtime, one downtime | `/downtime`, `/downtime/<id>` | reader; editor to post | Preview |
-| 6 | Components, a component, a group | `/components`, `/components/<id>`, `/components/groups/<id>` | reader; editor to post | Preview |
-| 7 | People and keys; own ways to sign in | `/people`, `/me` | owner; self | Preview |
-| 8 | Look and settings, with preview | `/settings` | owner | Preview |
-| 9 | Change log and conflicts | `/log` | reader; editor to decide | Preview |
-| 10 | Subscribers, the queue, the test email | `/subscribers` | owner | Core |
-| 11 | Import | `/import` | owner | Core |
-| 12 | Templates | `/templates` | reader; editor to post | Core |
+| 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | viewer; owner to post | Preview |
+| 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
+| 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | viewer; editor to post | Preview |
+| 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |
+| 5 | Planned downtime, one downtime | `GET /downtime`, `GET, POST /downtime/<id>` | viewer; editor to post | Preview |
+| 6 | Components, a component, a group | `GET, POST /components`, `GET, POST /components/<id>`, `GET, POST /components/groups/<id>` | viewer; editor to post | Preview |
+| 7 | People and keys | `GET, POST /people` | owner | Preview |
+| 7 | Own ways to sign in: each person their own | `GET, POST /me` | viewer | Preview |
+| 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
+| 9 | Change log | `GET /log` | viewer | Preview |
+| 9 | Deciding a conflict | `POST /log` | editor | Preview |
+| 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
 
@@ -329,31 +331,30 @@ Screens have `read` for a GET and `write` for a POST.
 | `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style and scripts, and the team's logos and icon out of the public store; nothing else is served from a file | none | `open` | none |
 | `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
-| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
-| `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
-| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
-| `POST /sign-out` | Ends the session | reader | `write` | session |
-| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | reader | `read` | session |
+| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return`, `GET, POST /sign-in/link/<token>` | Signing in; the last is the link of the host or of the email | none | `signIn` | none |
+| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | viewer | `read` | session |
+| `POST /sign-out` | Ends the session | viewer | `write` | session |
+| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | viewer | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
 **Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
 
-| Route | Limit |
-|---|---|
-| `POST /subscribe`, `POST /manage` | `signUp` |
-| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>` | `open` |
-| `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` |
+| Route | Limit | From |
+|---|---|---|
+| `POST /subscribe`, `POST /manage` | `signUp` | Core |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
-and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's
-scope: `read`, `write` or `admin`, each holding the one before.
+and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's scope:
+`read`, `write` or `admin`, each holding the one before, never more than its maker's role, and none while a restore waits.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
-| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
-| Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
-| + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
-| + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE P/components/{id}`, `GET, POST P/component-groups`, `GET, PATCH, PUT, DELETE P/component-groups/{id}` | read, write | Preview |
+| Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, PUT, DELETE P/incidents/{id}`, `PATCH, PUT P/incidents/{id}/incident_updates/{id}`; lists: `GET P/incidents/unresolved`, `GET P/incidents/scheduled`, `GET P/incidents/upcoming`, `GET P/incidents/active_maintenance` | read, write | Preview |
+| + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
+| + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
+| + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
 | Subscribers | list, get, create, change, delete, `count` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
@@ -387,8 +388,7 @@ As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
   a decision, not the dismissed and the withdrawn ones.
 - **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
   a `read` key may ask. It does not preview downtime.
-
-As built (task 1762, 2026-12-29): the shapes of `GET P/preview` are in the API's document. `-` stands for the page's id.
+- **`GET P/preview`** (task 1762): its shapes are in the API's document. `-` stands for the page's id.
 
 ## E. Public files
 

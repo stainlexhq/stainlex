@@ -16,8 +16,7 @@ retrieved: 2026-12-28
 
 # Status pages, Atlassian Statuspage
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an unchanged
-`stainless.yml` natively. This page records **Atlassian Statuspage**, the hosted status page product that a stainlex
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records **Atlassian Statuspage**, the hosted status page product that a stainlex
 status page would replace. It is competitor research ([P11, P12](../01-principles/principles.md)). The checks that
 would feed such a page come from [F48, stainlex monitor](../02-spec/f48-stainlex-monitor.md).
 

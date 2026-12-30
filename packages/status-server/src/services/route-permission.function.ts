@@ -1,4 +1,5 @@
 import { recentSignInWords } from '../constants/refusal-words.constant.js';
+import type { ApiKeyScope } from '../enums/api-key-scope.enum.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
@@ -6,7 +7,7 @@ import type { IApiKeyCaller } from '../interfaces/i-api-key-caller.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 
 /** The roles, the least first. Each holds the ones before it. */
-const roleOrder: readonly MemberRole[] = [MemberRole.reader, MemberRole.editor, MemberRole.owner];
+const roleOrder: readonly MemberRole[] = [MemberRole.viewer, MemberRole.editor, MemberRole.owner];
 
 /** The scopes of an API key, the least first. Each holds the ones before it. */
 const keyScopeOrder: ReadonlyArray<IApiKeyCaller['scope']> = [
@@ -14,6 +15,13 @@ const keyScopeOrder: ReadonlyArray<IApiKeyCaller['scope']> = [
   RouteScope.write,
   RouteScope.admin,
 ];
+
+/** The most that the API key of somebody with each role may do. */
+const highestScopes: Readonly<Record<MemberRole, IApiKeyCaller['scope']>> = {
+  [MemberRole.viewer]: RouteScope.read,
+  [MemberRole.editor]: RouteScope.write,
+  [MemberRole.owner]: RouteScope.admin,
+};
 
 /** @returns whether a person's role holds the role that is needed. */
 export function isRoleEnough(role: MemberRole, neededRole: MemberRole): boolean {
@@ -26,6 +34,20 @@ export function isKeyScopeEnough(
   neededScope: IApiKeyCaller['scope'],
 ): boolean {
   return keyScopeOrder.indexOf(scope) >= keyScopeOrder.indexOf(neededScope);
+}
+
+/** @returns whether an API key was made for more than a role may do. */
+export function isScopeBeyondRole(scope: ApiKeyScope, role: MemberRole): boolean {
+  return !isKeyScopeEnough(highestScopes[role], RouteScope[`${scope}`]);
+}
+
+/** @returns what an API key may do: what it was made for, and never more than the role that its maker has now. */
+export function limitKeyScope(
+  scope: IApiKeyCaller['scope'],
+  makerRole: MemberRole,
+): IApiKeyCaller['scope'] {
+  const highest = highestScopes[makerRole];
+  return isKeyScopeEnough(highest, scope) ? scope : highest;
 }
 
 /**

@@ -9,4 +9,7 @@ export const draftWords = {
   /** The text that is offered to resolve an incident once all checks pass, and that an automatic one is resolved with. */
   resolved: (names: string, isOne: boolean, time: string): string =>
     `This is resolved. ${names} ${isOne ? 'has' : 'have'} worked normally since ${time}.`,
+  /** The text that a person's Resolved update gets when they write none: nobody measured since when. */
+  resolvedWithoutTime: (names: string, isOne: boolean): string =>
+    `This is resolved. ${names} ${isOne ? 'works' : 'work'} normally again.`,
 } as const;

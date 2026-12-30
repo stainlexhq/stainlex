@@ -46,8 +46,8 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
       join(page.folder, 'status.yml'),
       'publishTo: ./page\nadminUrl: 7\nsignIn:\n  google: { clientSecret: "{{env.NOT_SET}}" }\nnoSuchKey: 1\n',
     );
-    const loadServerModule = vi.spyOn(page.core.status, 'loadServerModule');
-    const openDatabase = vi.spyOn(page.core.status, 'openDatabase');
+    const loadServerModule = vi.spyOn(await page.core.loadStatus(), 'loadServerModule');
+    const openDatabase = vi.spyOn(await page.core.loadStatus(), 'openDatabase');
     const [exitCode, { stderr, stdout }] = await page.run(
       ...['incident', 'open', 'Card payments fail', '--without-admin'],
     );
@@ -106,6 +106,11 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     const resolved = await changeAsJson('incident', 'resolve', opened.publicAddress);
     expect(resolved.event?.state).toBe('resolved');
     expect(resolved.event?.resolvedAtMs).toBe(page.clock.now().getTime());
+    // Without a text it says the usual sentence, with the components the incident names.
+    const incident = (await page.readModel()).events.find(({ id }) => id === opened.event?.id);
+    expect(incident?.updates[0]?.text).toBe(
+      'This is resolved. Payments API and Webhooks work normally again.',
+    );
     expect(listShown(await page.readModel())).toEqual([
       'operational',
       'operational',

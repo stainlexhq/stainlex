@@ -4,7 +4,7 @@
  */
 export enum NewMemberRole {
   /** Sees everything but subscriber addresses. This is the default. */
-  reader = 'reader',
+  viewer = 'viewer',
   /** Also writes incidents, downtime and components. */
   editor = 'editor',
 }

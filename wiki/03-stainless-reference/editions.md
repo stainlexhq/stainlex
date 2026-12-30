@@ -13,8 +13,7 @@ retrieved: 2026-10-28
 
 # Editions
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records Stainless's edition mechanism, which let users opt in to
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records Stainless's edition mechanism, which let users opt in to
 breaking changes one dated step at a time, and what every documented edition changed.
 
 Stainlex's implementation is [F3](../02-spec/f03-editions.md), following principle

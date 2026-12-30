@@ -20,6 +20,7 @@ const pagePreview = describeWhole('The page as it would be published now.', {
     type: 'object',
     description:
       'Everything the page shows, in the form of the public file `site/<hash>.json`, with its own `schemaVersion`.',
+    additionalProperties: true,
     examples: [{ schemaVersion: 1 }],
   },
   files: {

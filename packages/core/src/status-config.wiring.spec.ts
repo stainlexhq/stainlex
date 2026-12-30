@@ -44,11 +44,11 @@ describe('createStatusConfigReader (F50, task 1739)', () => {
     }
   });
 
-  it('tells two providers apart by the variables the S3 clients read', () => {
-    const { statusConfigService } = createStainlexCore({
+  it('tells two providers apart by the variables the S3 clients read', async () => {
+    const { statusConfigService } = await createStainlexCore({
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
-    }).status;
+    }).loadStatus();
     const readFaults = (environment: Readonly<Record<string, string>>): string[] =>
       statusConfigService
         .load({

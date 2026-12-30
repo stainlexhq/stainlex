@@ -13,8 +13,7 @@ stainless_keys: []
 **Area: platform · Phase 3 (D129) · Stainless parity: replaced, not reproduced (`stl mcp` started the hosted platform's
 own MCP server, and ended with that service)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is an **MCP server for the generator itself**: `stainlex mcp` lets a coding agent lint a
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is an **MCP server for the generator itself**: `stainlex mcp` lets a coding agent lint a
 config, explain a diagnostic, look up a `stainless.yml` key, check a migration and build an SDK through the same
 pipeline the [`stainlex` CLI](f42-stainlex-cli.md) calls. It is distinct from the MCP server stainlex generates
 for an API ([F31](f31-mcp-server.md)). Added by [D130](../06-decisions/decision-log-phase-3.md) (proposed).

@@ -60,7 +60,7 @@ beforeEach(async () => {
   folder = await mkdtemp(join(tmpdir(), 'status-export-'));
   core = createStainlexCore({ clock, random: new CryptoRandom() });
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   try {
     await new SchemaStepService(database, clock).applyPendingSteps();
     // Every value that is not public has a mark of its own, named for its table and column.
@@ -112,7 +112,7 @@ describe('stainlex status export (F50, task 1772)', () => {
 
   it('gives the rows of a table in one order, however they were written', async () => {
     const [, first] = await run();
-    const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+    const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
     // The change log has no reference to it, so its rows can be written again, the last one first.
     await database.writeBatch([
       { sql: 'CREATE TEMP TABLE copy AS SELECT * FROM change', values: [] },
@@ -126,7 +126,7 @@ describe('stainlex status export (F50, task 1772)', () => {
   });
 
   it('gives a damaged JSON column as text, so that nothing keeps a team from its data', async () => {
-    const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+    const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
     await database.writeBatch([{ sql: "UPDATE incident SET metadataJson = '{half'", values: [] }]);
     database.close();
     const [exitCode, { stdout }] = await run();

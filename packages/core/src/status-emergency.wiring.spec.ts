@@ -27,10 +27,10 @@ async function startStore(answer: (socket: Socket) => void): Promise<void> {
 
 /** Reads the page of the store without the admin. */
 async function readPage(): Promise<unknown> {
-  const { status } = createStainlexCore({
+  const status = await createStainlexCore({
     clock: new FakeClock(new Date('2026-12-29T10:00:00.000Z')),
     random: { nextFloat: () => 0.5 },
-  });
+  }).loadStatus();
   const publisher = await status.openEmergencyPublisher({
     ...{ storeAddress: 's3://acme-status', directory: '.', onDiagnostic: vi.fn() },
     ...{ commandArguments: [], publishArguments: [] },

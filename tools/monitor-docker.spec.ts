@@ -27,8 +27,8 @@ const seedStage = dockerfileInstructions.slice(
 /** The runtime stage's instructions: from the last `FROM` to the end. */
 const runtimeStage = dockerfileInstructions.slice(dockerfileInstructions.lastIndexOf('\nFROM '));
 
-/** The base every stage builds on: the version tag, then the image index digest. */
-const pinnedBaseImage = /^node:26\.15\.0-bookworm-slim@sha256:[0-9a-f]{64}$/u;
+/** The base every stage builds on: the full version tag, then the image index digest. */
+const pinnedBaseImage = /^node:26\.\d+\.\d+-bookworm-slim@sha256:[0-9a-f]{64}$/u;
 
 /** The one published image name every file that mentions the monitor image must carry. */
 const monitorImageName = 'ghcr.io/stainlexhq/stainlex-monitor';

@@ -12,6 +12,7 @@ import { isKeyAlive } from './api-key.service.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { renderConfirm } from './confirm-form.function.js';
 import { formatDay } from './format-day.function.js';
+import { isScopeBeyondRole } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { toFieldState } from './typed-form.function.js';
 
@@ -135,7 +136,7 @@ ${secret}</textarea><p class="hint" id="newKey-hint">${words.keyHint}</p></div><
           isOpen: false,
         })
       : '';
-    return safeHtml`<li class="key-row"><div><span class="row-title">${key.name}</span><p>${scopeLabels[key.scope]}. Ends ${day(key.expiresAt)}. ${lastUse}.</p><p>${this.describeMaking(key, day(key.createdAt))}</p>${end}</div></li>
+    return safeHtml`<li class="key-row" id="key-${key.id}"><div><span class="row-title">${key.name}</span><p>${scopeLabels[key.scope]}. Ends ${day(key.expiresAt)}. ${lastUse}.</p><p>${this.describeMaking(key, day(key.createdAt))}</p>${this.renderLimit(key)}${end}</div></li>
 `;
   }
 
@@ -146,6 +147,13 @@ ${secret}</textarea><p class="hint" id="newKey-hint">${words.keyHint}</p></div><
     const end = revokedAt === null ? 'Its time was over' : 'Ended by an owner';
     return safeHtml`<li><b>${key.name}</b> ${end} on ${formatDay(endedAtMs, zone.zoneId)}.</li>
 `;
+  }
+
+  /** @returns what a key does less than it was made for, since who made it has a lower role now. */
+  private renderLimit({ scope, makerRole }: IApiKey): SafeHtml | string {
+    return makerRole !== null && isScopeBeyondRole(scope, makerRole)
+      ? safeHtml`<p>${words.limited[makerRole]}</p>`
+      : '';
   }
 
   /** @returns who made a key, and when. */

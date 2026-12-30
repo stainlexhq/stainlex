@@ -12,8 +12,7 @@ stainless_keys: [targets.ruby, targets.ruby.gem_name, targets.ruby.package_name,
 
 **Area: target · Phase 4 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the Ruby target writer: it turns the SDK model into a gem with keyword-argument methods,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the Ruby target writer: it turns the SDK model into a gem with keyword-argument methods,
 model classes that support pattern matching, and type signatures for both Sorbet (RBI) and RBS, using
 only the standard library's `net/http` plus a connection pool ([P4](../01-principles/principles.md)).
 

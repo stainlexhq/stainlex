@@ -35,8 +35,8 @@ import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const cliDocsDirectory = join(repositoryRoot, 'docs', 'cli');
 const program = createCliProgramServiceOverUncalledCore(new CapturingReporter());
-const commands = program.describeCommands();
-const globalOptions = program.describeGlobalOptions();
+const commands = await program.describeCommands();
+const globalOptions = await program.describeGlobalOptions();
 const mcpDocs: ICliMcpDocs = {
   version: stainlexVersion,
   accesses: new McpToolCatalogueService().describeAccess(commands, globalOptions, cliCommandGroups),

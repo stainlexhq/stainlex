@@ -20,7 +20,7 @@ const usualPolicy =
 const publicPolicy =
   "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'";
 
-const roles = ['reader', 'editor', 'owner'];
+const roles = ['viewer', 'editor', 'owner'];
 const calls = listReferenceCalls(buildApiDocument());
 
 let api: ApiCalls;
@@ -88,11 +88,11 @@ describe('the screen "API" (F50, task 1783)', () => {
   });
 
   it('shows every call at an address of its own, with a command to copy', async () => {
-    const overview = await api.screens.openScreen('/api', 'reader');
+    const overview = await api.screens.openScreen('/api', 'viewer');
     for (const { method, path, operation } of calls) {
       const address = `/api?call=${operation.operationId}`;
       expect(overview).toContain(`href="${address}"`);
-      const html = await api.screens.openScreen(address, 'reader');
+      const html = await api.screens.openScreen(address, 'viewer');
       expect(html).toContain(`<h1>${operation.summary}</h1>`);
       const words = readWords(html);
       expect(words).toContain(`${method} ${path}`);
@@ -104,27 +104,27 @@ describe('the screen "API" (F50, task 1783)', () => {
         operation['x-key-scope'] !== RouteScope.read && !isSentFromHere,
       );
     }
-    expect((await api.screens.request('/api?call=nothing', 'reader')).status).toBe(404);
+    expect((await api.screens.request('/api?call=nothing', 'viewer')).status).toBe(404);
   });
 
   it('finds a call by a field of it, without a script', async () => {
-    const found = await api.screens.openScreen('/api?q=Impact_Override', 'reader');
+    const found = await api.screens.openScreen('/api?q=Impact_Override', 'viewer');
     expect(found).toContain('href="/api?call=createIncident"');
     expect(found).not.toContain('href="/api?call=listComponents"');
-    const none = await api.screens.openScreen('/api?q=%3Cimg+src%3Dx%3E', 'reader');
+    const none = await api.screens.openScreen('/api?q=%3Cimg+src%3Dx%3E', 'viewer');
     expect(none).not.toContain('<img src=x>');
     expect(readWords(none)).toContain('No call has "&lt;img src=x&gt;" in it.');
   });
 
   it('gives the document to download', async () => {
-    const answer = await api.screens.request('/api/openapi.json', 'reader');
+    const answer = await api.screens.request('/api/openapi.json', 'viewer');
     expect(answer.headers.get('Content-Disposition')).toBe('attachment; filename="openapi.json"');
     expect(answer.headers.get('Cache-Control')).toBe('no-store');
     expect(await answer.json()).toEqual(JSON.parse(JSON.stringify(buildApiDocument())));
   });
 
   it('sends nothing but reading calls from the document, without the session', async () => {
-    const html = await api.screens.openScreen('/api?call=getComponent', 'reader');
+    const html = await api.screens.openScreen('/api?call=getComponent', 'viewer');
     const trials = readTrialCalls(html);
     const reading = calls.filter(({ method }) => method === 'GET');
     expect(trials.map(({ id }) => id)).toEqual(
@@ -145,7 +145,7 @@ describe('the screen "API" (F50, task 1783)', () => {
         ['q', 'a&b=c#d'],
       ] as const),
     ]);
-    const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
+    const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const adminKey = await api.makeKey({ id: 'admin', scope: 'admin' });
     for (const trial of trials) {
       const built = buildTrialRequest(trial, values, readKey);
@@ -191,7 +191,7 @@ describe('the screen "API" (F50, task 1783)', () => {
   });
 
   it('keeps the key in the field', async () => {
-    const html = await api.screens.openScreen('/api?call=listComponents', 'reader');
+    const html = await api.screens.openScreen('/api?call=listComponents', 'viewer');
     const [, panel = ''] = /data-api-trial>(.*?)<\/section>/s.exec(html) ?? [];
     expect(panel).toMatch(/<input class="input key-input" type="text"[^>]* autocomplete="off"/);
     // Without a name and outside a form, a browser neither sends a field nor offers to keep it.

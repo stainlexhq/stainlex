@@ -45,7 +45,11 @@ export class StatusBackupCommandService {
       .action(async ({ state }: IStatusBackupCommandOptions, command: Command) => {
         const { config, format } = command.optsWithGlobals<ICliOptions>();
         const request = await this.buildRequest(state, config, commandRun);
-        this.report(request, await commandRun.stainlexCore.status.backUp(request), format);
+        this.report(
+          request,
+          await (await commandRun.stainlexCore.loadStatus()).backUp(request),
+          format,
+        );
       });
   }
 

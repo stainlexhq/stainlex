@@ -276,9 +276,11 @@ never from the request's `Host` header. Any mix can be on at once.
 
 ### 9.3 Who may do what
 
-- **Three roles.** *Reader*: sees everything but subscriber addresses. *Editor*: incidents, downtime, components,
-  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further.
-- **A person who passes a method's rule but is not yet known comes in as a reader.** A whole company domain should not
+- **Three roles.** *Viewer*: sees everything but subscriber addresses. *Editor*: incidents, downtime, components,
+  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further. An API key never does
+  more than the role that its maker has now; with a lower role, the keys that can do more are ended, unless the owner
+  takes the tick away.
+- **A person who passes a method's rule but is not yet known comes in as a viewer.** A whole company domain should not
   be able to post to customers. Owners add on-call people by email before they are needed, with a role. The provider's
   setting `newMembers: editor` changes this, and suits a GitHub team or an Okta app that already means "on call".
 - **An added person is matched once,** by an email the provider marks as verified, and only while that person has no
@@ -286,7 +288,7 @@ never from the request's `Host` header. Any mix can be on at once.
 - **A second method is added by the person, signed in,** under "Ways to sign in". Someone who arrives by GitHub with an
   email we already know from Google is told exactly that. No second person is made, and nobody gets into an existing
   account through a weaker provider.
-- **Microsoft does not vouch for its email claim.** So a person arriving that way is a new reader with no email stored,
+- **Microsoft does not vouch for its email claim.** So a person arriving that way is a new viewer with no email stored,
   unless they added Microsoft from inside. An owner raises them.
 - **Sessions** last 7 days, not longer. A leaver loses access at the provider, and within a week here; an owner can end
   a session at once. Seven days is a trade: people must not have to sign in again at 3 a.m. when the provider may be

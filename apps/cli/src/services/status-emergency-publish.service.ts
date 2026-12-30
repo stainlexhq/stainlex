@@ -52,7 +52,9 @@ export class StatusEmergencyPublishService {
     const { debug, dryRun = false, drill = false, format, plain = false } = options;
     const place = await this.findPlace(options, commandRun);
     const notes: IDiagnostic[] = [];
-    const outcome = await commandRun.stainlexCore.status.publishWithoutAdmin({
+    const outcome = await (
+      await commandRun.stainlexCore.loadStatus()
+    ).publishWithoutAdmin({
       ...place,
       isDryRun: dryRun || drill,
       isDrill: drill,

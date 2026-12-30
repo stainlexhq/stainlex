@@ -2,6 +2,8 @@ import type { IReadWindow } from '../interfaces/i-read-window.js';
 import type { PageTimeService } from './page-time.service.js';
 
 import { downtimeFormWords } from '../constants/downtime-form-words.constant.js';
+import { draftWords } from '../constants/draft-words.constant.js';
+import { pageWords } from '../constants/page-words.constant.js';
 import type { INamedOverlap, IOverlapMoment } from '../interfaces/i-named-overlap.js';
 
 const msPerDay = 86_400_000;
@@ -32,6 +34,19 @@ export function buildUsualMessage(names: readonly string[]): string {
   return names.length === 0
     ? ''
     : downtimeFormWords.usualMessage(joinNames(names), names.length === 1);
+}
+
+/**
+ * Writes what readers are told when somebody resolves an incident and writes nothing: the usual sentence of Resolved, then
+ * the components in the words of the monitor's own text of an end.
+ *
+ * @param names - the components the incident names, in the page's order.
+ * @returns the sentence; the usual one of Resolved alone without components.
+ */
+export function buildUsualResolvedMessage(names: readonly string[]): string {
+  return names.length === 0
+    ? pageWords.usualUpdates.resolved
+    : draftWords.resolvedWithoutTime(joinNames(names), names.length === 1);
 }
 
 /**

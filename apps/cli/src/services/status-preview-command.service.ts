@@ -78,7 +78,7 @@ export class StatusPreviewCommandService {
   ): Promise<void> {
     const { config, debug, format } = command.optsWithGlobals<ICliOptions>();
     const request = await this.buildRequest(options, config, commandRun);
-    const outcome = await commandRun.stainlexCore.status.preview(request);
+    const outcome = await (await commandRun.stainlexCore.loadStatus()).preview(request);
     commandRun.exitCode = this.exitCodeService.resolveStatusPublishExitCode(outcome);
     this.report(request.folder, outcome, format, debug);
   }
@@ -96,7 +96,9 @@ export class StatusPreviewCommandService {
       const { files, missing_keys: missingKeys, model } = await client.drawPage();
       // A computer without a status.yml has no folder of the page either.
       const file = await loadStatusFile(configPath, commandRun).catch(() => null);
-      await stainlexCore.status.writePreview({
+      await (
+        await stainlexCore.loadStatus()
+      ).writePreview({
         ...{ folder, files, publishTo: file?.config.publishTo },
         configDirectory: file?.directory ?? startDirectory,
       });

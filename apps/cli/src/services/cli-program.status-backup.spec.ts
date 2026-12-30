@@ -44,7 +44,7 @@ beforeEach(async () => {
   core = createStainlexCore({ clock, random: new CryptoRandom() });
   await writeFile(join(folder, 'status.yml'), statusFile);
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   await fillFullDatabase(database);
   database.close();
@@ -118,7 +118,9 @@ describe('stainlex status backup (F50, task 1769)', () => {
 
     await mkdir(join(folder, 'new'));
     await writeFile(join(folder, 'new', 'status.sqlite'), '');
-    const database = await core.status.openDatabase(join(folder, 'new', 'status.sqlite'));
+    const database = await (
+      await core.loadStatus()
+    ).openDatabase(join(folder, 'new', 'status.sqlite'));
     await new SchemaStepService(database, new FakeClock(new Date(0))).applyPendingSteps();
     database.close();
     const [empty, reporter] = await run('backup', '--state', join('new', 'status.sqlite'));

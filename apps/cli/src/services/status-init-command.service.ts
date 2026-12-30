@@ -55,7 +55,9 @@ export class StatusInitCommandService {
       )
       .action(async (options: IStatusInitCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
-        const outcome = await commandRun.stainlexCore.status.init({
+        const outcome = await (
+          await commandRun.stainlexCore.loadStatus()
+        ).init({
           page: options.page ?? null,
           admin: options.admin ?? null,
           store: options.store,

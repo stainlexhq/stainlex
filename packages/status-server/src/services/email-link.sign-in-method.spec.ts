@@ -267,7 +267,7 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
   });
 
   it('ends the session that the browser had before', async () => {
-    const before = await access.signIn('reader');
+    const before = await access.signIn('viewer');
     const cookie = await askForLink();
 
     expect((await send(readLinkPath(), `${cookie}; ${before}`, {})).status).toBe(303);
@@ -304,7 +304,7 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
       clientId: 'status-admin',
       clientSecret: 'a secret of the test',
       domain: 'example.com',
-      newMembers: NewMemberRole.reader,
+      newMembers: NewMemberRole.viewer,
     };
     const readPages = async (): Promise<string[]> => {
       const answers = [
@@ -355,9 +355,9 @@ If it was not you, ignore this mail. Nobody was signed in.
   });
 
   it('sends nothing to somebody who is disabled or signs in with a provider', async () => {
-    await runSql("UPDATE member SET disabledAt = 1 WHERE id = 'reader'");
+    await runSql("UPDATE member SET disabledAt = 1 WHERE id = 'viewer'");
     await runSql("INSERT INTO memberIdentity VALUES ('https://accounts.google.com', '1', 'owner')");
-    await askForLink('reader@example.com');
+    await askForLink('viewer@example.com');
     await askForLink('owner@example.com');
 
     expect(mails).toEqual([]);

@@ -1,4 +1,5 @@
 import type { ApiKeyScope } from '../enums/api-key-scope.enum.js';
+import type { MemberRole } from '../enums/member-role.enum.js';
 
 /** An API key as an owner sees it (F50, appendix §A, table `apiToken`). The key itself is kept nowhere. */
 export interface IApiKey {
@@ -12,6 +13,8 @@ export interface IApiKey {
   makerId: string;
   /** Who made it, by name; `null` when nobody knows any more. */
   makerName: string | null;
+  /** What they may do now, which a key never goes beyond; `null` when nobody knows any more. */
+  makerRole: MemberRole | null;
   /** When it was made, in milliseconds since 1970. */
   createdAt: number;
   /** When it stops working by itself. */

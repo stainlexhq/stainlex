@@ -22,8 +22,7 @@ retrieved: 2026-10-28
 
 # Repos and releases
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records how Stainless managed the repositories behind each SDK:
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records how Stainless managed the repositories behind each SDK:
 
 - the staging and production repos;
 - the branch model;

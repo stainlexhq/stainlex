@@ -81,7 +81,7 @@ export class StatusPublishCommandService {
           throw new StatusCommandRefusedException(statusCommandWords.refusals.flagNeedsNoAdmin);
         }
         const request = await this.buildRequest(options, config, commandRun);
-        const outcome = await commandRun.stainlexCore.status.publish(request);
+        const outcome = await (await commandRun.stainlexCore.loadStatus()).publish(request);
         commandRun.exitCode = this.exitCodeService.resolveStatusPublishExitCode(outcome);
         this.report(request, outcome, format, debug);
       });

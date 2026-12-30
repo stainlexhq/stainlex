@@ -49,7 +49,7 @@ from Statuspage.
   link. One click publishes it. A component can be switched to publish by itself. A service that goes up and down makes
   one incident, not twenty.
 - **Team sign-in:** Google (one company domain), GitHub (one organisation or team), Microsoft, Okta or any OpenID
-  Connect provider, and an email link. Three roles: owner, editor, reader.
+  Connect provider, and an email link. Three roles: owner, editor, viewer.
 - **A second way in, and a second way to write.** The host's command line prints a sign-in link when the identity
   provider or email is down. The same commands publish straight to the public store when the admin itself is down, from
   several laptops at once if need be, and the admin takes those updates in before it does anything by itself.

@@ -110,7 +110,7 @@ export class StatusDowntimeCommandService {
     this.changeService
       .addWriteOptions(command)
       .action(async (title: string, options: IStatusDowntimeAddOptions) => {
-        const { commandTimeService } = commandRun.stainlexCore.status;
+        const { commandTimeService } = await commandRun.stainlexCore.loadStatus();
         await this.changeService.change(command, commandRun, (page) =>
           planDowntime(title, options, page, commandTimeService),
         );
@@ -137,7 +137,7 @@ export class StatusDowntimeCommandService {
     this.changeService
       .addWriteOptions(command)
       .action(async (id: string | undefined, options: IStatusDowntimeChangeOptions) => {
-        const { commandTimeService } = commandRun.stainlexCore.status;
+        const { commandTimeService } = await commandRun.stainlexCore.loadStatus();
         await this.changeService.change(command, commandRun, (page) =>
           planMove(id, options, page, commandTimeService),
         );

@@ -54,7 +54,7 @@ beforeEach(async () => {
   core = createStainlexCore({ clock, random: new CryptoRandom() });
   // As `status serve` leaves it: an empty file is a new database.
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   database.close();
   await writeFile(join(folder, 'status.yml'), smallestFile);
@@ -77,12 +77,12 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
     expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
     expect(address).toMatch(/^https:\/\/status-admin\.example\.net\/sign-in\/link\/[\w-]{43}$/);
 
-    const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+    const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
     try {
       const handler = await (
-        await core.status.loadServerModule()
+        await (await core.loadStatus()).loadServerModule()
       ).createAdminHandler({
-        store: core.status.statusModule.createStore(database),
+        store: (await core.loadStatus()).statusModule.createStore(database),
         publishTarget: new InMemoryPublishTarget(),
         adminUrl,
         publicUrl: null,
@@ -122,7 +122,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
     ['no address', [], '--email'],
     ['a role that is none', ['--email', 'ada@example.com', '--role', 'admin'], 'owner, editor'],
     ['text that is no address', ['--email', 'ada'], 'not an email address'],
-    ['a first person who is no owner', ['--email', 'a@example.com', '--role', 'reader'], 'owner'],
+    ['a first person who is no owner', ['--email', 'a@example.com', '--role', 'viewer'], 'owner'],
     ['a missing file', ['--email', 'a@example.com', '--config', 'no.yml'], '--config'],
   ])('refuses %s as wrong usage', async (_name, args, words) => {
     const [exitCode, { stdout, stderr }] = await run(...args);

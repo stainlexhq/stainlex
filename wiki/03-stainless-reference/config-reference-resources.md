@@ -13,8 +13,7 @@ retrieved: 2026-10-28
 
 # Config reference — resources, methods and models
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This sub-page of the [config reference](config-reference.md) covers
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This sub-page of the [config reference](config-reference.md) covers
 `resources.*`: resources, the four method variants and the two model variants.
 
 **Sources**, all retrieved 2026-10-28. Archive copies are at `https://web.archive.org/web/2026*/<url>`.

@@ -194,13 +194,13 @@ describe('the OpenAPI document of the API (F50, task 1783)', () => {
     const list = calls.find(({ operation }) => operation.operationId === 'listComponents');
     const create = calls.find(({ operation }) => operation.operationId === 'createComponent');
     api.screens.access.clock.advance(60_000);
-    const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
-    const asReader = { Authorization: `Bearer ${readKey}` };
+    const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
+    const asViewer = { Authorization: `Bearer ${readKey}` };
     const post = { method: 'POST', path: '/components' };
     const refused = [
       [list, 401, await api.call({ path: '/components', headers: { Authorization: null } })],
       [list, 400, await api.call({ path: '/components?page=0' })],
-      [create, 403, await api.call({ ...post, body: {}, headers: asReader })],
+      [create, 403, await api.call({ ...post, body: {}, headers: asViewer })],
       [create, 422, await api.call({ ...post, body: {} })],
       [create, 413, await api.call({ ...post, body: { x: 'x'.repeat(300_000) } })],
     ] as const;

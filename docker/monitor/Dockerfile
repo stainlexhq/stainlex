@@ -39,7 +39,7 @@
 # from the package or its dependencies. The tarball is bind-mounted for the one RUN rather than copied, so it leaves
 # no layer behind. `stainlex` reaches the PATH through a symlink to the package's bin (dist/stainlex.mjs), made
 # executable here because only an npm install sets a bin's mode; unpacking by hand does not.
-FROM --platform=linux/amd64 node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS seed
+FROM --platform=linux/amd64 node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS seed
 ENV STAINLEX_CACHE_DIR=/opt/stainlex-cache
 RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
     mkdir -p /opt/stainlex/cli \
@@ -52,7 +52,7 @@ RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
 RUN stainlex monitor setup
 
 # --- Runtime: the released CLI, the seeded cache and nothing else -------------------------------------------------
-FROM --platform=linux/amd64 node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+FROM --platform=linux/amd64 node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 # The OCI labels. The release workflow passes VERSION (the npm version, such as 0.1.0) and REVISION (the commit
 # the tarball was packed from); a hand build should pass both too, or the two labels are empty.

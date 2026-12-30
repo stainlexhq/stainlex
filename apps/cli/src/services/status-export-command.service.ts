@@ -46,8 +46,9 @@ export class StatusExportCommandService {
   /** Opens the database for as long as it takes to read it. */
   private async readExport(
     state: string,
-    { startDirectory, stainlexCore: { status } }: ICommandRun,
+    { startDirectory, stainlexCore }: ICommandRun,
   ): Promise<IStatusExport> {
+    const status = await stainlexCore.loadStatus();
     const database = await status.openDatabase(resolve(startDirectory, state));
     try {
       const serverModule = await status.loadServerModule();

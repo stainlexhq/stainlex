@@ -236,8 +236,8 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
   });
 
   it('opens for an editor only', async () => {
-    expect((await screens.request('/incidents/new', 'reader')).status).toBe(403);
-    expect(await screens.open('/incidents', 'reader')).not.toContain('/incidents/new');
+    expect((await screens.request('/incidents/new', 'viewer')).status).toBe(403);
+    expect(await screens.open('/incidents', 'viewer')).not.toContain('/incidents/new');
   });
 });
 

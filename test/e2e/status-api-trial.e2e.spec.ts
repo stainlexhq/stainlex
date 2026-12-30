@@ -50,7 +50,7 @@ describe('trying a call of the API in the admin (F50, task 1783)', options, () =
     address = `http://localhost:${String(server.port)}`;
     profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-api-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
-    const [name = '', value = ''] = (await access.signIn('reader')).split('=');
+    const [name = '', value = ''] = (await access.signIn('viewer')).split('=');
     await browser.send('Network.setCookie', {
       ...{ name, value, url: address, path: '/', secure: true, httpOnly: true },
     });

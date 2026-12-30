@@ -193,7 +193,7 @@ describe('RefusalPageService, a form whose session ended meanwhile (F50, task 17
 
 describe('RefusalPageService, the pages that say no (F50, task 1759)', () => {
   it('has the name of the page, and the menu for somebody who is signed in', async () => {
-    const cookie = await access.signIn(MemberRole.reader);
+    const cookie = await access.signIn(MemberRole.viewer);
     for (const [path, status] of [
       ['/nowhere', 404],
       ['/people', 403],

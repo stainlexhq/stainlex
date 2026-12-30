@@ -22,8 +22,7 @@ open_in_later_phase:
 
 **Area: workflow · Phase 2 · Stainless parity: full · Unlimited preview builds free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature shows an API team **what a spec change does to every SDK before it merges**. A
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature shows an API team **what a spec change does to every SDK before it merges**. A
 pull request that touches the spec or config triggers a preview build in the team's own CI: base and
 head are generated, diffed, tested and packaged, and one PR comment reports the result. Merging the PR
 builds the release from the same preview. It replaces Stainless's GitHub Action and hosted preview

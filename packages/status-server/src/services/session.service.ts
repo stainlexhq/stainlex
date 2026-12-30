@@ -1,6 +1,8 @@
 import type { IStatusStatement, IStatusStore } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { restoredSignInWords } from '../constants/refusal-words.constant.js';
+import { isPageRestoredSql } from '../constants/restored-page.constant.js';
 import { sessionRules } from '../constants/session-rules.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { ISession } from '../interfaces/i-session.js';
@@ -12,6 +14,9 @@ import { hashText } from './hash-text.function.js';
 const cookiePattern = new RegExp(
   String.raw`(?:^|;\s*)${sessionRules.cookieName}=([\w-]{43})(?:;|$)`,
 );
+
+/** Who may come in: while a restored page waits for an owner, only owners (F50, design part 3 §16.2). */
+const mayComeInSql = `disabledAt IS NULL AND (role = 'owner' OR NOT ${isPageRestoredSql})`;
 
 /** `Lax` and not `Strict`, so that the link in an alert opens signed in. */
 const cookieRules = 'Path=/; Secure; HttpOnly; SameSite=Lax';
@@ -45,7 +50,8 @@ export class SessionService {
    * @param memberId - the person, `member.id`.
    * @param method - how they signed in, such as `google`: the name of the `ISignInMethod`.
    * @returns the value of the header `Set-Cookie` for the answer. It holds the secret: it goes nowhere else.
-   * @throws {RequestRefusedException} 403 when there is no such person, or they are disabled.
+   * @throws {RequestRefusedException} 403 when there is no such person, or they are disabled, or they are no owner and a
+   *   restored page waits for one.
    */
   async startSession(request: Request, memberId: string, method: string): Promise<string> {
     const token = this.secrets.createSecret();
@@ -53,7 +59,7 @@ export class SessionService {
     const [startedSessions] = await this.store.outsideWrites.write([
       {
         sql: `INSERT INTO session (tokenHash, memberId, method, createdAt, freshAt, expiresAt, formToken)
-          SELECT ?1, id, ?2, ?3, ?3, ?4, ?5 FROM member WHERE id = ?6 AND disabledAt IS NULL`,
+          SELECT ?1, id, ?2, ?3, ?3, ?4, ?5 FROM member WHERE id = ?6 AND ${mayComeInSql}`,
         values: [
           await hashText(token),
           method,
@@ -64,7 +70,7 @@ export class SessionService {
         ],
       },
       {
-        sql: 'UPDATE member SET lastSignInAt = ?1 WHERE id = ?2 AND disabledAt IS NULL',
+        sql: `UPDATE member SET lastSignInAt = ?1 WHERE id = ?2 AND ${mayComeInSql}`,
         values: [nowMs, memberId],
       },
       {
@@ -73,9 +79,20 @@ export class SessionService {
       },
     ]);
     if (startedSessions !== 1) {
-      throw new RequestRefusedException(403);
+      throw await this.explainRefusal(memberId);
     }
     return this.buildCookie(token, sessionRules.lifetimeMs / 1000);
+  }
+
+  /** @returns the refusal of somebody who may not come in, which says so when it is only until an owner has looked. */
+  private async explainRefusal(memberId: string): Promise<RequestRefusedException> {
+    const known = await this.store.reader.readAll({
+      sql: 'SELECT 1 FROM member WHERE id = ?1 AND disabledAt IS NULL',
+      values: [memberId],
+    });
+    return known.length === 0
+      ? new RequestRefusedException(403)
+      : new RequestRefusedException(403, new Map(), restoredSignInWords);
   }
 
   /**
@@ -97,7 +114,7 @@ export class SessionService {
       sql: `SELECT member.id, member.name, member.role, session.formToken, session.freshAt
         FROM session JOIN member ON member.id = session.memberId
         WHERE session.tokenHash = ?1 AND session.expiresAt > ?2 AND session.expiresAt <= ?3
-          AND member.disabledAt IS NULL`,
+          AND ${mayComeInSql}`,
       values: [tokenHash, nowMs, nowMs + sessionRules.lifetimeMs + sessionRules.clockToleranceMs],
     });
     if (row === undefined) {

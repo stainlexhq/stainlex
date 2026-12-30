@@ -45,7 +45,7 @@ export class StatusSignInLinkCommandService {
         new Option(
           '--role <role>',
           'what the person may do; the first person is always an owner, and somebody who is known keeps their role without it',
-        ).choices(['owner', 'editor', 'reader']),
+        ).choices(['owner', 'editor', 'viewer']),
       )
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
       .action(async (options: IStatusSignInLinkCommandOptions, command: Command) => {
@@ -81,8 +81,9 @@ export class StatusSignInLinkCommandService {
   private async createLink(
     { email, role, state }: IStatusSignInLinkCommandOptions,
     adminUrl: string,
-    { startDirectory, stainlexCore: { status } }: ICommandRun,
+    { startDirectory, stainlexCore }: ICommandRun,
   ): Promise<ISignInLink> {
+    const status = await stainlexCore.loadStatus();
     const database = await status.openDatabase(resolve(startDirectory, state));
     try {
       const serverModule = await status.loadServerModule();

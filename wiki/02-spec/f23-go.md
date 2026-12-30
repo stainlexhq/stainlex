@@ -34,8 +34,7 @@ open_in_later_phase:
 
 **Area: target · Phase 2 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the Go target writer: it turns the SDK model into a Go module that uses functional options,
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the Go target writer: it turns the SDK model into a Go module that uses functional options,
 `context.Context` on every call, and iterators for pages and streams ([P4](../01-principles/principles.md)).
 It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), and the
 [Terraform](f29-terraform.md) and [CLI](f30-cli-target.md) targets are built on its output.

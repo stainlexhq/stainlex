@@ -9,6 +9,8 @@ import type { HeadlessBrowser } from './headless-browser.ts';
 export interface IServedAdmin {
   /** Where it is, without a slash at the end. */
   readonly address: string;
+  /** What answers. */
+  readonly handler: RequestHandlerService;
   /** Stops it. The database stays. */
   readonly close: () => Promise<void>;
 }
@@ -33,7 +35,31 @@ export async function serveAdmin(
   // Browsers keep a secure cookie without HTTPS for this name only.
   const address = `http://localhost:${String(server.port)}`;
   handler = await access.buildAdminHandler({ adminUrl: address, ...options });
-  return { address, close: () => server.close() };
+  return { address, handler, close: () => server.close() };
+}
+
+/**
+ * Signs a member in with a link of the host, as a person does: open it, press the button.
+ *
+ * @param browser - the browser.
+ * @param access - the database.
+ * @param adminUrl - where the admin is.
+ * @param role - the member, whose name is their role.
+ */
+export async function signInWithLink(
+  browser: HeadlessBrowser,
+  access: AdminAccess,
+  adminUrl: string,
+  role: string,
+): Promise<void> {
+  const link = await access
+    .buildServerModule()
+    .createSignInLinkService(access.server.store)
+    .createLink({ email: `${role}@example.com`, adminUrl });
+  await browser.goTo(link.address);
+  await browser.evaluate("document.querySelector('.door button').click()");
+  // The home screen comes with another task; that it does not say "sign in" is enough here.
+  await browser.waitFor("location.pathname === '/' && document.readyState === 'complete'");
 }
 
 /** The admin of the status page on this machine, over a real database, with the components of the mockups (F50, task 1750). */
@@ -68,14 +94,6 @@ export class StatusAdminStage {
    * @param role - the member, whose name is their role.
    */
   async signIn(browser: HeadlessBrowser, role: string): Promise<void> {
-    const { access } = this.screens;
-    const link = await access
-      .buildServerModule()
-      .createSignInLinkService(access.server.store)
-      .createLink({ email: `${role}@example.com`, adminUrl: this.address });
-    await browser.goTo(link.address);
-    await browser.evaluate("document.querySelector('.door button').click()");
-    // The home screen comes with another task; that it does not say "sign in" is enough here.
-    await browser.waitFor("location.pathname === '/' && document.readyState === 'complete'");
+    await signInWithLink(browser, this.screens.access, this.address, role);
   }
 }

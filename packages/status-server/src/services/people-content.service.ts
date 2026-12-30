@@ -11,11 +11,12 @@ import { renderIcon } from './admin-icon.function.js';
 import type { ChangeFormService } from './change-form.service.js';
 import { nameIssuer } from './find-provider.function.js';
 import { formatDay } from './format-day.function.js';
-import { isKeyAlive } from './api-key.service.js';
+import { listLiveKeys } from './api-key.service.js';
 import { isOnlyOwner } from './only-owner.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { renderNameForm } from './member-name-form.function.js';
 import { describeZoneInSentence } from './person-zone.function.js';
+import { isScopeBeyondRole } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { toFieldState } from './typed-form.function.js';
 
@@ -90,7 +91,7 @@ ${this.renderZone(view)}</section>`;
           value: typed.values.get('email') ?? '',
           maxLength: peopleTextLimits.email,
           isRequired: true,
-        })}${this.renderRoles(typed, MemberRole.reader)}`,
+        })}${this.renderRoles(typed, MemberRole.viewer)}`,
       ],
       consequence: `${words.addConsequence} ${new URL(this.adminUrl).host}.`,
       buttonLabel: words.addButton,
@@ -168,7 +169,9 @@ ${this.renderZone(view)}</section>`;
       path: '/people',
       member,
       hiddenFields: this.changeForms.createFields(page, action),
-      sections: [this.renderRoles(typed, person.role)],
+      sections: [
+        safeHtml`${this.renderRoles(typed, person.role)}${this.renderRoleKeyTick(view, person)}`,
+      ],
       consequence: words.changeRoleConsequence,
       buttonLabel: words.changeRoleButton,
     });
@@ -191,11 +194,21 @@ ${this.renderZone(view)}</section>`;
   }
 
   /** @returns the tick that ends the API keys of a person with their access; nothing when they have made none. */
-  private renderKeyTick({ keys, nowMs }: IPeopleView, memberId: string): SafeHtml | string {
-    const count = keys.filter((key) => key.makerId === memberId && isKeyAlive(key, nowMs)).length;
+  private renderKeyTick(view: IPeopleView, memberId: string): SafeHtml | string {
+    const count = listLiveKeys(view, memberId).length;
     if (count === 0) return '';
     const label = count === 1 ? words.endOneKey : words.endKeys(count);
     return this.forms.renderSwitch({ name: 'endKeys', label, isOn: true });
+  }
+
+  /** @returns the tick that ends the keys that reach further than a new role; nothing when no lower role would shorten one. */
+  private renderRoleKeyTick(view: IPeopleView, { id, role }: IListedMember): SafeHtml | string {
+    const isShortened =
+      role !== MemberRole.viewer &&
+      listLiveKeys(view, id).some(({ scope }) => isScopeBeyondRole(scope, MemberRole.viewer));
+    return isShortened
+      ? this.forms.renderSwitch({ name: 'endKeys', label: words.endKeysBeyondRole, isOn: true })
+      : '';
   }
 
   private renderAct(

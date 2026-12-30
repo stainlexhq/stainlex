@@ -10,8 +10,8 @@ export interface IAdminStatusChange {
   change: EmergencyFile;
   /** Whether the admin has it; `false` for a dry run. */
   isSaved: boolean;
-  /** Whether it is published as usual; `false` when the admin says that it publishes nothing now. */
-  isPublishing: boolean;
+  /** Why readers do not get it, and what helps, in the admin's words; `null` when it is published as usual. */
+  publishingProblem: string | null;
   /** The page as it is now, or would be; `null` when the admin saved the change and then did not answer. */
   page: ISiteModel | null;
   /** The update that came with the change; `null` for one without a text. */

@@ -45,7 +45,7 @@ export class IncidentScreenService {
       {
         ...access,
         method: 'GET',
-        role: MemberRole.reader,
+        role: MemberRole.viewer,
         limit: RouteLimit.read,
         handle: (request, context) => this.show(request, context),
       },

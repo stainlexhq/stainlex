@@ -26,8 +26,12 @@ import { StatusSignInLinkCommandService } from './status-sign-in-link-command.se
 import { TerminalPromptService } from './terminal-prompt.service.js';
 
 /**
- * Adds the `stainlex status` command group to the program (F50, design appendix §C); each subcommand is its own
- * service, so no two of them share a file.
+ * Adds the subcommands of `stainlex status` to its group (F50, design appendix §C); each is its own service, so no two of
+ * them share a file.
+ *
+ * @remarks
+ * `CommandRegistrationService` adds the group itself, and imports this file only for a command line that needs the
+ * subcommands, since they bring the words and rules of the status page.
  */
 export class StatusCommandService {
   /**
@@ -40,18 +44,12 @@ export class StatusCommandService {
   ) {}
 
   /**
-   * Adds `status` and its subcommands to the program.
+   * Adds the subcommands.
    *
-   * @param program - the program with its global flags.
+   * @param status - the `status` command.
    * @param commandRun - the run the commands call the pipeline for and record their exit code on.
    */
-  register(program: Command, commandRun: ICommandRun): void {
-    const status = program
-      .command('status')
-      .summary('Run a status page on your own host.')
-      .description(
-        'Run a status page on your own host. The page is plain files in a store that readers open directly, so it stays up when your product is down.',
-      );
+  register(status: Command, commandRun: ICommandRun): void {
     new StatusInitCommandService(
       new TerminalPromptService(process.stdin, this.diagnosticsReporterService),
       new MonitorReporterService(this.diagnosticsReporterService),

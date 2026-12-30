@@ -36,7 +36,9 @@ export async function resolveStatusStore(
       `There is no file that can be read there. ${storeMissing}`,
     );
   }
-  const { diagnostics, publishTo } = stainlexCore.status.statusConfigService.readPublishTo({
+  const { diagnostics, publishTo } = (
+    await stainlexCore.loadStatus()
+  ).statusConfigService.readPublishTo({
     path,
     bytes,
   });

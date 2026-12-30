@@ -35,14 +35,15 @@ The sign-in screen then has a button for the provider. If it does not, `docker c
 
 | Role | May |
 |---|---|
-| Reader | see everything |
+| Viewer | see everything |
 | Editor | also write incidents and downtime, and change components |
 | Owner | also manage people and keys, the look and the settings |
 
-- **Somebody new comes in as a reader.** With `newMembers: editor` in the provider's settings they come in as an editor. Use that only where everybody whom the provider lets in may write to your readers.
+- **Somebody new comes in as a viewer.** With `newMembers: editor` in the provider's settings they come in as an editor. Use that only where everybody whom the provider lets in may write to your readers.
 - **Add people before you need them.** An owner adds them under **People and keys**, with their email address and a role. No email is sent, so tell them where to sign in. At their first sign-in they are recognised by that address, once, and only if the provider has verified it. Without such an address they get a new account, with the role of `newMembers`.
 - **After that, a person is known by the provider's own id for them.** A new email address changes nothing.
 - **To sign in a second way,** open your own name in the admin and add it under **Ways to sign in**.
+- **An API key never does more than the person who made it.** When you give somebody a lower role, the form also ends their keys that can do more, unless you take the tick away. Such a key then does only what the new role may.
 - A session lasts 7 days. Somebody who leaves your company cannot start a new one at your provider, but an open one goes on until then. An owner ends it at once with **Switch off** or **Sign out everywhere**.
 - People, keys and settings need a sign-in from the last hour.
 
@@ -82,7 +83,7 @@ signIn:
     team: on-call # optional
     clientId: "…"
     clientSecret: "{{env.GITHUB_CLIENT_SECRET}}"
-    newMembers: editor # optional; reader without it
+    newMembers: editor # optional; viewer without it
 ```
 
 Write the organisation and the team as they are in their addresses on GitHub: `on-call` for a team called "On call".

@@ -12,8 +12,7 @@ sources:
 
 # Output parity — proving the public surface did not change
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. **Output parity** is the property that stainlex's regenerated SDK
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. **Output parity** is the property that stainlex's regenerated SDK
 exposes the same **public surface** as the last Stainless build. This page defines what is compared and
 how parity is proven per language. It also sets out which differences are acceptable, and what to do when
 parity fails. The success bar it serves is the one in the [success metric](../00-orientation/success-metric.md):

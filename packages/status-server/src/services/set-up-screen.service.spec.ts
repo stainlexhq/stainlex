@@ -176,7 +176,7 @@ describe('SetUpScreenService (F50, task 1749)', () => {
   });
 
   it('tells somebody who is not an owner who sets the page up', async () => {
-    for (const role of [MemberRole.reader, MemberRole.editor]) {
+    for (const role of [MemberRole.viewer, MemberRole.editor]) {
       const cookie = await access.signIn(role);
       const home = await send({ path: '/', cookie });
       expect(home.status).toBe(404);

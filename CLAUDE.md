@@ -22,13 +22,13 @@ agents (the maintainer's preferences, process, decisions, pitfalls). Start with 
 
 **Status: phase 3 shipped in 0.4.0 (2026-12-28): the CLI target, the MCP server, the docs site, code samples,
 `stainlex mcp`, the imports, Postman and the monitor.** Still open: the security review of the MCP server's `execute` tool
-(F31). Phase 4, the Studio (F43) and the language server (F44), is next. Phase 2 closed with D127 (2026-12-09).
+(F31, tasks 749 and 779), so F31 and the monitor (F48) are `in-progress`. Phase 4, the Studio (F43) and the language server (F44), is next. Phase 2 closed with D127 (2026-12-09).
 Phase 1 closed with D96 (2026-11-10). Decisions D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md),
 its [phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
 [phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). Phase 2's are in the
 [phase 2 decision log](wiki/06-decisions/decision-log-phase-2.md) (D97–D113) and
-[phase 2, close](wiki/06-decisions/decision-log-phase-2-close.md) (D114–D127). Phase 2 builds the Python (F22) and
-Go (F23) targets and the repo workflow (F37–F41, F46, F9); its plan is
+[phase 2, close](wiki/06-decisions/decision-log-phase-2-close.md) (D114–D127). Phase 2 built the Python (F22) and
+Go (F23) targets and part of the repo workflow (F37–F41, F46, F9); its plan is
 [`phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md), and the items it re-owned are listed per F-page
 for phase 3.
 

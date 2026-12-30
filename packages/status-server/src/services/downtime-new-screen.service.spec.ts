@@ -101,8 +101,8 @@ describe('the least a person must give (F50, task 1752)', () => {
   });
 
   it('opens for an editor only', async () => {
-    expect((await screens.request('/downtime/new', 'reader')).status).toBe(403);
-    expect(await screens.open('/downtime', 'reader')).not.toContain('/downtime/new');
+    expect((await screens.request('/downtime/new', 'viewer')).status).toBe(403);
+    expect(await screens.open('/downtime', 'viewer')).not.toContain('/downtime/new');
   });
 });
 

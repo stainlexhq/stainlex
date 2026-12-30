@@ -42,7 +42,7 @@ function compileRoute(fields: string): string[] {
 }
 
 const wholeScreen =
-  "method: 'GET', role: MemberRole.reader, limit: RouteLimit.read, scope: RouteScope.session";
+  "method: 'GET', role: MemberRole.viewer, limit: RouteLimit.read, scope: RouteScope.session";
 
 function createOpenRoute(method: IOpenRoute['method'], path: string): IOpenRoute {
   return {
@@ -58,7 +58,7 @@ function createOpenRoute(method: IOpenRoute['method'], path: string): IOpenRoute
 describe('RouteTableService (F50, task 1745)', () => {
   it('fails the build for a route with no role', () => {
     expect(compileRoute(wholeScreen)).toEqual([]);
-    expect(compileRoute(wholeScreen.replace('role: MemberRole.reader, ', ''))).toEqual([
+    expect(compileRoute(wholeScreen.replace('role: MemberRole.viewer, ', ''))).toEqual([
       expect.stringContaining("'role' is missing"),
     ]);
   });
@@ -84,7 +84,7 @@ describe('RouteTableService (F50, task 1745)', () => {
 
   it('fails the build for a role, a limit and a scope that do not belong together', () => {
     const wrongRoutes = [
-      wholeScreen.replace('MemberRole.reader', "'none'"),
+      wholeScreen.replace('MemberRole.viewer', "'none'"),
       wholeScreen.replace('RouteScope.session', 'RouteScope.none'),
       wholeScreen.replace("'GET'", "'POST'"),
       "method: 'GET', role: 'apiKey', limit: RouteLimit.open, scope: RouteScope.read",

@@ -121,8 +121,24 @@ describe('an admin that does not answer (F50, task 1762)', () => {
     expect((await page.countRows()).incidents).toBe(0);
   });
 
+  it('says why no key works after a restore, and what does', async () => {
+    await waitForPage();
+    await page.markRestored();
+    const open = ['incident', 'open', 'Payments fail', '--message', 'We look into it.'];
+
+    const refused = await page.run(open);
+    expect(refused.exitCode).toBe(ExitCode.failed);
+    expect(refused.stderr).toContain('No API key works until an owner has confirmed it on Home.');
+    expect(refused.stderr).toContain('stainlex status <command> --without-admin');
+    expect((await page.countRows()).incidents).toBe(0);
+
+    const written = await page.run([...open, '--without-admin']);
+    expect([written.exitCode, written.stderr]).toEqual([ExitCode.success, '']);
+    expect((await page.readFolder('page')).get('index.html')).toContain('Payments fail');
+  });
+
   it('warns on stderr that the key can be read on the way to another computer over http', async () => {
-    const { status } = page.core;
+    const status = await page.core.loadStatus();
     const request = { commandArguments: [], signal: new AbortController().signal };
     const client = await status.openAdminClient({ ...request, adminAddress: page.adminAddress });
     // The page comes from the server of the test; only the address is another one.
@@ -157,7 +173,7 @@ describe('an admin that does not answer (F50, task 1762)', () => {
     page.faults.set('GET', ['echoKey']);
     const echoed = await page.run(['component', 'list']);
     expect(echoed.stderr).toBe(
-      'error: The admin did not do it. No  [2J Bearer … The key is the one in STAINLEX_STATUS_TOKEN.\n',
+      'error: The admin did not do it. No  [2J Bearer … The API key is the one in STAINLEX_STATUS_TOKEN.\n',
     );
     vi.stubEnv('STAINLEX_STATUS_TOKEN', `${sentinelKey}-other`);
     const unknown = await page.run(['component', 'list']);

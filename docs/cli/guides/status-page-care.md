@@ -104,9 +104,9 @@ Do this when the database is damaged or the server is lost. Try it once on anoth
    $ docker compose exec status stainlex status sign-in-link --email ada@example.com
    ```
 
-5. **Look at Home.** It says that the page was restored. Until an owner presses **I have looked. Go on**, planned downtime neither starts nor ends by itself. Look at these first:
+5. **Look at Home.** It says that the page was restored. Until an owner presses **I have looked. Go on**, only owners can sign in, no API key works, and planned downtime neither starts nor ends by itself. Commands with `--without-admin` work all the same. Look at these first:
 
-   - **People and keys.** Somebody whom you removed after the backup is back, and so is a key that you ended.
+   - **People and keys.** Home lists them as the backup has them. Somebody whom you removed after the backup is back, and so is a key that you ended. Switch off and end them again before you press.
    - **Downtime.** It may have been cancelled since.
    - **Incidents that the page no longer shows,** if Home lists any. Somebody may have deleted them after the backup. Delete what should be gone. Until you press the button, nothing is published.
 

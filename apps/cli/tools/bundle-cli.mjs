@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-// Bundles the CLI into one file, `<out>/dist/stainlex.mjs`, with its assets beside it (release 0.1, R1.1,
+// Bundles the CLI into `<out>/dist/stainlex.mjs` and its chunks, with its assets beside them (release 0.1, R1.1,
 // task 1104), on `apps/action/tools/bundle-action.mjs`'s pattern.
+//
+// `stainlex.mjs` and the chunks it imports hold what every command needs. Code behind an `import()`, such as the
+// generators, is in chunks a command loads when it calls them, so `monitor daemon` never holds them in memory. The
+// chunks lie beside `stainlex.mjs`, never in a folder: each finds the assets from its own address.
 //
 // Every `@stainlex/*` package and every third-party dependency is inlined, except the release
 // dependencies (`releaseDependencyNames`, D-3), which the published package installs beside the bundle.
@@ -117,7 +121,7 @@ async function buildPrismBundle(distDirectory) {
 }
 
 /**
- * Bundles the CLI into `<outDirectory>/dist/stainlex.mjs`, ships its assets beside it, and bundles
+ * Bundles the CLI into `<outDirectory>/dist/stainlex.mjs` and its chunks, ships its assets beside them, and bundles
  * Prism into `<outDirectory>/dist/tree/prism/prism.cjs`.
  *
  * @param {string} outDirectory the package directory the bundle's `dist/` is written under
@@ -131,16 +135,19 @@ export async function buildCliBundle(outDirectory, externals) {
   const distDirectory = resolve(outDirectory, 'dist');
   const { metafile } = await build({
     absWorkingDir: packageRoot,
-    entryPoints: ['src/main.ts'],
-    outfile: resolve(distDirectory, 'stainlex.mjs'),
+    entryPoints: { stainlex: 'src/main.ts' },
+    outdir: distDirectory,
+    outExtension: { '.js': '.mjs' },
+    chunkNames: '[name]-[hash]',
     bundle: true,
+    splitting: true,
     platform: 'node',
     format: 'esm',
     target: 'node24',
     conditions: ['source'],
     external: [...externals],
     banner: { js: commonJsShim.join('\n') },
-    plugins: [createAssetTreePlugin(repositoryRoot)],
+    plugins: [createAssetTreePlugin(repositoryRoot, { hasDirectImports: true })],
     logLevel: 'warning',
     metafile: true,
   });
