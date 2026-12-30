@@ -18,6 +18,9 @@ import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 import type { CliResourceFileService } from './cli-resource-file.service.js';
 import type { CliTestValueService } from './cli-test-value.service.js';
 
+/** The line breaks of a reason, and the blanks beside them, which are joined onto one line. */
+const lineBreakPattern = /\s*[\r\n]+\s*/g;
+
 /** How many items a test of a paginated command reads: a mock can answer every page with a next one. */
 const testedItemCount = 10;
 
@@ -31,7 +34,8 @@ const testedItemCount = 10;
  *   which a file cannot be, so only a JSON body has it.
  * - The global flags come first, the credential one leading, so no parameter's flag hides them (R46).
  * - No test is skipped for the mock's sake (U-4). One whose request needs a value the spec allows none for says
- *   so with `t.Skip`, as the Go SDK's test of the method does.
+ *   so with `t.Skip`, as the Go SDK's test of the method does. So does one whose method has a
+ *   `skip_test_reason`, for that reason, which wins.
  * - The runtime's `internal/mocktest` (task 802) must supply `Run(t, args...)`,
  *   `RunWithInput(t, input, args...)` and `File(t)`, which writes a file and returns its path.
  */
@@ -56,16 +60,28 @@ export class CliTestFileService {
   buildFiles(context: ICliWriteContext): IOutputFile[] {
     const { mocktest, requestflag } = toModuleImports(context.identity);
     return this.cliResourceFileService.listFileSources(context).map(({ fileStem, sources }) => {
-      const hasInnerFlags = sources.some(({ flags }) => this.hasInnerFlags(flags));
+      const tests = sources.map((source) => {
+        const testValues = this.deriveTestValues(source, context.model);
+        return { source, testValues, isRun: testValues.blockingReason === null };
+      });
+      const runTests = tests.filter(({ isRun }) => isRun);
+      const hasInnerFlags = runTests.some(({ source }) => this.hasInnerFlags(source.flags));
+      // Go refuses an import nothing uses, so a file whose every test is skipped has no module of its own.
+      const moduleImports = [
+        ...(runTests.length > 0 ? [mocktest] : []),
+        ...(hasInnerFlags ? [requestflag] : []),
+      ];
       const lines = [
         'package cmd',
         '',
         'import (',
         '\t"testing"',
-        '',
-        ...toImportLines([mocktest, ...(hasInnerFlags ? [requestflag] : [])]),
+        ...(moduleImports.length > 0 ? ['', ...toImportLines(moduleImports)] : []),
         ')',
-        ...sources.flatMap((source) => ['', ...this.renderTest(source, context.model)]),
+        ...tests.flatMap(({ source, testValues }) => [
+          '',
+          ...this.renderTest(source, testValues, context.model),
+        ]),
       ];
       return {
         path: `pkg/cmd/${fileStem}_test.go`,
@@ -74,11 +90,24 @@ export class CliTestFileService {
     });
   }
 
+  /** The values of a command's test, or why it is skipped: its method's `skip_test_reason` first. */
+  private deriveTestValues({ flags, leaf }: ICliCommandSource, model: ISdkModel): ICliTestValues {
+    const { cliSkipTestReason } = leaf.method;
+    return cliSkipTestReason === null
+      ? this.cliTestValueService.deriveValues(leaf.method, flags, model)
+      : {
+          values: new Map(),
+          blockingReason: cliSkipTestReason.trim().replaceAll(lineBreakPattern, ' '),
+        };
+  }
+
   /** One command's test. */
-  private renderTest(source: ICliCommandSource, model: ISdkModel): string[] {
-    const { flags, leaf } = source;
-    const { goVariable } = leaf;
-    const testValues = this.cliTestValueService.deriveValues(leaf.method, flags, model);
+  private renderTest(
+    source: ICliCommandSource,
+    testValues: ICliTestValues,
+    model: ISdkModel,
+  ): string[] {
+    const { goVariable } = source.leaf;
     return [
       `func Test${goVariable.charAt(0).toUpperCase()}${goVariable.slice(1)}(t *testing.T) {`,
       ...(testValues.blockingReason === null
