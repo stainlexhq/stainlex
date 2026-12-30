@@ -83,7 +83,7 @@ export class OldPageCopyService {
 
     const changes = await this.readHeldChanges(request, list, stored);
     const newFiles = [...images.files, ...assets.files, ...changes.files, ...newPages];
-    const entityTags = await writes.writeFiles(newFiles);
+    const entityTags = await writes.writeFiles(newFiles, null);
     return {
       carriedFiles: Object.fromEntries(
         [...assets.files, ...pages.files].map(({ key, sha256 }) => {

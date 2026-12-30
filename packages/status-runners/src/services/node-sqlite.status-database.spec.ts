@@ -13,7 +13,8 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 
 import { FakeClock } from '@stainlex/monitor/test-support';
-import { SchemaStepService } from '@stainlex/status';
+import { createStatusModule, LeaseName, SchemaStepService } from '@stainlex/status';
+import { CountingRandom } from '@stainlex/status/test-support/status-store-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { describeStatusDatabaseContract } from '@stainlex/status/test-support/status-database-contract';
@@ -241,6 +242,48 @@ describe('NodeSqliteStatusDatabase', () => {
     await expect(
       (await openDatabase(keptPath)).readAll({ sql: 'SELECT id FROM filler', values: [] }),
     ).resolves.toEqual([]);
+  });
+
+  it('copies no lease, and holds nobody up with one that was copied with the file', async () => {
+    const parts = {
+      clock: new FakeClock(new Date('2026-12-29T10:00:00Z')),
+      random: new CountingRandom(),
+    };
+    const statusModule = createStatusModule(parts);
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
+    await new SchemaStepService(database, parts.clock).applyPendingSteps();
+    const store = statusModule.createStore(database);
+    const held = await store.leases.take(LeaseName.publish);
+
+    const pieces: Uint8Array[] = [];
+    await database.useCopy(async (copy) => {
+      for await (const piece of copy) pieces.push(piece);
+    });
+    for (const [place, bytes] of [await database.backUp(), Buffer.concat(pieces)].entries()) {
+      const backupPath = join(folder, `backup-${String(place)}.sqlite`);
+      await writeFile(backupPath, bytes);
+      const backup = await openDatabase(backupPath);
+      const leases = { sql: 'SELECT id FROM lease', values: [] };
+      await expect(backup.readAll(leases)).resolves.toEqual([]);
+    }
+
+    // A plain copy of the volume, on this machine or another one, has the lease in it.
+    await database.readAll({ sql: 'PRAGMA wal_checkpoint(TRUNCATE)', values: [] });
+    const copiedPath = join(folder, 'copied.sqlite');
+    await writeFile(copiedPath, await readFile(filePath));
+    const copied = await openDatabase(copiedPath);
+    const known = { sql: 'SELECT holder FROM lease', values: [] };
+    await expect(copied.readAll(known)).resolves.toMatchObject([{ holder: held?.holder }]);
+    await expect(
+      statusModule.createStore(copied).leases.take(LeaseName.publish),
+    ).resolves.not.toBeNull();
+
+    // The one it was taken in still has its holder, also for whoever opens that file a second time.
+    const again = statusModule.createStore(await openDatabase(filePath));
+    await expect(again.leases.take(LeaseName.publish)).resolves.toBeNull();
+    if (held === null) throw new Error('The lease was free.');
+    await expect(store.leases.renew(held)).resolves.toBe(true);
   });
 
   it('keeps the settings that make a commit survive a power cut', async () => {

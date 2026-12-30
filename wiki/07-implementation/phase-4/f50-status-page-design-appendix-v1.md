@@ -21,7 +21,7 @@ the spike before release R2.
 
 ```sql
 CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL);
-CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL);  -- publish, feed, time, mail
+CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL, fileId TEXT); -- publish, feed, time, mail
 
 CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,

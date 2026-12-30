@@ -1,4 +1,4 @@
-import { access, chmod, mkdtemp, open, readFile, rename, rm } from 'node:fs/promises';
+import { access, chmod, mkdtemp, open, readFile, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type * as NodeSqlite from 'node:sqlite';
 
@@ -40,6 +40,8 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
     private readonly sqlite: typeof NodeSqlite,
     private readonly connection: NodeSqlite.DatabaseSync,
     private readonly filePath: string,
+    /** @inheritdoc */
+    readonly fileId: string | undefined,
   ) {}
 
   /**
@@ -64,7 +66,9 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
     await (missingFile === 'create' ? createPrivateFile(filePath) : assertFileExists(filePath));
     const connection = connect(sqlite, filePath);
     try {
-      const database = new NodeSqliteStatusDatabase(sqlite, connection, filePath);
+      const database = new NodeSqliteStatusDatabase(
+        ...([sqlite, connection, filePath, await readFileId(filePath)] as const),
+      );
       await assertSchemaNotNewer(database, filePath);
       prepareConnection(connection, filePath);
       return database;
@@ -193,6 +197,7 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
       const copyPath = join(copyFolder, 'copy.sqlite');
       await this.copySnapshot(copyPath);
       this.assertWhole(copyPath);
+      this.dropLeases(copyPath);
       return await use(copyPath);
     } catch (error) {
       throw toFailure(this.filePath, error);
@@ -253,6 +258,17 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
     }
   }
 
+  /** Takes the leases out of a finished copy: whoever holds one works on this file, and not on the copy. */
+  private dropLeases(copyPath: string): void {
+    const copy = new this.sqlite.DatabaseSync(copyPath);
+    try {
+      const table = copy.prepare("SELECT 1 FROM sqlite_master WHERE name = 'lease'").get();
+      if (table !== undefined) copy.exec('DELETE FROM lease');
+    } finally {
+      copy.close();
+    }
+  }
+
   /**
    * Runs synchronous database work as a promise.
    *
@@ -292,6 +308,18 @@ async function assertFileExists(filePath: string): Promise<void> {
         : `it cannot be reached (${errorCode})`;
     throw new DatabaseUnusableException(filePath, reason);
   }
+}
+
+/**
+ * Reads which file a path leads to: the number that the file system gives each file, which a renamed file keeps and a copy does
+ * not get. A container and its host see the same one.
+ *
+ * @param filePath - the database file.
+ * @returns the number as a text; `undefined` on a file system that has none.
+ */
+async function readFileId(filePath: string): Promise<string | undefined> {
+  const { ino } = await stat(filePath, { bigint: true });
+  return ino === 0n ? undefined : String(ino);
 }
 
 /** @returns the code of a file system error, such as `ENOENT`. */

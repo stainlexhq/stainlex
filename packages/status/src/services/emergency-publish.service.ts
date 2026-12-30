@@ -217,8 +217,7 @@ export class EmergencyPublishService {
       waitingFileIds = listWaiting(start, model);
       page = model;
       const isSameDay = model.days.lastDay === start.model.days.lastDay;
-      const isLeft =
-        !isChanged && isSameDay && isStoreRight(start, start.state.manifest, ownSerials);
+      const isLeft = !isChanged && isSameDay && isStoreRight(start, start.state.manifest);
       return isLeft ? this.confirm(start, ownSerials) : this.writePage(start, model, ownSerials);
     });
     return { ...outcome, waitingFileIds, page };

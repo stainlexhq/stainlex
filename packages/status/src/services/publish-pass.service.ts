@@ -82,7 +82,7 @@ export class PublishPassService {
     const isLeft =
       manifest !== null &&
       isOfThisDatabase(manifest, start) &&
-      isStoreRight(start, manifest, ownSerials) &&
+      isStoreRight(start, manifest) &&
       !old.isChanged &&
       (await plans.isPublished(model, manifest));
     return isLeft

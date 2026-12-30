@@ -291,6 +291,20 @@ describe('stainlex status publish (F50, task 1740)', () => {
     expect((await publishAsJson('--dry-run'))[0]).toBe(ExitCode.success);
   });
 
+  it('publishes a backup at once that was made while the server published', async () => {
+    await run('publish');
+    const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
+    const { leases } = (await core.loadStatus()).statusModule.createStore(database);
+    expect(await leases.take(LeaseName.publish)).not.toBeNull();
+    const backup = await database.backUp();
+    database.close();
+    await writeFile(join(folder, 'status.sqlite'), backup);
+
+    const [exitCode, { stdout }] = await run('publish', '--to', './new', '--allow-older');
+    expect(exitCode).toBe(ExitCode.success);
+    expect(stdout).toContain('The page is published to ./new.');
+  });
+
   it('gives its lease back, also when it fails', async () => {
     await writeDatabase({ sql: 'DELETE FROM page', values: [] });
     const [exitCode, { stderr }] = await run('publish');

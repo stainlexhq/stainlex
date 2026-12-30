@@ -16,7 +16,7 @@ export const schemaStep1: ISchemaStep = {
   lastReleaseBefore: null,
   statements: [
     `CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL)`,
-    `CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL)`,
+    `CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL, fileId TEXT)`,
     `CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
   settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours

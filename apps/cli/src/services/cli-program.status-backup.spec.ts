@@ -73,9 +73,12 @@ describe('stainlex status backup (F50, task 1769)', () => {
 
     const [, original] = await run('export', '--state', 'status.sqlite');
     const [, copied] = await run('export', '--state', join('backups', key));
-    const { tables } = JSON.parse(copied.stdout) as IStatusExportJsonReport;
+    const { tables, ...others } = JSON.parse(copied.stdout) as IStatusExportJsonReport;
+    const known = JSON.parse(original.stdout) as IStatusExportJsonReport;
     expect(tables.incident?.length).toBeGreaterThan(0);
-    expect(copied.stdout).toBe(original.stdout);
+    // All but the leases: whoever holds one works on the database, and not on its copy.
+    expect(known.tables.lease?.length).toBeGreaterThan(0);
+    expect({ ...others, tables }).toEqual({ ...known, tables: { ...known.tables, lease: [] } });
   });
 
   it('says in words what it made', async () => {

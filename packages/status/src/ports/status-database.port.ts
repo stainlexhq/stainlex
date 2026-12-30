@@ -14,6 +14,12 @@ import type { IStatusReader } from './status-reader.port.js';
  */
 export interface IStatusDatabase extends IStatusReader {
   /**
+   * Which file this is, the same for everybody who has it open and another one for each copy; left out when nobody can tell, or
+   * when it is no file, as on D1.
+   */
+  readonly fileId?: string;
+
+  /**
    * Runs several statements in order in one transaction: all of them take effect, or none does.
    *
    * @param statements - the statements and their values.
@@ -22,7 +28,7 @@ export interface IStatusDatabase extends IStatusReader {
   writeBatch(statements: readonly IStatusStatement[]): Promise<number[]>;
 
   /**
-   * Copies the whole database while others go on writing, and checks the copy.
+   * Copies the whole database while others go on writing, and checks the copy. The copy has no leases: nobody works on it.
    *
    * @returns the copy, a database file's bytes; rejects when the copy fails its integrity check.
    */

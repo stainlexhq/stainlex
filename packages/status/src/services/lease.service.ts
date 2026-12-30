@@ -16,6 +16,8 @@ import { createStatusId } from './status-id.function.js';
  * waits: whoever gets none leaves the job to the next tick.
  *
  * - **A holder that died** loses its lease at the end, at most `leaseTimes.durationMs` later.
+ * - **A lease in a copy** of the database file holds nobody up. Each names the file it was taken in, and its holder renews it
+ *   there and nowhere else. So a lease that names another file than this one has no holder here, on whatever machine it is.
  * - **A job that takes longer** renews, and stops as soon as {@link LeaseService.renew} says that the lease is lost.
  * - **A clock that is off** by less than the time a lease has left changes nothing. One further ahead can take a lease
  *   that is still held, and an end impossibly far away does not count. So the work under a lease must also be safe when
@@ -26,15 +28,17 @@ export class LeaseService {
    * @param outsideWrites - writes the lease rows.
    * @param clock - the only source of now.
    * @param random - for the holders' ids.
+   * @param fileId - which file the database is; `null` when nobody can tell, and then every lease counts.
    */
   constructor(
     private readonly outsideWrites: OutsideWriteService,
     private readonly clock: IClock,
     private readonly random: IRandom,
+    private readonly fileId: string | null,
   ) {}
 
   /**
-   * Takes a job's lease if it is free, or if its end has passed.
+   * Takes a job's lease if it is free, if its end has passed, or if it was taken in another file.
    *
    * @param name - the job.
    * @returns the lease, to renew and give up; `null` when somebody else holds it.
@@ -43,12 +47,12 @@ export class LeaseService {
     const lease: ILease = { name, holder: createStatusId(this.random) };
     const nowMs = this.clock.now().getTime();
     const isTaken = await this.changesRow({
-      sql: `INSERT INTO lease (id, holder, expiresAt) VALUES (?1, ?2, ?3)
-  ON CONFLICT (id) DO UPDATE SET holder = excluded.holder, expiresAt = excluded.expiresAt
-  WHERE lease.expiresAt <= ?4 OR lease.expiresAt > ?5`,
+      sql: `INSERT INTO lease (id, holder, expiresAt, fileId) VALUES (?1, ?2, ?3, ?6)
+  ON CONFLICT (id) DO UPDATE SET holder = excluded.holder, expiresAt = excluded.expiresAt, fileId = excluded.fileId
+  WHERE lease.expiresAt <= ?4 OR lease.expiresAt > ?5 OR lease.fileId <> ?6`,
       values: [
         ...[lease.name, lease.holder, nowMs + leaseTimes.durationMs],
-        ...[nowMs, nowMs + leaseTimes.longestBelievedMs],
+        ...[nowMs, nowMs + leaseTimes.longestBelievedMs, this.fileId],
       ],
     });
     return isTaken ? lease : null;

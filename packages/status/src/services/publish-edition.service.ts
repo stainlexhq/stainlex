@@ -35,8 +35,13 @@ export class PublishEditionService {
   ): Promise<IClaimedNumber> {
     const serial = await this.services.numbers.claim(lastSerial);
     ownSerials.add(serial);
+    return { serial, isCurrent: await this.isCurrent(state) };
+  }
+
+  /** @returns whether nobody has published since a round began. */
+  private async isCurrent({ entityTag: beganWith }: IPublishStart['state']): Promise<boolean> {
     const { entityTag } = await this.services.manifests.readState();
-    return { serial, isCurrent: entityTag === state.entityTag };
+    return entityTag === beganWith;
   }
 
   /**
@@ -65,7 +70,9 @@ export class PublishEditionService {
     const dropped = this.services.deletes.noteDropped(state.manifest, next, listing);
     const writtenTags = await this.services.writes.writeFiles(
       this.services.plans.selectWrites(plan, state.manifest, listing),
+      { listing, isCurrent: () => this.isCurrent(state) },
     );
+    if (writtenTags === null) return null;
     const files = Object.entries(next.files).map(
       ([key, { entityTag, sha256 }]) =>
         [key, { sha256, entityTag: writtenTags.get(key) ?? entityTag }] as const,

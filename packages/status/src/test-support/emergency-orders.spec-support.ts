@@ -95,20 +95,17 @@ class SteppedLaptop extends SteppedWriter {
   }
 
   protected override noteListing(files: readonly IListedFile[]): void {
-    const isPass = ({ key }: IListedFile): boolean => key.startsWith('passes/');
-    const hasPasses = files.some(isPass);
     this.neededOfListing = files
-      .filter((file) => !isPass(file) && !file.key.startsWith('site/'))
+      .filter(({ key }) => !key.startsWith('passes/') && !key.startsWith('site/'))
       .filter(({ key }) => key !== 'live.json')
-      .filter(({ key }) => key !== 'index.html' || !hasPasses)
       .map(({ entityTag, key }) => `${key} ${entityTag}`)
       .join();
   }
 
   /**
    * A command line works out the page from the model `publish.json` names and the files in `emergency/`. Of the rest of the
-   * store it needs the tags of the pages it may leave as they are; `live.json` it reads by itself. The front page it writes in any
-   * case, since that has the number in it; its tag counts only when no pass is open that explains another one.
+   * store it needs the tags of the pages, the front page included: it leaves those as they are that did not change, and replaces
+   * the others only as it has seen them. `live.json` it reads by itself.
    */
   protected override describeClaimed(seenManifest: string): string {
     return `${seenManifest} ${this.neededOfListing}`;

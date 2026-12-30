@@ -42,26 +42,25 @@ export function resolveStoreStanding(
 }
 
 /**
- * Tells whether the store needs no writing: it holds what `publish.json` lists, and no reader can have seen a higher number.
- * While another writer is at work it need not, as that one commits, or starts again and puts it right.
+ * Tells whether the store needs no writing: it holds what `publish.json` lists, and no pass took a higher number.
+ *
+ * A pass with a higher number that has not ended may be at work, or its writer may be dead and a write of it still on its way.
+ * Nobody can tell the two apart. A new edition is right for both: whoever is at work is refused at its commit and starts again,
+ * and a late write is refused, since the front page it meant to replace is gone.
  *
  * @param standing - how the store stands, and whether the last pass of this writer's database got to its end.
  * @param manifest - what is published.
- * @param ownSerials - the serial numbers of this pass's earlier rounds.
  * @returns true when a pass that has nothing new may leave the files alone.
  */
 export function isStoreRight(
   {
     changedKeys,
     isLastPassEnded,
-    isOtherAtWork,
     lastSerial,
-  }: Pick<IPublishStart, 'changedKeys' | 'isLastPassEnded' | 'isOtherAtWork' | 'lastSerial'>,
+  }: Pick<IPublishStart, 'changedKeys' | 'isLastPassEnded' | 'lastSerial'>,
   manifest: Pick<IPublishManifest, 'serial'>,
-  ownSerials: ReadonlySet<number>,
 ): boolean {
-  const isAsListed = changedKeys.length === 0 && lastSerial <= manifest.serial;
-  return isLastPassEnded && (isAsListed || (isOtherAtWork && ownSerials.size === 0));
+  return isLastPassEnded && changedKeys.length === 0 && lastSerial <= manifest.serial;
 }
 
 /**

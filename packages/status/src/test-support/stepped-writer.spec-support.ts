@@ -57,6 +57,9 @@ export abstract class SteppedWriter {
 
   private lastStep = '';
 
+  /** How many files were refused and looked up, and still have to ask whether somebody has published. */
+  private pendingChecks = 0;
+
   private seenManifest = '';
 
   /** Ends with the last step that was begun. */
@@ -137,7 +140,8 @@ export abstract class SteppedWriter {
     });
     const answer = await run();
     const described = describe(answer);
-    const isNewRound = name === 'read publish.json' && !this.lastStep.startsWith('write passes/');
+    const isNewRound = name === 'read publish.json' && !this.isCheck();
+    if (/^list (?!emergency\/|$)/.test(name)) this.pendingChecks += 1;
     if (isNewRound) this.historyKey = toTextKey(this.describeRemembered());
     this.lastStep = name;
     this.historyKey = toTextKey(`${this.historyKey} ${name} ${described}`);
@@ -146,6 +150,14 @@ export abstract class SteppedWriter {
     const known = isClaimed ? this.describeClaimed(this.seenManifest) : null;
     if (known !== null) this.historyKey = toTextKey(`${this.describeRemembered()} ${known}`);
     return answer;
+  }
+
+  /** Tells whether `publish.json` is read only to see that nobody has published: after a claim, and for a file that was refused. */
+  private isCheck(): boolean {
+    if (this.lastStep.startsWith('write passes/')) return true;
+    if (this.pendingChecks === 0) return false;
+    this.pendingChecks -= 1;
+    return true;
   }
 
   /** @returns what a round knows of those before it. */

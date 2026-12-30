@@ -18,10 +18,12 @@ describe('PublishWriteService (F50, task 1735)', () => {
     const files = ['history', 'uptime'].map((key) => ({
       ...{ key, sha256: '', stage: PublishStage.pages, body: new TextEncoder().encode(key) },
     }));
-    const writing = new PublishWriteService(target).writeFiles(files).catch((error: unknown) => {
-      isReported = true;
-      return error;
-    });
+    const writing = new PublishWriteService(target)
+      .writeFiles(files, null)
+      .catch((error: unknown) => {
+        isReported = true;
+        return error;
+      });
     await new Promise((resolve) => {
       setTimeout(resolve, 20);
     });

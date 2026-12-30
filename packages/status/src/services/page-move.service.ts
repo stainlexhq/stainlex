@@ -114,7 +114,7 @@ export class PageMoveService {
     const others = await this.readOtherFiles(source, otherKeys, storedKeys);
 
     const copied = [...others.files, ...pages.files];
-    const entityTags = await writes.writeFiles(copied);
+    const entityTags = await writes.writeFiles(copied, null);
     if (state.manifest === null || pages.files.length > 0) {
       await this.commitList(target, state, published.manifest, listFiles(pages, entityTags));
     }

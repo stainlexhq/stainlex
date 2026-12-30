@@ -259,9 +259,13 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
   publishes again when one differs. So a half-written store is mended by whoever comes next, not only by the writer that
   was stopped.
 - **Two writers.** If step 5 is refused, someone else committed. Start again at step 1 and write all current files,
-  because the two passes may have mixed. If the refused writer dies first, the next pass finds its files by their tags;
-  for one minute it leaves them, as their writer may still be at work. After step 5, list `emergency/` once more; a file
-  that this pass did not contain means one more pass. After five rounds, alert and wait for the next minute.
+  because the two passes may have mixed. If the refused writer dies first, the next pass finds its files by their tags.
+  After step 5, list `emergency/` once more; a file that this pass did not contain means one more pass. After five rounds,
+  alert and wait for the next minute.
+- **A write can land after its sender was killed** (corrected by task 1743, 2026-12-30). So a page replaces only the version its
+  writer has seen in the listing: a late write is refused once a newer one is there. And "nothing changed" is said only when
+  every file is the one `publish.json` lists and no other pass is open; else a new edition is written, front page included.
+  *(Until then a pass left mixed files alone for a minute, as their writer might still be at work.)*
 - **`site.json` is never overwritten.** Each version is stored under its own hash, as `site/<hash>.json`, before the
   commit, and `publish.json` names the live one. So a writer that lost the race, or died halfway, cannot spoil the base
   the next one starts from. These pages go on calling it `site.json`.

@@ -25,6 +25,6 @@ export function createStatusStore(
     reader,
     contentWrites: new ContentWriteService(database, reader, changeLog, { clock, random }),
     outsideWrites,
-    leases: new LeaseService(outsideWrites, clock, random),
+    leases: new LeaseService(outsideWrites, clock, random, database.fileId ?? null),
   };
 }

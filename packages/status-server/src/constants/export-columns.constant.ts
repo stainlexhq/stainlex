@@ -110,7 +110,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     ],
     leftOut: ['tokenHash'],
   },
-  lease: { columns: ['id', 'holder', 'expiresAt'], leftOut: [] },
+  lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
   stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
   session: {
     ...nothing,

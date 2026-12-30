@@ -1,12 +1,14 @@
+import { publishTimes } from '../constants/publish-times.constant.js';
 import { PublishStage } from '../enums/publish-stage.enum.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IListedFile } from '../interfaces/i-listed-file.js';
 import type { IPlannedFile } from '../interfaces/i-planned-file.js';
 import type { IStoreListing } from '../interfaces/i-store-listing.js';
+import type { IWriteGuard } from '../interfaces/i-write-guard.js';
 import type { IPublishTarget } from '../ports/publish-target.port.js';
 import { callPublishStore } from './call-publish-store.function.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
-import { readEmergencyId } from './publish-key.function.js';
+import { isHashedKey, readEmergencyId } from './publish-key.function.js';
 import { readOpenPass } from './publish-number.service.js';
 
 /** How many files are written at a time (F50, design part 3 §18). */
@@ -30,23 +32,42 @@ export class PublishWriteService {
   /**
    * Writes files, stage by stage.
    *
+   * @remarks
+   * With a guard, each file replaces only the version that this writer has seen. So a write that was on its way when its sender
+   * was killed is refused once somebody has published a newer version, however late it lands. Files that are named by their hash
+   * need no condition: whoever writes one writes the same bytes.
+   *
    * @param files - the files.
-   * @returns the entity tag of each by its key.
+   * @param guard - what the writer has seen; `null` for files that are copied into a store that has no page yet.
+   * @returns the entity tag of each by its key; `null` when somebody else has published meanwhile, so that the rest is in vain.
    * @throws {PublishFailedException} when one could not be written. By then no other write is under way, so none can land
    *   on top of the next pass.
    */
-  async writeFiles(files: readonly IPlannedFile[]): Promise<Map<string, string>> {
+  async writeFiles(
+    files: readonly IPlannedFile[],
+    guard: IWriteGuard,
+  ): Promise<Map<string, string> | null>;
+  async writeFiles(files: readonly IPlannedFile[], guard: null): Promise<Map<string, string>>;
+  async writeFiles(
+    files: readonly IPlannedFile[],
+    guard: IWriteGuard | null,
+  ): Promise<Map<string, string> | null> {
     const entityTags = new Map<string, string>();
     for (const stage of stagesInOrder) {
       const stageFiles = files.filter((file) => file.stage === stage);
       for (let start = 0; start < stageFiles.length; start += batchSize) {
         const batch = stageFiles.slice(start, start + batchSize);
         const writes = batch.map(async (file) => {
-          entityTags.set(file.key, await this.writeFile(file));
+          const entityTag =
+            guard === null || isHashedKey(file.key)
+              ? await this.writeFile(file)
+              : await this.replaceFile(file, guard);
+          if (entityTag !== null) entityTags.set(file.key, entityTag);
+          return entityTag;
         });
         await Promise.allSettled(writes);
         // All have ended; this throws the first failure.
-        await Promise.all(writes);
+        if ((await Promise.all(writes)).includes(null)) return null;
       }
     }
     return entityTags;
@@ -83,6 +104,32 @@ export class PublishWriteService {
       this.target.list(emergencyPrefix),
     );
     return toEmergencyFileIds(files);
+  }
+
+  /**
+   * Replaces the version of a file that this writer has seen.
+   *
+   * @returns the new entity tag; `null` when the file was replaced by somebody who has published since. While nobody has, another
+   *   writer is at work too, and the commit decides between the two: then the file is written over that one's.
+   */
+  private async replaceFile(
+    { body, key }: IPlannedFile,
+    guard: IWriteGuard,
+  ): Promise<string | null> {
+    let knownTag = guard.listing.files.get(key)?.entityTag;
+    for (let tries = 0; tries < publishTimes.maximumRounds; tries += 1) {
+      const condition =
+        knownTag === undefined ? ({ ifNoneMatch: '*' } as const) : { ifMatch: knownTag };
+      const entityTag = await callPublishStore(`write "${key}"`, () =>
+        this.target.write(key, body, { ...resolvePublishHeaders(key), ...condition }),
+      );
+      if (entityTag !== null) return entityTag;
+      const found = await callPublishStore(`list "${key}"`, () => this.target.list(key));
+      knownTag = found.find((file) => file.key === key)?.entityTag;
+      // Asked after the look at the file: what is there now is then of nobody who has published.
+      if (!(await guard.isCurrent())) return null;
+    }
+    return null;
   }
 
   /** Writes one file, and gives its entity tag. */
