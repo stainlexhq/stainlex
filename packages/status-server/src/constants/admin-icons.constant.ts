@@ -8,6 +8,7 @@ export const adminIcons = {
   home: safeHtml`<path d="M2.5 7 8 2.5 13.5 7v6.5h-11z"/><path d="M6.5 13.5V9.5h3v4"/>`,
   incidents: safeHtml`<path d="M1.75 8.5h2.5l2-5 3 9.5 2-4.5h3"/>`,
   components: safeHtml`<path d="M2.5 2.5h4.25v4.25H2.5zM9.25 2.5h4.25v4.25H9.25zM2.5 9.25h4.25v4.25H2.5zM9.25 9.25h4.25v4.25H9.25z"/>`,
+  linked: safeHtml`<path d="M7 9.5a2.75 2.75 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4L8 4.5M9 6.5a2.75 2.75 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l1-1"/>`,
   templates: safeHtml`<path d="M3.5 2h6l3 3v9h-9z"/><path d="M6 8h4M6 10.75h4"/>`,
   subscribers: safeHtml`<path d="M2 3.5h12v9H2z"/><path d="m2.25 4 5.75 5 5.75-5"/>`,
   people: safeHtml`<circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.4-3 2.4-4.5 5.25-4.5s4.85 1.5 5.25 4.5"/>`,

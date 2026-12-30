@@ -37,6 +37,7 @@ import { RouteTableService } from '../services/route-table.service.js';
 import { SessionService } from '../services/session.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatusServerModule } from '../status-server.module.js';
+import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 
 /** `adminUrl` of the test's admin. */
 export const adminOrigin = 'https://admin.example.com';
@@ -332,6 +333,7 @@ export class AdminAccess {
     return this.buildServerModule().createAdminHandler({
       store: this.server.store,
       publishTarget: this.publishTarget,
+      guardedFetch: new FakeGuardedFetch(),
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       generator: '0.0.0-test',

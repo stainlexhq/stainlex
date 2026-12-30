@@ -127,7 +127,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Depends on.** 1734, 1749.
 - **Build.** Screen 8 of [appendix §D][a1]; the last point of [part 3 §11][d3]; one accent colour, as the look guide's §11
   has it.
-- **Failing tests first.** `it('refuses an accent colour that is hard to read, and says why')`; `it('refuses an SVG by its bytes, whatever its name says')`; `it('refuses an image over 1
+- **Failing tests first.** `it('refuses what is not a colour')` (changed by 1798); `it('refuses an SVG by its bytes, whatever its name says')`; `it('refuses an image over 1
   MB')`; `it('shows the preview in a frame that cannot reach the admin')`; `it('asks search engines to stay away when
   told so')`.
 - **Done when.** Nothing changes on the page before Save.

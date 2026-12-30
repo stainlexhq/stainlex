@@ -134,6 +134,10 @@ ${await this.previews.renderPanel(view.fields, true)}
       renderFact(labels.theme, labels.themes[fields.theme]),
       renderFact(labels.accentColour, fields.accentColour ?? labels.usualAccent),
       renderFact(labels.links, links),
+      renderFact(
+        labels.poweredBy,
+        fields.isPoweredByHidden ? labels.poweredByHidden : labels.poweredByShown,
+      ),
       renderFact(labels.timeZone, fields.timeZone.replaceAll('_', ' ')),
       renderFact(
         labels.search,

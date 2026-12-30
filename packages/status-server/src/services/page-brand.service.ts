@@ -11,6 +11,7 @@ const readTimeoutMs = 2_000;
 const namelessBrand: PageBrand = {
   name: 'Status page',
   theme: PageTheme.dark,
+  accentColour: null,
   logoKey: null,
   darkLogoKey: null,
   isNameInLogo: false,
@@ -23,7 +24,7 @@ export class PageBrandService {
   constructor(private readonly reader: IStatusReader) {}
 
   /**
-   * Reads the name, the logos and the theme.
+   * Reads the name, the logos, the theme and the colour.
    *
    * @returns them. It never rejects: the page that says that something went wrong needs them too, and may come because the
    *   database cannot be read.

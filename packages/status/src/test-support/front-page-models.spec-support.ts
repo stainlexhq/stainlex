@@ -137,6 +137,7 @@ export function createGoodDayModel(): ISiteModel {
       logoKey: null,
       darkLogoKey: null,
       isNameInLogo: false,
+      isPoweredByHidden: false,
       faviconKey: null,
       isHiddenFromSearch: false,
       customCss: null,

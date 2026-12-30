@@ -34,7 +34,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
       ],
       ...{ theme: 'auto', accentColour: '#0c7552', logoKey: 'assets/logo1.png' },
       ...{ darkLogoKey: 'assets/logo2.png', faviconKey: 'assets/icon1.ico' },
-      ...{ isNameInLogo: true, isHiddenFromSearch: true },
+      ...{ isNameInLogo: true, isHiddenFromSearch: true, isPoweredByHidden: true },
       customCss: ':root { --status-radius: 2px; }',
       customHeaderHtml: '<header>Larkmoor</header>',
       customFooterHtml: '<footer>Bye</footer>',
@@ -59,7 +59,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
     expect(page).toMatchObject({
       ...{ headline: null, description: null, links: [], theme: 'dark', accentColour: null },
       ...{ logoKey: null, darkLogoKey: null, faviconKey: null, isHiddenFromSearch: false },
-      ...{ isNameInLogo: false, customCss: null },
+      ...{ isNameInLogo: false, isPoweredByHidden: false, customCss: null },
       ...{ customHeaderHtml: null, customFooterHtml: null, linkedPagesTitle: null },
     });
   });

@@ -189,7 +189,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
   `V/services/settings-screen.service.ts`, `S/services/mail-html.service.ts`.
 - **Depends on.** 1792.
 - **Build.** The look and contrast points of [part 3 §11][d3].
-- **Failing tests first.** `it('refuses a pair that is hard to read and names the nearest that passes')`; `it('hides the
+- **Failing tests first.** `it('takes every colour under every look, and says when links use another shade')`; `it('hides the
   line on the page and in mail')`.
 - **Done when.** The accessibility test runs with a custom theme too.
 - **Risk.** Low.

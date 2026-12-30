@@ -175,7 +175,11 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   private renderTextRules(field: ITextField): SafeHtml {
     const limit = field.maxLength === undefined ? '' : safeHtml`maxlength="${field.maxLength}"`;
     const purpose = field.purpose === undefined ? '' : safeHtml` autocomplete="${field.purpose}"`;
-    return safeHtml`${limit}${purpose}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
+    const example =
+      field.placeholder === undefined ? '' : safeHtml` placeholder="${field.placeholder}"`;
+    const suggestions =
+      field.suggestionsId === undefined ? '' : safeHtml` list="${field.suggestionsId}"`;
+    return safeHtml`${limit}${purpose}${example}${suggestions}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
   }
 
   /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */

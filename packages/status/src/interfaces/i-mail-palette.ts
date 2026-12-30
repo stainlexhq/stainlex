@@ -22,6 +22,8 @@ export interface IMailPalette {
   accent: string;
   /** `--status-button`. */
   button: string;
+  /** The edge of the button, in a mail of a team with a colour of its own. Our own button has none. */
+  buttonLine?: string;
   /** `--status-on-button`. */
   onButton: string;
   /** The mark of each tone, which are `--status-ok`, `-degraded`, `-partial`, `-major`, `-maintenance` and `-bar-none`. */

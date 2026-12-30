@@ -6,6 +6,8 @@ export enum LeaseName {
   feed = 'feed',
   /** Reading the listed status pages. */
   linkedPages = 'linkedPages',
+  /** Looking up the status pages that somebody pasted. */
+  linkedPageLookUp = 'linkedPageLookUp',
   /** Telling the team of listed status pages that give no state. */
   linkedPageTrouble = 'linkedPageTrouble',
   /** Taking the steps the clock starts. */

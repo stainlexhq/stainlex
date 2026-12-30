@@ -58,12 +58,18 @@ const pageFields: Record<string, IChangeField> = {
   headline: toField('the line above the headline', 'Line above the headline'),
   timeZone: toField('the time zone', 'Time zone'),
   links: toField('the links', 'Links'),
+  linkedPagesTitle: toField('the title of the list of status pages', 'Title of the list'),
   theme: toField('the look', 'Look', theme),
   accentColour: toField('the accent colour', 'Accent colour'),
   logoKey: toField('the logo', 'Logo', image),
   darkLogoKey: toField('the logo for a dark page', 'Logo for a dark page', image),
   faviconKey: toField('the icon', 'Icon', image),
   isNameInLogo: toField('whether the logo shows the name', 'The logo shows the name', answer),
+  isPoweredByHidden: toField(
+    'whether our line is in the footer',
+    '"Powered by stainlex" is hidden',
+    answer,
+  ),
   isHiddenFromSearch: toField(
     'whether search engines may list it',
     'Search engines are asked to stay away',

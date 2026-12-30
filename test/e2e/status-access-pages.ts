@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 
 import { PageTheme } from '../../packages/status/src/enums/page-theme.enum.js';
 import type { ISiteModel } from '../../packages/status/src/interfaces/i-site-model.js';
+import type { ISitePage } from '../../packages/status/src/interfaces/i-site-page.js';
 import { PageScriptService } from '../../packages/status/src/services/page-script.service.js';
 import { resolvePublishHeaders } from '../../packages/status/src/services/publish-headers.function.js';
 import { createStatusPageServices } from '../../packages/status/src/status-page.module.js';
@@ -13,8 +14,11 @@ import {
   createQuietModel,
 } from '../../packages/status/src/test-support/history-models.spec-support.js';
 
-/** The accent colours the pages are drawn with besides ours: one that is hard to read on either ground until it is shaded. */
-export const accentColours = [null, '#e5007d', '#ffd400'] as const;
+/** The accent colours the pages are drawn with: none, a loud one, one that is hard to see on a light page and one on a dark page. */
+export const accentColours = [null, '#e5007d', '#ffd400', '#000000'] as const;
+
+/** Where the pages in a colour of their own have their form for emails, which has the one filled button. */
+const subscriberUrl = 'https://status-mail.larkmoor.example';
 
 /** The logo of every listed status page: a square, since only its place matters here. */
 const exampleLogo =
@@ -23,9 +27,15 @@ const exampleLogo =
 /** The hubs, with the sign-up form that says what a hub sends, and the page with components and suppliers. */
 const pagesWithLists = {
   hub: hubModels['hub-trouble'](),
+  'hub-yellow': withAccent(hubModels['hub-trouble'](), '#ffd400'),
   'long-hub': hubModels['hub-many'](),
   suppliers: hubModels['page-suppliers'](),
 };
+
+/** @returns the page of a team with a colour of its own. */
+function withAccent(model: ISiteModel, accentColour: string): ISiteModel {
+  return { ...model, page: { ...model.page, accentColour } };
+}
 
 /** A public page in one state. */
 export interface IPublicPage {
@@ -86,6 +96,12 @@ async function drawPages(
   });
 }
 
+/** @returns the look of a page with this accent. */
+function toLook(accentColour: string | null): Partial<ISitePage> {
+  const look = { accentColour, theme: PageTheme.dark };
+  return accentColour === null ? look : { ...look, subscriberUrl };
+}
+
 /**
  * Every public page on this machine: a quiet day, an incident and downtime, each in our colours and in accents of others, and
  * the front pages with a list of other status pages.
@@ -114,7 +130,7 @@ export class StatusAccessPages {
     for (const [name, model] of Object.entries(models)) {
       for (const accentColour of accentColours) {
         const folder = accentColour === null ? name : `${name}-${accentColour.slice(1)}`;
-        const page = { ...model.page, accentColour, theme: PageTheme.dark };
+        const page = { ...model.page, ...toLook(accentColour) };
         const drawn = await drawPages(folder, { ...model, page }, files);
         // Another accent changes only colours, and the front page has every place that takes one.
         pages.push(...(accentColour === null ? drawn : drawn.slice(0, 1)));

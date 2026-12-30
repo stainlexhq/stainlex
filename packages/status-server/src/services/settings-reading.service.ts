@@ -5,10 +5,8 @@ import {
   type ICustomTextProblem,
   isColourText,
   isSafeLink,
-  measureAccentContrast,
   type PageFields,
   PageTheme,
-  resolveReadableAccent,
 } from '@stainlex/status';
 
 import { customTextFields } from '../constants/custom-text-fields.constant.js';
@@ -65,6 +63,7 @@ export class SettingsReadingService {
       theme: theme ?? view.fields.theme,
       accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
       isNameInLogo: hasLogo && form.has('isNameInLogo'),
+      isPoweredByHidden: form.has('isPoweredByHidden'),
       customCss: readCode(form, 'customCss'),
       customHeaderHtml: readCode(form, 'customHeaderHtml'),
       customFooterHtml: readCode(form, 'customFooterHtml'),
@@ -197,22 +196,9 @@ function describeLinkProblem(label: string, url: string): string | null {
   return label.length > settingsLimits.linkLabel ? words.tooLong(settingsLimits.linkLabel) : null;
 }
 
-/** Refuses a colour in which links could not be read. Where the reader's device decides, each look has a shade of its own. */
-function checkAccent({ accentColour, theme }: PageFields, errors: Errors): void {
-  if (accentColour === null) {
-    return;
-  }
-  if (!isColourText(accentColour)) {
+/** Refuses what is not a colour. Every colour is taken: where links could not be read in it, they get a shade of their own. */
+function checkAccent({ accentColour }: PageFields, errors: Errors): void {
+  if (accentColour !== null && !isColourText(accentColour)) {
     errors.set('accentColour', words.notAColour(accentColour.slice(0, 80)));
-    return;
-  }
-  if (theme === PageTheme.auto) {
-    return;
-  }
-  const nearest = resolveReadableAccent(accentColour, theme);
-  if (nearest !== accentColour) {
-    // Rounded down, so that a contrast that is not enough never reads like one that is.
-    const contrast = Math.floor(measureAccentContrast(accentColour, theme) * 10) / 10;
-    errors.set('accentColour', words.hardToRead(accentColour, theme, contrast.toFixed(1), nearest));
   }
 }
