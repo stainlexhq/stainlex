@@ -826,6 +826,24 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
 
+### Take a postmortem back
+
+`DELETE /v1/pages/{page_id}/incidents/{incident_id}/postmortem` · Needs a write key
+
+Takes it off the page and out of the feeds. The incident stays, and the change log keeps the text. A postmortem is written in the admin.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/postmortem' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `incident_id` (string, in the path): The id of the incident or the downtime.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `204`: It is gone. The answer has no body.
+
 ### Give downtime another end
 
 `POST /v1/pages/{page_id}/incidents/{incident_id}/extend` · Needs a write key

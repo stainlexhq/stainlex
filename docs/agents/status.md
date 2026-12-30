@@ -209,6 +209,7 @@ line only if your user agreed to it: everything it writes is public at once. The
   readers got one.
 - Keys of Statuspage that this API does not fill, such as those for postmortems and tweets, are in the answers as `null`,
   `false` or empty. A postmortem is written in the admin, on a resolved incident.
+  `DELETE /incidents/{id}/postmortem` takes it back; do that only when your user says so.
 
 ### When a call fails
 

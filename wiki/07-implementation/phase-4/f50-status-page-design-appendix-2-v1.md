@@ -157,6 +157,8 @@ Deleting a backfilled incident takes its hours out of the uptime; deleting any o
 In `/api/v2`, a resolved incident with a published postmortem has the state `postmortem`, as Statuspage's.
 As built (task 1804, 2026-12-30): the page, the feeds and `site.json` have a postmortem only while the incident is resolved. Of one
 that is open again the text waits for the next end. A correction keeps the day it came out, and the change log keeps the old text.
+It can be taken back on the screen and with `DELETE P/incidents/{id}/postmortem` (204, as Statuspage's). The next pass then deletes every
+older `site/<hash>.json` at once, as after a deleted incident, since those have the text too.
 
 **Planned downtime**
 

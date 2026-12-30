@@ -136,7 +136,10 @@ ${this.parts.deletions.renderDeletion(view, incident, deletion)}`;
   /** @returns what readers see of an incident: its postmortem, if it has one, and its updates, as on the page. */
   private async renderOnPage(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
     const postmortem = await this.parts.postmortems.read(view.page.id, incident.id);
+    const withdrawal =
+      postmortem === null ? '' : this.parts.deletions.renderWithdrawal(view, incident);
     return safeHtml`${renderPostmortem(view, incident, postmortem)}
+${withdrawal}
 ${renderOnPage(view, incident)}`;
   }
 }

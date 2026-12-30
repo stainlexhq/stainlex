@@ -1,3 +1,4 @@
+import { withdrawPostmortemAction } from '../constants/withdraw-postmortem-action.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
@@ -11,7 +12,7 @@ import { assertReadersText } from './incident-check.function.js';
 import { readPostmortem } from './read-postmortem.function.js';
 
 /**
- * Publishes and corrects what the team writes about an incident afterwards (F50, design part 2 §7, SP-45).
+ * Publishes, corrects and takes back what the team writes about an incident afterwards (F50, design part 2 §7, SP-45).
  *
  * @remarks
  * Only a resolved incident takes one, and readers see it only while the incident is resolved: over one that is open again it
@@ -73,6 +74,44 @@ export class PostmortemService {
             },
           ],
           replacedTexts: present.text === null ? [] : [{ name: 'postmortem', text: present.text }],
+        };
+      },
+    });
+  }
+
+  /**
+   * Takes a postmortem off the page, whatever state the incident is in. The change log keeps the text, for the team alone, and the
+   * next pass deletes every public file that has it.
+   *
+   * @param request - who asks.
+   * @param incidentId - the incident.
+   * @returns the change as logged, with the text.
+   * @throws {ChangeRefusedException} when the incident has none.
+   * @throws {TargetMissingException} when there is no such incident.
+   */
+  withdraw({ change, seenRevision }: IContentRequest, incidentId: string): Promise<IChangeRecord> {
+    return this.store.contentWrites.write({
+      seenRevision,
+      change: {
+        ...change,
+        action: withdrawPostmortemAction,
+        target: { kind: ChangeTargetKind.incident, id: incidentId },
+        writtenTexts: [],
+      },
+      plan: async ({ reader, atMs }) => {
+        const present = await readPostmortem(reader, change.pageId, incidentId);
+        if (present === null) throw new TargetMissingException(ChangeTargetKind.incident);
+        if (present.text === null) {
+          throw new ChangeRefusedException(ChangeRefusal.postmortemMissing);
+        }
+        return {
+          statements: [
+            {
+              sql: 'UPDATE incident SET postmortemText = NULL, postmortemPublishedAt = NULL, updatedAt = ?2 WHERE id = ?1',
+              values: [incidentId, atMs],
+            },
+          ],
+          replacedTexts: [{ name: 'postmortem', text: present.text }],
         };
       },
     });

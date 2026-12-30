@@ -138,6 +138,12 @@ export const incidentWords = {
     publishWill: `${soon} Nobody gets a status update about it.`,
     editWill: `${soon} The old text stays in the change log.`,
     published: (day: string): string => `Published ${day}.`,
+    withdraw: {
+      summary: 'Take the postmortem back',
+      question: 'Take the postmortem back?',
+      will: 'It leaves the page, the feeds and every public file. Feed readers and search engines may keep a copy. The text stays in the change log.',
+      button: 'Take it back',
+    },
     hiddenWhileOpen: 'Readers do not see it while the incident is open.',
   },
   recovery: {
@@ -189,6 +195,7 @@ export const incidentWords = {
     past: ['Published.', 'It is in the history in about a minute. Nobody was told.'],
     saved: ['Saved.', soon],
     postmortem: ['Published.', soon],
+    postmortemWithdrawn: ['Taken back.', 'It leaves the page in about a minute.'],
     dismissed: ['Dismissed.', 'It stays off the page until the checks have passed and fail again.'],
     deleted: ['Deleted.', 'It leaves the page in about a minute.'],
   },
@@ -207,6 +214,7 @@ export const incidentWords = {
     corrected: 'corrected an update.',
     postmortemPublished: 'published the postmortem.',
     postmortemCorrected: 'corrected the postmortem.',
+    postmortemWithdrawn: 'took the postmortem back.',
     changed: (what: string): string => `changed ${what}.`,
     fields: { name: 'the title', startedAt: 'the start', impactOverride: 'the impact' },
     returned: 'opened the draft again, because the checks fail again.',
