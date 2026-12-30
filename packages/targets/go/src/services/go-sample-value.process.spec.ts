@@ -12,7 +12,7 @@ import {
   writeShapeSdk,
 } from '../test-support/go-shape-sdk.spec-support.js';
 
-/** Bodies that require a list, an enum and a model: as fields, as one model held whole, and as a list held whole. */
+/** Bodies that require a list, an enum, a date and a model: as fields, as one model held whole, and as a list held whole. */
 const spec = `openapi: 3.0.3
 info: { title: Petstore, version: 1.0.0 }
 paths:
@@ -95,7 +95,7 @@ resources:
 `;
 
 describe.each([GoSurface.v1, GoSurface.v2])(
-  'the Go samples of required lists, enums and models on %s (R-M)',
+  'the Go samples of required lists, enums, dates and models on %s (R-M)',
   (surface) => {
     const { codeSnippetService } = createGoModule(new ModelNamingService());
     let model: ISdkModel;
@@ -114,7 +114,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
     };
 
     it('writes each value as the SDK takes it', () => {
-      const calls = ['create', 'search', 'import'].map((name) => {
+      const calls = ['create', 'search', 'import', 'schedule'].map((name) => {
         const sample = render(name)?.defaultSnippet ?? '';
         return sample.slice(sample.indexOf('\tresponse, err'), sample.indexOf('\tif err'));
       });
@@ -122,21 +122,12 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       expect(calls.join('\n')).toMatchSnapshot();
     });
 
-    it('leaves out a sample whose value it still cannot write, and says why', () => {
-      const sample = render('schedule');
-
-      expect(sample?.defaultSnippet).toBeNull();
-      expect(sample?.warnings.map(({ description }) => description)).toEqual([
-        expect.stringContaining('because at is a time.Time, which'),
-      ]);
-    });
-
     it(
       'writes samples that vet against the SDK, formatted as gofmt formats them',
       { timeout: goColdBuildTimeoutMs },
       async () => {
         const files = await writeShapeSdk(createShapeWriter(), model);
-        const samples = ['create', 'search', 'import'].map((name) => ({
+        const samples = ['create', 'search', 'import', 'schedule'].map((name) => ({
           path: `samples/${name}/main.go`,
           content: `${render(name)?.defaultSnippet ?? ''}\n`,
         }));

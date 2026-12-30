@@ -1,0 +1,105 @@
+openapi: 3.0.3
+info: { title: Bookings API, version: 1.0.0 }
+servers: [{ url: https://api.bookings.invalid }]
+paths:
+  /bookings:
+    get:
+      operationId: listBookings
+      parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: on, in: query, required: true, schema: { type: string, format: date } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/Status' } }
+        - { name: ids, in: query, schema: { type: array, items: { type: string } } }
+      responses:
+        '200':
+          description: The bookings.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Booking' } }
+    post:
+      operationId: createBooking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [guest, rooms, starts_at, status]
+              properties:
+                guest: { $ref: '#/components/schemas/Guest' }
+                rooms: { type: array, minItems: 2, items: { $ref: '#/components/schemas/Room' } }
+                starts_at: { type: string, format: date-time }
+                ends_at:
+                  { type: string, format: date-time, example: '2024-03-09T21:30:00.250+05:30' }
+                status: { $ref: '#/components/schemas/Status' }
+                labels: { type: object, additionalProperties: { type: string } }
+                category: { $ref: '#/components/schemas/Category' }
+                note: { type: string, example: 'shared. and time.Date(' }
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+  /bookings/{booking_id}:
+    put:
+      operationId: replaceBooking
+      parameters:
+        - { name: booking_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Booking' } }
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+  /bookings/{booking_id}/guests:
+    post:
+      operationId: addGuests
+      parameters:
+        - { name: booking_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: array, items: { $ref: '#/components/schemas/Guest' } }
+      responses:
+        '200': { $ref: '#/components/responses/Booking' }
+components:
+  responses:
+    Booking:
+      description: The booking.
+      content:
+        application/json: { schema: { $ref: '#/components/schemas/Booking' } }
+  schemas:
+    Status: { type: string, enum: [open, closed] }
+    Room:
+      type: object
+      required: [number]
+      properties:
+        number: { type: integer, minimum: 1 }
+        price: { type: number }
+        is_quiet: { type: boolean }
+    Address:
+      type: object
+      required: [city]
+      properties:
+        city: { type: string, minLength: 6 }
+        street: { type: string }
+    Guest:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string }
+        address: { $ref: '#/components/schemas/Address' }
+        born_on: { type: string, format: date }
+        languages: { type: array, items: { type: string } }
+    Category:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        parent: { $ref: '#/components/schemas/Category' }
+    Booking:
+      type: object
+      required: [id, guest, starts_at]
+      properties:
+        id: { type: string, readOnly: true }
+        guest: { $ref: '#/components/schemas/Guest' }
+        starts_at: { type: string, format: date-time }
+        status: { $ref: '#/components/schemas/Status' }

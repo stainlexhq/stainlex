@@ -309,37 +309,25 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
     },
   );
 
-  it('leaves out an optional value it cannot write, and skips a test whose required value it cannot write, warning of each', async () => {
+  it('fills an enum with its first constant, required or optional, and leaves nothing out', async () => {
     const model = await buildModel(cardsConfig('', readmeExamples));
-    const files = new Map(
-      (
-        await goWriter.write(model, {
-          generatorVersion: '0.0.0-test',
-          sdkJson: null,
-          dependencyReleases: new Map(),
-        })
-      ).map((file) => [file.path, file]),
-    );
-    const freeze = findTest(files.get('card_test.go'), 'TestCardFreeze');
+    const files = await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
+    const cardTests = files.find(({ path }) => path === 'card_test.go');
 
-    expect(findTest(files.get('card_test.go'), 'TestCardListWithOptionalParams')).toContain(
-      '\t_, err := client.Cards.List(context.TODO(), acme.CardListParams{\n\t\tLimit: acme.F(int64(0)),\n\t})',
+    expect(findTest(cardTests, 'TestCardListWithOptionalParams')).toContain(
+      '\t_, err := client.Cards.List(context.TODO(), acme.CardListParams{\n\t\tLimit:  acme.F(int64(0)),\n\t\tStatus: acme.F(acme.CardListParamsStatusOpen),\n\t})',
     );
-    expect(freeze).toContain(
-      '\tt.Skip("skipped: reason is an enum, which the Go test writer does not write yet")\n',
+    expect(findTest(cardTests, 'TestCardFreeze')).toContain(
+      '\t_, err := client.Cards.Freeze(\n\t\tcontext.TODO(),\n\t\t"card_id",\n\t\tacme.CardFreezeParams{\n\t\t\tReason: acme.F(acme.CardFreezeParamsReasonLost),\n\t\t},\n\t)',
     );
-    expect(freeze).toContain(
-      '\t_, err := client.Cards.Freeze(\n\t\tcontext.TODO(),\n\t\t"card_id",\n\t\tacme.CardFreezeParams{},\n\t)',
-    );
+    expect(cardTests?.content).not.toContain('t.Skip(');
     expect(
-      goWriter
-        .inspect(model)
-        .warnings.filter(({ code }) => code === 'Test/ValueOmitted')
-        .map(({ description }) => description),
-    ).toEqual([
-      'method cards.list: status is left out of the test with optional params: an enum, which the Go test writer does not write yet',
-      'method cards.freeze: the test is generated as skipped: reason is an enum, which the Go test writer does not write yet',
-    ]);
+      goWriter.inspect(model).warnings.filter(({ code }) => code === 'Test/ValueOmitted'),
+    ).toEqual([]);
   });
 
   it('writes the mock tests as skipped under disable_mock_tests, as H does', async () => {

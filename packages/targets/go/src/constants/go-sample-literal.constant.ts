@@ -2,12 +2,24 @@ import { type TestValue, TestValueKind } from '@stainlex/writer-kit';
 
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
+import type { IGoTestArgument } from '../interfaces/i-go-test-argument.js';
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 import { goTestScalarTypes, isOfGoTestType } from './go-test-literal.constant.js';
+import { goTimeType, toGoTimeLiteral } from './go-time-literal.constant.js';
 
 /** A Go expression, or why a value has none. */
 export type GoSampleText = string | IGoTestOmission;
+
+/**
+ * The file a call uploads, and the raw body it sends (A:betafile_test.go:156@80df704,
+ * H:volume_test.go:115@8dd4897).
+ */
+export const exampleFile: IGoTestArgument = {
+  expression: 'io.Reader(bytes.NewBuffer([]byte("Example data")))',
+  imports: ['bytes', 'io'],
+  leftOut: [],
+};
 
 /** The Go types an unknown JSON value is held as: v2's `any` and v1's `interface{}`. */
 export const goUnknownTypes: ReadonlySet<string> = new Set(['any', 'interface{}']);
@@ -18,12 +30,17 @@ export const goListPrefix = '[]';
 /** What precedes a map's values in a Go type. */
 export const goMapPrefix = 'map[string]';
 
-/** Writes a scalar as an untyped Go constant. */
-const toPlainLiteral = (value: string | number | boolean): string =>
+/**
+ * Writes a scalar as an untyped Go constant.
+ *
+ * @param value - the scalar.
+ * @returns the literal, a string quoted.
+ */
+export const toPlainLiteral = (value: string | number | boolean): string =>
   typeof value === 'string' ? toGoStringLiteral(value) : String(value);
 
 /**
- * Leaves a field's value out of a sample.
+ * Leaves a field's value out of a sample or a test.
  *
  * @param field - the field.
  * @param reason - what the value is, worded to follow `is`.
@@ -35,14 +52,14 @@ export const omitSampleValue = ({ wireName }: IGoParamsField, reason: string): I
 });
 
 /**
- * Leaves out a value whose Go type the sample writer has no literal for.
+ * Leaves out a value whose Go type has no literal here.
  *
  * @param field - the field.
  * @param goType - its Go type.
  * @returns the omission.
  */
 export const omitUnwrittenType = (field: IGoParamsField, goType: string): IGoTestOmission =>
-  omitSampleValue(field, `a ${goType}, which the Go sample writer does not write`);
+  omitSampleValue(field, `a ${goType}, which the Go writer has no value of`);
 
 /**
  * Leaves out a value that is not of its field's Go type.
@@ -52,7 +69,7 @@ export const omitUnwrittenType = (field: IGoParamsField, goType: string): IGoTes
  * @returns the omission.
  */
 export const omitMismatch = (field: IGoParamsField, goType: string): IGoTestOmission =>
-  omitSampleValue(field, `a value the sample has none of type ${goType} for`);
+  omitSampleValue(field, `a value there is none of type ${goType} for`);
 
 /**
  * Reads a value as a scalar of a Go type.
@@ -75,11 +92,11 @@ export const readSampleScalar = (
 };
 
 /**
- * Writes a value as a bare scalar of a Go type.
+ * Writes a value as a bare scalar of a Go type, a date as a `time.Time` (`toGoTimeLiteral`).
  *
  * @param field - the field.
  * @param value - its value.
- * @param goType - a type of `goTestScalarTypes`.
+ * @param goType - a type of `goOptionalHelpers`.
  * @returns the literal, or why there is none.
  */
 export const writeSampleScalar = (
@@ -87,8 +104,14 @@ export const writeSampleScalar = (
   value: TestValue,
   goType: string,
 ): GoSampleText => {
-  const scalar = readSampleScalar(field, value, goType);
-  return typeof scalar === 'object' ? scalar : toPlainLiteral(scalar);
+  const isTime = goType === goTimeType;
+  const scalar = readSampleScalar(field, value, isTime ? 'string' : goType);
+  if (typeof scalar === 'object') {
+    return scalar;
+  }
+  return isTime
+    ? (toGoTimeLiteral(String(scalar)) ?? omitMismatch(field, goType))
+    : toPlainLiteral(scalar);
 };
 
 /**

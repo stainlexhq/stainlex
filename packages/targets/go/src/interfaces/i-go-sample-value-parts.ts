@@ -4,7 +4,7 @@ import type { ParamTypeService } from '../services/param-type.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
 
-/** What `GoSampleValueService` writes a sample's values with (R-M). */
+/** What `GoSampleValueService` writes the values of samples and tests with (R-M). */
 export interface IGoSampleValueParts {
   /** Finds models and names enum constants. */
   goTypeService: GoTypeService;

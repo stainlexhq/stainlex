@@ -1,0 +1,32 @@
+organization: { name: bookings }
+environments: { production: https://api.bookings.invalid }
+readme:
+  example_requests:
+    default:
+      type: request
+      endpoint: get /bookings
+      params: { 'on': '2024-05-06' }
+    headline:
+      type: request
+      endpoint: post /bookings
+      params:
+        guest: { name: Ada, address: { city: London } }
+        rooms: [{ number: 4 }, { number: 5 }]
+        starts_at: '2024-05-06T07:08:09Z'
+        status: open
+resources:
+  bookings:
+    models:
+      booking: '#/components/schemas/Booking'
+      guest: '#/components/schemas/Guest'
+      address: '#/components/schemas/Address'
+      room: '#/components/schemas/Room'
+      status: '#/components/schemas/Status'
+      category: '#/components/schemas/Category'
+    methods:
+      list: get /bookings
+      create: post /bookings
+      replace: put /bookings/{booking_id}
+      add_guests: { endpoint: 'post /bookings/{booking_id}/guests', body_param_name: guests }
+targets:
+  go: { package_name: bookings, options: { go_module_path_override: example.invalid/bookings-go } }

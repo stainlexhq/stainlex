@@ -247,8 +247,7 @@ export class GoReadmeExampleService {
     if (resource === undefined || !isWritten) {
       return [toGoSnippetUncallableNote(parts)];
     }
-    const sampleSource = { ...valueSource, writesEveryShape: true };
-    const call = this.parts.goTestCallService.buildCall(resource, method, context, sampleSource);
+    const call = this.parts.goTestCallService.buildCall(resource, method, context, valueSource);
     const omissions = [...call.unfilledArguments, ...call.blocking];
     if (omissions.length > 0) {
       return toGoSnippetOmissionWarnings(parts, omissions);

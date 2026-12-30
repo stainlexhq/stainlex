@@ -1,0 +1,181 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the values of the generated Go tests on v1 > writes objects, lists, enums, maps and dates, nested ones too, and skips no test 1`] = `
+"	_, err := client.Bookings.New(context.TODO(), petstore.BookingNewParams{
+		Guest: petstore.F(petstore.GuestParam{
+			Address: petstore.F(petstore.AddressParam{
+				City:   petstore.F("cityxx"),
+				Street: petstore.F("street"),
+			}),
+			Name:      petstore.F("name"),
+			BornOn:    petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+			Languages: petstore.F([]string{"languages"}),
+		}),
+		Rooms: petstore.F([]petstore.RoomParam{{
+			Number:  petstore.F(int64(1)),
+			IsQuiet: petstore.F(true),
+			Price:   petstore.F(0.000000),
+		}, {
+			Number:  petstore.F(int64(1)),
+			IsQuiet: petstore.F(true),
+			Price:   petstore.F(0.000000),
+		}}),
+		StartsAt: petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+		Status:   petstore.F(petstore.StatusOpen),
+		Category: petstore.F(&petstore.CategoryParam{
+			Name: petstore.F("name"),
+		}),
+		EndsAt: petstore.F(time.Date(2024, time.March, 9, 16, 0, 0, 250000000, time.UTC)),
+		Labels: petstore.F(map[string]string{}),
+		Note:   petstore.F("shared. and time.Date("),
+	})
+	
+	_, err := client.Bookings.List(context.TODO(), petstore.BookingListParams{
+		On:     petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+		From:   petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+		Ids:    petstore.F([]string{"ids"}),
+		Status: petstore.F(petstore.StatusOpen),
+	})
+	
+	_, err := client.Bookings.AddGuests(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingAddGuestsParams{
+			Guests: []petstore.GuestParam{{
+				Address: petstore.F(petstore.AddressParam{
+					City: petstore.F("cityxx"),
+				}),
+				Name: petstore.F("name"),
+			}},
+		},
+	)
+	
+	_, err := client.Bookings.Replace(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingReplaceParams{
+			Guest: petstore.F(petstore.GuestParam{
+				Address: petstore.F(petstore.AddressParam{
+					City:   petstore.F("cityxx"),
+					Street: petstore.F("street"),
+				}),
+				Name:      petstore.F("name"),
+				BornOn:    petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+				Languages: petstore.F([]string{"languages"}),
+			}),
+			StartsAt: petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+			Status:   petstore.F(petstore.StatusOpen),
+		},
+	)
+	"
+`;
+
+exports[`the values of the generated Go tests on v1 > writes the same values of a README example in the usage test 1`] = `
+"	response, err := client.Bookings.New(context.TODO(), petstore.BookingNewParams{
+		Guest: petstore.F(petstore.GuestParam{
+			Address: petstore.F(petstore.AddressParam{
+				City: petstore.F("London"),
+			}),
+			Name: petstore.F("Ada"),
+		}),
+		Rooms: petstore.F([]petstore.RoomParam{{
+			Number: petstore.F(int64(4)),
+		}, {
+			Number: petstore.F(int64(5)),
+		}}),
+		StartsAt: petstore.F(time.Date(2024, time.May, 6, 7, 8, 9, 0, time.UTC)),
+		Status:   petstore.F(petstore.StatusOpen),
+	})
+	"
+`;
+
+exports[`the values of the generated Go tests on v2 > writes objects, lists, enums, maps and dates, nested ones too, and skips no test 1`] = `
+"	_, err := client.Bookings.New(context.TODO(), petstore.BookingNewParams{
+		Guest: petstore.GuestParam{
+			Address: petstore.AddressParam{
+				City:   "cityxx",
+				Street: petstore.String("street"),
+			},
+			Name:      "name",
+			BornOn:    petstore.Time(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+			Languages: []string{"languages"},
+		},
+		Rooms: []petstore.RoomParam{{
+			Number:  1,
+			IsQuiet: petstore.Bool(true),
+			Price:   petstore.Float(0),
+		}, {
+			Number:  1,
+			IsQuiet: petstore.Bool(true),
+			Price:   petstore.Float(0),
+		}},
+		StartsAt: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
+		Status:   petstore.StatusOpen,
+		Category: &petstore.CategoryParam{
+			Name: "name",
+		},
+		EndsAt: petstore.Time(time.Date(2024, time.March, 9, 16, 0, 0, 250000000, time.UTC)),
+		Labels: map[string]string{},
+		Note:   petstore.String("shared. and time.Date("),
+	})
+	
+	_, err := client.Bookings.List(context.TODO(), petstore.BookingListParams{
+		On:     time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
+		From:   petstore.Time(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+		Ids:    []string{"ids"},
+		Status: petstore.StatusOpen,
+	})
+	
+	_, err := client.Bookings.AddGuests(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingAddGuestsParams{
+			Guests: []petstore.GuestParam{{
+				Address: petstore.AddressParam{
+					City: "cityxx",
+				},
+				Name: "name",
+			}},
+		},
+	)
+	
+	_, err := client.Bookings.Replace(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingReplaceParams{
+			Booking: petstore.BookingParam{
+				Guest: petstore.GuestParam{
+					Address: petstore.AddressParam{
+						City:   "cityxx",
+						Street: petstore.String("street"),
+					},
+					Name:      "name",
+					BornOn:    petstore.Time(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+					Languages: []string{"languages"},
+				},
+				StartsAt: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
+				Status:   petstore.StatusOpen,
+			},
+		},
+	)
+	"
+`;
+
+exports[`the values of the generated Go tests on v2 > writes the same values of a README example in the usage test 1`] = `
+"	response, err := client.Bookings.New(context.TODO(), petstore.BookingNewParams{
+		Guest: petstore.GuestParam{
+			Address: petstore.AddressParam{
+				City: "London",
+			},
+			Name: "Ada",
+		},
+		Rooms: []petstore.RoomParam{{
+			Number: 4,
+		}, {
+			Number: 5,
+		}},
+		StartsAt: time.Date(2024, time.May, 6, 7, 8, 9, 0, time.UTC),
+		Status:   petstore.StatusOpen,
+	})
+	"
+`;

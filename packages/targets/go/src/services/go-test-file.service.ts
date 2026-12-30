@@ -1,12 +1,19 @@
-import { type IMethodModel, type IParameterModel, ParameterLocation } from '@stainlex/sdk-model';
+import {
+  type IMethodModel,
+  type IParameterModel,
+  ParameterLocation,
+  TypeReferenceKind,
+} from '@stainlex/sdk-model';
 import {
   DiagnosticSeverity,
   type IOutputFile,
   type ITargetWarning,
   type ITestValueContext,
   type ITestValueFindings,
+  type ITestValueOutcome,
   type IUnwritableShape,
   type TestValue,
+  TestValueKind,
   testValueOmittedCode,
 } from '@stainlex/writer-kit';
 
@@ -25,8 +32,10 @@ import {
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestCall } from '../interfaces/i-go-test-call.js';
 import type { IGoTestFileParts } from '../interfaces/i-go-test-file-parts.js';
+import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import { GoSampleTestValueTypeReader } from './go-sample.test-value-type-reader.js';
 
 /** The suffix of a test whose method has optional params, which it fills (H:instance_test.go:17@8dd4897). */
 const optionalParamsSuffix = 'WithOptionalParams';
@@ -163,9 +172,9 @@ export class GoTestFileService {
   }
 
   /**
-   * A method's call, its values derived from the types, its optional params filled when it has any.
-   * `findings` collects the values no value satisfies; without it the deriver throws for one, which
-   * `listUnwritableShapes` has refused first.
+   * A method's call, its values derived from the types, its optional params filled when it has any. An
+   * operation no mock answers with success (`findOperationSkip`) keeps its call, in a skipped test.
+   * `findings` collects the values no value satisfies, for `listUnwritableShapes`.
    */
   private buildCall(
     resource: IGoWrittenResource,
@@ -173,47 +182,93 @@ export class GoTestFileService {
     context: IGoSdkContext,
     findings: ITestValueFindings | null = null,
   ): IGoTestCall {
-    return this.parts.goTestCallService.buildCall(
-      resource,
-      method,
-      context,
-      this.toDerivedSource(
-        this.parts.goTestCallService.hasOptionalParams(method, context),
-        context,
-        findings,
-      ),
-    );
+    const { goTestCallService, testValueFindingService } = this.parts;
+    const valueContext: ITestValueContext = {
+      includesOptional: goTestCallService.hasOptionalParams(method, context),
+      model: context.model,
+      typeReader: new GoSampleTestValueTypeReader(context.model),
+      isCoerced: false,
+      modelsInProgress: [],
+      findings,
+    };
+    const leftOut: IGoTestOmission[] = [];
+    const source = this.toDerivedSource(valueContext, leftOut);
+    const call = goTestCallService.buildCall(resource, method, context, source);
+    const skip = testValueFindingService.findOperationSkip(method, valueContext, null);
+    return skip === null
+      ? { ...call, leftOut: [...call.leftOut, ...leftOut] }
+      : { ...call, leftOut: [], blocking: [{ wireName: skip.name, reason: skip.reason }] };
   }
 
   /**
    * The values the writer-kit deriver gives each parameter from its type, and the value with no valid
    * derivation that leaves it out, when it has one.
+   *
+   * @param methodContext - what the method's values depend on besides their types.
+   * @param leftOut - takes the optional fields left out of the objects, as their values are derived.
    */
   private toDerivedSource(
-    includesOptional: boolean,
-    context: IGoSdkContext,
-    findings: ITestValueFindings | null,
+    methodContext: ITestValueContext,
+    leftOut: IGoTestOmission[],
   ): IGoTestValueSource {
     return {
-      includesOptional,
+      includesOptional: methodContext.includesOptional,
       isSet: () => true,
       resolveValue: (parameter: IParameterModel): TestValue | null => {
-        const valueContext: ITestValueContext = {
-          includesOptional,
-          model: context.model,
-          typeReader: this.parts.goScalarTestValueTypeReader,
+        const shapes: IUnwritableShape[] = [];
+        const outcome = this.deriveOutcome(parameter, {
+          ...methodContext,
           isCoerced: parameter.location !== ParameterLocation.body,
-          modelsInProgress: [],
-          findings,
-        };
-        const outcome = this.parts.testValueDeriverService.derivePrunedValue(
-          parameter.type,
-          parameter.wireName,
-          valueContext,
-          parameter.example,
+          findings: {
+            subject: parameter.wireName,
+            specPointer: null,
+            ...methodContext.findings,
+            shapes,
+          },
+        });
+        const [shape] = shapes;
+        if (shape !== undefined) {
+          return this.settleShape(parameter, shape, methodContext);
+        }
+        leftOut.push(
+          ...outcome.leftOut.map(({ wireName, cause }) => ({ wireName, reason: cause.reason })),
         );
         return outcome.blocking[0] ?? outcome.result;
       },
+    };
+  }
+
+  /** Derives a parameter's value, a query one as a query string can carry it (`deriveQueryValue`). */
+  private deriveOutcome(
+    { type, wireName, example, location }: IParameterModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<TestValue | null> {
+    const { testValueDeriverService } = this.parts;
+    return location === ParameterLocation.query
+      ? testValueDeriverService.deriveQueryValue(type, wireName, context, example)
+      : testValueDeriverService.derivePrunedValue(type, wireName, context, example);
+  }
+
+  /**
+   * Settles a parameter some value of which nothing satisfies: a primitive's refuses the SDK, as the other
+   * targets' does; one inside an object or a list leaves out that value, as it did before the Go tests wrote
+   * any, so no SDK is refused for what only its tests send.
+   */
+  private settleShape(
+    { type, wireName }: IParameterModel,
+    shape: IUnwritableShape,
+    { findings }: ITestValueContext,
+  ): TestValue | null {
+    if (type.kind === TypeReferenceKind.primitive) {
+      findings?.shapes.push(shape);
+      return null;
+    }
+    return {
+      kind: TestValueKind.omitted,
+      name: wireName,
+      reason: `a value no test can send (${shape.description})`,
+      subject: null,
+      specPointer: null,
     };
   }
 

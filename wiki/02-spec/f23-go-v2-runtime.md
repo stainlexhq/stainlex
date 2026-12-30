@@ -59,3 +59,16 @@ fields are ordered with a stable sort.
 
 H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
+## Update, 2026-12-30: the generated tests write every value a sample writes
+
+- **One writer.** `GoSampleValueService` writes the values of samples, README examples and generated tests: lists, maps,
+  enum constants, dates, v1 unions of primitives and params structs, nested ones too. A test fills the optional fields
+  inside an object as well, as H and A do (`H:instance_test.go:31-128@8dd4897`).
+- **UNCONFIRMED forms.** No page of the reference quotes how a pinned test writes a date, a map or a v1 union. A date is
+  `time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)`, the same on every run (P3); a v1 union is the
+  `shared` type that carries its value (`shared.UnionInt`), given to `F` with the union as its type argument.
+- **What is still left out.** A field with no finite value (a model that holds itself) is left out of its object, and a
+  required one skips the test, each with `Test/ValueOmitted`. An impossible value inside an object skips the test and
+  never refuses the SDK, as one in a parameter of its own does.
+- **Operations no mock answers** (`TestValueFindingService.findOperationSkip`) are skipped, as in TypeScript and Python.
+- **Still open.** Go does not read `resources.*.methods.*.skip_test_reason`.

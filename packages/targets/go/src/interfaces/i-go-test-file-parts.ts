@@ -1,7 +1,6 @@
-import type { TestValueDeriverService } from '@stainlex/writer-kit';
+import type { TestValueDeriverService, TestValueFindingService } from '@stainlex/writer-kit';
 
 import type { GoNamingService } from '../services/go-naming.service.js';
-import type { GoScalarTestValueTypeReader } from '../services/go-scalar.test-value-type-reader.js';
 import type { GoSourceRenderer } from '../services/go-source-renderer.service.js';
 import type { GoTestCallService } from '../services/go-test-call.service.js';
 
@@ -13,8 +12,8 @@ export interface IGoTestFileParts {
   goTestCallService: GoTestCallService;
   /** Derives each endpoint test's values from the types (writer-kit, F35). */
   testValueDeriverService: TestValueDeriverService;
-  /** Reads the scalar positions the deriver is given values for. */
-  goScalarTestValueTypeReader: GoScalarTestValueTypeReader;
+  /** Finds the operations no mock answers with success, by the rule every target shares. */
+  testValueFindingService: TestValueFindingService;
   /** Lays out each test file as gofmt does. */
   goSourceRenderer: GoSourceRenderer;
 }

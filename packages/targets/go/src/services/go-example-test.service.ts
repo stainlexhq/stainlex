@@ -4,7 +4,6 @@ import {
   type IOutputFile,
   type ITargetWarning,
   type TestValue,
-  TestValueKind,
   testValueOmittedCode,
 } from '@stainlex/writer-kit';
 
@@ -236,7 +235,7 @@ export class GoExampleTestService {
   }
 
   /**
-   * Reads the values a README example lists, each a JSON scalar, by wire name.
+   * Reads the values a README example lists, by wire name.
    *
    * @param example - the README example.
    * @returns the value source of a call that sets the listed params and every optional one among them.
@@ -247,9 +246,7 @@ export class GoExampleTestService {
       isSet: ({ wireName }: IParameterModel): boolean => Object.hasOwn(example.params, wireName),
       resolveValue: ({ wireName }: IParameterModel): TestValue | null => {
         const value = example.params[wireName];
-        return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-          ? { kind: TestValueKind.scalar, value }
-          : null;
+        return value === undefined ? null : this.parts.snippetValueService.toTestValue(value);
       },
     };
   }
@@ -308,9 +305,11 @@ export class GoExampleTestService {
       content: `${context.header}${this.parts.goSourceRenderer.renderFile({
         packageName: `${context.packageName}_test`,
         imports: [
-          ...['context', 'fmt', 'net/http', 'reflect', 'testing', 'time'],
-          ...[modulePath, `${modulePath}/internal`, `${modulePath}/option`],
-          ...call.imports,
+          ...new Set([
+            ...['context', 'fmt', 'net/http', 'reflect', 'testing', 'time'],
+            ...[modulePath, `${modulePath}/internal`, `${modulePath}/option`],
+            ...call.imports,
+          ]),
         ],
         declarations,
       })}`,
