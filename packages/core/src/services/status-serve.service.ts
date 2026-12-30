@@ -167,7 +167,7 @@ export class StatusServeService {
     { alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
     useCopy: IBackupOptions['useCopy'],
   ): TickLoopService {
-    const { adminUrl, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
+    const { adminUrl, email, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
     const { generator, guardedFetch, httpRequester, isEmergencyFile, serverModule } = this.parts;
     return serverModule.createTickLoop({
       ...{ store, target, generator, adminUrl, publicUrl, subscriberUrl },
@@ -175,7 +175,9 @@ export class StatusServeService {
       guardedFetch,
       backups: this.openBackups(request, useCopy),
       subscriberMail:
-        mailer === null || subscriberUrl === undefined ? null : { mailer, subscriberUrl },
+        mailer === null || email === undefined || subscriberUrl === undefined
+          ? null
+          : { mailer, subscriberUrl, perSecond: email.perSecond },
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
       ...{ alerts, catchUpGate, restoreCatchUp, isEmergencyFile, httpRequester },
       reportFailure: request.reportFailure,

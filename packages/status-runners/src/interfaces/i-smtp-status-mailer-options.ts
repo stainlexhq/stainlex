@@ -4,4 +4,6 @@ export interface ISmtpStatusMailerOptions {
   trustedCa?: string;
   /** How long to wait for a server that says nothing, in milliseconds. */
   timeoutMs?: number;
+  /** How long one message may take in all, in milliseconds; `mailRules.sendLimitMs` without it. */
+  sendLimitMs?: number;
 }

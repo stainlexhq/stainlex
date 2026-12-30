@@ -25,15 +25,12 @@ function describeSilence({ line, read }: IListedPage): string {
  * page answers again, all in one message.
  *
  * @remarks
- * It is a part of its own beside the one that reads, because publishing waits for that one, and a mail server can take
- * minutes.
+ * It has a loop of its own beside the tick, because a mail server can take minutes, and the next tick would wait for it.
  */
 export class LinkedPageTroubleService implements ITickPart {
   readonly leaseName = LeaseName.linkedPageTrouble;
 
   readonly configPart = ServerJob.linkedPageTrouble;
-
-  readonly runsAfter = LeaseName.linkedPages;
 
   /** @param parts - finds what there is to tell, and tells it. */
   constructor(private readonly parts: ILinkedPageTroubleParts) {}

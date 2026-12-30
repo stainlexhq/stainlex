@@ -96,4 +96,13 @@ export const changeLogFields: Record<ChangeTargetKind, ReadonlyMap<string, IChan
   [ChangeTargetKind.apiToken]: new Map(),
   [ChangeTargetKind.emergencyFile]: new Map(),
   [ChangeTargetKind.linkedPage]: new Map(),
+  [ChangeTargetKind.template]: new Map(
+    Object.entries({
+      ...{ name, state: toField('the state', 'State', state) },
+      title: toField('the title', 'Title'),
+      body: toField('the text', 'Text'),
+      componentIds: toField('the components', 'Components', things),
+      isTold: toField('whether people are told', 'People are told', answer),
+    }),
+  ),
 };

@@ -59,12 +59,12 @@ describe('ManagePageService (F50, task 1787)', () => {
 
     expect([known.status, unknown.status]).toEqual([200, 200]);
     expect(knownText).toBe(await unknown.text());
-    expect(knownText).toContain('Check your mail');
+    expect(knownText).toContain('Check your email');
     expect(knownText).not.toMatch(new RegExp(`${token}|reader`, 'i'));
     await world.createMailPart().run();
     expect(world.mailer.mails).toHaveLength(1);
     const [mail] = world.mailer.mails;
-    expect(mail).toMatchObject({ to: readerAddress, subject: 'Your emails from Acme' });
+    expect(mail).toMatchObject({ to: readerAddress, subject: 'Your status updates about Acme' });
     expect(mail?.text).toContain(`${subscriberOrigin}/manage/${token}\n`);
     expect(mail?.headers).toEqual({
       'List-Unsubscribe': `<${subscriberOrigin}/leave/${token}>`,
@@ -94,7 +94,7 @@ describe('ManagePageService (F50, task 1787)', () => {
     expect(page).toContain(readerAddress);
     expect(page).toMatch(/value="webhooks0001" checked/);
     expect(page).not.toMatch(/value="paymentsapi1" checked/);
-    expect(page).toContain('Acme may send you emails about these components: Webhooks.');
+    expect(page).toContain('Acme may send you status updates about these components: Webhooks.');
     expect(page).toContain('2026-01-01 00:00 UTC');
     expect(page).toContain(`<form method="post" action="/leave/${token}">`);
 
@@ -111,7 +111,7 @@ describe('ManagePageService (F50, task 1787)', () => {
       ...{ signedUpAt: at, confirmedAt: at, refusedSince: null },
       agreed: {
         at,
-        text: 'Acme may send you emails about these components: Webhooks. We write about incidents and planned maintenance only. Every email has a link to leave.',
+        text: 'Acme may send you status updates about these components: Webhooks. We write about incidents and planned maintenance only. Every email has a link to leave.',
         source: 'The form on https://status.example.com, confirmed by the link in the email',
       },
       emails: [{ kind: 'confirm', at, state: 'sent', reason: null }],

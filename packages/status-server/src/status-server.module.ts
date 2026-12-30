@@ -59,6 +59,7 @@ import { TeamImageService } from './services/team-image.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
+import { createTemplateRoutes } from './template-screens.module.js';
 import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
@@ -135,6 +136,7 @@ function createContentRoutes(
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createIncidentRoutes(tools),
+    ...createTemplateRoutes(tools),
     ...createDowntimeRoutes(tools, { dues, hasTeamAlerts }),
     ...createSettingsRoutes({
       ...tools,

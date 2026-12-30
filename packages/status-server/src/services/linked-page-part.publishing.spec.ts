@@ -103,6 +103,42 @@ describe('LinkedPagePartService and publishing (F50, task 1854)', () => {
     await loop.stop();
   });
 
+  it('goes on reading and publishing while a message to the team hangs', async () => {
+    await publishOnce();
+    world.guardedFetch.rules.set(host, deadPage);
+    const { store } = world.access.server;
+    await store.outsideWrites.write([
+      { sql: "UPDATE linkedPageRead SET readAt = 1, problem = 'silent'", values: [] },
+    ]);
+    world.access.clock.advance(hourMs);
+    world.guardedFetch.requests.splice(0);
+    const answers: Array<() => void> = [];
+    const send = world.httpRequester.send.bind(world.httpRequester);
+    vi.spyOn(world.httpRequester, 'send').mockImplementation(async (request) => {
+      await new Promise<void>((resolve) => answers.push(resolve));
+      return send(request);
+    });
+    const { loop, target } = await world.buildServer({
+      teamAlerts: { slackWebhook: 'https://slack.example.com/hook' },
+    });
+    const countLiveFiles = (): number =>
+      target.calls.filter(({ operation, key }) => operation === 'write' && key === 'live.json')
+        .length;
+    loop.start();
+    await until(() => world.guardedFetch.requests.length === 1);
+    await passTime(8_000);
+    await until(() => answers.length === 1 && countLiveFiles() === 1);
+
+    await passTime(52_000);
+    await until(() => world.guardedFetch.requests.length === 2);
+    await passTime(8_000);
+    await until(() => countLiveFiles() === 2);
+    expect(answers).toHaveLength(1);
+
+    answers[0]?.();
+    await loop.stop();
+  });
+
   it('writes nothing public when nothing changed', async () => {
     await publishOnce();
     const { loop, target } = await world.buildServer();

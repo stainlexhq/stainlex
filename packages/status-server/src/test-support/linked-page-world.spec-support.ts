@@ -82,11 +82,13 @@ export class LinkedPageWorld {
       ...{ store, linkedPages: content.linkedPages, clock: access.clock },
       ...{ alerts, adminUrl: null, reportFailure },
     });
-    const ticks = new TickService([this.createPart(), troubles, ...otherParts], {
+    const ticks = new TickService([this.createPart(), ...otherParts], {
       ...{ leases: store.leases, alerts, reportFailure, heartbeat: null },
       health: new AdminHealthService(access.clock),
     });
     await this.finish(ticks.runTick(new AbortController().signal));
+    // On a server it has a loop of its own.
+    await this.finish(ticks.runPart(troubles));
   }
 
   /** Ticks once a minute, `count` times. */

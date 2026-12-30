@@ -2,8 +2,12 @@
 export enum StatusMailVerdict {
   /** The provider took the message. */
   accepted = 'accepted',
-  /** Not now: a temporary refusal, a limit, or no answer. The same message may be sent again. */
+  /** Not this message now, for a reason that says nothing of the others, or that we do not know. It may be sent again. */
   tryLater = 'tryLater',
-  /** Never: sending the same message again cannot help. */
+  /** No message now: the provider cannot be reached, refuses our login or our sender, or says that we send too much. */
+  pause = 'pause',
+  /** Nobody knows: the provider had the whole message, and then said nothing. Sent again, it could arrive twice. */
+  uncertain = 'uncertain',
+  /** Never to this address: it does not exist, or takes no mail. */
   never = 'never',
 }

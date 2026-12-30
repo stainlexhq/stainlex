@@ -58,4 +58,6 @@ export enum ChangeRefusal {
   linkedAddressTaken = 'linkedAddressTaken',
   /** The list would have more lines than a page may hold. */
   linkedPagesTooMany = 'linkedPagesTooMany',
+  /** The state of a template is not one its kind can have. */
+  templateStateUnusable = 'templateStateUnusable',
 }

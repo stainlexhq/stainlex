@@ -13,6 +13,7 @@ import { emergencyValidators } from '../../../status/src/test-support/emergency-
 import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
+import type { ISubscriberMailOptions } from '../interfaces/i-subscriber-mail-options.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
@@ -94,6 +95,9 @@ export class TickWorld {
   /** Says whether the clock may change the page; a test may shut it. */
   isCaughtUp = true;
 
+  /** What the servers send the emails to subscribers with; none when `null`. */
+  subscriberMail: ISubscriberMailOptions | null = null;
+
   private readonly target: InMemoryPublishTarget;
 
   private constructor(readonly access: AdminAccess) {
@@ -149,6 +153,7 @@ export class TickWorld {
           ? null
           : { files: backupFiles, useCopy: (use): Promise<void> => server.database.useCopy(use) },
       publicUrl,
+      subscriberMail: this.subscriberMail,
       restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
         ...{ store: server.store, target },
         isSiteModel: emergencyValidators.siteModel,

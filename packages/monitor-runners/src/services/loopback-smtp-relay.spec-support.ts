@@ -14,6 +14,8 @@ export interface ILoopbackSmtpRelay {
   commands: string[];
   /** The message body of each accepted message, as the relay received it after dot-unstuffing. */
   messages: string[];
+  /** Breaks every open connection, and goes on taking new ones. */
+  dropConnections(): void;
   /** Stops the relay. */
   close(): Promise<void>;
 }
@@ -142,9 +144,18 @@ export async function startLoopbackSmtpRelay(
     port: 0,
     commands: [],
     messages: [],
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    dropConnections: () => sockets.forEach((socket) => socket.destroy()),
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        // A mailer may keep its connections open.
+        relay.dropConnections();
+      }),
   };
+  const sockets = new Set<Socket>();
   const server = createServer((socket: Socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
     new RelayConnection(socket, relay, replies).greet();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));

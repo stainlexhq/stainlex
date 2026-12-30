@@ -54,6 +54,12 @@ export type { ComponentGroupService } from './services/component-group.service.j
 export type { ComponentOrderService } from './services/component-order.service.js';
 export type { LinkedPageService } from './services/linked-page.service.js';
 export { LinkedPageState } from './enums/linked-page-state.enum.js';
+export type { TemplateService } from './services/template.service.js';
+export { TemplateKind } from './enums/template-kind.enum.js';
+export { templateStates } from './constants/template-states.constant.js';
+export type { ITemplate } from './interfaces/i-template.js';
+export type { ITemplateFields } from './interfaces/i-template-fields.js';
+export type { ITemplateFilling } from './interfaces/i-template-filling.js';
 export type { ILinkedPage } from './interfaces/i-linked-page.js';
 export type { ILinkedPageFields } from './interfaces/i-linked-page-fields.js';
 export type { ILinkedPageRead } from './interfaces/i-linked-page-read.js';

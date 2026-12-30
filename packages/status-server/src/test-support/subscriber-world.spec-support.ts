@@ -6,10 +6,12 @@ import {
   StatusMailVerdict,
 } from '@stainlex/status';
 
+import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
-import { ConfirmMailPartService } from '../services/confirm-mail-part.service.js';
+import type { DeliverySenderService } from '../services/delivery-sender.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { AdminAccess, createSender, type ITestRequest } from './admin-access.spec-support.js';
+import { DeliveryWorld } from './delivery-world.spec-support.js';
 import { testPage } from './screen-browser.spec-support.js';
 
 /** `publicUrl` of the test: the page with the form. */
@@ -184,12 +186,15 @@ export class SubscriberWorld {
     });
   }
 
-  /** @returns the part of the server that sends the mails with a person's own link. */
-  createMailPart(): ConfirmMailPartService {
-    return new ConfirmMailPartService({
-      store: this.access.server.store,
-      ...{ clock: this.access.clock, mailer: this.mailer, subscriberUrl: subscriberOrigin },
-      reportFailure: (line): void => void this.logLines.push(line),
+  /**
+   * @param parts - what is different about it.
+   * @returns the part of the server that sends the emails.
+   */
+  createMailPart(parts: Partial<IDeliverySenderParts> = {}): DeliverySenderService {
+    return new DeliveryWorld(this.access).buildSender(undefined, {
+      mailer: this.mailer,
+      reportFailure: (line) => void this.logLines.push(line),
+      ...parts,
     });
   }
 

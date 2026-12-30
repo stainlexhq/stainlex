@@ -83,7 +83,9 @@ export class SignUpLimitService {
       .catch(() => true);
     if (!isFirst) return;
     const until = formatMoment(clock.now().getTime() + waitSeconds * 1_000);
-    reportFailure(logLine`Sign-up by email is paused until ${until}: ${maxRequests} in an hour`);
+    reportFailure(
+      logLine`Sign-up for status updates is paused until ${until}: ${maxRequests} in an hour`,
+    );
     const { text, title } = subscriberWords.pauseAlert;
     await alerts.tell({ title, text: text(maxRequests, until), link: null });
   }

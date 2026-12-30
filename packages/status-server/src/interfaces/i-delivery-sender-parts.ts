@@ -1,0 +1,32 @@
+import type { IStatusMailer, IStatusReader, LogLine, NoticeReleaseService } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
+
+import type { DeliveryLeaseService } from '../services/delivery-lease.service.js';
+import type { DeliveryMailService } from '../services/delivery-mail.service.js';
+import type { DeliveryOutcomeService } from '../services/delivery-outcome.service.js';
+import type { DeliveryRateService } from '../services/delivery-rate.service.js';
+import type { MailPauseService } from '../services/mail-pause.service.js';
+
+/** What the sender works with (F50, design part 2 §10.2). */
+export interface IDeliverySenderParts {
+  /** Finds the page. */
+  reader: IStatusReader;
+  /** The only source of now. */
+  clock: IClock;
+  /** Makes the deliveries of the notices whose time has come. */
+  noticeRelease: Pick<NoticeReleaseService, 'releaseDue'>;
+  /** Finds messages, and claims them one by one. */
+  leases: DeliveryLeaseService;
+  /** Keeps to the number of messages in a second. */
+  rate: Pick<DeliveryRateService, 'waitForTurn'>;
+  /** Writes the messages. */
+  mails: DeliveryMailService;
+  /** Sends one message. */
+  mailer: IStatusMailer;
+  /** Notes what became of them. */
+  outcomes: DeliveryOutcomeService;
+  /** Stops the queue while nothing can go out, and tells the team. */
+  pauses: Pick<MailPauseService, 'isPaused' | 'tellTeam'>;
+  /** Told, in one line without an address, of a message that was not sent. */
+  reportFailure: (line: LogLine) => void;
+}
