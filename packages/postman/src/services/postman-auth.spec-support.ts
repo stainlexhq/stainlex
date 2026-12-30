@@ -220,6 +220,7 @@ const bareMethod: IMethodModel = {
   requestDefaults: null,
   skipTestReason: null,
   pythonSkipTestReason: null,
+  goSkipTestReason: null,
   docsResponseProperty: null,
   cli: { isEnabled: true },
   mcp: { isExposed: true, tags: [], toolName: null, description: null },

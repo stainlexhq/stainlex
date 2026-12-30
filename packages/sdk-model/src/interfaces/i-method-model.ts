@@ -314,6 +314,12 @@ export interface IMethodModel {
    */
   pythonSkipTestReason: string | null;
   /**
+   * Why the method's generated Go tests are skipped, from its own `skip_test_reason`: the string form, or
+   * the per-language map's `go` entry (F35). `null` when it sets neither. The `go` key follows the target's
+   * name; no source shows a Go map entry (UNCONFIRMED).
+   */
+  goSkipTestReason: string | null;
+  /**
    * The response property the method's snippets refer to, from `docs.response_property`: the name,
    * `false` to log the whole response, or `null` when unset (F34). A name that is not on the
    * response is reported as `ReadmeExample/UnknownResponseProperty` and left as written here.

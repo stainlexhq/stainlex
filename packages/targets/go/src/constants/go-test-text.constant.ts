@@ -1,3 +1,5 @@
+import type { IMethodModel, ITestSettingsModel } from '@stainlex/sdk-model';
+
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
@@ -10,29 +12,36 @@ const defaultMockBaseUrl = 'http://localhost:4010';
 /** The line that skips a mock test under `disable_mock_tests` (H:instance_test.go:18@8dd4897). */
 const mockTestsDisabledLine = '\tt.Skip("Mock server tests are disabled")';
 
-/**
- * The line that skips a test a required value of which is not written, with the reason, in K's form
- * (K:audience_test.go:17@4b86a0d; the reason's words are stainlex's own).
- *
- * @param wireName - the parameter whose value is not written.
- * @param reason - why, worded to follow `is`.
- * @returns the line.
- */
-const renderSkipLine = (wireName: string, reason: string): string =>
-  `\tt.Skip(${toGoStringLiteral(`skipped: ${wireName} is ${reason}`)})`;
+/** The line breaks of a reason, and the blanks beside them, which are joined onto one line. */
+const lineBreakPattern = /\s*[\r\n]+\s*/g;
 
 /**
- * The line that skips a test, if any: under `disable_mock_tests` every mock test is skipped, else a
- * test a required value of which is not written is skipped with the reason.
+ * The line that skips a test with a reason, in K's form (K:audience_test.go:17@4b86a0d).
  *
- * @param isMockTestDisabled - `settings.disable_mock_tests`.
+ * @param reason - why.
+ * @returns the line.
+ */
+const renderSkipLine = (reason: string): string =>
+  `\tt.Skip(${toGoStringLiteral(`skipped: ${reason.trim().replaceAll(lineBreakPattern, ' ')}`)})`;
+
+/**
+ * The line that skips a test, if any: a method's own `skip_test_reason` first, as in the other targets,
+ * else under `disable_mock_tests` every mock test is skipped, else a test a required value of which is not
+ * written is skipped with the reason, in stainlex's own words.
+ *
+ * @param method - the method the test calls.
+ * @param testSettings - the SDK's test settings, `disable_mock_tests` among them.
  * @param blocking - the required values not written, in argument order.
  * @returns the line, or none.
  */
 export const listSkipLines = (
-  isMockTestDisabled: boolean,
+  { goSkipTestReason }: IMethodModel,
+  { isMockTestDisabled }: ITestSettingsModel,
   blocking: readonly IGoTestOmission[],
 ): string[] => {
+  if (goSkipTestReason !== null) {
+    return [renderSkipLine(goSkipTestReason)];
+  }
   if (isMockTestDisabled) {
     return [mockTestsDisabledLine];
   }
@@ -40,7 +49,7 @@ export const listSkipLines = (
   if (firstBlocking === undefined) {
     return [];
   }
-  return [renderSkipLine(firstBlocking.wireName, firstBlocking.reason)];
+  return [renderSkipLine(`${firstBlocking.wireName} is ${firstBlocking.reason}`)];
 };
 
 /**

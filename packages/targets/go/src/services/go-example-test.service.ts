@@ -163,7 +163,8 @@ export class GoExampleTestService {
   /** The usage test's `Test/ValueOmitted` Warnings: each value left out, and a skip. */
   private listUsageWarnings(context: IGoSdkContext): ITargetWarning[] {
     const usageTarget = this.findCallableTarget(usageTestSlot.slot, context);
-    if (usageTarget === null) {
+    // A skip the config asks for is no value left out.
+    if (usageTarget?.method.goSkipTestReason !== null) {
       return [];
     }
     const call = this.buildCall(usageTarget, context);
@@ -326,7 +327,7 @@ export class GoExampleTestService {
     );
     const lines = [
       'func TestUsage(t *testing.T) {',
-      ...listSkipLines(context.model.testSettings.isMockTestDisabled, call.blocking),
+      ...listSkipLines(target.method, context.model.testSettings, call.blocking),
       ...renderMockClientLines(
         goTestCallService.toClientConstructor(context),
         goTestCallService.listOptionArguments(context),

@@ -71,4 +71,9 @@ H's own unit tests, run from a scratch directory and never committed, pass on Go
   required one skips the test, each with `Test/ValueOmitted`. An impossible value inside an object skips the test and
   never refuses the SDK, as one in a parameter of its own does.
 - **Operations no mock answers** (`TestValueFindingService.findOperationSkip`) are skipped, as in TypeScript and Python.
-- **Still open.** Go does not read `resources.*.methods.*.skip_test_reason`.
+- **`skip_test_reason`** is honoured: the string, or the map's `go` entry, writes `t.Skip("skipped: <reason>")` (the form is
+  `K:audience_test.go:17@4b86a0d`) in the method's test and in a usage test that calls it, and wins over
+  `disable_mock_tests`. The map key and the usage test are UNCONFIRMED.
+- **`param_model`** is honoured on both versions: a request names the params model, as in TypeScript. Before, Go named the
+  params form of the response model, which it did not declare, so the SDK did not compile. The type keeps Go's own suffix
+  (`CardParam` is `CardParamParam`), and no conversion helper is written; both are UNCONFIRMED.

@@ -28,6 +28,9 @@ const typescriptLanguages: readonly string[] = [
 /** The `skip_test_reason` map key of the Python SDK, its target name (F22). */
 const pythonLanguage = 'python';
 
+/** The `skip_test_reason` map key of the Go SDK, its target name (F23). */
+const goLanguage = 'go';
+
 /**
  * Reads what a configured method's own config says (F6): its declaration, its attributes, and the
  * keys its variant cannot apply, which both the `http` and the `alias` mapping read the same way.
@@ -77,6 +80,7 @@ export class MethodConfigReadService {
     | 'isDocumented'
     | 'skipTestReason'
     | 'pythonSkipTestReason'
+    | 'goSkipTestReason'
     | 'docsResponseProperty'
     | 'cli'
   > {
@@ -94,6 +98,7 @@ export class MethodConfigReadService {
       pythonSkipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason, [
         pythonLanguage,
       ]),
+      goSkipTestReason: this.resolveSkipTestReason(declaration.skip_test_reason, [goLanguage]),
       docsResponseProperty: this.resolveDocsResponseProperty(declaration.docs?.response_property),
       cli: this.resolveCli(declaration.cli ?? {}),
     };
@@ -130,7 +135,7 @@ export class MethodConfigReadService {
    *
    * @param skipTestReason - the string form, a map of reasons by language, or absent.
    * @param languages - the map keys that name the SDK, in the order they are tried: `typescript`
-   *   then its `node` synonym, or `python`.
+   *   then its `node` synonym, `python`, or `go`.
    * @returns the string; else the map's entry of the first key it has; else `null`. The order
    *   between the TypeScript spellings is UNCONFIRMED, and a `default` key is not read, because no
    *   source documents one for this key.

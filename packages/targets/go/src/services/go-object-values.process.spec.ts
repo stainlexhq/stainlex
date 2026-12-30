@@ -114,6 +114,34 @@ describe.each([GoSurface.v1, GoSurface.v2])(
         `method bookings.add_guests: the test is generated as skipped: ${reason}`,
       );
     });
+
+    it('skips the tests of a method with a skip_test_reason, for the reason alone', async () => {
+      const spec = readFixture('openapi.yml').replace('minLength: 6', 'minLength: 6, maxLength: 2');
+      const config = readFixture('stainlex.yml')
+        .replace(/^targets:[\s\S]*$/mu, toShapeGoTarget(surface))
+        .replace(
+          'create: post /bookings',
+          'create: { endpoint: post /bookings, skip_test_reason: "needs a\\n  \\"room\\"" }',
+        );
+      const skipped = await buildShapeModel(spec, config);
+      const written = await writeShapeSdk(goWriter, skipped);
+      const skipLine = '\tt.Skip("skipped: needs a \\"room\\"")\n';
+      const readTest = (path: string, name: string): string =>
+        written
+          .find((file) => file.path === path)
+          ?.content.split('\nfunc ')
+          .find((test) => test.startsWith(name)) ?? '';
+
+      expect(readTest('booking_test.go', 'TestBookingNew')).toContain(skipLine);
+      expect(readTest('usage_test.go', 'TestUsage')).toContain(skipLine);
+      expect(readTest('booking_test.go', 'TestBookingList')).not.toContain('t.Skip(');
+      expect(
+        goWriter
+          .inspect(skipped)
+          .warnings.filter(({ code }) => code === 'Test/ValueOmitted')
+          .map(({ description }) => description.split(':')[0]),
+      ).toEqual(['method bookings.add_guests', 'method bookings.replace']);
+    });
   },
 );
 

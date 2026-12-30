@@ -54,7 +54,8 @@ const optionalParamsSuffix = 'WithOptionalParams';
  *   request satisfies the mock (O: `F("input")`, `F(int64(0))`; K: `"message_id"`). O alone names a path
  *   argument by its Go name (`"stopID"`), a vintage difference; the wire name is A's and K's.
  * - A method that only streams has no test, as H's `LogsStreaming` has none (H:instance_test.go@8dd4897).
- * - `disable_mock_tests` writes every test as skipped (H:instance_test.go:18@8dd4897).
+ * - `disable_mock_tests` writes every test as skipped (H:instance_test.go:18@8dd4897), and a method's own
+ *   `skip_test_reason` its test, for that reason: such a method raises no finding of its values.
  * - What a test leaves out is the Warning `Test/ValueOmitted`, one per left-out value or skipped test.
  */
 export class GoTestFileService {
@@ -128,6 +129,9 @@ export class GoTestFileService {
             },
           ];
         }
+        if (method.goSkipTestReason !== null) {
+          return [];
+        }
         return [
           ...call.leftOut.map(({ wireName, reason }) => ({
             code: testValueOmittedCode,
@@ -150,11 +154,14 @@ export class GoTestFileService {
    * targets, so the SDK is refused rather than written with a test it cannot fill (F35, T11).
    *
    * @param context - the SDK.
-   * @returns the shapes, method by method.
+   * @returns the shapes, method by method, those whose test the config skips left out.
    */
   listUnwritableShapes(context: IGoSdkContext): IUnwritableShape[] {
     return listWrittenResources(context.model.resources).flatMap((resource) =>
       this.listTestedMethods(resource).flatMap((method) => {
+        if (method.goSkipTestReason !== null) {
+          return [];
+        }
         const findings: ITestValueFindings = {
           shapes: [],
           subject: `method ${[...resource.resourcePath, method.name].join('.')}`,
@@ -289,7 +296,7 @@ export class GoTestFileService {
     ].join('');
     return [
       `func ${name}(t *testing.T) {`,
-      ...listSkipLines(context.model.testSettings.isMockTestDisabled, call.blocking),
+      ...listSkipLines(method, context.model.testSettings, call.blocking),
       ...renderMockClientLines(
         goTestCallService.toClientConstructor(context),
         goTestCallService.listOptionArguments(context),
