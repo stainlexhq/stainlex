@@ -1,4 +1,4 @@
-import { LeaseName, toLinkedPageAddress } from '@stainlex/status';
+import { LeaseName } from '@stainlex/status';
 
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
 import type {
@@ -6,6 +6,7 @@ import type {
   ILinkedPageLookUpParts,
   ILookUpLimits,
 } from '../interfaces/i-found-linked-page.js';
+import { tryLinkedAddress } from './linked-page-facts.function.js';
 import { LinkedPageReaderService } from './linked-page-reader.service.js';
 import { LinkedPageSummaryKeeperService } from './linked-page-summary-keeper.service.js';
 
@@ -57,7 +58,7 @@ export class LinkedPageLookUpService {
 
   /** Asks one page, unless its address is refused as it is. */
   private async ask(typed: string, limits: ILookUpLimits): Promise<IFoundLinkedPage> {
-    const url = tryAddress(typed);
+    const url = tryLinkedAddress(typed);
     if (url === null) return this.refuse(typed, refusals.unusable);
     const refusal = this.findRefusal(url, limits);
     if (refusal !== null) return this.refuse(url, refusal);
@@ -65,7 +66,7 @@ export class LinkedPageLookUpService {
     const keeper = new LinkedPageSummaryKeeperService(guardedFetch);
     const answer = await new LinkedPageReaderService(keeper, clock).read(url, undefined);
     const { id, name } = keeper.readPage();
-    const reachedUrl = tryAddress(keeper.findReachedUrl(url)) ?? url;
+    const reachedUrl = tryLinkedAddress(keeper.findReachedUrl(url)) ?? url;
     const isThisPage = id === limits.pageId;
     return {
       typedUrl: url,
@@ -85,15 +86,6 @@ export class LinkedPageLookUpService {
   private refuse(typedUrl: string, refusal: string): IFoundLinkedPage {
     const triedAtMs = this.parts.clock.now().getTime();
     return { typedUrl, url: typedUrl, name: typedUrl, answer: null, triedAtMs, refusal };
-  }
-}
-
-/** @returns the address as a line has it; `null` when it is none. */
-function tryAddress(typed: string): string | null {
-  try {
-    return toLinkedPageAddress(typed);
-  } catch {
-    return null;
   }
 }
 

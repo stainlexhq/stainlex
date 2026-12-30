@@ -118,9 +118,43 @@ const found = {
   },
 };
 
+/** The screen of one status page of the list (F50, hub design H3.4). */
+const one = {
+  details: 'Details',
+  address: 'Address',
+  addressHint: 'Readers go here when they press the name.',
+  groupHint: 'Choose one or write a new one. You can leave it empty.',
+  logo: 'Logo',
+  logoHint: 'PNG, JPEG, WebP or ICO, up to 1 MB. It is shown 24 pixels high. You can leave it out.',
+  removeLogo: 'Remove the logo',
+  showState: 'Show its state',
+  shown: 'Shown on the page',
+  notShown: 'Not shown, it is a link only',
+  none: 'None',
+  whatWeRead: 'What we read',
+  state: 'State',
+  stateSince: (state: string, time: string): string => `${state}, since ${time}`,
+  lastRead: 'Last read',
+  lastTry: 'Last try',
+  never: 'Never',
+  from: 'From',
+  summaryFile: '/api/v2/summary.json',
+  notRead: 'Nothing. It is a link without a state.',
+  /** What readers see under the name, in the words of the public list. */
+  since: (time: string): string => `Since ${time}`,
+  noAnswerSince: (time: string): string => `No answer since ${time}`,
+  remove: 'Remove from the page',
+  removeQuestion: (name: string): string => `Remove ${name}?`,
+  removeText: 'Readers no longer see it here. You can add it again later.',
+  removeIt: 'Remove it',
+  notRemoved: 'It is not removed. Look at it, then decide again.',
+  removed: 'Removed.',
+  removedText: 'The status page leaves the list in about a minute.',
+};
+
 /** The words of the team about the listed status pages (F50, hub design H3.4). None is a word of another page. */
 export const linkedPageWords = {
-  ...{ fetchProblems, found, list, noState, readFailures, states },
+  ...{ fetchProblems, found, list, noState, one, readFailures, states },
   comeBackLater: 'It asked to be read less often, so it is tried again later.',
   silentTitle: 'Listed status pages that give no state',
   silentSince: (time: string): string => `No state since ${time}.`,

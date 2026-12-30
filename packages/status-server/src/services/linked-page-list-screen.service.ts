@@ -207,6 +207,10 @@ function renderDone(searchParams: URLSearchParams): SafeHtml | string {
   if (done === 'added' && isCount) {
     return renderMessage({ tone: 'done', title: words.added, text: words.addedText(count) });
   }
+  if (done === 'removed') {
+    const { removed: title, removedText: text } = linkedPageWords.one;
+    return renderMessage({ tone: 'done', title, text });
+  }
   return done === 'saved'
     ? renderMessage({ tone: 'done', title: words.saved, text: words.soon })
     : '';

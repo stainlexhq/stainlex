@@ -147,6 +147,7 @@ function createContentRoutes(
     ...tools,
     ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
   });
+  const images = new TeamImageService(publishTarget);
   const { offParts = [], hasTeamAlerts = false, hasBackups = false } = host;
   return [
     ...createHomeRoutes({
@@ -159,7 +160,7 @@ function createContentRoutes(
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
     ...createLinkedPageRoutes({
-      ...{ ...tools, store },
+      ...{ ...tools, store, images, reportFailure },
       lookUps: new LinkedPageLookUpService({
         ...{ guardedFetch: host.guardedFetch, leases: store.leases, clock },
         ownHosts: listOwnHosts(options),
@@ -173,7 +174,7 @@ function createContentRoutes(
       settings: pageSettings,
       previews: statusModule.createPagePreview(store),
       subscriberUrl,
-      images: new TeamImageService(publishTarget),
+      images,
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),

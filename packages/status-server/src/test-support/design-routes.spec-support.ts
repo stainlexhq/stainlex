@@ -13,6 +13,7 @@ const builtReleases: readonly string[] = ['Preview'];
 const builtLaterScreens: readonly string[] = [
   'Templates',
   'Status hub: the list, pasting addresses, the order, the title',
+  'Status hub: one page of the list, its logo, its removal',
 ];
 
 /** One route as the design has it. */

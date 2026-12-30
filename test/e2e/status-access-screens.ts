@@ -28,6 +28,8 @@ export interface IAdminContent {
   readonly plannedId: string;
   /** Downtime that is running. */
   readonly runningId: string;
+  /** A status page on the list. */
+  readonly linkedPageId: string;
 }
 
 const hourMs = 3_600_000;
@@ -79,7 +81,7 @@ export async function fillAdmin({ screens }: StatusAdminStage): Promise<IAdminCo
       componentIds: [componentId],
     }),
   ];
-  await screens.content.linkedPages.add(screens.asMember('owner'), [
+  const added = await screens.content.linkedPages.add(screens.asMember('owner'), [
     { name: 'Checkout', url: 'checkout.example.com', groupName: 'Take payments' },
     { name: 'Terminal', url: 'terminal.example.com', groupName: 'Take payments' },
     { name: 'Cloud', url: 'cloud.example.com', isRead: false },
@@ -88,6 +90,7 @@ export async function fillAdmin({ screens }: StatusAdminStage): Promise<IAdminCo
     ...{ componentId, incidentId, updateId: incident?.updates[0]?.id ?? '' },
     ...{ groupId: await screens.findGroupId('Payments'), draftId: draft.target.id },
     ...{ plannedId: planned.target.id, runningId: running.target.id },
+    linkedPageId: added?.target.id ?? '',
   };
 }
 
@@ -134,6 +137,7 @@ function listPlainScreens(content: IAdminContent): IAdminState[] {
     plain('Order of the status hub', '/status-hub?view=order'),
     asked('Component', `/components/${componentId}`),
     asked('Group', `/components/groups/${groupId}`),
+    asked('Status hub, one page', `/status-hub/${content.linkedPageId}`),
     plain('People and keys', '/people'),
     plain('Person', '/people?person=editor'),
     plain('Your account', '/me'),

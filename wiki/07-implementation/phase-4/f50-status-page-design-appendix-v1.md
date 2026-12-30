@@ -324,6 +324,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 | 13 | Status hub: the list, pasting addresses, the order, the title | `GET, POST /status-hub` | viewer; editor to post | Core |
+| 13 | Status hub: one page of the list, its logo, its removal | `GET, POST /status-hub/<id>` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
 

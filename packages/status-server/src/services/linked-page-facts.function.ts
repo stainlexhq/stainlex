@@ -4,6 +4,7 @@ import {
   LinkedPageState,
   LinkedPageStateService,
   type PageState,
+  toLinkedPageAddress,
 } from '@stainlex/status';
 
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
@@ -32,6 +33,15 @@ const marks: Readonly<Record<LinkedPageState, PageState>> = {
 /** @returns the address of the screen of one line. */
 export function toLinkedPagePath({ id }: Pick<ILinkedPage, 'id'>): string {
   return `${linkedPageListPath}/${id}`;
+}
+
+/** @returns the address as a line has it; `null` when it is none. */
+export function tryLinkedAddress(typed: string): string | null {
+  try {
+    return toLinkedPageAddress(typed);
+  } catch {
+    return null;
+  }
 }
 
 /**

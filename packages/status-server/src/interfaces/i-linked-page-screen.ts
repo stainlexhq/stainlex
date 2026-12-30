@@ -1,6 +1,7 @@
-import type { ILinkedPage, ILinkedPageRead, IStatusStore } from '@stainlex/status';
+import type { ILinkedPage, ILinkedPageRead, IStatusStore, LogLine } from '@stainlex/status';
 
 import type { LinkedPageLookUpService } from '../services/linked-page-look-up.service.js';
+import type { TeamImageService } from '../services/team-image.service.js';
 import type { IAdminPage } from './i-admin-page.js';
 import type { IComponentScreenTools } from './i-component-screen-tools.js';
 import type { IPersonZone } from './i-person-zone.js';
@@ -13,6 +14,10 @@ export interface ILinkedPageScreenTools extends Pick<
 > {
   /** Keeps the first state of a page that is added. */
   store: Pick<IStatusStore, 'outsideWrites'>;
+  /** Keeps the logos. */
+  images: TeamImageService;
+  /** Told, in one line, of a file the store did not take. */
+  reportFailure: (line: LogLine) => void;
   /** Asks the pages somebody pasted. */
   lookUps: LinkedPageLookUpService;
 }
