@@ -37,6 +37,7 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [Brief for the outside review v1](preview-review-brief-v1.md) | Task 1779, after the release (D270): two pages to send to a reviewer: what to protect, how to run it in ten minutes, where the sensitive code is, what we are least sure of, what comes back, and six days of work. |
 | [The outage drill v1](preview-drill-v1.md) | Task 1778, gate G2: what to have ready and what it costs, what an agent does the day before, ten steps with what must happen and a box for the time, and the clean-up. **Held 2026-12-30 in a short version, passed, not signed:** an agent typed all but the sign-in and the publishing. |
 | [The outage drill, its record v1](preview-drill-record-v1.md) | Held 2026-12-30: what a person did and what an agent did, what was milder than the script, five surprises, the log of the page. |
+| [Preview proof v1](preview-proof-v1.md) | Task 1780: acceptance 1 to 22 of F50, one line each with the test that proves it, the real-world drill, the run and the date; what is not proved (lines 1, 4, 7, 9 and the person's part of 22). The run and the commit are filled in on the day. |
 | [The outage drill, its preparation v1](preview-drill-preparation-v1.md) | For the agent, the day before: images, server, settings, yesterday's backup, and what it measures alone. Done 2026-12-30, with the measured times. |
 
 The decisions are in [decision log, phase 4, F50](../../06-decisions/decision-log-phase-4-f50-v1.md), and the move from
