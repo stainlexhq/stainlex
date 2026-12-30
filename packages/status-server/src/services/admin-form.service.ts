@@ -40,7 +40,7 @@ export class AdminFormService {
       form.wayOut === undefined
         ? button
         : safeHtml`<div class="actions">${form.wayOut}${button}</div>`;
-    return safeHtml`<form class="panel" method="post" action="${form.path}"${form.hasFiles === true ? safeHtml` enctype="multipart/form-data"` : ''} autocomplete="off">
+    return safeHtml`<form class="panel" method="post" action="${form.path}"${form.hasFiles === true ? safeHtml` enctype="multipart/form-data"` : ''}${form.isDownload === true ? ' data-download' : ''} autocomplete="off">
 ${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
 ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
 </form>`;

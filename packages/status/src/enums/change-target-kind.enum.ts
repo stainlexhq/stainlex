@@ -18,4 +18,6 @@ export enum ChangeTargetKind {
   linkedPage = 'linkedPage',
   /** A ready text for incidents or downtime. */
   template = 'template',
+  /** Somebody who gets status updates, by their id alone: the change log never has an address. */
+  subscriber = 'subscriber',
 }

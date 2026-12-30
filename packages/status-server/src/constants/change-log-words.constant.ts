@@ -92,6 +92,8 @@ export const changeLogWords = {
   lookedAt: { before: 'looked at the restored page, and let it go on', isAlone: true },
   tookPageBack: { before: 'took components back from the public page', isAlone: true },
   tookBack: { before: 'took', after: 'back from the public page' },
+  deletedSubscriber: { before: 'deleted the subscriber' },
+  putSubscriberBack: { before: 'put the subscriber', after: 'back' },
   members: {
     join: { before: 'signed in for the first time, and is a new member', isAlone: true },
     addSignInMethod: { before: 'got one more way to sign in', isAlone: true },

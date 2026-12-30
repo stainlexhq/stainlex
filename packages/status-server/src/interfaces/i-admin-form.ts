@@ -23,4 +23,6 @@ export interface IAdminForm {
   wayOut?: SafeHtml;
   /** Whether it has fields for files. */
   hasFiles?: boolean;
+  /** Whether its answer is a file to save, so that the screen stays and its button must not go on looking busy. */
+  isDownload?: boolean;
 }

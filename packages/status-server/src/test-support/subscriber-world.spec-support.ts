@@ -26,7 +26,7 @@ export const subscriberOrigin = 'https://status-mail.example.net';
 export const readerAddress = 'reader@example.com';
 
 /** The sender of the test. */
-const mailSender = { from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' };
+export const mailSender = { from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' };
 
 /** Notes that a test email of a sender has passed, as its screen does. */
 export async function passMailTest(

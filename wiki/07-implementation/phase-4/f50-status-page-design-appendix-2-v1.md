@@ -233,6 +233,13 @@ it is byte for byte the page without email. The pages to confirm, change and lea
 The test email is known again by its own `List-Unsubscribe`, since providers replace the `Message-ID`; so the check also finds a provider
 that replaces that header. Only a signature that the mailbox itself calls valid counts. A later test that fails switches nothing off.
 
+As built (task 1794, 2026-12-30): every role opens `/subscribers`, and only an owner sees more than counts. What is typed or found stands in the
+body of a form and never in an address; one person's screen is at `?person=<id>`. Everything an owner does there needs a fresh sign-in, the search
+too. The team's changes have rows in the change log: `delete` and `putBack` of a `subscriber`, by the id alone. A deletion by the team leaves the hash with the
+reason `deleted`. The CSV file begins with the columns of an import (`email`, `components`, `confirmed_at`, `consent_source`), then has
+`consent_text`, `state`, `channel`, `other_address` and `signed_up_at`. `components` is empty for the whole page, else names with `; ` between
+them, and a cell that begins with `=`, `+`, `-`, `@`, a tab or a line break has an apostrophe before it.
+
 ## J. Releases and milestones
 
 | Release | Milestone | Ends with |

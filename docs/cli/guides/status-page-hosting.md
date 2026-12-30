@@ -211,13 +211,23 @@ https://status-mail.example.net {
 
 ### Switch the emails on
 
-Until one test email has passed, no status updates go out by email, and the page has no sign-up: **Get updates** shows the feeds alone. An owner does it once, in the admin under **Email**:
+Until one test email has passed, no status updates go out by email, and the page has no sign-up: **Get updates** shows the feeds alone. An owner does it once, in the admin under **Subscribers**, **The test email**:
 
 1. Send a test email to your own address. Gmail and Outlook show what is needed.
 2. Copy the headers of the email that arrives. The screen says where your mail program has them.
 3. Paste them, and press **Check it**. If something is wrong, the screen says what, and what to do.
 
 The test shows that your provider signs the two headers by which people leave with one click. Gmail and other mail programs ignore them without that signature (DKIM). When you change `from` or the mail server, send another test: until it has passed the form is gone again. Whoever is signed up stays so, and the links to confirm, change and leave always work.
+
+### See who is signed up
+
+The admin has them under **Subscribers**. Everybody on your team sees how many there are and how many emails wait. Only an owner sees who they are, and can:
+
+- find one by a part of the address, see what you keep about them, download it, and delete them;
+- put back an address that refused an email, once it works again;
+- download everybody as CSV or JSON.
+
+For all of this an owner must have signed in within the last hour. When your email provider takes nothing, the screen says since when, why, and when the server tries again. On the server, [`status subscribers`](../commands/status-subscribers.md) exports and deletes too.
 
 ## When something is wrong
 

@@ -321,7 +321,8 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
 | 9 | Change log, and deciding a conflict | `GET, POST /log` | viewer; editor to post | Preview |
 | 10 | The test email | `GET, POST /subscribers/test` | owner | Core |
-| 10, 11 | Subscribers, the queue; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 10 | Subscribers, the queue | `GET, POST /subscribers` | viewer; owner to post, and to see more than counts | Core |
+| 11 | The import | `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
@@ -363,8 +364,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
-their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
-if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
 
 As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 

@@ -1,5 +1,7 @@
 import { type IStatusMailOutcome, StatusMailVerdict } from '@stainlex/status';
 
+import { subscriberScreenWords } from '../constants/subscriber-screen-words.constant.js';
+import { subscribersPath } from '../constants/subscribers-path.constant.js';
 import { testEmailPath } from '../constants/test-email-path.constant.js';
 import { testEmailWords as words } from '../constants/test-email-words.constant.js';
 import type { MailHeaderFault } from '../enums/mail-header-fault.enum.js';
@@ -22,6 +24,12 @@ import { readText, requireText } from './sent-form.function.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
 import { TestEmailContentService } from './test-email-content.service.js';
 import { emptyForm, toFaultyForm } from './typed-form.function.js';
+
+/** What the screen has whatever it shows. It belongs to that of the subscribers. */
+const frame = {
+  ...{ title: words.title, menuPath: subscribersPath, actions: null },
+  back: { path: subscribersPath, label: subscriberScreenWords.title },
+} as const;
 
 /** What the last action did, by the word in the address after it. */
 const doneMessages: ReadonlyMap<string, IAdminMessage> = new Map<string, IAdminMessage>([
@@ -144,7 +152,7 @@ export class TestEmailScreenService {
       nowMs: clock.now().getTime(),
     });
     const screen = {
-      ...{ title: words.title, menuPath: testEmailPath, member, message, content, actions: null },
+      ...{ ...frame, member, message, content },
       state: this.content.renderState(state.passedAt !== null),
       ...(state.passedAt === null ? { note: safeHtml`${words.whyOff}` } : {}),
     };
@@ -154,7 +162,7 @@ export class TestEmailScreenService {
   private async showNotSetUp(member: ISignedInMember): Promise<Response> {
     const { pages } = this.parts;
     return pages.toResponse(await pages.requirePage(), {
-      ...{ title: words.title, menuPath: testEmailPath, member, actions: null },
+      ...{ ...frame, member },
       state: this.content.renderState(false),
       content: renderMessage({ tone: 'ask', isQuiet: true, ...words.notSetUp }),
     });
