@@ -170,6 +170,27 @@ describe('ApiV2SummaryService (F50, task 1766)', () => {
     expect([...readApiV2Texts(model).values()].join('\n')).not.toContain('"cancelled"');
   });
 
+  it.each([
+    ['nothing', ' ', 'This maintenance was cancelled.'],
+    ['the usual sentence', 'This maintenance was cancelled.', 'This maintenance was cancelled.'],
+    [
+      'the sentence and more',
+      'This maintenance was cancelled. We will do it in February.',
+      'This maintenance was cancelled. We will do it in February.',
+    ],
+  ])('says once that a maintenance was cancelled when its last update says %s', (_, text, body) => {
+    const { cancelled } = PublicEventState;
+    const window = ['2027-01-10T22:00Z', '2027-01-10T23:00Z'] as const;
+    const updates = [createUpdate('u-1', cancelled, '2026-12-29T15:00Z', text)];
+    const model = withEvents([
+      createDowntime('upgrade', 'Upgrade', window, { state: cancelled, updates }),
+    ]);
+
+    const [maintenance] =
+      readApiV2Files(model).get('scheduled-maintenances')?.scheduled_maintenances ?? [];
+    expect(maintenance?.incident_updates.map((update) => update.body)).toEqual([body]);
+  });
+
   it('gives null for what we do not have', () => {
     const files = readApiV2Files(createFullModel());
 

@@ -201,7 +201,8 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
   });
 
   it('gives downtime without a text the same message as the screen, and a check its own', async () => {
-    const usual = 'We are doing planned work on Refunds. It may be unavailable during this time.';
+    const usual =
+      'We are doing planned work on Refunds, which may be unavailable during this time.';
     for (const body of [undefined, '', ' ']) {
       expect((await planDowntime({ body })).incident_updates).toMatchObject([{ body: usual }]);
     }
@@ -229,6 +230,11 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     const cancel = { method: 'POST', path: `/incidents/${id}/cancel`, headers };
     const cancelled = await api.call(cancel);
     expect(cancelled.status).toBe(200);
+    // The usual sentence, as for the button of the admin and a command without it, and not twice.
+    expect(cancelled.body).toMatchObject({
+      ...{ status: 'completed' },
+      incident_updates: [{ body: 'This maintenance was cancelled.' }, {}, {}],
+    });
     expect(await api.call(cancel)).toMatchObject({ status: 200, body: cancelled.body });
     expect((await api.call({ ...cancel, headers: {} })).status).toBe(422);
 

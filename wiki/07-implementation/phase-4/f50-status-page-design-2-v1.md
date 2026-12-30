@@ -187,7 +187,7 @@ Home has two buttons: **Report a problem** and **Add downtime**. On a phone:
 ```
 
 1. **Three things.** The date starts at the next full hour, the length at one hour. With one component it is ticked.
-2. **The message writes itself:** "We are doing planned work on Payments API. It may be unavailable during this time."
+2. **The message writes itself:** "We are doing planned work on Payments API, which may be unavailable during this time."
    It can be changed under "Message and other options", with the switches of §8.2.
 3. **One button.** The sentence above it says exactly what will happen, so no confirm step is needed.
 4. **It checks for you.** A start in the past asks "Is it running now?". An overlap with other downtime on the same

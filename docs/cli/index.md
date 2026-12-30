@@ -6,7 +6,7 @@ order: 1
 
 # stainlex CLI reference
 
-The stainlex CLI is an open-source, Stainless-compatible SDK generator. It reads a `stainlex.yml` and an OpenAPI spec, and writes SDKs. The config uses Stainless's format, and [`stainlex init`](commands/init.md) turns an existing `stainless.yml` into it once ([upgrading from 0.3](upgrade-to-0.4.md)). It can also adopt an SDK repository that Stainless generated, with its custom code intact.
+The stainlex CLI is a set of open-source tools for your API. It reads a `stainlex.yml` and an OpenAPI spec, and writes SDKs, an MCP server, a CLI and a docs site. It also checks your live API (`stainlex monitor`) and runs your status page (`stainlex status`). The config uses Stainless's format, and [`stainlex init`](commands/init.md) turns an existing `stainless.yml` into it once ([upgrading from 0.3](upgrade-to-0.4.md)). It can also adopt an SDK repository that Stainless generated, with its custom code intact.
 
 ## Install
 

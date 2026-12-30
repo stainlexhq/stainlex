@@ -338,7 +338,7 @@ The Go writer now writes, after the runtime:
   ([part 21](../03-stainless-reference/go-output-observed-v1-21.md)) with no hosted job and stainlex's own triggers.
 - **Tests.** One `<resource>_test.go` per written resource, `client_test.go` from the `readme.example_requests.default`
   example and `usage_test.go` from the `headline` one ([F35](f35-tests-and-mock-server-status.md)).
-- **Divergence from H and A: scalar-only values.** A test fills only untagged scalar fields (and a v2 file). An enum, an
+- **Divergence from H and A: scalar-only values** (closed 2026-12-30, [note](f23-go-v2-runtime.md)). A test fills only untagged scalar fields (and a v2 file). An enum, an
   object, a list or a union, which H and A fill in full (`H:instance_test.go:31-128@8dd4897`) and K writes in its usage
   test (union and map values, `K usage_test.go@4b86a0d`), is left out of the test with optional params, or skips the
   test when required, with `Test/ValueOmitted`. An endpoint test whose path argument has no value is left out with

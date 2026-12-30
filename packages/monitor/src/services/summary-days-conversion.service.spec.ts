@@ -8,6 +8,7 @@ import type { IMonitorCheckResult } from '../interfaces/i-monitor-check-result.j
 import type { IRunHistoryDay } from '../interfaces/i-run-history-day.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import { DashboardModelService } from './dashboard-model.service.js';
+import { GlobalTimer } from './global.timer.js';
 import { HtmlDashboardService } from './html-dashboard.service.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
@@ -101,6 +102,7 @@ async function recordRun(
       keepDays,
       failureDetailKept: 100,
       clock: { now: () => new Date(startedAt) },
+      timer: new GlobalTimer(),
       redactionSet: { secrets: [] },
       progress: createRunHistoryProgress(),
     },

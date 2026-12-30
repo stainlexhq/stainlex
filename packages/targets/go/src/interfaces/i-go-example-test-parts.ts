@@ -1,3 +1,5 @@
+import type { SnippetValueService } from '@stainlex/writer-kit';
+
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { ResponseTypeService } from '../services/response-type.service.js';
 import type { V1TypeService } from '../services/v1-type.service.js';
@@ -16,4 +18,6 @@ export interface IGoExampleTestParts {
   v1TypeService: V1TypeService;
   /** Names the v2 response field a usage test and a README example log. */
   responseTypeService: ResponseTypeService;
+  /** Reads an example's JSON values as the values a call writes, as the samples read them. */
+  snippetValueService: SnippetValueService;
 }

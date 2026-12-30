@@ -4,13 +4,15 @@ import {
   type IOutputFile,
   type ITargetWarning,
   type ITestValueContext,
-  type ITestValueFindings,
+  type ITestValueOutcome,
   type IUnwritableShape,
   type TestValue,
+  TestValueKind,
   testValueOmittedCode,
 } from '@stainlex/writer-kit';
 
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
+import { listSwappedModels } from '../constants/go-swapped-model.constant.js';
 import {
   listMockTestImports,
   listSkipLines,
@@ -25,8 +27,10 @@ import {
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestCall } from '../interfaces/i-go-test-call.js';
 import type { IGoTestFileParts } from '../interfaces/i-go-test-file-parts.js';
+import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
+import { GoSampleTestValueTypeReader } from './go-sample.test-value-type-reader.js';
 
 /** The suffix of a test whose method has optional params, which it fills (H:instance_test.go:17@8dd4897). */
 const optionalParamsSuffix = 'WithOptionalParams';
@@ -45,7 +49,8 @@ const optionalParamsSuffix = 'WithOptionalParams';
  *   request satisfies the mock (O: `F("input")`, `F(int64(0))`; K: `"message_id"`). O alone names a path
  *   argument by its Go name (`"stopID"`), a vintage difference; the wire name is A's and K's.
  * - A method that only streams has no test, as H's `LogsStreaming` has none (H:instance_test.go@8dd4897).
- * - `disable_mock_tests` writes every test as skipped (H:instance_test.go:18@8dd4897).
+ * - `disable_mock_tests` writes every test as skipped (H:instance_test.go:18@8dd4897), and a method's own
+ *   `skip_test_reason` its test, for that reason: such a method raises no finding of its values.
  * - What a test leaves out is the Warning `Test/ValueOmitted`, one per left-out value or skipped test.
  */
 export class GoTestFileService {
@@ -119,11 +124,21 @@ export class GoTestFileService {
             },
           ];
         }
+        if (method.goSkipTestReason !== null) {
+          return [];
+        }
+        // One value is met twice where two fields hold one model.
+        const leftOut = new Set(
+          call.leftOut.map(
+            ({ wireName, reason }) =>
+              `${subject}: ${wireName} is left out of the test with optional params: ${reason}`,
+          ),
+        );
         return [
-          ...call.leftOut.map(({ wireName, reason }) => ({
+          ...[...leftOut].map((description) => ({
             code: testValueOmittedCode,
             specPointer: method.specPointer,
-            description: `${subject}: ${wireName} is left out of the test with optional params: ${reason}`,
+            description,
           })),
           ...call.blocking.slice(0, 1).map(({ wireName, reason }) => ({
             code: testValueOmittedCode,
@@ -135,86 +150,124 @@ export class GoTestFileService {
     );
   }
 
-  /**
-   * Lists the test values no value satisfies: a scalar whose constraints contradict each other, such
-   * as a `pattern` no string matches. The deriver records each as a shape, as it does for the other
-   * targets, so the SDK is refused rather than written with a test it cannot fill (F35, T11).
-   *
-   * @param context - the SDK.
-   * @returns the shapes, method by method.
-   */
-  listUnwritableShapes(context: IGoSdkContext): IUnwritableShape[] {
-    return listWrittenResources(context.model.resources).flatMap((resource) =>
-      this.listTestedMethods(resource).flatMap((method) => {
-        const findings: ITestValueFindings = {
-          shapes: [],
-          subject: `method ${[...resource.resourcePath, method.name].join('.')}`,
-          specPointer: method.specPointer,
-        };
-        this.buildCall(resource, method, context, findings);
-        return findings.shapes;
-      }),
-    );
-  }
-
   /** The methods of a resource that get a test: those written, but for one that only streams. */
   private listTestedMethods(resource: IGoWrittenResource): IMethodModel[] {
     return listWrittenMethods(resource.methods).filter((method) => !isStreamOnly(method));
   }
 
   /**
-   * A method's call, its values derived from the types, its optional params filled when it has any.
-   * `findings` collects the values no value satisfies; without it the deriver throws for one, which
-   * `listUnwritableShapes` has refused first.
+   * A method's call, its values derived from the types, its optional params filled when it has any. An
+   * operation no mock answers with success (`findOperationSkip`) keeps its call, in a skipped test.
    */
   private buildCall(
     resource: IGoWrittenResource,
     method: IMethodModel,
     context: IGoSdkContext,
-    findings: ITestValueFindings | null = null,
   ): IGoTestCall {
-    return this.parts.goTestCallService.buildCall(
-      resource,
+    const { goTestCallService, testValueFindingService } = this.parts;
+    const valueContext: ITestValueContext = {
+      includesOptional: goTestCallService.hasOptionalParams(method, context),
+      model: context.model,
+      typeReader: new GoSampleTestValueTypeReader(context.model),
+      isCoerced: false,
+      modelsInProgress: [],
+      findings: null,
+    };
+    const leftOut: IGoTestOmission[] = [];
+    const source = this.toDerivedSource(valueContext, leftOut);
+    const call = goTestCallService.buildCall(resource, method, context, source);
+    const skip = testValueFindingService.findOperationSkip(
       method,
-      context,
-      this.toDerivedSource(
-        this.parts.goTestCallService.hasOptionalParams(method, context),
-        context,
-        findings,
-      ),
+      valueContext,
+      this.describeRefusedModel(method, valueContext),
     );
+    return skip === null
+      ? { ...call, leftOut: [...call.leftOut, ...leftOut] }
+      : { ...call, leftOut: [], blocking: [{ wireName: skip.name, reason: skip.reason }] };
+  }
+
+  /**
+   * Says why the mock refuses a request that names a params model (`param_model`): it reads the spec, whose own model
+   * may ask for fields the params model lacks.
+   *
+   * @returns the reason, worded to follow `is`, or `null` when each params model's value fits the spec's model.
+   */
+  private describeRefusedModel(method: IMethodModel, context: ITestValueContext): string | null {
+    const { testValueDeriverService, testValueMatchService } = this.parts;
+    const refused = listSwappedModels(method).find((reference) => {
+      const { result } = testValueDeriverService.derivePrunedValue(
+        reference,
+        reference.name,
+        { ...context, findings: { subject: reference.name, specPointer: null, shapes: [] } },
+        null,
+      );
+      const specModel = { ...reference, name: reference.specModelName ?? reference.name };
+      return (
+        result !== null &&
+        !testValueMatchService.matches(result, specModel, {
+          typeReader: context.typeReader,
+          enteredModels: [],
+          isCoerced: false,
+          isOneOfExclusive: false,
+          isExcessPropertyRefused: false,
+          isFormatExact: false,
+        })
+      );
+    });
+    return refused === undefined
+      ? null
+      : `one that sends ${refused.name} (param_model), where the spec, which the mock reads, asks for ${refused.specModelName ?? ''}`;
   }
 
   /**
    * The values the writer-kit deriver gives each parameter from its type, and the value with no valid
    * derivation that leaves it out, when it has one.
+   *
+   * @param methodContext - what the method's values depend on besides their types.
+   * @param leftOut - takes the optional fields left out of the objects, as their values are derived.
    */
   private toDerivedSource(
-    includesOptional: boolean,
-    context: IGoSdkContext,
-    findings: ITestValueFindings | null,
+    methodContext: ITestValueContext,
+    leftOut: IGoTestOmission[],
   ): IGoTestValueSource {
     return {
-      includesOptional,
+      includesOptional: methodContext.includesOptional,
       isSet: () => true,
       resolveValue: (parameter: IParameterModel): TestValue | null => {
-        const valueContext: ITestValueContext = {
-          includesOptional,
-          model: context.model,
-          typeReader: this.parts.goScalarTestValueTypeReader,
+        const shapes: IUnwritableShape[] = [];
+        const outcome = this.deriveOutcome(parameter, {
+          ...methodContext,
           isCoerced: parameter.location !== ParameterLocation.body,
-          modelsInProgress: [],
-          findings,
-        };
-        const outcome = this.parts.testValueDeriverService.derivePrunedValue(
-          parameter.type,
-          parameter.wireName,
-          valueContext,
-          parameter.example,
+          findings: { subject: parameter.wireName, specPointer: null, shapes },
+        });
+        const [shape] = shapes;
+        if (shape !== undefined) {
+          // Only the test sends the value, so it is skipped, or the value left out, and no method is refused.
+          return {
+            kind: TestValueKind.omitted,
+            name: parameter.wireName,
+            reason: `a value no test can send (${shape.description})`,
+            subject: null,
+            specPointer: null,
+          };
+        }
+        leftOut.push(
+          ...outcome.leftOut.map(({ wireName, cause }) => ({ wireName, reason: cause.reason })),
         );
         return outcome.blocking[0] ?? outcome.result;
       },
     };
+  }
+
+  /** Derives a parameter's value, a query one as a query string can carry it (`deriveQueryValue`). */
+  private deriveOutcome(
+    { type, wireName, example, location }: IParameterModel,
+    context: ITestValueContext,
+  ): ITestValueOutcome<TestValue | null> {
+    const { testValueDeriverService } = this.parts;
+    return location === ParameterLocation.query
+      ? testValueDeriverService.deriveQueryValue(type, wireName, context, example)
+      : testValueDeriverService.derivePrunedValue(type, wireName, context, example);
   }
 
   /** One endpoint test. */
@@ -234,7 +287,7 @@ export class GoTestFileService {
     ].join('');
     return [
       `func ${name}(t *testing.T) {`,
-      ...listSkipLines(context.model.testSettings.isMockTestDisabled, call.blocking),
+      ...listSkipLines(method, context.model.testSettings, call.blocking),
       ...renderMockClientLines(
         goTestCallService.toClientConstructor(context),
         goTestCallService.listOptionArguments(context),

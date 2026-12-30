@@ -127,4 +127,49 @@ describe('CliTestFileService (M10 task 809)', () => {
       /^\tt\.Skip\("skipped: order_id is .+"\)$/mu,
     );
   });
+
+  it('skips the tests of a command whose method has a skip_test_reason, and imports what is left', () => {
+    const skip = (names: readonly string[]): ISdkModel => ({
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          cliSkipTestReason:
+            resource.name === 'orders' && (names.length === 0 || names.includes(method.name))
+              ? 'needs a\n  "warehouse"'
+              : null,
+        })),
+      })),
+    });
+    const skipLine = '{\n\tt.Skip("skipped: needs a \\"warehouse\\"")\n}';
+
+    expect(readTest(skip(['create']), 'order', 'TestOrdersCreate')).toContain(skipLine);
+    expect(readTest(skip(['create']), 'order', 'TestOrdersList')).not.toContain('t.Skip');
+    const orders = service
+      .buildFiles(buildCliWriteContext(skip([])))
+      .find(({ path }) => path === 'pkg/cmd/order_test.go');
+    expect(orders?.content).toContain('\nimport (\n\t"testing"\n)\n');
+    expect(orders?.content).not.toContain('mocktest');
+  });
+
+  it('skips a test for an empty skip_test_reason, with no reason left hanging', () => {
+    const [orders, ...others] = model.resources;
+    const skipped: ISdkModel = {
+      ...model,
+      resources: [
+        ...(orders === undefined
+          ? []
+          : [
+              {
+                ...orders,
+                methods: orders.methods.map((method) => ({ ...method, cliSkipTestReason: '' })),
+              },
+            ]),
+        ...others,
+      ],
+    };
+
+    expect(readTest(skipped, 'order', 'TestOrdersList')).toContain('\tt.Skip("skipped")\n');
+  });
 });

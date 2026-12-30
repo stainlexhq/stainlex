@@ -9,4 +9,9 @@ export interface IGoDeclaredName {
   name: string;
   /** What declares it, for the refusal's description, for example `model Card property state`. */
   source: string;
+  /**
+   * The declared model whose params form holds the inline type of this name, or whose member this is; absent for
+   * every other name. A clash of such a name leaves out that model, not the whole SDK.
+   */
+  ownerModelName?: string;
 }

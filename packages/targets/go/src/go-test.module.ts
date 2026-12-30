@@ -1,4 +1,4 @@
-import { createTestValueModule } from '@stainlex/writer-kit';
+import { createTestValueModule, SnippetValueService } from '@stainlex/writer-kit';
 
 import { goTarget } from './constants/go-target.constant.js';
 import type { IGoSharedServices } from './interfaces/i-go-shared-services.js';
@@ -7,7 +7,6 @@ import { GoExampleTestService } from './services/go-example-test.service.js';
 import { GoReadmeExampleService } from './services/go-readme-example.service.js';
 import { GoReadmeOptionBlockService } from './services/go-readme-option-block.service.js';
 import { GoPackageFilesService } from './services/go-package-files.service.js';
-import { GoScalarTestValueTypeReader } from './services/go-scalar.test-value-type-reader.js';
 import { GoScriptsService } from './services/go-scripts.service.js';
 import { GoServiceRenderer } from './services/go-service-renderer.service.js';
 import { GoTestCallService } from './services/go-test-call.service.js';
@@ -29,18 +28,28 @@ export function createGoTestServices(
   'goPackageFilesService' | 'goTestFileService' | 'goExampleTestService' | 'goReadmeExampleService'
 > {
   const { goNamingService, goSourceRenderer } = shared;
+  const { parts, testValueDeriverService } = createTestValueModule(goTarget);
   const goTestCallService = new GoTestCallService({
     ...shared,
+    testValueDeriverService,
     goServiceRenderer: new GoServiceRenderer(shared),
   });
-  const goExampleTestService = new GoExampleTestService({ ...shared, goTestCallService });
+  const goExampleTestService = new GoExampleTestService({
+    ...shared,
+    goTestCallService,
+    snippetValueService: new SnippetValueService(
+      testValueDeriverService,
+      parts.testValueFindingService,
+    ),
+  });
   return {
     goPackageFilesService: new GoPackageFilesService(new GoScriptsService()),
     goTestFileService: new GoTestFileService({
       goNamingService,
       goTestCallService,
-      testValueDeriverService: createTestValueModule(goTarget).testValueDeriverService,
-      goScalarTestValueTypeReader: new GoScalarTestValueTypeReader(),
+      testValueDeriverService,
+      testValueFindingService: parts.testValueFindingService,
+      testValueMatchService: parts.testValueMatchService,
       goSourceRenderer,
     }),
     goExampleTestService,

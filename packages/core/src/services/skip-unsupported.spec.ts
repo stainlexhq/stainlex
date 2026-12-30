@@ -1,4 +1,12 @@
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,6 +53,34 @@ const petstoreTargets = [
  * of `pets.delete` is the one left.
  */
 const goRefusedMethods = ['pets.delete'];
+
+/** An API whose `Thing` has an inline `meta` beside a model `ThingMeta`: two `ThingMetaParam` in Go's version 2. */
+const clashingSpec = `openapi: 3.1.0
+info: { title: Things, version: 1.0.0 }
+paths:
+  /things:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Thing' } } } }
+      responses: { '204': { description: Done. } }
+  /metas:
+    post:
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/ThingMeta' } } } }
+      responses: { '204': { description: Done. } }
+components:
+  schemas:
+    Thing: { type: object, properties: { meta: { type: object, properties: { a: { type: string } } } } }
+    ThingMeta: { type: object, properties: { b: { type: string } } }
+`;
+
+/** The config of `clashingSpec`, with Go on version 2. */
+const clashingConfig = `organization: { name: things }
+environments: { production: https://things.invalid }
+resources:
+  things: { models: { thing: Thing }, methods: { create: post /things } }
+  metas: { models: { thing_meta: ThingMeta }, methods: { create: post /metas } }
+targets:
+  go: { package_name: things, options: { go_module_path_override: example.invalid/things, enable_v2: true } }
+`;
 
 /** A refusal of the acme `Account` model, as a target writer raises one. */
 const accountShape: IUnwritableShape = {
@@ -217,6 +253,27 @@ describe('build --skip-unsupported', () => {
         config: { keyPath: 'resources.pets.methods.delete' },
       },
     });
+  });
+
+  it('leaves out only the model whose inline type clashes with another in Go, and names both', async () => {
+    const directory = join(temporaryRoot, 'clash');
+    mkdirSync(directory);
+    writeFileSync(join(directory, 'openapi.yml'), clashingSpec);
+    writeFileSync(join(directory, 'stainlex.yml'), clashingConfig);
+
+    const { diagnostics, isFailing, skipped } = await buildStubbed({
+      ...createAcmeBuildRequest(directory),
+      isSkippingUnsupported: true,
+    });
+
+    expect(isFailing).toBe(false);
+    expect(skipped).toEqual(['go:Thing', 'go:things.create']);
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'Unsupported/Skipped')
+        .map(({ message }) => message)
+        .join(),
+    ).toMatch(/`ThingMetaParam`, `model Thing .* field meta`, `model ThingMeta /u);
   });
 
   it('says that the CLI loses the command of a method the Go SDK leaves out (task 831)', async () => {

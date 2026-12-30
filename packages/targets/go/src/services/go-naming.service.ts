@@ -5,6 +5,7 @@ import {
   type ICustomCasingModel,
   type IEnvironmentModel,
   type IMethodModel,
+  type IModelDefinition,
   type ISdkModel,
   type ModelNamingService,
   defaultInitialisms,
@@ -123,6 +124,20 @@ export class GoNamingService {
         ),
       ),
     );
+  }
+
+  /**
+   * Names the params model of each model a method's request names (`ModelRenameService.nameParamsModels`).
+   *
+   * @param method - a method of the SDK model.
+   * @param models - the declared models, which hold the `param_model` links.
+   * @returns the method, whose request types are the ones Go writes.
+   */
+  toMethodWithParamsModels(
+    method: IMethodModel,
+    models: readonly IModelDefinition[],
+  ): IMethodModel {
+    return this.modelRenameService.nameParamsModels(method, models);
   }
 
   /**

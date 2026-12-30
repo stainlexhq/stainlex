@@ -8,10 +8,12 @@ import type { IObjectTypeReference } from '@stainlex/sdk-model';
  */
 export interface IGoInlineObject {
   /**
-   * The struct's Go type name, which its own inline types are named under: `InstanceNewParamsGPU`,
-   * or for a list item or a map value the singular, `InstanceNewParamsCredential`.
+   * The struct's Go type name: `InstanceNewParamsGPU`, or for a list item or a map value the singular,
+   * `InstanceNewParamsCredential`.
    */
   name: string;
+  /** What its own inline types are named under: its name without a params form's `Param`. */
+  ownerName: string;
   /** The inline object. */
   type: IObjectTypeReference;
   /** What the field's Go type puts before the struct's name: `''`, `[]` or `map[string]`. */

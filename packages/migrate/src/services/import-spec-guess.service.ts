@@ -74,7 +74,9 @@ export class ImportSpecGuessService {
     return {
       organizationName,
       methods,
-      models: bootstrapModule.modelGuessService.guessModels(document, methods),
+      models: bootstrapModule.modelGuessService.guessModels(document, methods, (className) =>
+        request.targets.every((target) => this.parts.isModelNameFree(target, className)),
+      ),
       pagination: bootstrapModule.paginationGuessService.guessPagination(document, methods),
       auth: bootstrapModule.authGuessService.guess(document, {
         org: organizationName,

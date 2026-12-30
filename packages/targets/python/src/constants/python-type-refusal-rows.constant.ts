@@ -24,7 +24,7 @@ export const pythonTypeRefusalRows = {
   ),
   dateFormat: toPythonRefusalRow(
     'a string of the date format',
-    'strings of the date format are not supported here',
+    'strings of the date format inside a map or a union are not supported',
     ShapeEvidence.unseen,
   ),
   namingOverrideCategory: toPythonRefusalRow(

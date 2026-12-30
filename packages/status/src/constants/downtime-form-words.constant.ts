@@ -3,8 +3,8 @@
  * use them, so this file imports nothing.
  */
 export const downtimeFormWords = {
-  usualMessage: (names: string, isOne: boolean): string =>
-    `We are doing planned work on ${names}. ${isOne ? 'It' : 'They'} may be unavailable during this time.`,
+  usualMessage: (names: string): string =>
+    `We are doing planned work on ${names}, which may be unavailable during this time.`,
   moreComponents: (count: number): string => `${count} more components`,
   window: (start: string, end: string): string => `${start} to ${end}`,
   noWindow: 'No time yet',

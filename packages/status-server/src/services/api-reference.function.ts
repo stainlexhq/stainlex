@@ -1,3 +1,4 @@
+import type { IApiCommandLines } from '../interfaces/i-api-command-lines.js';
 import type { IApiField } from '../interfaces/i-api-field.js';
 import type { IApiReferenceCall } from '../interfaces/i-api-reference-call.js';
 import type { JsonValue } from '../interfaces/i-json-value.js';
@@ -41,12 +42,9 @@ export function buildApiCommand(
   pageId: string,
   body?: JsonValue,
 ): string {
-  const examples = new Map(operation.parameters.map(({ name, example }) => [name, example]));
-  const filled = path.replace(/\{(\w+)\}/g, (_, name: string) =>
-    encodeURIComponent(name === 'page_id' ? pageId : String(examples.get(name) ?? '')),
-  );
+  const url = `${address}${fillPath(path, operation, pageId)}`;
   return [
-    `curl ${method === 'GET' ? '' : `-X ${method} `}${quoteForShell(`${address}${filled}`)}`,
+    `curl ${method === 'GET' ? '' : `-X ${method} `}${quoteForShell(url)}`,
     `-H 'Authorization: Bearer ${keyPlaceholder}'`,
     ...(body === undefined
       ? []
@@ -55,6 +53,57 @@ export function buildApiCommand(
           `-d ${quoteForShell(JSON.stringify(body, null, 2))}`,
         ]),
   ].join(' \\\n  ');
+}
+
+/**
+ * Writes the same command on one line for each of the two kinds of shell. It can be pasted as it is, which a line break cannot:
+ * the two continue a line in different ways.
+ *
+ * @param call - the call.
+ * @param address - where the API answers, without a slash at the end.
+ * @param pageId - the id of the page.
+ * @param body - what it sends.
+ * @returns the command for a Unix shell, and the one for PowerShell, whose `curl` is another program.
+ */
+export function buildApiCommandLines(
+  { method, path, operation }: IApiReferenceCall,
+  address: string,
+  pageId: string,
+  body?: JsonValue,
+): IApiCommandLines {
+  const url = `${address}${fillPath(path, operation, pageId)}`;
+  const text = body === undefined ? null : JSON.stringify(body);
+  return {
+    unix: [
+      `curl ${method === 'GET' ? '' : `-X ${method} `}${quoteForShell(url)}`,
+      `-H 'Authorization: Bearer ${keyPlaceholder}'`,
+      ...(text === null ? [] : [`-H 'Content-Type: application/json' -d ${quoteForShell(text)}`]),
+    ].join(' '),
+    powerShell: [
+      `Invoke-RestMethod ${quoteForPowerShell(url)}${method === 'GET' ? '' : ` -Method ${method}`}`,
+      `-Headers @{ Authorization = 'Bearer ${keyPlaceholder}' }`,
+      ...(text === null
+        ? []
+        : [`-ContentType 'application/json' -Body ${quoteForPowerShell(text)}`]),
+    ].join(' '),
+  };
+}
+
+/** @returns the path with the page's id and the example of each other id. */
+function fillPath(
+  path: string,
+  { parameters }: IApiReferenceCall['operation'],
+  pageId: string,
+): string {
+  const examples = new Map(parameters.map(({ name, example }) => [name, example]));
+  return path.replace(/\{(\w+)\}/g, (_, name: string) =>
+    encodeURIComponent(name === 'page_id' ? pageId : String(examples.get(name) ?? '')),
+  );
+}
+
+/** @returns a text between single quotes, in which PowerShell reads two as one. */
+function quoteForPowerShell(text: string): string {
+  return `'${text.replaceAll("'", "''")}'`;
 }
 
 /** @returns the name of what a list holds. */

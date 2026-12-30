@@ -1,6 +1,7 @@
 import type { ISdkModel } from '@stainlex/sdk-model';
 import { type ISnippetParts, type ITargetWarning, ReadmeSectionKind } from '@stainlex/writer-kit';
 
+import { settleModelParamsFields } from '../constants/go-clashing-params.constant.js';
 import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
 import {
   goReadmeExampleSections,
@@ -14,12 +15,11 @@ import { goV1ReadmeText } from '../constants/go-v1-readme-text.constant.js';
 import { goV2ReadmeText } from '../constants/go-v2-readme-text.constant.js';
 import { derivedModuleHost } from '../constants/go-target.constant.js';
 import { isTokenScheme } from '../constants/go-written-scope.constant.js';
+import { recordWholeBodyUse } from '../constants/go-whole-body-use.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
+import type { IGoReadmeParts } from '../interfaces/i-go-readme-parts.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
-import type { GoReadmeExampleService } from './go-readme-example.service.js';
-import type { ModulePathService } from './module-path.service.js';
-import type { SurfaceSelectionService } from './surface-selection.service.js';
 
 /** The README text of each surface, whose sections differ (`goV1ReadmeText`, `goV2ReadmeText`). */
 const surfaceReadmeText: Readonly<
@@ -50,16 +50,14 @@ const fenceGo = (code: readonly string[]): string => ['```go', ...code, '```'].j
  * UNCONFIRMED against a README.
  */
 export class GoReadmeService {
+  /** The models each SDK model's calls are written with, once per model: every method's sample asks. */
+  private readonly writtenModels = new WeakMap<ISdkModel, ISdkModel>();
+
   /**
-   * @param modulePathService - resolves the module path, package name and `go` directive.
-   * @param surfaceSelectionService - selects the surface the README is written for.
-   * @param goReadmeExampleService - writes the code blocks that call an SDK method.
+   * @param parts - the services that resolve the module and the surface, write the code blocks that call an
+   *   SDK method, and read the model as the SDK is written.
    */
-  constructor(
-    private readonly modulePathService: ModulePathService,
-    private readonly surfaceSelectionService: SurfaceSelectionService,
-    private readonly goReadmeExampleService: GoReadmeExampleService,
-  ) {}
+  constructor(private readonly parts: IGoReadmeParts) {}
 
   /**
    * Writes one README section.
@@ -69,8 +67,8 @@ export class GoReadmeService {
    * @returns the section, or `null` when the surface has none.
    */
   renderSection(kind: ReadmeSectionKind, model: ISdkModel): string | null {
-    const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
-    const surface = this.surfaceSelectionService.selectSurface(model.goTarget);
+    const identity = this.parts.modulePathService.requireModuleIdentity(model.goTarget);
+    const surface = this.parts.surfaceSelectionService.selectSurface(model.goTarget);
     const lines = surfaceReadmeText[surface][kind] ?? goSharedReadmeText[kind];
     const text =
       this.renderDynamicSection(kind, model, identity) ??
@@ -87,24 +85,32 @@ export class GoReadmeService {
    */
   renderSnippet(parts: ISnippetParts): string | ITargetWarning[] {
     const { model } = parts;
-    const identity = this.modulePathService.requireModuleIdentity(model.goTarget);
-    return this.goReadmeExampleService.renderSnippet(parts, this.buildContext(model, identity));
+    const identity = this.parts.modulePathService.requireModuleIdentity(model.goTarget);
+    return this.parts.goReadmeExampleService.renderSnippet(
+      parts,
+      this.buildContext(model, identity),
+    );
   }
 
   /**
    * Builds the SDK context the README's calls are written in: no file header, as a README block has
-   * none.
+   * none, and each method and model as the SDK writes it (`settleModelParamsFields`, `recordWholeBodyUse`).
    *
    * @param model - the SDK model.
    * @param identity - the module's package, path and `go` directive.
    */
   private buildContext(model: ISdkModel, identity: IGoModuleIdentity): IGoSdkContext {
-    return {
-      model,
-      ...identity,
-      namingContext: this.surfaceSelectionService.resolveNamingContext(model),
-      header: '',
-    };
+    const namingContext = this.parts.surfaceSelectionService.resolveNamingContext(model);
+    const { goNamingService, modelWireUseService } = this.parts;
+    const isV2 = namingContext.surface === GoSurface.v2;
+    const known = this.writtenModels.get(model);
+    if (known !== undefined) {
+      return { model: known, ...identity, namingContext, header: '' };
+    }
+    const settled = settleModelParamsFields({ model, namingContext }, goNamingService);
+    const writtenModel = isV2 ? recordWholeBodyUse(settled, modelWireUseService) : settled;
+    this.writtenModels.set(model, writtenModel);
+    return { model: writtenModel, ...identity, namingContext, header: '' };
   }
 
   /**
@@ -126,7 +132,7 @@ export class GoReadmeService {
     const anchors = goReadmeExampleSections.find((section) => section.kind === kind)?.anchors ?? [];
     const context = this.buildContext(model, identity);
     return anchors.reduce((section, { line, lineBeforeBlock, block }) => {
-      const code = this.goReadmeExampleService.renderBlock(block, context);
+      const code = this.parts.goReadmeExampleService.renderBlock(block, context);
       return code === null
         ? section
         : section.replace(line, () => `${lineBeforeBlock}\n\n${fenceGo(code)}`);

@@ -88,7 +88,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - A time is on the clock of the page unless it has an offset such as `+01:00`. Write `2027-01-10T22:00`, `"10 Jan 22:00"`, `22:00` for today, or `now`. A date with two readings, such as `10/01/2027`, is refused.
 - Before it writes anything, the command prints the time on your clock, in UTC and on the clock of the page.
 - When the clocks go back, a time can come twice. The command takes the first one and says so. An offset decides for the second.
-- Without `--message` readers get "We are doing planned work on Payments API. It may be unavailable during this time." Without `--component` too, write a message.
+- Without `--message` readers get "We are doing planned work on Payments API, which may be unavailable during this time." Without `--component` too, write a message.
 - A downtime whose start has passed is running at once.
 - While the admin is down, the downtime does not start or end by itself. The command prints the lines for it.
 

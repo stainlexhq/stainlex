@@ -53,8 +53,13 @@ What can fail: the parts of your product that the page lists, each with a status
 The components in the order of the page. Groups are among them, with `group` set to `true`, each before its own components.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -71,16 +76,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components' \
 It is on the page about a minute later. Without a status it is `operational`.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/components' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component": {
-    "name": "Search",
-    "description": "Finds payments",
-    "status": "operational"
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/components' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component":{"name":"Search","description":"Finds payments","status":"operational"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component":{"name":"Search","description":"Finds payments","status":"operational"}}'
 ```
 
 **Parameters**
@@ -107,8 +109,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/components' \
 One component, or one group in the shape of a component.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -124,14 +131,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID'
 Changes what you send, and nothing else. This is how a script sets a status.
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component": {
-    "status": "degraded_performance"
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component":{"status":"degraded_performance"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component":{"status":"degraded_performance"}}'
 ```
 
 **Parameters**
@@ -159,14 +165,13 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMP
 Does the same as `PATCH`: what you leave out stays as it is.
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component": {
-    "status": "degraded_performance"
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component":{"status":"degraded_performance"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component":{"status":"degraded_performance"}}'
 ```
 
 **Parameters**
@@ -194,8 +199,13 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPON
 Takes it off the page. Past incidents keep its name.
 
 ```sh
-curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/components/COMPONENT_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -216,8 +226,13 @@ Components that stand together on the page, under one name.
 The groups in the order of the page, each with the ids of its components.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -234,18 +249,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' \
 Puts components under one name. The list may be empty.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "description": "Everything about paying",
-  "component_group": {
-    "name": "Payments",
-    "components": [
-      "COMPONENT_ID"
-    ]
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"description":"Everything about paying","component_group":{"name":"Payments","components":["COMPONENT_ID"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"description":"Everything about paying","component_group":{"name":"Payments","components":["COMPONENT_ID"]}}'
 ```
 
 **Parameters**
@@ -268,8 +278,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups
 One group, with the ids of its components.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -285,14 +300,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_I
 Changes what you send, and nothing else.
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component_group": {
-    "name": "Card payments"
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component_group":{"name":"Card payments"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component_group":{"name":"Card payments"}}'
 ```
 
 **Parameters**
@@ -316,14 +330,13 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/component-group
 Does the same as `PATCH`: what you leave out stays as it is.
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component_group": {
-    "name": "Card payments"
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component_group":{"name":"Card payments"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component_group":{"name":"Card payments"}}'
 ```
 
 **Parameters**
@@ -347,8 +360,13 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/
 Its components stay on the page, without a group.
 
 ```sh
-curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/component-groups/GROUP_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -369,8 +387,13 @@ What went wrong, and what is planned. Both are incidents here, as at Statuspage;
 Incidents and planned downtime together. Drafts are not among them.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -390,59 +413,37 @@ It is on the page about a minute later. With a state of downtime, or without a s
 An incident:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "name": "Some card payments are failing",
-    "status": "investigating",
-    "body": "We are looking into it.",
-    "components": {
-      "COMPONENT_ID": "partial_outage"
-    }
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"name":"Some card payments are failing","status":"investigating","body":"We are looking into it.","components":{"COMPONENT_ID":"partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"name":"Some card payments are failing","status":"investigating","body":"We are looking into it.","components":{"COMPONENT_ID":"partial_outage"}}}'
 ```
 
 Planned downtime:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "name": "Database upgrade",
-    "status": "scheduled",
-    "body": "Payments are not possible for a short time.",
-    "scheduled_for": "2030-01-13T22:00:00Z",
-    "scheduled_until": "2030-01-13T23:00:00Z",
-    "component_ids": [
-      "COMPONENT_ID"
-    ]
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"name":"Database upgrade","status":"scheduled","body":"Payments are not possible for a short time.","scheduled_for":"2030-01-13T22:00:00Z","scheduled_until":"2030-01-13T23:00:00Z","component_ids":["COMPONENT_ID"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"name":"Database upgrade","status":"scheduled","body":"Payments are not possible for a short time.","scheduled_for":"2030-01-13T22:00:00Z","scheduled_until":"2030-01-13T23:00:00Z","component_ids":["COMPONENT_ID"]}}'
 ```
 
 A past incident:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "name": "Slow reports",
-    "body": "Reports took up to a minute.",
-    "backfilled": true,
-    "started_at": "2025-06-01T10:00:00Z",
-    "resolved_at": "2025-06-01T10:45:00Z",
-    "components": {
-      "COMPONENT_ID": "degraded_performance"
-    }
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"name":"Slow reports","body":"Reports took up to a minute.","backfilled":true,"started_at":"2025-06-01T10:00:00Z","resolved_at":"2025-06-01T10:45:00Z","components":{"COMPONENT_ID":"degraded_performance"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"name":"Slow reports","body":"Reports took up to a minute.","backfilled":true,"started_at":"2025-06-01T10:00:00Z","resolved_at":"2025-06-01T10:45:00Z","components":{"COMPONENT_ID":"degraded_performance"}}}'
 ```
 
 **Parameters**
@@ -481,8 +482,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
 Incidents that are not over. No planned downtime.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/unresolved' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/unresolved' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/unresolved' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -499,8 +505,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/unresolved' \
 To come, going on and over.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/scheduled' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/scheduled' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/scheduled' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -517,8 +528,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/scheduled' \
 Planned downtime that has not started.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/upcoming' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/upcoming' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/upcoming' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -535,8 +551,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/upcoming' \
 Planned downtime that has started.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/active_maintenance' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/active_maintenance' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/active_maintenance' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -553,8 +574,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/active_mainten
 One incident or downtime, with all its updates.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -572,35 +598,25 @@ Posts an update, changes the state or corrects the name, all in one call. What y
 A fix is in place:
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "status": "monitoring",
-    "body": "A fix is in place, and we are watching it.",
-    "components": {
-      "COMPONENT_ID": "degraded_performance"
-    }
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"status":"monitoring","body":"A fix is in place, and we are watching it.","components":{"COMPONENT_ID":"degraded_performance"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"status":"monitoring","body":"A fix is in place, and we are watching it.","components":{"COMPONENT_ID":"degraded_performance"}}}'
 ```
 
 It is over:
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "status": "resolved",
-    "body": "Card payments work again.",
-    "components": {
-      "COMPONENT_ID": "operational"
-    }
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"status":"resolved","body":"Card payments work again.","components":{"COMPONENT_ID":"operational"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"status":"resolved","body":"Card payments work again.","components":{"COMPONENT_ID":"operational"}}}'
 ```
 
 **Parameters**
@@ -639,35 +655,25 @@ Does the same as `PATCH`: what you leave out stays as it is.
 A fix is in place:
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "status": "monitoring",
-    "body": "A fix is in place, and we are watching it.",
-    "components": {
-      "COMPONENT_ID": "degraded_performance"
-    }
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"status":"monitoring","body":"A fix is in place, and we are watching it.","components":{"COMPONENT_ID":"degraded_performance"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"status":"monitoring","body":"A fix is in place, and we are watching it.","components":{"COMPONENT_ID":"degraded_performance"}}}'
 ```
 
 It is over:
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "status": "resolved",
-    "body": "Card payments work again.",
-    "components": {
-      "COMPONENT_ID": "operational"
-    }
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"status":"resolved","body":"Card payments work again.","components":{"COMPONENT_ID":"operational"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"status":"resolved","body":"Card payments work again.","components":{"COMPONENT_ID":"operational"}}}'
 ```
 
 **Parameters**
@@ -704,8 +710,13 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
 Takes it off the page, with its updates and what it cost in uptime. To end an incident, set it to `resolved` instead.
 
 ```sh
-curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -722,19 +733,13 @@ curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCI
 Takes what creating an incident takes, writes nothing, and answers with what readers would see. It does not preview planned downtime.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/preview' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "name": "Some card payments are failing",
-    "status": "investigating",
-    "body": "We are looking into it.",
-    "components": {
-      "COMPONENT_ID": "partial_outage"
-    }
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/preview' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"name":"Some card payments are failing","status":"investigating","body":"We are looking into it.","components":{"COMPONENT_ID":"partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/preview' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"name":"Some card payments are failing","status":"investigating","body":"We are looking into it.","components":{"COMPONENT_ID":"partial_outage"}}}'
 ```
 
 **What you send**
@@ -769,14 +774,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/previe
 Changes the text or the time of an update that readers see already.
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident_update": {
-    "body": "Cards of two banks are failing."
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident_update":{"body":"Cards of two banks are failing."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident_update":{"body":"Cards of two banks are failing."}}'
 ```
 
 **Parameters**
@@ -801,14 +805,13 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCID
 Does the same as `PATCH`: what you leave out stays as it is.
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident_update": {
-    "body": "Cards of two banks are failing."
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident_update":{"body":"Cards of two banks are failing."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/incident_updates/UPDATE_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident_update":{"body":"Cards of two banks are failing."}}'
 ```
 
 **Parameters**
@@ -833,15 +836,13 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
 For planned downtime only. What happens by itself at the end moves with it. Statuspage has no such call.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/extend' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "scheduled_until": "2030-01-14T00:00:00Z",
-    "body": "It takes longer."
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/extend' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"scheduled_until":"2030-01-14T00:00:00Z","body":"It takes longer."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/extend' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"scheduled_until":"2030-01-14T00:00:00Z","body":"It takes longer."}}'
 ```
 
 **Parameters**
@@ -865,21 +866,25 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDE
 For planned downtime only. It is then `completed`, and its last update says that it was cancelled. Statuspage has no such call.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 With a reason:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "body": "We found another way."
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"body":"We found another way."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/cancel' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"body":"We found another way."}}'
 ```
 
 **Parameters**
@@ -906,8 +911,13 @@ What the checks found and only your team sees, until somebody publishes or dismi
 The drafts that wait for a decision. Dismissed ones are not among them.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -924,23 +934,25 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts' \
 Makes an incident of it, as `investigating` and with its own text unless you say otherwise. It takes what a change of an incident takes.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 With your own words:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "incident": {
-    "name": "Some card payments are failing",
-    "status": "identified",
-    "body": "One of our banks is down."
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"incident":{"name":"Some card payments are failing","status":"identified","body":"One of our banks is down."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/publish' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"incident":{"name":"Some card payments are failing","status":"identified","body":"One of our banks is down."}}'
 ```
 
 **Parameters**
@@ -977,8 +989,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
 Keeps it off the page. No new one comes for the same failure.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/dismiss' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/dismiss' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/dismiss' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -999,8 +1016,13 @@ Who gets status updates. These calls show and change personal data, so each need
 The active ones, by their address, unless you say otherwise. The page counts from 0.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1024,30 +1046,25 @@ Sends the person an email that asks them to confirm. Until they do, their `state
 For everything:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "subscriber": {
-    "email": "ada@example.com"
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"subscriber":{"email":"ada@example.com"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"subscriber":{"email":"ada@example.com"}}'
 ```
 
 For one component:
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "subscriber": {
-    "email": "ada@example.com",
-    "component_ids": [
-      "COMPONENT_ID"
-    ]
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"subscriber":{"email":"ada@example.com","component_ids":["COMPONENT_ID"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"subscriber":{"email":"ada@example.com","component_ids":["COMPONENT_ID"]}}'
 ```
 
 **Parameters**
@@ -1070,8 +1087,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
 How many there are of each kind: the active ones, unless you say otherwise.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1088,8 +1110,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' \
 One subscriber, whatever their state.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1105,14 +1132,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_I
 Takes the components in place of those before. Without `component_ids` the person gets everything on the page.
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "component_ids": [
-    "COMPONENT_ID"
-  ]
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component_ids":["COMPONENT_ID"]}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component_ids":["COMPONENT_ID"]}'
 ```
 
 **Parameters**
@@ -1133,8 +1159,13 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUB
 Deletes everything about them at once, and sends them nothing. Only a code made from the address stays, so that nobody but the person can bring them back.
 
 ```sh
-curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1155,8 +1186,13 @@ Other status pages that yours lists, each with its state. Statuspage has no such
 The pages of the status hub in their order, with what readers see of each.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1173,15 +1209,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
 The page is read first: its own name is taken unless you send one, and its state is on your page in about a minute. A page that gives no state answers 422, unless you send `is_read` as `false`: then it is a link. One look-up runs at a time: another call meanwhile gets a 429.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "linked_page": {
-    "url": "payments-status.example.com",
-    "group": "Take payments"
-  }
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"url":"payments-status.example.com","group":"Take payments"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"url":"payments-status.example.com","group":"Take payments"}}'
 ```
 
 **Parameters**
@@ -1206,8 +1240,13 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
 One page of the status hub.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1223,14 +1262,13 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE
 Changes what you send, and nothing else. After another address the state is `unknown` until it is read, which takes up to a minute.
 
 ```sh
-curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "linked_page": {
-    "group": "Move money"
-  }
-}'
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"group":"Move money"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"group":"Move money"}}'
 ```
 
 **Parameters**
@@ -1256,14 +1294,13 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LI
 Does the same as `PATCH`: what you leave out stays as it is.
 
 ```sh
-curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "linked_page": {
-    "group": "Move money"
-  }
-}'
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"group":"Move money"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"group":"Move money"}}'
 ```
 
 **Parameters**
@@ -1289,8 +1326,13 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINK
 Takes it off the list. The page itself is not touched.
 
 ```sh
-curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1307,15 +1349,13 @@ curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/L
 Reads the name and the state of 30 addresses at most, and saves nothing. It needs a key that may write, because your server calls the addresses. One look-up runs at a time: another call meanwhile gets a 429.
 
 ```sh
-curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' \
-  -H 'Authorization: Bearer YOUR_KEY' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "addresses": [
-    "status.example.com",
-    "health.example.com"
-  ]
-}'
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"addresses":["status.example.com","health.example.com"]}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"addresses":["status.example.com","health.example.com"]}'
 ```
 
 **Parameters**
@@ -1339,8 +1379,13 @@ What readers would get if the page were published now.
 Gives every file of the page as it would be published now, and publishes nothing. `stainlex status preview` writes them to a folder. A large page takes some seconds, and one is drawn at a time: another call meanwhile gets a 429. With `files=false` nothing is drawn, and only `model` comes back. It answers 422 when `status.yml` has no `publicUrl` that can be used. Statuspage has no such call.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/preview' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/preview' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/preview' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Parameters**
@@ -1360,8 +1405,13 @@ Whether everything around the page is in order: its settings, stores, addresses,
 Does what `stainlex status doctor` does, and changes nothing on your page. To test the stores it writes a small file to each and deletes it. The answer names your hosts and stores, and can take up to 20 seconds. Statuspage has no such call.
 
 ```sh
-curl 'https://status-admin.example.com/v1/pages/PAGE_ID/doctor' \
-  -H 'Authorization: Bearer YOUR_KEY'
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/doctor' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/doctor' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
 ```
 
 **Answers** `200`: What every check found. It is one [DoctorReport](#doctorreport).

@@ -80,6 +80,7 @@ export interface IOpenApiSchema {
   pattern?: string;
   minItems?: number;
   maxItems?: number;
+  uniqueItems?: boolean;
   /** The fewest properties an object may have (T4). */
   minProperties?: number;
   /** The most properties an object may have (T4). */

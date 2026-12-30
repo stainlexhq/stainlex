@@ -22,6 +22,7 @@ import {
   hasDistinctVariants,
   listWrittenVariants,
 } from '../constants/go-v1-union-scope.constant.js';
+import { toModelFieldGoType } from '../constants/go-self-holding-model.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
@@ -114,7 +115,7 @@ export class V1TypeService {
     if (inline !== null) {
       return `${inline.typePrefix}${inline.name}`;
     }
-    return this.toElementType(type, false, context);
+    return toModelFieldGoType(this.toElementType(type, false, context), type, false, context);
   }
 
   /**
@@ -144,7 +145,8 @@ export class V1TypeService {
       toFormMapType(this.goTypeService.findMapValues(type), (name) =>
         this.toModelType(name, true, context),
       );
-    return valueType === null ? null : `param.Field[${valueType}]`;
+    const fieldType = toModelFieldGoType(valueType, type, true, context);
+    return fieldType === null ? null : `param.Field[${fieldType}]`;
   }
 
   /**
@@ -509,7 +511,7 @@ export class V1TypeService {
       return null;
     }
     return this.goTypeService.qualifyModelName(
-      this.toSideName(name, kind, isParams),
+      this.toSideName(name, kind, isParams, context),
       name,
       context,
     );
@@ -522,12 +524,13 @@ export class V1TypeService {
    * @param name - the declared model's name.
    * @param kind - what v1 writes it as (`resolveModelKind`).
    * @param isParams - whether the side is the params side.
+   * @param context - the SDK model and its naming.
    * @returns the Go type name.
    */
-  toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
+  toSideName(name: string, kind: GoModelKind, isParams: boolean, context: IGoTypeContext): string {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }
-    return isParams ? this.goTypeService.toParamFormName(name) : name;
+    return isParams ? this.goTypeService.toParamFormName(name, context) : name;
   }
 }

@@ -34,8 +34,18 @@ You can do the same from a terminal. It needs [a key of the API](status-page-api
 
 ```sh
 $ export STAINLEX_STATUS_TOKEN=the-key-you-were-given
-$ stainlex status incident open "Card payments are failing" --component payments=major \
-    --admin https://status-admin.example.net
+```
+
+In PowerShell:
+
+```powershell
+$env:STAINLEX_STATUS_TOKEN = "the-key-you-were-given"
+```
+
+Then, in either of them:
+
+```sh
+$ stainlex status incident open "Card payments are failing" --component payments=major --admin https://status-admin.example.net
 ```
 
 If the admin does not answer, the command says so after 20 seconds at most, and prints the line that does the same without it.
@@ -77,8 +87,7 @@ $ npx @stainlex/cli status component list --without-admin --store s3://acme-stat
 ### 3. Open the incident
 
 ```sh
-$ npx @stainlex/cli status incident open "Card payments are failing" --component payments=major \
-    --without-admin --store s3://acme-status
+$ npx @stainlex/cli status incident open "Card payments are failing" --component payments=major --without-admin --store s3://acme-status
 ```
 
 Everything you write is public at once. The command prints what readers see, the address of the incident, and the next two lines to type.
@@ -92,10 +101,8 @@ Everything you write is public at once. The command prints what readers see, the
 While only one incident is open, you need not name it:
 
 ```sh
-$ npx @stainlex/cli status incident update --state identified --message "Our bank is down. We are switching to another one." \
-    --without-admin --store s3://acme-status
-$ npx @stainlex/cli status incident resolve --message "Card payments work again." \
-    --without-admin --store s3://acme-status
+$ npx @stainlex/cli status incident update --state identified --message "Our bank is down. We are switching to another one." --without-admin --store s3://acme-status
+$ npx @stainlex/cli status incident resolve --message "Card payments work again." --without-admin --store s3://acme-status
 ```
 
 ### Planned downtime
@@ -167,7 +174,7 @@ Do this on a quiet day, on the computer that you would use, and once every three
 $ npx @stainlex/cli status incident open "Drill" --drill --without-admin --store s3://acme-status
 ```
 
-It does everything but the change. It shows that the key works, and leaves one small file with the time of the drill in the store. Readers see nothing.
+It does everything but the change. It shows that the key works, and leaves one small file with the time of the drill in the store. Readers see nothing. [`status doctor`](../commands/status-doctor.md) reads that file, and reminds you when the last drill is more than 90 days ago.
 
 Before you need it, check that each of these is true:
 

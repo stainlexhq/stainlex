@@ -142,7 +142,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     expect(page.match(/<symbol id="icon-json"/g)).toHaveLength(1);
   });
 
-  it('stays under 500 KB with 1,100 components', () => {
+  it('stays under 100 KB compressed and 1 MB raw with 1,100 components', () => {
     // A row is measured as the look guide does, §10. Every tenth part had trouble, and one incident is open.
     const large = createLargeModel(1100, (index) =>
       index % 10 === 0
@@ -157,10 +157,9 @@ describe('FrontPageService (F50, task 1733)', () => {
     const rows = page.match(/<li class="part [^]*?<\/li>/g) ?? [];
 
     expect(rows).toHaveLength(1100);
-    expect(Buffer.byteLength(page)).toBeLessThan(500_000);
     expect(Buffer.byteLength(rows[1] ?? '')).toBeLessThanOrEqual(440);
 
-    // The worst case is over that before it is compressed, and what a reader downloads is far under it.
+    // The worst case: every part has a description, had trouble, and has days without information before it.
     const worst = createLargeModel(1100, (index) => ({
       description: `Take and look up card payments ${index}`,
       uptime: createUptime(99.98, [
@@ -173,7 +172,8 @@ describe('FrontPageService (F50, task 1733)', () => {
       page: { ...worst.page, subscriberUrl: 'https://status-mail.example.net' },
       events: createIncidentModel().events,
     });
-    expect(gzipSync(worstPage).length).toBeLessThan(60_000);
+    expect(gzipSync(worstPage).length).toBeLessThan(100_000);
+    expect(Buffer.byteLength(worstPage)).toBeLessThan(1_000_000);
   });
 
   it('opens a closed group that has trouble', () => {

@@ -83,7 +83,7 @@ export class GoV1DeclaredNameService {
         ? { names: this.listResponseStructNames(name, name, properties, context), position }
         : {
             names: [
-              this.goTypeService.toParamFormName(name),
+              this.goTypeService.toParamFormName(name, context),
               ...(hasResponseForm
                 ? []
                 : this.listInlineEnumNames(listRequestProperties(properties), name, context)),

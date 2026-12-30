@@ -67,7 +67,9 @@ ${renderPanel(file.title, safeHtml`<p class="panel-body small">${file.text}</p>`
       );
     const tries = this.calls
       .slice(0, 1)
-      .map((call) => safeHtml`<a href="${toCallAddress(call)}">${start.tryIt}</a>`);
+      .map(
+        (call) => safeHtml`<a class="panel-link" href="${toCallAddress(call)}">${start.tryIt}</a>`,
+      );
     return renderPanel(
       start.title,
       safeHtml`<dl class="details api-facts"><div><dt>${start.address}</dt><dd class="api-code">${this.address}</dd></div>
@@ -99,7 +101,9 @@ ${renderPanel(file.title, safeHtml`<p class="panel-body small">${file.text}</p>`
         ? safeHtml`<section class="panel"><p class="panel-body small muted">${words.search.none(wanted)}</p></section>`
         : '';
     const all =
-      wanted === '' ? '' : safeHtml`<p class="small"><a href="/api">${words.search.all}</a></p>`;
+      wanted === ''
+        ? ''
+        : safeHtml`<p class="small"><a class="panel-link" href="/api">${words.search.all}</a></p>`;
     return safeHtml`${panels}${none}${all}`;
   }
 

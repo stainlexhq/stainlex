@@ -116,7 +116,7 @@ describe('a component on automatic (F50, task 1765)', () => {
     expect(state).toBe(resolved);
     expect(updates).toHaveLength(2);
     expect(updates.at(-1)?.body).toBe(
-      'This is resolved. Payments API has worked normally since 10:30.',
+      'This is resolved. There has been no problem with Payments API since 10:30.',
     );
     const after = await world.screens.find('Payments API');
     expect(after.shownStatus).toBe(ComponentStatus.operational);

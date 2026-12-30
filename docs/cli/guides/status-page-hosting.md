@@ -19,13 +19,15 @@ This guide covers where to put both, how to make the store, and what to connect.
 
 The same goes for the admin, so that you can write during an outage.
 
-**Before you rely on it:** nobody outside the project has reviewed the security of the admin yet. That review is still to come. Until then, think about who can reach the admin's address, for example only people in your own network or VPN.
-
 | If your product runs on | Put the page on | Put the admin on |
 |---|---|---|
 | Amazon Web Services | Cloudflare R2 | a virtual machine at a third provider |
 | Google Cloud | Cloudflare R2, or Amazon S3 with CloudFront | a virtual machine at a third provider |
 | Cloudflare, also as the CDN or DNS of your product | Amazon S3 with CloudFront | any virtual machine |
+
+## Before you put the admin on the internet
+
+AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it. If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
 ## Choose a store
 
@@ -56,7 +58,11 @@ The store must do four things. `status init` opens the page's address and says w
    ```
 
 3. Show `index.html` at `/` with a [URL rewrite rule](https://developers.cloudflare.com/rules/transform/url-rewrite/create-dashboard/). The request URL is `https://status.example.com/`, the target path is `/`, and it is rewritten to `/index.html`.
-4. Cloudflare does not cache pages and JSON [by itself](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). Add a [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/create-dashboard/) for the hostname: **Eligible for cache**, with the [edge TTL](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) that uses the cache-control header if present.
+4. Cloudflare does not cache pages and JSON [by itself](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). Add a [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/create-dashboard/) for the hostname: **Eligible for cache**, with two [settings](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/):
+
+   - **Edge TTL:** use the cache-control header if present, and bypass the cache if not. Otherwise Cloudflare keeps "not found" for three minutes, and somebody who opens a new incident too early does not see it.
+   - **Browser TTL:** respect the origin. Otherwise Cloudflare tells browsers to keep the page for four hours, unless you changed that for the domain, and readers see old news.
+
 5. Switch **Always Online** off for the domain. While it is on, Cloudflare [ignores the part of the header](https://developers.cloudflare.com/cache/concepts/cache-control/) that keeps the last copy when the store is down.
 6. Make an [API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write** for this bucket alone. You get an access key ID, a secret access key and an endpoint such as `https://<account id>.r2.cloudflarestorage.com`. `status init` asks for all three.
 
@@ -101,8 +107,13 @@ There is no key for Cloud Storage. The admin uses the credentials that Google gi
 With `--store ./page` and your two names, the proxy in `compose.yml` serves both the page and the admin, and gets the certificates for both:
 
 ```sh
-$ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init \
-    --page status.example.com --admin status-admin.example.net --store ./page
+$ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
 ```
 
 One server is then all there is. When it is down, so is the page.
@@ -111,9 +122,9 @@ One server is then all there is. When it is down, so is the page.
 
 Any small Linux server with Docker Compose 2.23.1 or newer will do. The admin needs 256 MB of memory; the monitor and the proxy come on top.
 
-- Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open.
+- Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open to the internet. If the admin is behind a VPN, give the proxy [a certificate of your own](https://caddyserver.com/docs/caddyfile/directives/tls) in `compose.yml`.
 - Browsers keep a session only over `https`. The one exception is `localhost`, where Safari does not do it either.
-- If you put a CDN or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
+- If you put a CDN, an identity proxy or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
 - The database is in the volume `status-state` on this server. `docker compose down --volumes` deletes it.
 
 [`status init`](../commands/status-init.md) writes the files, as the [quickstart](../quickstarts/status-page.md#put-it-online) shows.

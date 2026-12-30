@@ -48,6 +48,7 @@ const schemaDefinition: SchemaObject = {
     pattern: { type: 'string' },
     minItems: count,
     maxItems: count,
+    uniqueItems: { type: 'boolean' },
     minProperties: count,
     maxProperties: count,
     not: { $ref: '#/$defs/schemaNode' },

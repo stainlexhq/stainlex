@@ -99,3 +99,25 @@ Specs: `model-file.service.spec.ts`, `resource-file.service.spec.ts`, the finder
   takes a Python variant of patch 07, an optional boolean query parameter beside the body (`H resources/workspaces/workspaces.py:138-140`,
   `resources/workspaces/sessions/messages.py:189-193@9be4f05`), so all 10 build; the header refusal stays, owned by
   phase 3 ([F46](f46-stainless-migration.md)).
+
+## Hyphenated headers and dates in models (2026-12-30)
+
+Two shapes of the status page's API (F50) that the writer refused. No pinned Python SDK shows either, so both are
+UNCONFIRMED compositions; the specs are `python-scoped-records.process.spec.ts` and `python-date-params.spec.ts`.
+- **An optional plain string header whose name is no Python identifier** is a keyword argument in snake_case, sent under
+  its wire name: `idempotency_key` for `Idempotency-Key`. This extends U-51 with O's rule for a query parameter's name. A
+  required, nullable or non-string scalar header, one `x-stainless-param` renames, and a second header stay refused.
+  A list header whose `x-stainless-param` is its own snake_case name is written as before.
+- **A `date`** is `date` in a model and in a response class, as a `date-time` is `datetime`. When a field of the module is
+  itself named `date`, the module imports `datetime` whole and writes `datetime.date` and `datetime.datetime`, as O's
+  params do (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`). Below a body field it is written as a
+  top-level one is. A date inside a map or a union stays refused.
+  When a field is named `datetime` and a date is annotated beside it, the module is imported as `_datetime`, because the
+  field would hide the module from the annotations after it.
+- **A nullable date or date-time param** holds its `None` inside the annotation: `Annotated[Union[str, datetime.date, None],
+  PropertyInfo(format="iso8601")]`. The former `Optional[Annotated[...]]` hid the format from the runtime, so a `date`
+  value raised `TypeError` and a query parameter's date-time was sent with a space for its `T`. The parity run confirms what
+  is sent: H's `expires_at` of `POST /v2/keys` is `2019-12-27T18:11:19.117000+00:00` (honcho-python-core@9be4f05, check 3, ten
+  rows fewer). The annotation itself stays UNCONFIRMED.
+- **An object that says nothing of what it holds** (`type: object` alone) is `object`, as a value with no schema is. Only
+  `x-stainless-empty-object` marks an object as empty ([extensions](../03-stainless-reference/openapi-extensions.md)).
