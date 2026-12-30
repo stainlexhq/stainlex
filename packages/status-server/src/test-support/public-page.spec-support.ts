@@ -36,7 +36,7 @@ export async function readPublicPage(
     { shownStatus: status, uptimePercent: null, runs: [] },
   ]);
   const model = new SiteModelMapperService().mapSiteModel({
-    ...{ rows, days },
+    ...{ rows, days, linkedPages: new Map() },
     figures: { overallStatus: OverallStatus.minorServiceOutage, components: new Map(figures) },
     edition: {
       ...{ serial: 1, changedAtMs: parts.clock.now().getTime(), emergencyFileIds: [] },

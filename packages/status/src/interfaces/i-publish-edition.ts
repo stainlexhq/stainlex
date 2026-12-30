@@ -12,7 +12,7 @@ export interface IPublishEdition extends Pick<
   'writer' | 'generator' | 'adminChangeMark'
 > {
   /** The model the files were drawn from. */
-  model: Pick<ISiteModel, 'serial' | 'changedAtMs' | 'page'>;
+  model: Pick<ISiteModel, 'serial' | 'changedAtMs' | 'page' | 'linkedPages'>;
 }
 
 /** The services that write an edition (F50, design part 1 §5.1). */

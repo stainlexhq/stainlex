@@ -24,22 +24,18 @@ const closedIncidentStates: ReadonlySet<string> = new Set(['resolved', 'postmort
 const runningMaintenanceStates: ReadonlySet<string> = new Set(['in_progress', 'verifying']);
 
 /** @returns whether a parsed JSON value is an object that is not a list. */
-function isFieldsObject(value: unknown): value is object {
+function isFieldsObject(value: unknown): value is IForeignFields {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** @returns the fields of a JSON object; none for anything else, a list included. */
+/** @returns a JSON object as it is, never a copy, since a hostile one can have a hundred thousand fields; none for anything else. */
 function toFields(value: unknown): IForeignFields {
-  return isFieldsObject(value) ? Object.fromEntries(Object.entries(value)) : {};
+  return isFieldsObject(value) ? value : {};
 }
 
-/** @returns the objects of a JSON list; none for anything else. */
+/** @returns the objects of a JSON list that was found to hold nothing else; none for one that is missing. */
 function toObjects(value: unknown): IForeignFields[] {
-  return Array.isArray(value)
-    ? value
-        .filter((entry): entry is object => typeof entry === 'object' && entry !== null)
-        .map(toFields)
-    : [];
+  return Array.isArray(value) ? value.filter(isFieldsObject) : [];
 }
 
 /** The lists of an answer that are looked at. */
@@ -50,10 +46,16 @@ const lookedAtLists = [
   'linked_pages',
 ] as const;
 
-/** @returns whether a list that is there is something else than a list of objects; a missing one is excused. */
+/** @returns whether a list that is there is very long, or something else than a list of objects; a missing one is excused. */
 function isListOdd(list: unknown): boolean {
   return (
-    list !== undefined && list !== null && !(Array.isArray(list) && list.every(isFieldsObject))
+    list !== undefined &&
+    list !== null &&
+    !(
+      Array.isArray(list) &&
+      list.length <= linkedPageLimits.maximumForeignEntries &&
+      list.every(isFieldsObject)
+    )
   );
 }
 
@@ -115,7 +117,7 @@ function isLiveFileOld(liveText: string, nowMs: number): boolean {
 function parseAnswer(answerText: string): IForeignFields | null {
   try {
     const parsed: unknown = JSON.parse(answerText);
-    return isFieldsObject(parsed) ? toFields(parsed) : null;
+    return isFieldsObject(parsed) ? parsed : null;
   } catch {
     return null;
   }

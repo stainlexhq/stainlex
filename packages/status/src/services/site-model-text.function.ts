@@ -3,6 +3,7 @@ import type { IDocumentValidator } from '@stainlex/monitor';
 import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
+import type { IStoredSiteModel } from '../interfaces/i-stored-site-model.js';
 
 /**
  * Writes a public model as the text of `site.json` (F50, appendix §F).
@@ -39,7 +40,17 @@ export function parseSiteModelText(
       `The page's site.json has the wrong form at "${fault?.instancePath ?? ''}": ${fault?.message ?? 'unknown'}.`,
     );
   }
-  return { ...document, schemaVersion: siteModelVersion };
+  return toPresentShape(document);
+}
+
+/** @returns a model of any version in the shape of this one: a page without a list of other status pages has an empty one. */
+function toPresentShape({ linkedPages = [], page, ...stored }: IStoredSiteModel): ISiteModel {
+  return {
+    ...stored,
+    schemaVersion: siteModelVersion,
+    page: { ...page, linkedPagesTitle: page.linkedPagesTitle ?? null },
+    linkedPages,
+  };
 }
 
 /** @returns the document's version; 0 when it has none. */

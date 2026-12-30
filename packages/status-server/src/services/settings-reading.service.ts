@@ -58,6 +58,8 @@ export class SettingsReadingService {
       headline: readOptionalText(form, 'headline'),
       description: readOptionalText(form, 'description'),
       links: readLinks(form),
+      // The screen of the list sets it.
+      linkedPagesTitle: view.fields.linkedPagesTitle,
       timeZone: readText(form, 'timeZone'),
       isHiddenFromSearch: form.has('isHiddenFromSearch'),
       theme: theme ?? view.fields.theme,

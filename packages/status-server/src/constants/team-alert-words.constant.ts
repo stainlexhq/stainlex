@@ -3,6 +3,8 @@ import { ServerJob } from '../enums/server-job.enum.js';
 /** What the team calls the jobs of the server, beside the parts of `status.yml`. */
 export const serverJobLabels: Readonly<Record<ServerJob, string>> = {
   [ServerJob.clock]: 'starting and ending downtime',
+  [ServerJob.linkedPages]: 'reading the listed status pages',
+  [ServerJob.linkedPageTrouble]: 'watching for listed status pages without a state',
   [ServerJob.retention]: 'deleting old rows of the database',
 };
 

@@ -3,6 +3,7 @@ import type { ISiteEventComponentRow } from './i-site-event-component-row.js';
 import type { ISiteEventRow } from './i-site-event-row.js';
 import type { ISiteGroup } from './i-site-group.js';
 import type { ISiteImportedDayRow } from './i-site-imported-day-row.js';
+import type { ISiteLinkedPageRow } from './i-site-linked-page-row.js';
 import type { ISitePageRow } from './i-site-page-row.js';
 import type { ISiteSpanRow } from './i-site-span-row.js';
 import type { ISiteUpdateRow } from './i-site-update-row.js';
@@ -31,6 +32,8 @@ export interface ISiteRows {
   eventComponents: ISiteEventComponentRow[];
   /** The events' public updates, newest first. */
   updates: ISiteUpdateRow[];
+  /** The list of other status pages, in its order, with what was read of each. */
+  linkedPages: ISiteLinkedPageRow[];
   /** The files of `emergency/` whose change is in these rows, or that a person has decided about. */
   heldEmergencyIds: string[];
 }

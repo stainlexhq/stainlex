@@ -54,6 +54,7 @@ const settings = {
   customCss: ':root { --status-radius: 2px; }',
   customHeaderHtml: '<header>Larkmoor</header>',
   customFooterHtml: '<footer>Bye</footer>',
+  linkedPagesTitle: 'Our suppliers',
   reminderHours: `${privateTextMark}ReminderHours`,
 };
 
@@ -271,17 +272,24 @@ const subscriberRows: readonly ITestRow[] = [
   { table: 'delivery', values: { noticeId, subscriberId, newerNoticeId: null } },
 ];
 
-/** A line of the list of other status pages, and what its reads found: the read's columns are private, the line's are not. */
+/** A line of the list of other status pages. Of its reads the page says the state and since when, and nothing else. */
 const linkedPageRows: readonly ITestRow[] = [
   {
     table: 'linkedPage',
     values: {
       ...{ id: 'supplier0001', pageId, name: 'Supplier', url: 'https://status.example.com' },
-      ...{ groupName: 'Suppliers', position: 0, logoKey: null, isRead: 1 },
+      ...{ groupName: 'Suppliers', position: 0, logoKey: 'assets/supplier1.png' },
+      isRead: 1,
       ...{ createdAt: madeAt, updatedAt: madeAt },
     },
   },
-  { table: 'linkedPageRead', values: { linkedPageId: 'supplier0001' } },
+  {
+    table: 'linkedPageRead',
+    values: {
+      ...{ linkedPageId: 'supplier0001', state: 'operational', stateSince: pastAt },
+      readAt: pastEndAt,
+    },
+  },
 ];
 
 /**

@@ -175,6 +175,7 @@ export class EmergencyMergeService {
         archivedAtMs: null,
       })),
       ...{ spans, importedDays },
+      linkedStates: model.linkedPages.map(({ state }) => state),
     };
     const spansById = Map.groupBy(spans, ({ componentId }) => componentId);
     const daysById = Map.groupBy(importedDays, ({ componentId }) => componentId);

@@ -58,7 +58,7 @@ export class PublishEditionService {
     plan: IPublishPlan,
     { model, ...maker }: IPublishEdition,
   ): Promise<IPublishManifest | null> {
-    const images = listImageKeys(model.page);
+    const images = listImageKeys(model);
     const nextKeys = Object.fromEntries(
       plan.files.map(({ key, sha256 }) => {
         const entityTag = state.manifest?.files[key]?.entityTag ?? '';

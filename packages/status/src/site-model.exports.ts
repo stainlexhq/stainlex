@@ -20,6 +20,7 @@ export type { ISiteEventUpdate } from './interfaces/i-site-event-update.js';
 export type { ISiteFigures } from './interfaces/i-site-figures.js';
 export type { ISiteGroup } from './interfaces/i-site-group.js';
 export type { ISiteImportedDay } from './interfaces/i-site-imported-day.js';
+export type { ISiteLinkedPage } from './interfaces/i-site-linked-page.js';
 export type { ISiteLink } from './interfaces/i-site-link.js';
 export type { ISiteModel } from './interfaces/i-site-model.js';
 export type { ISiteModelSource } from './interfaces/i-site-model-source.js';

@@ -210,6 +210,7 @@ describe('DoctorService (F50, task 1774)', () => {
       { code: 'Status/CheckNotMade', severity: 'note' },
       { code: 'Status/CheckNotMade', severity: 'note' },
       { code: 'Status/CheckNotMade', severity: 'note' },
+      { code: 'Status/CheckNotMade', severity: 'note' },
     ]);
   });
 

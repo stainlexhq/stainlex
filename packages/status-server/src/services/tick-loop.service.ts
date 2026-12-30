@@ -1,12 +1,13 @@
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
 import type { DeliverySenderService } from './delivery-sender.service.js';
+import type { LinkedPageTroubleService } from './linked-page-trouble.service.js';
 import type { PublishingPartService } from './publishing-part.service.js';
 import type { TickService } from './tick.service.js';
 
 /**
  * Keeps a server at work (F50, design part 1 §1): a tick when it starts and once a minute, publishing at once after a
- * change, and the emails to subscribers.
+ * change, the emails to subscribers, and the messages to the team about listed status pages.
  *
  * @remarks
  * A change is found by its revision in the database and not by a call from whoever made it. So a change of a command on
@@ -24,11 +25,13 @@ export class TickLoopService {
    * @param ticks - does the work.
    * @param publishing - the part that a change calls for.
    * @param deliveries - the part that sends the emails to subscribers; `null` while nobody can sign up.
+   * @param linkedPageTroubles - the part that tells the team of listed status pages without a state.
    */
   constructor(
     private readonly ticks: TickService,
     private readonly publishing: PublishingPartService,
     private readonly deliveries: DeliverySenderService | null,
+    private readonly linkedPageTroubles: LinkedPageTroubleService,
   ) {}
 
   /** Starts the work; the first tick begins now. */
@@ -36,6 +39,10 @@ export class TickLoopService {
     this.loops = Promise.all([
       this.repeat(tickTimes.intervalMs, () => this.ticks.runTick(this.stopping.signal)),
       this.repeat(tickTimes.changePollMs, () => this.publishChange()),
+      // Beside the tick, or a message that hangs would hold up the next reading and publishing.
+      this.repeat(tickTimes.intervalMs, async () => {
+        await this.ticks.runPart(this.linkedPageTroubles);
+      }),
       ...(this.deliveries === null ? [] : [this.sendDeliveries(this.deliveries)]),
     ]);
   }
@@ -48,6 +55,7 @@ export class TickLoopService {
   async stop(): Promise<void> {
     this.stopping.abort();
     await Promise.all([this.loops, this.deliveries?.stop()]);
+    await this.ticks.waitUntilIdle();
   }
 
   /** Publishes a change that no run has tried yet. While another run is under way, the next poll looks again. */

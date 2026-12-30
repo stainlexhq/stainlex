@@ -220,6 +220,7 @@ describe('stainlex status doctor (F50, task 1774)', () => {
       'Status/BackupMissing',
       'Status/CheckNotMade',
       'Status/CheckNotMade',
+      'Status/CheckNotMade',
     ]);
     await expect(readFile(join(folder, 'status.sqlite'))).rejects.toThrow('ENOENT');
     // Every finding has one next step.

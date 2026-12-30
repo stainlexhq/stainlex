@@ -101,6 +101,22 @@ export class PublishManifestService {
     }
   }
 
+  /**
+   * Reads when the admin last confirmed the page.
+   *
+   * @returns the time, in milliseconds since 1970; `null` when `live.json` is missing or damaged, or somebody else wrote it
+   *   last.
+   * @throws {PublishFailedException} when the store cannot be read.
+   */
+  async readAdminCheck(): Promise<number | null> {
+    const stored = await callPublishStore(`read "${liveKey}"`, () => this.target.read(liveKey));
+    const document = stored === null ? null : parseJson(stored.text);
+    if (typeof document !== 'object' || document === null) return null;
+    if (!('writer' in document) || document.writer !== 'admin') return null;
+    const checkedAtMs = 'checkedAt' in document ? Date.parse(String(document.checkedAt)) : NaN;
+    return Number.isNaN(checkedAtMs) ? null : checkedAtMs;
+  }
+
   /** Reads which serial number the open pages are told. */
   private async readLive(): Promise<ILiveStanding> {
     const stored = await callPublishStore(`read "${liveKey}"`, () => this.target.read(liveKey));

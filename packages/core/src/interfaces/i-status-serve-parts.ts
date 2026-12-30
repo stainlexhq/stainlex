@@ -1,7 +1,7 @@
 import type { IDocumentValidator, IHttpRequester } from '@stainlex/monitor';
 import type { EmergencyFile, IPublishTarget, ISiteModel, IStatusModule } from '@stainlex/status';
 import type { IStatusRunnersModule, StoreCredentialsService } from '@stainlex/status-runners';
-import type { IBackupOptions, IStatusServerModule } from '@stainlex/status-server';
+import type { IBackupOptions, IGuardedFetch, IStatusServerModule } from '@stainlex/status-server';
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { CreateDoctorSources } from './i-status-doctor-parts.js';
@@ -37,6 +37,8 @@ export interface IStatusServeParts {
   isSiteModel: IDocumentValidator<ISiteModel>;
   /** Makes what `GET P/doctor` looks at. */
   createDoctorSources: CreateDoctorSources;
+  /** Calls the listed status pages, whose addresses people typed. */
+  guardedFetch: IGuardedFetch;
   /** Posts to Slack and pings the heartbeat. */
   httpRequester: IHttpRequester;
   /** The compiled `emergencyFileSchema`, for the changes made without the admin. */

@@ -5,7 +5,12 @@ import type { CustomTexts } from './i-custom-texts.js';
 /** The settings that change how the front page looks, as the address of a preview holds them. */
 export interface IPreviewFields extends Omit<
   PageFields,
-  'links' | 'description' | 'isHiddenFromSearch' | 'faviconKey' | keyof CustomTexts
+  | 'links'
+  | 'description'
+  | 'isHiddenFromSearch'
+  | 'faviconKey'
+  | 'linkedPagesTitle'
+  | keyof CustomTexts
 > {
   /** The words of the links. Where they lead does not matter, because links do nothing in a preview. */
   linkLabels: readonly string[];
