@@ -238,7 +238,7 @@ to build.
 | SP-149 | Free TLS certificate | Preview | From the CDN or store, or the proxy in our compose file. Any certificate can be used | The team's own certificate works |
 | SP-150 | Logo, cover image and favicon | Preview | Same; no SVG files |  |
 | SP-151 | Page headline and description | Preview | Same |  |
-| SP-152 | Colours | Core | One colour; links, buttons and emails follow it. The link colour is imported; the others through the CSS | A colour that is hard to read is refused, with the nearest that is not |
+| SP-152 | Colours | Core | One colour; links, buttons and emails follow it. The link colour is imported; the others through the CSS | No colour is refused: links get a shade that can be read |
 | SP-153 | Custom CSS | Preview | Same | No domain or plan needed |
 | SP-154 | Custom HTML header and footer | Preview | Same, on the public host only, without scripts |  |
 | SP-155 | Custom JavaScript | R4 | Same, owners only, never run in the admin |  |

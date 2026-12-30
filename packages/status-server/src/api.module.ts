@@ -1,4 +1,4 @@
-import { LocalTimeService } from '@stainlex/status';
+import { LocalTimeService, toSignUpSettings } from '@stainlex/status';
 
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IApiIncidentTools } from './interfaces/i-api-incident-tools.js';
@@ -29,7 +29,7 @@ export function createApiRoutes(
   options: IAdminHandlerOptions,
   { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
 ): readonly IApiRoute[] {
-  const { generator, publicUrl, publishTarget, store, subscriberUrl } = options;
+  const { generator, publicUrl, publishTarget, store } = options;
   const previews = statusModule.createPagePreview(store);
   const frame = new ApiFrameService(store.reader, random);
   const lists = new ApiListService();
@@ -49,7 +49,7 @@ export function createApiRoutes(
         store,
         publishTarget,
         publicUrl,
-        subscriberUrl,
+        signUp: toSignUpSettings(options),
         generator,
         clock,
         statusModule,

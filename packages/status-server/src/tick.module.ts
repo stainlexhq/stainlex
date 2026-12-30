@@ -1,9 +1,11 @@
 import {
   ComponentSignalService,
+  type ISignUpSettings,
   type IStatusClockServices,
   mailRules,
   type PublishPassService,
   RetentionService,
+  toSignUpSettings,
 } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
@@ -32,6 +34,7 @@ import { LinkedPageTroubleService } from './services/linked-page-trouble.service
 import { MailPauseService } from './services/mail-pause.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
+import { SendSwitchService } from './services/send-switch.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
@@ -43,10 +46,11 @@ function createDeliverySender(
   { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
   if (subscriberMail === null) return null;
-  const { mailer, perSecond, subscriberUrl } = subscriberMail;
+  const { from, mailer, perSecond, smtpUrl, subscriberUrl } = subscriberMail;
   const pauses = new MailPauseService(store.reader, alerts, clock);
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
+    sendSwitch: new SendSwitchService(store.reader, { from, smtpUrl }),
     holds: new DeliveryHoldService(store.reader, catchUpGate),
     sweeps: new DeliverySweepService(store, clock),
     leases: new DeliveryLeaseService(store, clock),
@@ -57,6 +61,13 @@ function createDeliverySender(
     }),
     outcomes: new DeliveryOutcomeService(store, pauses, clock),
   });
+}
+
+/** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */
+function findSignUp({ subscriberMail = null }: ITickLoopOptions): ISignUpSettings | undefined {
+  return subscriberMail === null
+    ? undefined
+    : toSignUpSettings({ subscriberUrl: subscriberMail.subscriberUrl, email: subscriberMail });
 }
 
 /** @returns what tells a service outside that the server lives; `null` without an address. */
@@ -104,7 +115,7 @@ export function createTickLoop(
 ): TickLoopService {
   const { clock, random, statusModule } = parts;
   const { alerts, feedStores, generator, publicUrl, reportFailure } = options;
-  const { isEmergencyFile, store, subscriberUrl, target } = options;
+  const { isEmergencyFile, store, target } = options;
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
   const time = new TimePartService({
@@ -117,7 +128,7 @@ export function createTickLoop(
       createPass: (pageId): PublishPassService =>
         statusModule.createPublishPass({
           ...{ store, target, isEmergencyFile },
-          settings: { pageId, publicUrl, subscriberUrl, generator },
+          settings: { pageId, publicUrl, signUp: findSignUp(options), generator },
         }),
     },
     { clock, random },

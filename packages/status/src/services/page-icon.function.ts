@@ -20,8 +20,13 @@ export function renderPageIcon(name: PageIconName): SafeHtml {
  *
  * @param state - which mark and colour.
  * @param word - the word.
+ * @param attributes - attributes for the page's script; none for a state that it leaves alone.
  * @returns the state.
  */
-export function renderPageState(state: PageState, word: string): SafeHtml {
-  return safeHtml`<span class="state state-${state}">${renderPageIcon(state)}${word}</span>`;
+export function renderPageState(
+  state: PageState,
+  word: string,
+  attributes: SafeHtml | string = '',
+): SafeHtml {
+  return safeHtml`<span class="state state-${state}"${attributes}>${renderPageIcon(state)}${word}</span>`;
 }

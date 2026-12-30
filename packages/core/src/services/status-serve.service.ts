@@ -144,10 +144,11 @@ export class StatusServeService {
     { afterAnswer, alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService> {
     const { config, offParts, reportFailure } = request;
-    const { adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory } = config;
+    const { adminUrl, email, publicUrl, subscriberUrl, trustedProxies } = config;
+    const { signIn, monitorHistory } = config;
     return this.parts.serverModule.createAdminHandler({
       ...{ store, publishTarget: target, generator: this.parts.generator },
-      ...{ adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
+      ...{ adminUrl, email, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
@@ -170,14 +171,14 @@ export class StatusServeService {
     const { adminUrl, email, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
     const { generator, guardedFetch, httpRequester, isEmergencyFile, serverModule } = this.parts;
     return serverModule.createTickLoop({
-      ...{ store, target, generator, adminUrl, publicUrl, subscriberUrl },
+      ...{ store, target, generator, adminUrl, publicUrl },
       feedStores: this.openFeedStores(request),
       guardedFetch,
       backups: this.openBackups(request, useCopy),
       subscriberMail:
         mailer === null || email === undefined || subscriberUrl === undefined
           ? null
-          : { mailer, subscriberUrl, perSecond: email.perSecond },
+          : { ...email, mailer, subscriberUrl },
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
       ...{ alerts, catchUpGate, restoreCatchUp, isEmergencyFile, httpRequester },
       reportFailure: request.reportFailure,
@@ -199,7 +200,7 @@ export class StatusServeService {
       ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
       publishTarget: target,
       alerts,
-      isMailOn: mailer !== null && config.subscriberUrl !== undefined,
+      email: config.subscriberUrl === undefined ? null : (config.email ?? null),
       runAfterAnswer: (work) => afterAnswer.run(work),
     });
   }

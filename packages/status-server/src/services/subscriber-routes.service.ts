@@ -1,4 +1,4 @@
-import { signUpFormParts } from '@stainlex/status';
+import { pageWords, signUpFormParts } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -23,7 +23,7 @@ export class SubscriberRoutesService {
   /** @returns the lines for the route table of the subscriber port. */
   buildRoutes(): readonly IOpenRoute[] {
     return [
-      ...(this.parts.isMailOn ? this.buildMailingRoutes() : []),
+      ...(this.parts.sendSwitch === null ? [] : this.buildMailingRoutes(this.parts.sendSwitch)),
       ...this.buildConfirmRoutes(),
       ...this.buildManageRoutes(),
       ...this.buildLeaveRoutes(),
@@ -31,19 +31,23 @@ export class SubscriberRoutesService {
   }
 
   /** @returns the routes that have a mail sent to an address somebody typed. */
-  private buildMailingRoutes(): readonly IOpenRoute[] {
+  private buildMailingRoutes(
+    sendSwitch: NonNullable<ISubscriberRoutesParts['sendSwitch']>,
+  ): readonly IOpenRoute[] {
     const mailing = { method: 'POST', limit: RouteLimit.signUp, ...open } as const;
     return [
       {
         ...mailing,
         path: signUpFormParts.path,
         readableFrom: new URL(this.parts.publicUrl).origin,
-        handle: (request, context) => this.signUp(request, context),
+        handle: async (request, context) =>
+          (await sendSwitch.isOn()) ? this.signUp(request, context) : this.answerOff(),
       },
       {
         ...mailing,
         path: manageLinkPath,
-        handle: (request, context) => this.askForLink(request, context),
+        handle: async (request, context) =>
+          (await sendSwitch.isOn()) ? this.askForLink(request, context) : this.answerOff(),
       },
     ];
   }
@@ -141,6 +145,14 @@ export class SubscriberRoutesService {
     await limits.countForm('manageLink', clientAddress);
     runAfterAnswer(() => linkMails.sendManageLink(address));
     return linkQuestions.answerAsked();
+  }
+
+  /** Answers a page that was open since before the mail was switched off. The page's script reads the status alone. */
+  private answerOff(): Promise<Response> {
+    const { pages } = this.parts;
+    const { unreachable: text, unreachableTitle: title } = pageWords.signUp;
+    const content = pages.renderPageLink(subscriberWords.openPage);
+    return pages.answer({ title, text, content }, 404);
   }
 
   /** @returns the page that says what is wrong with the form. */

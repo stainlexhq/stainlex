@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { cliResultSchemaVersion, type IStatusPreviewRequest } from '@stainlex/core';
-import { buildMissingWarning, type IStorePublishOutcome } from '@stainlex/status';
+import { buildMissingWarning, type IStorePublishOutcome, toSignUpSettings } from '@stainlex/status';
 import type { Command } from 'commander';
 
 import {
@@ -120,7 +120,7 @@ export class StatusPreviewCommandService {
   ): Promise<IStatusPreviewRequest> {
     const { startDirectory } = commandRun;
     const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
-    const { publicUrl, publishTo, subscriberUrl } = config;
+    const { publicUrl, publishTo } = config;
     if (publicUrl === undefined || publishTo === undefined) {
       const faults = diagnostics.map(({ message }) => message).join(' ');
       throw new StatusFileUnusableException(
@@ -131,7 +131,7 @@ export class StatusPreviewCommandService {
     return {
       databasePath: resolve(startDirectory, state),
       publicUrl,
-      subscriberUrl,
+      signUp: toSignUpSettings(config),
       publishTo,
       configDirectory: directory,
       folder: resolve(startDirectory, out),

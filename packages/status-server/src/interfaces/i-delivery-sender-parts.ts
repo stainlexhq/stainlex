@@ -8,6 +8,7 @@ import type { DeliveryOutcomeService } from '../services/delivery-outcome.servic
 import type { DeliveryRateService } from '../services/delivery-rate.service.js';
 import type { DeliverySweepService } from '../services/delivery-sweep.service.js';
 import type { MailPauseService } from '../services/mail-pause.service.js';
+import type { SendSwitchService } from '../services/send-switch.service.js';
 
 /** What the sender works with (F50, design part 2 §10.2). */
 export interface IDeliverySenderParts {
@@ -35,6 +36,8 @@ export interface IDeliverySenderParts {
   outcomes: DeliveryOutcomeService;
   /** Stops the queue while nothing can go out, and tells the team. */
   pauses: Pick<MailPauseService, 'isPaused' | 'tellTeam'>;
+  /** Says whether a test email has passed. Until then nothing goes out. */
+  sendSwitch: Pick<SendSwitchService, 'isOn'>;
   /** Told, in one line without an address, of a message that was not sent. */
   reportFailure: (line: LogLine) => void;
 }

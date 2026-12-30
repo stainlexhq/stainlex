@@ -114,48 +114,37 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     });
   });
 
-  it('refuses an accent colour that is hard to read, and says why', async () => {
-    const dark = await save({ accentColour: '#1a1a80' });
-
-    expect(dark.status).toBe(422);
-    const page = await dark.text();
-    expect(readWords(page)).toMatch(
-      /#1a1a80 is hard to read on a dark page: its contrast is 1\.\d to 1, and links need 4\.5 to 1\. The nearest shade that works is #[\da-f]{6}\./,
-    );
-    expect(page).toContain('value="#1a1a80"');
-    expect((await readSettings()).accentColour).toBeNull();
-
-    const nearest = /shade that works is (#[\da-f]{6})/.exec(page)?.[1] ?? '';
-    expect((await save({ accentColour: nearest })).status).toBe(303);
-    expect((await save({ accentColour: '#1a1a80', theme: 'light' })).status).toBe(303);
-    expect((await save({ accentColour: 'red;}' })).status).toBe(422);
+  it('takes every colour under every look, and says when links use another shade', async () => {
+    const lighter = 'Links use a slightly lighter shade, so that they can be read.';
+    const darker = 'Links use a slightly darker shade, so that they can be read.';
+    const notes = [
+      ['dark', '#1a1a80', lighter],
+      ['light', '#fff3a0', darker],
+      ['auto', '#000000', `On a dark page: ${lighter}`],
+      ['auto', '#fff3a0', `On a light page: ${darker}`],
+    ] as const;
+    for (const [theme, accentColour, note] of notes) {
+      const page = await save({ theme, accentColour, showPreview: 'yes' });
+      expect(page.status).toBe(200);
+      expect(readWords(await page.text())).toContain(note);
+      expect((await save({ theme, accentColour })).status).toBe(303);
+      expect(await readSettings()).toMatchObject({ theme, accentColour });
+    }
   });
 
-  it('refuses a pair that is hard to read and names the nearest that passes', async () => {
-    const refused = await (await save({ accentColour: '#1a1a80' })).text();
-    const nearest = /The nearest shade that works is (#[\da-f]{6})\./.exec(refused)?.[1] ?? '';
-    expect(refused).toMatch(
-      new RegExp(`<button [^>]*name="takeNearestColour"[^>]*>.*Use ${nearest}</`),
-    );
-
-    // One press takes it over and shows it. Nothing is on the page before Save.
-    const taken = await submit(refused, { takeNearestColour: 'yes' });
-    const page = await taken.text();
-    expect(taken.status).toBe(200);
-    expect(page).toContain(`value="${nearest}"`);
-    expect(page).not.toContain('takeNearestColour');
-    expect((await readSettings()).accentColour).toBeNull();
-    expect((await submit(page, {})).status).toBe(303);
-    expect((await readSettings()).accentColour).toBe(nearest);
+  it('says nothing of a shade when links take the colour itself, or there is none', async () => {
+    for (const accentColour of ['', '#34c38f']) {
+      const page = await save({ theme: 'dark', accentColour, showPreview: 'yes' });
+      expect(readWords(await page.text())).not.toContain('Links use');
+    }
   });
 
-  it('takes no other colour for one that was typed since, and offers none for what is no colour', async () => {
-    const refused = await (await save({ accentColour: '#1a1a80' })).text();
-    const typed = await submit(refused, { accentColour: '#ffd400', takeNearestColour: 'yes' });
-    expect(await typed.text()).toContain('name="accentColour" value="#ffd400"');
+  it('refuses what is not a colour', async () => {
+    const answer = await save({ accentColour: 'red;}' });
 
-    const wrong = await (await save({ accentColour: 'red' })).text();
-    expect(wrong).not.toContain('takeNearestColour');
+    expect(answer.status).toBe(422);
+    expect(readWords(await answer.text())).toContain('is not a colour we can read.');
+    expect((await readSettings()).accentColour).toBeNull();
   });
 
   it('hides the line "Powered by stainlex" when told so, in the preview first', async () => {

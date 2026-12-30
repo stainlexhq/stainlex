@@ -197,7 +197,7 @@ function listFaultyForms({ incidentId, plannedId, componentId }: IAdminContent):
     }),
     fail('Your account', '/me', '.name-form .button', { name: ' ' }),
     fail('Look and settings', '/settings', 'form:has([name="linkUrl"]) .form-send .button', {
-      ...{ accentColour: '#1a1a80', linkLabel: 'Help', linkUrl: 'javascript:alert(1)' },
+      ...{ accentColour: 'red', linkLabel: 'Help', linkUrl: 'javascript:alert(1)' },
     }),
   ];
 }

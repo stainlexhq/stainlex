@@ -128,6 +128,30 @@ describe('HomeScreenService (F50, task 1768)', () => {
     expect(await readHome(MemberRole.owner)).toContain(refusal);
   });
 
+  it('has the test email on the checklist until one has passed, once readers can sign up', async () => {
+    const step = 'Send a test email Status updates by email stay off until it has passed once.';
+    expect(await readHome(MemberRole.owner)).not.toContain('test email');
+
+    const other = await IncidentScreens.open({
+      email: { smtpUrl: 'smtps://smtp.example.com', from: 'status@example.com', perSecond: 10 },
+      subscriberUrl: 'https://status-mail.example.net',
+    });
+    try {
+      expect(readWords(await other.open('/', MemberRole.owner))).toContain(step);
+      expect(await other.open('/', MemberRole.editor)).not.toContain('test email');
+      await other.access.server.store.outsideWrites.write([
+        {
+          sql: `INSERT INTO mailTest (channel, passedSender, passedAt)
+  VALUES ('email', 'status@example.com smtp.example.com', 1)`,
+          values: [],
+        },
+      ]);
+      expect(readWords(await other.open('/', MemberRole.owner))).not.toContain(step);
+    } finally {
+      await other.close();
+    }
+  });
+
   it('has the two buttons one press away, and offers a viewer neither', async () => {
     const html = await screens.open('/');
     expect(html).toContain('<a class="button" href="/incidents/new">Report a problem</a>');

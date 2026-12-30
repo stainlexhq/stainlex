@@ -15,6 +15,7 @@ import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
 import type { IStatusMail } from '../interfaces/i-status-mail.js';
 import type { ISubscriberMailRequest } from '../interfaces/i-subscriber-mail-request.js';
+import type { ITestMailRequest } from '../interfaces/i-test-mail-request.js';
 import { toLeaveHeaders } from './leave-headers.function.js';
 import {
   toEarlierUpdate,
@@ -32,6 +33,13 @@ const tonesByKind: Readonly<Partial<Record<MailKind, MailTone>>> = {
   [MailKind.resolved]: MailTone.ok,
   [MailKind.ended]: MailTone.ok,
   [MailKind.cancelled]: MailTone.unknown,
+};
+
+/** The words of a mail with one link, by its kind. */
+const linkMailWords = {
+  [NoticeKind.confirm]: mailWords.confirm,
+  [NoticeKind.manage]: mailWords.manage,
+  [NoticeKind.welcomeTest]: mailWords.test,
 };
 
 /** @returns a name on one line: a line break in it would end a header and start another. */
@@ -74,9 +82,9 @@ export class SubscriberMailService {
   }
 
   /** @returns the mail with a link of the person's own. Nothing in it comes from whoever typed the address. */
-  private composeLinkMail({ address, kind, linkToken, page }: ILinkMailRequest): IStatusMail {
-    const isManage = kind === NoticeKind.manage;
-    const words = isManage ? mailWords.manage : mailWords.confirm;
+  private composeLinkMail(request: ILinkMailRequest | ITestMailRequest): IStatusMail {
+    const { address, kind, linkToken, page } = request;
+    const words = linkMailWords[kind];
     const name = toOneLine(page.name);
     const content: IMailContent = {
       subject: words.subject(name),
@@ -94,7 +102,10 @@ export class SubscriberMailService {
       earlier: [],
       action: {
         label: words.button,
-        url: new URL(`/${kind}/${linkToken}`, page.subscriberUrl).href,
+        url:
+          'screenUrl' in request
+            ? request.screenUrl
+            : new URL(`/${kind}/${linkToken}`, page.subscriberUrl).href,
       },
       afterAction: words.notYou,
       reason: null,
@@ -104,7 +115,7 @@ export class SubscriberMailService {
     return this.finish(
       address,
       content,
-      isManage ? toLeaveHeaders(page.subscriberUrl, linkToken) : null,
+      kind === NoticeKind.confirm ? null : toLeaveHeaders(page.subscriberUrl, linkToken),
     );
   }
 

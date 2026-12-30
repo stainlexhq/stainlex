@@ -1,4 +1,5 @@
 import { homeWords } from '../constants/home-words.constant.js';
+import { testEmailPath } from '../constants/test-email-path.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { ISetUpStep } from '../interfaces/i-set-up-step.js';
@@ -12,13 +13,16 @@ const { checklist: words } = homeWords;
  * What is left of the set-up, on Home until it is done (F50, design part 2 §9.1).
  *
  * @remarks
- * A step joins `listSteps` with the task that builds what it leads to: the monitor, the drill and the test email are not
+ * A step joins `listSteps` with the task that builds what it leads to: the monitor and the drill are not
  * here yet. Backups stay on it for as long as `backupTo` is empty (part 3 §16.2).
  */
 export class HomeChecklistService {
   /** @param parts - what Home is built from. */
   constructor(
-    private readonly parts: Pick<IHomeScreenParts, 'members' | 'hasTeamAlerts' | 'hasBackups'>,
+    private readonly parts: Pick<
+      IHomeScreenParts,
+      'members' | 'hasTeamAlerts' | 'hasBackups' | 'sendSwitch'
+    >,
   ) {}
 
   /**
@@ -62,6 +66,20 @@ export class HomeChecklistService {
         ...{ title: words.backups, text: words.backupsText, doneTitle: words.backupsDone },
         isDone: this.parts.hasBackups,
         path: null,
+      },
+      ...(await this.listMailSteps()),
+    ];
+  }
+
+  /** @returns the test email, which only a page has whose readers can sign up for emails. */
+  private async listMailSteps(): Promise<ISetUpStep[]> {
+    const { sendSwitch } = this.parts;
+    if (sendSwitch === null) return [];
+    return [
+      {
+        ...{ title: words.testEmail, text: words.testEmailText, doneTitle: words.testEmailDone },
+        isDone: await sendSwitch.isOn(),
+        path: testEmailPath,
       },
     ];
   }

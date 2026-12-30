@@ -48,8 +48,12 @@ beforeEach(async () => {
   provider = new FakeProvider();
   world.subscriberMail = {
     ...{ mailer: provider, perSecond: 10, subscriberUrl: 'https://status-mail.example.net' },
+    ...{ from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' },
   };
   await run('DELETE FROM notice');
+  await run(
+    "UPDATE mailTest SET passedSender = 'status@example.com smtp.example.com', passedAt = 1",
+  );
   await run(
     "UPDATE subscriber SET isWholePage = 1, channel = 'email', address = 'ada@example.com'",
   );

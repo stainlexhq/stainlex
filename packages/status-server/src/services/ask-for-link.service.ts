@@ -2,6 +2,7 @@ import { pageWords, signUpFormParts } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import type { SendSwitchService } from './send-switch.service.js';
 import type { SubscriberPageService } from './subscriber-page.service.js';
 
 /** Where the form that asks for a link posts to. */
@@ -14,11 +15,11 @@ export const manageLinkPath = '/manage';
 export class AskForLinkService {
   /**
    * @param pages - draws the frame.
-   * @param isMailOn - whether a link can be sent at all; without mail nobody is asked for an address.
+   * @param sendSwitch - says whether a link would go out now; `null` for never. Without that nobody is asked for an address.
    */
   constructor(
     private readonly pages: SubscriberPageService,
-    private readonly isMailOn: boolean,
+    private readonly sendSwitch: Pick<SendSwitchService, 'isOn'> | null,
   ) {}
 
   /**
@@ -27,14 +28,14 @@ export class AskForLinkService {
    * @param status - the HTTP status.
    * @returns the page.
    */
-  answerNobody(status: 200 | 404): Promise<Response> {
-    const content = this.renderQuestion();
+  async answerNobody(status: 200 | 404): Promise<Response> {
+    const content = await this.renderQuestion();
     return this.pages.answer({ ...subscriberWords.notSubscribed, content }, status);
   }
 
   /** @returns the page that asks for the address again. */
-  answerRefused(): Promise<Response> {
-    const content = this.renderQuestion();
+  async answerRefused(): Promise<Response> {
+    const content = await this.renderQuestion();
     return this.pages.answer({ ...subscriberWords.linkRefused, content }, 400);
   }
 
@@ -45,8 +46,9 @@ export class AskForLinkService {
   }
 
   /** @returns the form for the address; without mail the way to the public page. */
-  private renderQuestion(): SafeHtml {
-    if (!this.isMailOn) return this.pages.renderPageLink(subscriberWords.openPage);
+  private async renderQuestion(): Promise<SafeHtml> {
+    if ((await this.sendSwitch?.isOn()) !== true)
+      return this.pages.renderPageLink(subscriberWords.openPage);
     const { button, hint } = subscriberWords.askForLink;
     return safeHtml`<form method="post" action="${manageLinkPath}">
 <label class="label" for="email">${pageWords.signUp.address}</label>

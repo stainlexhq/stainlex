@@ -227,6 +227,12 @@ the next pause is. The message that met the pause goes behind the others. A refu
 `x.1.1`, `x.1.2`, `x.1.3`, `x.1.6`, `x.1.10`, `x.2.1`, or plain words): a limit can come as a 550 too, and would put every subscriber
 aside. After 60 minutes a message is tried every 60 minutes, until it expires. Whoever has not confirmed is never quarantined.
 
+As built (task 1793, 2026-12-30): `mailTest` keeps the last test email until it passes, and then which sender passed: one address and one
+mail server. A change of either in `status.yml` needs its own test. Before that nothing goes to subscribers, and the page has no sign-up form:
+it is byte for byte the page without email. The pages to confirm, change and leave always work, and whoever is signed up stays so.
+The test email is known again by its own `List-Unsubscribe`, since providers replace the `Message-ID`; so the check also finds a provider
+that replaces that header. Only a signature that the mailbox itself calls valid counts. A later test that fails switches nothing off.
+
 ## J. Releases and milestones
 
 | Release | Milestone | Ends with |

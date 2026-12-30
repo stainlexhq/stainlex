@@ -5,10 +5,8 @@ import {
   type ICustomTextProblem,
   isColourText,
   isSafeLink,
-  measureAccentContrast,
   type PageFields,
   PageTheme,
-  resolveReadableAccent,
 } from '@stainlex/status';
 
 import { customTextFields } from '../constants/custom-text-fields.constant.js';
@@ -26,9 +24,6 @@ import { readOptionalText, readText } from './sent-form.function.js';
 import { listTimeZones } from './time-zones.function.js';
 
 const { custom: customWords, errors: words } = settingsWords;
-
-/** The button that takes the nearest shade that can be read. Like the preview, it saves nothing. */
-export const nearestColourButtonName = 'takeNearestColour';
 
 /** What is wrong, by the name of the field, while a form is read. */
 type Errors = Map<string, string>;
@@ -66,7 +61,7 @@ export class SettingsReadingService {
       timeZone: readText(form, 'timeZone'),
       isHiddenFromSearch: form.has('isHiddenFromSearch'),
       theme: theme ?? view.fields.theme,
-      accentColour: readAccent(form, theme ?? view.fields.theme),
+      accentColour: readOptionalText(form, 'accentColour')?.toLowerCase() ?? null,
       isNameInLogo: hasLogo && form.has('isNameInLogo'),
       isPoweredByHidden: form.has('isPoweredByHidden'),
       customCss: readCode(form, 'customCss'),
@@ -201,34 +196,9 @@ function describeLinkProblem(label: string, url: string): string | null {
   return label.length > settingsLimits.linkLabel ? words.tooLong(settingsLimits.linkLabel) : null;
 }
 
-/**
- * @returns the colour that was sent. The button beside a refused one takes its nearest shade instead, worked out from the field
- *   itself, so that the button does no harm when somebody has typed another colour since.
- */
-function readAccent(form: FormData, theme: PageTheme): string | null {
-  const colour = readOptionalText(form, 'accentColour')?.toLowerCase() ?? null;
-  const isNearestTaken = form.has(nearestColourButtonName) && theme !== PageTheme.auto;
-  return colour !== null && isNearestTaken && isColourText(colour)
-    ? resolveReadableAccent(colour, theme)
-    : colour;
-}
-
-/** Refuses a colour in which links could not be read. Where the reader's device decides, each look has a shade of its own. */
-function checkAccent({ accentColour, theme }: PageFields, errors: Errors): void {
-  if (accentColour === null) {
-    return;
-  }
-  if (!isColourText(accentColour)) {
+/** Refuses what is not a colour. Every colour is taken: where links could not be read in it, they get a shade of their own. */
+function checkAccent({ accentColour }: PageFields, errors: Errors): void {
+  if (accentColour !== null && !isColourText(accentColour)) {
     errors.set('accentColour', words.notAColour(accentColour.slice(0, 80)));
-    return;
-  }
-  if (theme === PageTheme.auto) {
-    return;
-  }
-  const nearest = resolveReadableAccent(accentColour, theme);
-  if (nearest !== accentColour) {
-    // Rounded down, so that a contrast that is not enough never reads like one that is.
-    const contrast = Math.floor(measureAccentContrast(accentColour, theme) * 10) / 10;
-    errors.set('accentColour', words.hardToRead(accentColour, theme, contrast.toFixed(1), nearest));
   }
 }

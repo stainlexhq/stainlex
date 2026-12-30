@@ -7,6 +7,7 @@ import { PageTheme } from '../enums/page-theme.enum.js';
 import type { IMailPalette } from '../interfaces/i-mail-palette.js';
 import { createStatusPageServices } from '../status-page.module.js';
 import { createDowntimeModel } from '../test-support/front-page-models.spec-support.js';
+import { hubModels } from '../test-support/hub-models.spec-support.js';
 import { listMailColours, type MailColourRole } from '../test-support/mail-colours.spec-support.js';
 import { mailSamples } from '../test-support/mail-samples.spec-support.js';
 import { resolveBrandColours } from './brand-colours.function.js';
@@ -155,12 +156,16 @@ describe('where each colour comes from (F50, task 1798)', () => {
     expect(statusBaseStyle).toContain('.button { ');
 
     const services = createStatusPageServices();
-    const model = createDowntimeModel();
-    const { files: _, ...keys } = await services.assets.createAssets(model.page);
-    const page = services.frontPage.renderFrontPage(model, { ...keys, scriptKey: null }).toString();
-    // Our own mark keeps its colours, in our own line.
-    const ownPage = page.replace(/<a class="powered-by".*?<\/a>/s, '');
-    expect(ownPage).not.toMatch(/(?:fill|stroke|color)="?:?#|style=/);
+    const lists = Object.values(hubModels).map((createModel) => createModel());
+    // A page with components, and those with a list of other status pages.
+    for (const model of [createDowntimeModel(), ...lists]) {
+      const { files: _, ...keys } = await services.assets.createAssets(model.page);
+      const assets = { ...keys, scriptKey: null };
+      const page = services.frontPage.renderFrontPage(model, assets).toString();
+      // Our own mark keeps its colours, in our own line.
+      const ownPage = page.replace(/<a class="powered-by".*?<\/a>/s, '');
+      expect(ownPage).not.toMatch(/(?:fill|stroke|color)="?:?#|style=/);
+    }
   });
 
   it('hides the line on the page and in mail', async () => {
