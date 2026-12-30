@@ -207,8 +207,8 @@ line only if your user agreed to it: everything it writes is public at once. The
   only when your user says so.
 - `deliver_notifications` is kept and does nothing yet, because no email goes to readers. Do not tell your user that
   readers got one.
-- Keys of Statuspage that this page has no use for, such as those for postmortems and tweets, are in the answers as `null`,
-  `false` or empty.
+- Keys of Statuspage that this API does not fill, such as those for postmortems and tweets, are in the answers as `null`,
+  `false` or empty. A postmortem is written in the admin, on a resolved incident.
 
 ### When a call fails
 

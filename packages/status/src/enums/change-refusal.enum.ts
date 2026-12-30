@@ -60,4 +60,6 @@ export enum ChangeRefusal {
   linkedPagesTooMany = 'linkedPagesTooMany',
   /** The state of a template is not one its kind can have. */
   templateStateUnusable = 'templateStateUnusable',
+  /** An incident that is not resolved takes no postmortem. */
+  postmortemTooEarly = 'postmortemTooEarly',
 }

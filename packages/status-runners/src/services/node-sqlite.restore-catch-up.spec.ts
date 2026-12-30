@@ -510,4 +510,37 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     await expect(openAdmin(database).publish()).resolves.toBe(true);
     expect(readModel().events.length).toBeGreaterThan(0);
   });
+
+  it('brings back a postmortem of after the backup, and keeps the one that the page hides', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { incidents, postmortems } = live.content;
+    const [over, reopened] = [
+      await openIncident(live.content, 'Over'),
+      await openIncident(live.content, 'Open again'),
+    ];
+    const say = (id: string, state: IncidentState): Promise<unknown> =>
+      incidents.update(next(), id, { state, message: `It is ${state}.` });
+    for (const id of [over, reopened]) await say(id, IncidentState.resolved);
+    await postmortems.publish(next(), reopened, 'Known to the backup.');
+    await live.publish();
+    const backup = await page.database.backUp();
+    await postmortems.publish(next(), over, 'Written later.');
+    const written = await postmortems.read('page', over);
+    await say(reopened, IncidentState.investigating);
+    await live.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+    expect(await restored.content.postmortems.read('page', over)).toEqual(written);
+    expect(readModel().events.map(({ name, postmortem }) => [name, postmortem?.text])).toEqual(
+      expect.arrayContaining([
+        ['Over', 'Written later.'],
+        ['Open again', undefined],
+      ]),
+    );
+    const kept = await restored.content.postmortems.read('page', reopened);
+    expect(kept?.text).toBe('Known to the backup.');
+  });
 });

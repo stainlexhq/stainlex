@@ -155,6 +155,8 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 `draft`, `withdrawn` and `dismissed` are never in a public file. Withdrawn and dismissed ones are deleted after 30 days.
 Deleting a backfilled incident takes its hours out of the uptime; deleting any other leaves them in.
 In `/api/v2`, a resolved incident with a published postmortem has the state `postmortem`, as Statuspage's.
+As built (task 1804, 2026-12-30): the page, the feeds and `site.json` have a postmortem only while the incident is resolved. Of one
+that is open again the text waits for the next end. A correction keeps the day it came out, and the change log keeps the old text.
 
 **Planned downtime**
 

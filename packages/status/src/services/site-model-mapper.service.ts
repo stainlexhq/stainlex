@@ -1,4 +1,5 @@
 import { siteModelVersion } from '../constants/site-model-version.constant.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
@@ -165,6 +166,8 @@ export class SiteModelMapperService {
   /** Makes what an event says besides its components and updates. */
   private mapEventFacts(row: ISiteEventRow): Omit<ISiteEvent, 'components' | 'updates'> {
     const { postmortemText: text, postmortemPublishedAtMs: publishedAtMs } = row;
+    // Over an incident that is open again it would speak of an end that has not come.
+    const isPublished = row.state === PublicEventState.resolved;
     return {
       id: row.id,
       kind: row.kind,
@@ -178,7 +181,8 @@ export class SiteModelMapperService {
       resolvedAtMs: row.resolvedAtMs,
       scheduledForMs: row.scheduledForMs,
       scheduledUntilMs: row.scheduledUntilMs,
-      postmortem: text === null || publishedAtMs === null ? null : { text, publishedAtMs },
+      postmortem:
+        !isPublished || text === null || publishedAtMs === null ? null : { text, publishedAtMs },
     };
   }
 
