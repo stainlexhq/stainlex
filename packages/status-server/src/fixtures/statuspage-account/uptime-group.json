@@ -1,0 +1,43 @@
+{
+  "id": "group0000001",
+  "name": "Payments",
+  "range_start": "2026-10-02",
+  "range_end": "2026-12-30",
+  "uptime_percentage": 99.99,
+  "major_outage": 136,
+  "partial_outage": 0,
+  "related_events": [
+    {
+      "component_id": "component002",
+      "incidents": [
+        {
+          "id": "incident0008"
+        },
+        {
+          "id": "incident0006"
+        },
+        {
+          "id": "incident0003"
+        },
+        {
+          "id": "incident0011"
+        }
+      ]
+    },
+    {
+      "component_id": "component004",
+      "incidents": [
+        {
+          "id": "incident0009"
+        },
+        {
+          "id": "incident0004"
+        },
+        {
+          "id": "incident0002"
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

@@ -1,0 +1,73 @@
+{
+  "id": "page00000001",
+  "created_at": "2026-12-30T16:08:30Z",
+  "updated_at": "2026-12-30T16:26:30Z",
+  "name": "Larkmoor",
+  "page_description": null,
+  "headline": null,
+  "branding": "basic",
+  "subdomain": "larkmoor",
+  "domain": null,
+  "url": null,
+  "support_url": null,
+  "hidden_from_search": false,
+  "allow_page_subscribers": true,
+  "allow_incident_subscribers": true,
+  "allow_email_subscribers": true,
+  "allow_sms_subscribers": true,
+  "allow_rss_atom_feeds": true,
+  "allow_webhook_subscribers": false,
+  "notifications_from_email": null,
+  "notifications_email_footer": "You received this email because you are subscribed to Larkmoor's service status notifications.",
+  "activity_score": 257,
+  "twitter_username": null,
+  "viewers_must_be_team_members": false,
+  "ip_restrictions": null,
+  "city": null,
+  "state": null,
+  "country": null,
+  "time_zone": "UTC",
+  "css_body_background_color": "ffffff",
+  "css_font_color": "333333",
+  "css_light_font_color": "757575",
+  "css_greens": "00875a",
+  "css_yellows": "f1c40f",
+  "css_oranges": "b35e14",
+  "css_blues": "1868db",
+  "css_reds": "de2f1b",
+  "css_border_color": "E0E0E0",
+  "css_graph_color": "3498db",
+  "css_link_color": "1868db",
+  "css_no_data": "b3bac5",
+  "favicon_logo": {
+    "updated_at": null,
+    "size": null,
+    "url": ""
+  },
+  "transactional_logo": {
+    "updated_at": null,
+    "original_url": "",
+    "size": null,
+    "normal_url": "",
+    "retina_url": ""
+  },
+  "hero_cover": {
+    "updated_at": null,
+    "original_url": "",
+    "size": null,
+    "normal_url": "",
+    "retina_url": ""
+  },
+  "email_logo": {
+    "updated_at": null,
+    "original_url": "",
+    "size": null,
+    "normal_url": "",
+    "retina_url": ""
+  },
+  "twitter_logo": {
+    "updated_at": null,
+    "size": null,
+    "url": ""
+  }
+}
