@@ -117,7 +117,8 @@ describe('templates (F50, task 1797)', () => {
     expect(readSentForm(other, reportMarker).form.get('name')).toBe('');
   });
 
-  it('offers the templates of the kind above the form, to an editor', async () => {
+  it('offers the templates of the kind in one line above the form, and no box without any', async () => {
+    expect(await screens.open('/incidents/new')).not.toContain('Start from a template');
     await makeTemplate({});
     await makeTemplate({
       name: 'Upgrade',
@@ -125,14 +126,30 @@ describe('templates (F50, task 1797)', () => {
       state: IncidentState.scheduled,
     });
 
-    const incidents = readWords(await screens.open('/incidents/new'));
-    const downtime = readWords(await screens.open('/downtime/new'));
+    const incidents = await screens.open('/incidents/new');
+    const downtime = await screens.open('/downtime/new');
 
-    expect(incidents).toContain('Start from a template');
-    expect(incidents).toContain('Card payments');
-    expect(incidents).not.toContain('Upgrade');
-    expect(downtime).toContain('Upgrade');
-    expect(downtime).not.toContain('Card payments');
+    expect(readWords(incidents)).toContain('Start from a template');
+    expect(readWords(incidents)).toContain('Card payments');
+    expect(readWords(incidents)).not.toContain('Upgrade');
+    expect(readWords(incidents)).toContain(
+      'Filling replaces what you have typed. Nothing is published until you press Publish.',
+    );
+    expect(readWords(downtime)).toContain('Upgrade');
+    expect(readWords(downtime)).not.toContain('Card payments');
+    expect(readWords(downtime)).toContain('until you press Schedule downtime.');
+    // No box of its own: no panel and no heading.
+    expect(incidents).not.toMatch(/<form class="panel template-picker/);
+    expect(incidents).toMatch(
+      /<form class="template-picker"[^>]*>[^]*?<button class="button button-secondary">Fill<\/button>/,
+    );
+  });
+
+  it('keeps an earlier draft in the browser when a template fills the form', async () => {
+    const id = await makeTemplate({});
+
+    expect(await screens.open('/incidents/new')).toContain('data-draft-fresh');
+    expect(await screens.open(`/incidents/new?template=${id}`)).not.toContain('data-draft-fresh');
   });
 
   it('is made, listed and deleted on its own screen', async () => {
@@ -151,12 +168,18 @@ describe('templates (F50, task 1797)', () => {
       ...{ name: 'Slow webhooks', title: 'Webhooks are slow', state: IncidentState.monitoring },
       ...{ componentIds: [part], isTold: true },
     });
-    const shown = readWords(await screens.follow(made));
+    const listed = await screens.follow(made);
+    const shown = readWords(listed);
+    // The heading says it once: the panel has no title of its own.
+    expect(listed).not.toContain('<h2 class="panel-title">Templates');
     expect(shown).toContain('Slow webhooks');
     const edit = await screens.open(`/templates?edit=${template?.id ?? ''}`);
-    const { path, form } = fillForm(edit, 'name="action" value="save"', {});
-    expect(form.get('title')).toBe('Webhooks are slow');
-    form.set('delete', 'yes');
+    expect(fillForm(edit, 'name="action" value="save"', {}).form.get('title')).toBe(
+      'Webhooks are slow',
+    );
+    expect(readWords(edit)).toContain('Incidents made from it do not change.');
+    expect(edit).toContain('<h1>Slow webhooks</h1>');
+    const { path, form } = fillForm(edit, 'name="action" value="delete"', {});
     expect((await screens.send(path, form)).status).toBe(303);
     expect(await screens.content.templates.list('page')).toEqual([]);
   });

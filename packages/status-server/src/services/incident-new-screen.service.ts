@@ -147,7 +147,10 @@ export class IncidentNewScreenService {
       content: safeHtml`${message}${this.tools.reports.renderReport(view, {
         path,
         state,
-        draft: renderDraftData(toReportDraftName(view), status === 200),
+        draft: renderDraftData(
+          toReportDraftName(view),
+          status === 200 && state.values === state.seen,
+        ),
       })}`,
     };
     return this.tools.pages.toResponse(view, screen, status);

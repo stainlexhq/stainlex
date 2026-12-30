@@ -13,6 +13,7 @@ import type { IComponentScreenTools } from '../interfaces/i-component-screen-too
 import type { IComponentScreenView } from '../interfaces/i-component-screen-view.js';
 import type { ITemplateDetails } from '../interfaces/i-template-details.js';
 import { renderComponentFilter } from './component-filter.function.js';
+import { renderConfirm } from './confirm-form.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { fields: labels, kinds, add, edit } = templateWords;
@@ -58,7 +59,7 @@ export class TemplateContentService {
       templates.length === 0
         ? safeHtml`<div class="panel-body"><p class="muted">${templateWords.empty}</p></div>`
         : safeHtml`<ul class="rows">${rows}</ul>`;
-    return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${templateWords.title}</h2></div>
+    return safeHtml`<section class="panel"><h2 class="hidden-text">${templateWords.title}</h2>
 ${content}</section>`;
   }
 
@@ -102,7 +103,7 @@ ${content}</section>`;
   }
 
   /**
-   * Draws the form that changes a template, with the way to delete it.
+   * Draws the form that changes a template.
    *
    * @param view - who looks, and the components.
    * @param template - the template.
@@ -117,9 +118,7 @@ ${content}</section>`;
     errors: ReadonlyMap<string, string>,
   ): SafeHtml {
     const { forms, changeForms } = this.tools;
-    const wayOut = safeHtml`<a class="button button-quiet" href="${path}">${edit.back}</a><button class="button button-secondary button-danger" name="delete" value="yes" formnovalidate>${edit.deleteIt}</button>`;
     return forms.renderForm({
-      title: edit.title(template.name),
       path,
       member: view.member,
       hiddenFields: changeForms.createFields(view.page, {
@@ -133,7 +132,30 @@ ${content}</section>`;
       ],
       consequence: edit.consequence,
       buttonLabel: edit.button,
-      wayOut,
+    });
+  }
+
+  /**
+   * Draws the way to delete a template: folded away, and a question once it is opened (F50, look guide §8.3).
+   *
+   * @param view - who looks.
+   * @param template - the template.
+   * @returns the question.
+   */
+  renderDelete({ member, page }: IComponentScreenView, template: ITemplate): SafeHtml {
+    return renderConfirm(this.tools.forms, {
+      path,
+      member,
+      hiddenFields: this.tools.changeForms.createFields(page, {
+        action: 'delete',
+        templateId: template.id,
+      }),
+      summary: edit.delete,
+      question: edit.deleteQuestion(template.name),
+      text: edit.deleteText,
+      buttonLabel: edit.deleteIt,
+      isRecentSignInNeeded: false,
+      isOpen: false,
     });
   }
 

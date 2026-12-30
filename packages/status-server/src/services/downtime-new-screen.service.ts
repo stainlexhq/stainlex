@@ -62,7 +62,7 @@ export class DowntimeNewScreenService {
                   parts: filling.componentIds.join(' '),
                 };
           const state = await this.startForm(view, values);
-          return this.toResponse(view, { ...state, isFresh: true }, picker);
+          return this.toResponse(view, { ...state, isFresh: filling === null }, picker);
         },
       },
       {

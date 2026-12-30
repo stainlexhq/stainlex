@@ -35,23 +35,26 @@ export const templateWords = {
   },
   edit: {
     title: (name: string): string => `Change ${name}`,
-    consequence: 'What was made from it stays as it was.',
+    consequence: 'Incidents made from it do not change.',
     button: 'Save the template',
     delete: 'Delete this template',
     deleteQuestion: (name: string): string => `Delete ${name}?`,
-    deleteText: 'What was made from it stays as it was. It cannot be brought back.',
+    deleteText: 'Incidents made from it do not change. It cannot be brought back.',
     deleteIt: 'Delete it',
-    back: 'Back to the templates',
   },
   done: {
     created: ['Added.', 'It is in the list.'] as const,
-    saved: ['Saved.', 'What was made from it stays as it was.'] as const,
-    deleted: ['Deleted.', 'What was made from it stays as it was.'] as const,
+    saved: ['Saved.', 'Incidents made from it do not change.'] as const,
+    deleted: ['Deleted.', 'Incidents made from it do not change.'] as const,
   },
   picker: {
-    title: 'Start from a template',
-    label: 'Template',
-    consequence: 'It fills the form. Nothing is published until you press its button.',
-    button: 'Fill the form',
+    label: 'Start from a template',
+    button: 'Fill',
+    consequence: {
+      [TemplateKind.incident]:
+        'Filling replaces what you have typed. Nothing is published until you press Publish.',
+      [TemplateKind.downtime]:
+        'Filling replaces what you have typed. Nothing is scheduled until you press Schedule downtime.',
+    },
   },
 };
