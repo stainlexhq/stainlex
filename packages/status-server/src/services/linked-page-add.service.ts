@@ -1,4 +1,4 @@
-import { ChangeRefusal, ChangeRefusedException, type ILinkedPageRead } from '@stainlex/status';
+import { ChangeRefusal, ChangeRefusedException } from '@stainlex/status';
 
 import { linkedPageReading } from '../constants/linked-page-reading.constant.js';
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
@@ -12,7 +12,6 @@ import { renderMessage } from './admin-message.function.js';
 import { checkComponentTexts } from './check-component-texts.function.js';
 import { linkedPageListPath } from './linked-page-facts.function.js';
 import type { LinkedPageFoundContentService } from './linked-page-found-content.service.js';
-import { toLinkedPageReadWrite } from './linked-page-read-write.function.js';
 import type { LinkedPageViewService } from './linked-page-view.service.js';
 import { readText } from './sent-form.function.js';
 
@@ -78,28 +77,14 @@ export class LinkedPageAddService {
     const setback = findSetback(chosen);
     if (setback !== null) return this.showRows(view, rows.map(toOffer), setback);
     try {
-      await this.tools.content.linkedPages.add(change, chosen.map(toEntry));
+      await this.tools.additions.add(change, chosen);
     } catch (error) {
       return this.showUnsaved(error, request, view, rows);
     }
-    await this.keepStates(view.page.id, chosen);
     return this.tools.pages.toRedirect(linkedPageListPath, {
       done: 'added',
       count: String(chosen.length),
     });
-  }
-
-  /** Keeps what each page said just now, so that readers see its state at once and not after the next minute's reading. */
-  private async keepStates(pageId: string, chosen: readonly IFoundRow[]): Promise<void> {
-    const lines = await this.tools.content.linkedPages.list(pageId);
-    const read: ILinkedPageRead | undefined = undefined;
-    const statements = chosen.flatMap(({ found: { answer, triedAtMs, url }, isLinkOnly }) => {
-      const line = lines.find((candidate) => candidate.url === url);
-      return line === undefined || answer === null || isLinkOnly
-        ? []
-        : [toLinkedPageReadWrite({ line, read, answer, triedAtMs })];
-    });
-    if (statements.length > 0) await this.tools.store.outsideWrites.write(statements);
   }
 
   /** @returns the screen once more, when the list cannot take the pages, or something else came first. */
@@ -226,19 +211,4 @@ function findSetback(chosen: readonly IFoundRow[]): IAddSetback | null {
 /** @returns a page that has stopped giving its state as the offer of a link; every other one as it is. */
 function toOffer(row: IFoundRow): IFoundRow {
   return hasState(row.found) ? row : { ...row, name: null };
-}
-
-/** @returns a page as the list takes it. A link has the page's own name, as nobody was asked for one. */
-function toEntry({
-  found,
-  groupName,
-  isLinkOnly,
-  name,
-}: IFoundRow): Parameters<ILinkedPageScreenTools['content']['linkedPages']['add']>[1][number] {
-  return {
-    name: name ?? found.name,
-    url: isLinkOnly ? found.typedUrl : found.url,
-    groupName: groupName === '' ? null : groupName,
-    isRead: !isLinkOnly,
-  };
 }

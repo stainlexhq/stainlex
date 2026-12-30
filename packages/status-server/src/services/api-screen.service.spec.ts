@@ -134,10 +134,13 @@ describe('the screen "API" (F50, task 1783)', () => {
     const group = await api.screens.findGroupId('Payments');
     await api.screens.openIncident('Down', 'Webhooks', ComponentStatus.majorOutage);
     const incidents = await api.call<Array<{ id: string }>>({ path: '/incidents' });
+    const vendor = { linked_page: { url: 'vendor.example.com', name: 'Vendor', is_read: false } };
+    const linkedPage = await api.call({ method: 'POST', path: '/linked-pages', body: vendor });
     const values = new Map([
       ...([
         ['component_id', id],
         ['group_id', group],
+        ['linked_page_id', String(linkedPage.body.id)],
         ['per_page', '2'],
       ] as const),
       ...([

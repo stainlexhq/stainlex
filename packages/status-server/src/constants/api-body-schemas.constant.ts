@@ -4,6 +4,7 @@ import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { apiEventStates } from './api-incident-states.constant.js';
 import { apiRules } from './api-rules.constant.js';
 import { componentTextLimits } from './component-text-limits.constant.js';
+import { linkedPageReading } from './linked-page-reading.constant.js';
 import { incidentTextLimits } from './incident-text-limits.constant.js';
 
 const metadataLength = apiRules.maxMetadataLength.toLocaleString('en-US');
@@ -64,6 +65,24 @@ const groupFields = {
   components: ids(
     'The ids of all its components, in their order. One that is left out stays on the page without a group.',
   ),
+} satisfies Readonly<Record<string, IOpenApiSchema>>;
+
+const linkedPageFields = {
+  url: {
+    type: 'string',
+    description:
+      'The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.',
+  },
+  name: { ...componentFields.name, description: 'What readers see. Without it, its own name.' },
+  group: {
+    ...{ type: ['string', 'null'], maxLength: componentTextLimits.name },
+    description: 'The word it stands under, new or known. `null` takes it out of its group.',
+  },
+  position: {
+    ...{ type: 'integer', minimum: 0 },
+    description: 'Its place in the whole list, from 0. A new page is last when it is left out.',
+  },
+  is_read: yesOrNo('Whether its state is read and shown. `false` makes it a link.'),
 } satisfies Readonly<Record<string, IOpenApiSchema>>;
 
 /** Beside `component_group` and not in it, as Statuspage has it. */
@@ -146,6 +165,18 @@ export const apiBodySchemas = {
   componentChange: wrap('component', componentFields, []),
   newGroup: wrap('component_group', groupFields, ['name', 'components'], groupDescription),
   groupChange: wrap('component_group', groupFields, [], groupDescription),
+  newLinkedPage: wrap('linked_page', linkedPageFields, ['url']),
+  linkedPageChange: wrap('linked_page', linkedPageFields, []),
+  linkedPageLookUp: {
+    type: 'object',
+    properties: {
+      addresses: {
+        ...{ type: 'array', items: { type: 'string' } },
+        description: `The addresses to look up, ${String(linkedPageReading.lookedUpAtMost)} at most.`,
+      },
+    },
+    required: ['addresses'],
+  },
   newEvent: wrap('incident', { ...sharedEventFields, ...pastFields }, ['name']),
   eventChange: wrap('incident', sharedEventFields, []),
   updateChange: wrap(

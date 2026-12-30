@@ -1,3 +1,4 @@
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { FakeHttpRequester } from './tick-world.spec-support.js';
 import { hashText } from '../services/hash-text.function.js';
@@ -50,13 +51,17 @@ export class ApiCalls {
     readonly key: string,
   ) {}
 
-  /** Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test. */
-  static async open(): Promise<ApiCalls> {
+  /**
+   * Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<ApiCalls> {
     const screens = await ComponentScreens.open();
     const key = await addKey(screens, {});
     const { access } = screens;
     const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
-    return new ApiCalls(screens, await access.buildAdminHandler({ doctor }), key);
+    return new ApiCalls(screens, await access.buildAdminHandler({ doctor, ...options }), key);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

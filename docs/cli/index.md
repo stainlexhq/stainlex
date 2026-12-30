@@ -123,6 +123,10 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status component`](commands/status-component.md) | List the components of the page, and set the status of one. |
 | [`stainlex status component list`](commands/status-component-list.md) | List the components with what they show. |
 | [`stainlex status component set`](commands/status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status hub`](commands/status-hub.md) | List other status pages on yours, add them and remove them. |
+| [`stainlex status hub list`](commands/status-hub-list.md) | List the status pages of the hub with their states. |
+| [`stainlex status hub add`](commands/status-hub-add.md) | Add status pages to the hub by their addresses. |
+| [`stainlex status hub remove`](commands/status-hub-remove.md) | Remove a status page from the hub. |
 | [`stainlex status doctor`](commands/status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](commands/status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |

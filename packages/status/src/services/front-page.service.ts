@@ -54,6 +54,7 @@ export class FrontPageService {
       model,
       assets,
       title: toHeadlineText(headline),
+      ...(headline.isAboutStates === true ? { oldTitle: unknownTitleText } : {}),
       navigationPath: '',
       isFinal: false,
       changedAtMs: model.changedAtMs,
@@ -85,6 +86,7 @@ ${drawn}</div>
 
 /** What a hub says in place of its headline once nobody knows the states it rests on. */
 const [beforeUnknown, highlightedUnknown] = linkedPageWords.headline.noInformation;
+const unknownTitleText = `${beforeUnknown}${highlightedUnknown}`;
 const unknownTitle = safeHtml`${beforeUnknown}${highlight(highlightedUnknown)}`;
 
 /** @returns the one phrase of the headline that has the colours of the state. */

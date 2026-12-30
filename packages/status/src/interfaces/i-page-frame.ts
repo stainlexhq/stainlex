@@ -10,6 +10,8 @@ export interface IPageFrame {
   assets: IPageAssetKeys;
   /** What it says first; it stands before the page's name in the browser's tab. */
   title: string;
+  /** What stands in the browser's tab in place of `title` once nobody confirms the page; the same title when left out. */
+  oldTitle?: string;
   /** The path of the navigation's line to mark, empty for the front page; `null` when it is on none of them. */
   navigationPath: string | null;
   /** Whether nothing on it will change, so that an open one never asks for a newer one. */

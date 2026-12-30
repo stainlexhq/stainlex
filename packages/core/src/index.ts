@@ -134,7 +134,10 @@ export { toolchainModulesVariable } from './constants/external-toolchains.consta
 export type {
   IApiChangeResult,
   IApiComponent,
+  IApiFoundPage,
+  IApiFoundPages,
   IApiIncident,
+  IApiLinkedPage,
   IApiPreview,
   IDoctorFinding,
   IDoctorReport,

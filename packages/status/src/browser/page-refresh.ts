@@ -230,6 +230,10 @@ export async function showPage(next: Document, isWanted: () => boolean): Promise
   keepPlace(() => {
     updatePage(next);
   });
+  const [title, nextTitle] = [document, next].map((page) => page.querySelector('title'));
+  if (title && nextTitle) {
+    updateAttributes(title, nextTitle);
+  }
   document.title = next.title;
   for (const link of listOtherStyles(document, next)) {
     link.remove();

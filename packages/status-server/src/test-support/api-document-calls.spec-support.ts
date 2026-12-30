@@ -85,6 +85,19 @@ export class ApiDocumentCalls {
     });
   }
 
+  /** Leaves one page on the status hub, whatever the calls before have added. */
+  private async makeLinkedPage(): Promise<string> {
+    const { screens } = this.api;
+    const { linkedPages } = screens.content;
+    for (const { id } of await linkedPages.list('page')) {
+      await linkedPages.remove(screens.asMember('owner'), id);
+    }
+    const added = await linkedPages.add(screens.asMember('owner'), [
+      { name: 'Vendor', url: 'vendor.example.com' },
+    ]);
+    return added?.target.id ?? '';
+  }
+
   private async makeThings(operationId: string): Promise<ReadonlyMap<string, string>> {
     const { screens } = this.api;
     const { target } = await screens.content.components.create(screens.asMember('owner'), {
@@ -118,6 +131,7 @@ export class ApiDocumentCalls {
     };
     const isAboutDowntime = operationId.endsWith('Downtime');
     return new Map([
+      ['LINKED_PAGE_ID', await this.makeLinkedPage()],
       ['PAGE_ID', 'page'],
       ['COMPONENT_ID', target.id],
       ['GROUP_ID', group.target.id],

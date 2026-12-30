@@ -14,6 +14,7 @@ import { StatusDoctorCommandService } from './status-doctor-command.service.js';
 import { StatusDraftCommandService } from './status-draft-command.service.js';
 import { StatusEmergencyService } from './status-emergency.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
+import { StatusHubCommandService } from './status-hub-command.service.js';
 import { StatusIncidentCommandService } from './status-incident-command.service.js';
 import { StatusIncidentReadCommandService } from './status-incident-read-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
@@ -101,5 +102,6 @@ export class StatusCommandService {
       status,
       commandRun,
     );
+    new StatusHubCommandService(reporter, adminService).register(status, commandRun);
   }
 }

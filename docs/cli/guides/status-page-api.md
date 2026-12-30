@@ -988,6 +988,190 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
 
 **Answers** `200`: The dismissed draft. It is one [Incident](#incident).
 
+## Status hub
+
+Other status pages that yours lists, each with its state. Statuspage has no such calls.
+
+### List the status pages
+
+`GET /v1/pages/{page_id}/linked-pages` · Any key
+
+The pages of the status hub in their order, with what readers see of each.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `page` (integer, after the ?): Which part of the list, from 1.
+- `per_page` (integer, after the ?): How many entries at once, 100 at most.
+
+**Answers** `200`: The pages. It is a list of [LinkedPage](#linkedpage).
+
+### Add a status page
+
+`POST /v1/pages/{page_id}/linked-pages` · Needs a write key
+
+The page is read first: its own name is taken unless you send one, and its state is on your page in about a minute. A page that gives no state answers 422, unless you send `is_read` as `false`: then it is a link. One look-up runs at a time: another call meanwhile gets a 429.
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "linked_page": {
+    "url": "payments-status.example.com",
+    "group": "Take payments"
+  }
+}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string, needed): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `201`: The new page. It is one [LinkedPage](#linkedpage).
+
+### Get a status page
+
+`GET /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Any key
+
+One page of the status hub.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+
+**Answers** `200`: The page. It is one [LinkedPage](#linkedpage).
+
+### Change a status page
+
+`PATCH /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Changes what you send, and nothing else. After another address the state is `unknown` until it is read, which takes up to a minute.
+
+```sh
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "linked_page": {
+    "group": "Move money"
+  }
+}'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `200`: The page as it is on the list now. It is one [LinkedPage](#linkedpage).
+
+### Change a status page, with PUT
+
+`PUT /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Does the same as `PATCH`: what you leave out stays as it is.
+
+```sh
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "linked_page": {
+    "group": "Move money"
+  }
+}'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `200`: The page as it is on the list now. It is one [LinkedPage](#linkedpage).
+
+### Remove a status page
+
+`DELETE /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Takes it off the list. The page itself is not touched.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `204`: It is gone. The answer has no body.
+
+### Look status pages up
+
+`POST /v1/pages/{page_id}/linked-pages/preview` · Needs a write key
+
+Reads the name and the state of 30 addresses at most, and saves nothing. It needs a key that may write, because your server calls the addresses. One look-up runs at a time: another call meanwhile gets a 429.
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "addresses": [
+    "status.example.com",
+    "health.example.com"
+  ]
+}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `addresses` (list of string, needed): The addresses to look up, 30 at most.
+
+**Answers** `200`: What came of each address. It is one [LinkedPageLookUp](#linkedpagelookup).
+
 ## The whole page
 
 What readers would get if the page were published now.
@@ -1254,6 +1438,42 @@ One file of the page.
 - `content_type` (string): The media type readers get it with.
 - `encoding` (string): How `content` is written: as itself, or in Base64 for an image. One of `utf-8`, `base64`.
 - `content` (string): What is in it.
+
+### LinkedPage
+
+Another status page on the list of this one.
+
+- `id` (string): Its id.
+- `page_id` (string): The page whose list it is on.
+- `name` (string): What readers see.
+- `url` (string): Where readers go, and what is read once a minute.
+- `group` (string or null): The word it stands under; `null` for none.
+- `position` (integer): Its place in the whole list, from 0. A group stands where its first page stands.
+- `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+- `status` (string or null): What readers see of its state. `unknown` after five minutes without an answer; `null` for a link. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`, `open_incident`, `unknown`.
+- `since` (string or null, date-time): Since when it has this state; for `unknown` when it last gave one.
+- `problem` (string or null): Why the last read gave no state.
+- `created_at` (string, date-time): When it was added.
+- `updated_at` (string, date-time): When its own fields were last changed.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### LinkedPageLookUp
+
+What a look-up found.
+
+- `linked_pages` (list of [FoundLinkedPage](#foundlinkedpage)): What came of each address, in their order.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### FoundLinkedPage
+
+What a look-up found of one address.
+
+- `address` (string): The address that you sent, brought to `https` and a host.
+- `url` (string or null): The address that would be saved: where the one you sent leads to. `null` for what is no address.
+- `name` (string): What the page calls itself, or its host.
+- `status` (string or null): Its state now; `null` when it gives none. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`, `open_incident`, `unknown`.
+- `problem` (string or null): Why it gives no state.
+- `refusal` (string or null): Why it cannot be added at all; `null` when it can.
 
 ### DoctorReport
 

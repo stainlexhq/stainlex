@@ -98,6 +98,18 @@ export class StatusPageStage {
   }
 
   /**
+   * Puts the files that a server has published in the store, `live.json` included.
+   *
+   * @param files - the files, by key.
+   */
+  publishFiles(files: ReadonlyMap<string, Uint8Array>): void {
+    for (const [key, bytes] of files) {
+      this.store.set(key === 'index.html' ? '/' : `/${key}`, Buffer.from(bytes));
+    }
+    this.live = JSON.parse(String(this.store.get('/live.json'))) as ILiveDocument;
+  }
+
+  /**
    * Puts another file in the store.
    *
    * @param path - its path.

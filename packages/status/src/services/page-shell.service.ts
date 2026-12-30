@@ -55,7 +55,7 @@ export class PageShellService {
    * @returns the whole document.
    */
   renderPage(frame: IPageFrame): SafeHtml {
-    const { assets, content, model, title } = frame;
+    const { assets, content, model, oldTitle, title } = frame;
     const { page } = model;
     const { customFooterHtml, customHeaderHtml } = page;
     const script =
@@ -66,6 +66,10 @@ export class PageShellService {
       assets.customStyleKey === null
         ? ''
         : safeHtml`<link rel="stylesheet" href="${toFileAddress(frame, assets.customStyleKey)}">\n`;
+    const old =
+      oldTitle === undefined
+        ? ''
+        : safeHtml` data-status-old="${`${oldTitle} | ${toPageTitle(page.name)}`}"`;
     const body = safeHtml`<a class="skip-link" href="#main">${words.skipLink}</a>
 ${customHeaderHtml === null ? renderHeader(frame) : this.customHtml.renderHtml(customHeaderHtml)}
 ${renderNotices()}
@@ -78,7 +82,7 @@ ${customFooterHtml === null ? this.renderFooter(frame) : this.customHtml.renderH
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${resolveContentPolicy(frame)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | ${toPageTitle(page.name)}</title>
+<title${old}>${title} | ${toPageTitle(page.name)}</title>
 ${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toFileAddress(frame, assets.iconKey)}">
 <link rel="stylesheet" href="${toFileAddress(frame, assets.styleKey)}">
 ${customStyle}${script}${renderLinkTarget(assets)}</head>

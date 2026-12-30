@@ -177,6 +177,25 @@ which check fails; the alert to the team does. Never put a check's name or an er
 A component can also publish its incidents by itself. Once you change such an incident, it is no longer resolved by itself,
 so resolve it when it is over. [From a failing check to an incident](../cli/guides/status-page-monitor.md) has the rules.
 
+### List other status pages
+
+The page can list the status pages of other products or suppliers, each with its state. Look the addresses up first, which
+saves nothing, and show your user what was found:
+
+```sh
+curl -sS -X POST "$STATUS_API/linked-pages/preview" \
+  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
+  -d '{"addresses": ["status.supplier.example", "health.supplier.example"]}'
+curl -sS -X POST "$STATUS_API/linked-pages" \
+  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: list-supplier' \
+  -d '{"linked_page": {"url": "status.supplier.example", "group": "Suppliers"}}'
+```
+
+`refusal` says why an address cannot be added. A page whose `status` is `null` can only be a link: send `"is_read": false`.
+One look-up runs at a time, so after a 429 wait as long as `Retry-After` says. With a shell, `stainlex status hub add` does
+all of it. [List other status pages](../cli/guides/status-page-hub.md) has the rules.
+
 ### The same from the command line
 
 If you have a shell with stainlex, these commands do the same through the API. They take the key from `STAINLEX_STATUS_TOKEN`,

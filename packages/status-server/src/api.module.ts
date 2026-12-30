@@ -3,6 +3,7 @@ import { LocalTimeService, toSignUpSettings } from '@stainlex/status';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IApiIncidentTools } from './interfaces/i-api-incident-tools.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
+import type { ILinkedPageTools } from './interfaces/i-linked-page-screen.js';
 import type { IApiRoute } from './interfaces/i-route.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import { ApiComponentGroupService } from './services/api-component-group.service.js';
@@ -13,6 +14,7 @@ import { ApiEventReaderService } from './services/api-event-reader.service.js';
 import { ApiFrameService } from './services/api-frame.service.js';
 import { ApiIncidentUpdateService } from './services/api-incident-update.service.js';
 import { ApiIncidentService } from './services/api-incident.service.js';
+import { ApiLinkedPageService } from './services/api-linked-page.service.js';
 import { ApiListService } from './services/api-list.service.js';
 import { ApiPreviewService } from './services/api-preview.service.js';
 
@@ -27,7 +29,12 @@ import { ApiPreviewService } from './services/api-preview.service.js';
 export function createApiRoutes(
   { clock, random, statusModule }: IStatusServerModuleParts,
   options: IAdminHandlerOptions,
-  { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
+  {
+    additions,
+    content,
+    lookUps,
+    pages,
+  }: Pick<IComponentScreenTools, 'content' | 'pages'> & ILinkedPageTools,
 ): readonly IApiRoute[] {
   const { generator, publicUrl, publishTarget, store } = options;
   const previews = statusModule.createPagePreview(store);
@@ -41,6 +48,9 @@ export function createApiRoutes(
   return [
     ...new ApiComponentService(content, lists).listCalls(),
     ...new ApiComponentGroupService(content, lists).listCalls(),
+    ...new ApiLinkedPageService({
+      ...{ linkedPages: content.linkedPages, additions, lookUps, lists, clock },
+    }).listCalls(),
     ...new ApiIncidentService(incidentTools, new LocalTimeService(clock)).listCalls(),
     ...new ApiIncidentUpdateService(incidentTools).listCalls(),
     ...new ApiDraftService(incidentTools).listCalls(),

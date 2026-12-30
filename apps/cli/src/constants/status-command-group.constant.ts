@@ -71,6 +71,10 @@ const everydayCommands: readonly ICliCommandEntry[] = [
     optionEffects: readOptions('--admin', '--without-admin', '--store'),
   },
   describeWrite('status component set'),
+  describeGroup('status hub'),
+  describeAdminCall('status hub list'),
+  describeAdminCall('status hub add', '--name', '--group', '--link-only', '--dry-run'),
+  describeAdminCall('status hub remove'),
 ];
 
 /**
@@ -102,7 +106,7 @@ export const statusCommandGroup: ICliCommandGroup = {
       path: 'status serve',
       effect: CommandEffect.unservable,
       unservedReason: 'it runs until it is stopped',
-      optionEffects: readOptions('--admin-port', '--state'),
+      optionEffects: readOptions('--admin-port', '--subscriber-port', '--state'),
     },
     ...everydayCommands,
     {

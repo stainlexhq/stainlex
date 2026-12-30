@@ -1,7 +1,7 @@
 ---
 title: stainlex status restore
 description: "Put a backup in the place of the database."
-order: 28
+order: 32
 group: Status
 ---
 

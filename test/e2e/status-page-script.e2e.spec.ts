@@ -82,6 +82,30 @@ function testLinkedStates(
     expect(await readTop()).toBe(topBefore);
   });
 
+  it('takes the old headline out of the title of the tab too, and brings it back', async () => {
+    const readTitle = (): Promise<string> => getReader().evaluate('document.title');
+    getStage().publish('hub-ok', 8);
+    await getReader().open();
+    const title = await readTitle();
+    expect(title).toMatch(/^All systems operational \| /);
+
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
+
+    getStage().writer = 'admin';
+    await getReader().wait(110);
+    expect(await readTitle()).toBe(title);
+
+    // A newer page brings a title of its own.
+    getStage().publish('hub-unknown', 9);
+    await getReader().wait(110, "document.title.startsWith('22')");
+    expect(await readTitle()).toMatch(/^22 of 23 operational \| /);
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
+  });
+
   it('keeps what a page says of its own components, and takes back what it says of a supplier', async () => {
     getStage().publish('page-suppliers', 8);
     await getReader().open();

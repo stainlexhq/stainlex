@@ -77,7 +77,7 @@ async function findReadFields(files: readonly string[]): Promise<string[]> {
     files.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
   );
   const patterns = [
-    /readApi(?:Text|Switch|Choice|Ids|Moment)\(\s*\w+,\s*'(\w+)'/g,
+    /readApi(?:Text|Switch|Choice|Ids|Moment|Number)\(\s*\w+,\s*'(\w+)'/g,
     /\bpart\.(\w+)/g,
     /\[('\w+'(?:, '\w+')*)\]\.some\(\(name\) => \(part\[name\]/g,
     /\{ (metadata) \}: IJsonObject/g,
@@ -119,16 +119,19 @@ describe('the OpenAPI document of the API (F50, task 1783)', () => {
   it('describes every field a call reads, and no other', async () => {
     const { newComponent, componentChange, newGroup, groupChange } = apiBodySchemas;
     const { newEvent, eventChange, updateChange, downtimeEnd, downtimeCancelling } = apiBodySchemas;
+    const { newLinkedPage, linkedPageChange, linkedPageLookUp } = apiBodySchemas;
     const read = {
       component: await findReadFields(['api-component.service.ts']),
       group: await findReadFields(['api-component-group.service.ts']),
       event: await findReadFields([
         ...['api-event-body.function.ts', 'api-metadata.function.ts', 'api-moment.function.ts'],
       ]),
+      linkedPage: await findReadFields(['api-linked-page.service.ts']),
       update: await findReadFields(['api-incident-update.service.ts']),
     };
     expect(read.component).toEqual(mergeFields(newComponent, componentChange));
     expect(read.group).toEqual(mergeFields(newGroup, groupChange));
+    expect(read.linkedPage).toEqual(mergeFields(newLinkedPage, linkedPageChange, linkedPageLookUp));
     expect(read.event).toEqual(mergeFields(newEvent, eventChange));
     // Cancelling and extending read their text as every update does.
     expect(read.update).toEqual(mergeFields(updateChange, downtimeEnd, downtimeCancelling));

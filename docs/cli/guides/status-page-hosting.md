@@ -231,6 +231,7 @@ $ docker compose exec status stainlex status doctor
 
 ## See also
 
+- [List other status pages on yours](status-page-hub.md): one page for many products
 - [From a failing check to an incident](status-page-monitor.md): connect your monitor
 - [Sign in to the status page admin](status-page-sign-in.md)
 - [`status serve`](../commands/status-serve.md): what the server does by itself
