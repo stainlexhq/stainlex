@@ -56,12 +56,42 @@ describe('readLinkedSummary (F50, task 1853)', () => {
   });
 
   it('takes a missing list of incidents for an empty one', () => {
-    for (const odd of [undefined, null, 'none', 5, {}]) {
-      const answer = { status: { indicator: 'none' }, incidents: odd, scheduled_maintenances: odd };
-      expect(readObject(answer).state, JSON.stringify(odd)).toBe(LinkedPageState.operational);
+    for (const missing of [undefined, null, []]) {
+      const answer = {
+        status: { indicator: 'none' },
+        incidents: missing,
+        scheduled_maintenances: missing,
+      };
+      expect(readObject(answer).state, JSON.stringify(missing)).toBe(LinkedPageState.operational);
     }
-    expect(readObject({ status: { indicator: 'none' }, incidents: [] }).state).toBe(
+    expect(readLinkedSummary(incidentIoSummary, null, nowMs).state).toBe(
       LinkedPageState.operational,
+    );
+  });
+
+  it('takes a list that is no list of objects for no state', () => {
+    const none = { status: { indicator: 'none' } };
+    for (const key of ['incidents', 'scheduled_maintenances', 'components', 'linked_pages']) {
+      for (const odd of ['none', 5, {}, [1], ['x'], [null]]) {
+        expect(readObject({ ...none, [key]: odd }), `${key} ${JSON.stringify(odd)}`).toEqual({
+          state: null,
+          failure: LinkedReadFailure.listUnreadable,
+        });
+      }
+    }
+  });
+
+  it('takes a time ahead of ours by more than a minute for no proof', () => {
+    const ahead = (ms: number): string => describeLiveFile(new Date(nowMs + ms));
+
+    expect(readLinkedSummary(stainlexSummary, ahead(minuteMs), nowMs).state).toBe(
+      LinkedPageState.operational,
+    );
+    expect(readLinkedSummary(stainlexSummary, ahead(minuteMs + 1), nowMs).failure).toBe(
+      LinkedReadFailure.liveFileOld,
+    );
+    expect(readLinkedSummary(stainlexSummary, ahead(3 * 24 * 60 * minuteMs), nowMs).failure).toBe(
+      LinkedReadFailure.liveFileOld,
     );
   });
 

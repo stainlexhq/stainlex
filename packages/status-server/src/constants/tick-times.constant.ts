@@ -4,7 +4,7 @@ export const tickTimes = {
   intervalMs: 60_000,
   /** How often the server looks for a change to publish: one small read, so that a change is public within a second. */
   changePollMs: 100,
-  /** How often the server looks for a mail to a new subscriber, who waits for it: one small read. */
+  /** How often the server looks for something to tell subscribers, of whom a new one waits for it: a few small reads. */
   mailPollMs: 1_000,
   /**
    * How long a tick waits for one of its parts. It is under {@link healthyForMs}, so a part that hangs fails like any

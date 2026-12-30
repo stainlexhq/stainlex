@@ -4,10 +4,17 @@ import {
   type IStatusMail,
   type IStatusMailer,
   type IStatusMailOutcome,
+  mailRules,
   StatusMailVerdict,
   toSafeText,
 } from '@stainlex/status';
-import { createTransport, type SMTPTransportOptions } from 'nodemailer';
+import {
+  createTransport,
+  type SMTPPoolOptions,
+  type SMTPPoolSentMessageInfo,
+  type SMTPTransportOptions,
+  type Transporter,
+} from 'nodemailer';
 
 import type { ISmtpStatusMailerOptions } from '../interfaces/i-smtp-status-mailer-options.js';
 
@@ -16,6 +23,12 @@ const firstFinalReplyCode = 500;
 
 /** The SMTP commands whose refusal is about this message or its reader. Any other is about us, and so about every message. */
 const messageCommands: ReadonlySet<string> = new Set(['RCPT TO', 'DATA']);
+
+/**
+ * How long a connection stays open with nothing to send. It is less than providers wait before they close it, and it holds up
+ * the end of the process no longer than this.
+ */
+const idleTimeoutMs = 5_000;
 
 /** One plain address and nothing beside it: a list, a name or a comment could turn one message into several. */
 const oneAddressPattern = /^[^\s<>()[\],;:"@]+@[^\s<>()[\],;:"@]+$/u;
@@ -28,8 +41,16 @@ const oneAddressPattern = /^[^\s<>()[\],;:"@]+@[^\s<>()[\],;:"@]+$/u;
  * TLS or nothing: a server that offers none, or whose certificate is not trusted, gets neither the login nor the message.
  * A final refusal counts as `never` only when it is about this message. A refused login, sender or greeting is a fault of
  * the set-up, which a person can repair; the message is as good as before, so that is `tryLater`.
+ *
+ * The connections stay open for the next messages. `nodemailer` can put a message back in its line when a connection closes.
+ * Here it may not: one call is one attempt, because only the caller knows whether anybody else has the message by now.
  */
 export class SmtpStatusMailer implements IStatusMailer {
+  private readonly transportOptions: SMTPTransportOptions | null;
+
+  /** The open connections, made with the first message. */
+  private transport: Transporter<SMTPPoolSentMessageInfo, SMTPPoolOptions> | null = null;
+
   /**
    * @param email - the `email` part of `status.yml`: the server with its login, the sender, and where answers go.
    * @param options - what a spec changes.
@@ -37,28 +58,32 @@ export class SmtpStatusMailer implements IStatusMailer {
   constructor(
     private readonly email: Pick<IStatusEmailConfig, 'smtpUrl' | 'from' | 'replyTo'>,
     private readonly options: ISmtpStatusMailerOptions = {},
-  ) {}
+  ) {
+    this.transportOptions = this.buildTransportOptions();
+  }
 
   /** {@inheritDoc IStatusMailer.send} */
   async send(mail: IStatusMail): Promise<IStatusMailOutcome> {
     if (!oneAddressPattern.test(mail.to)) {
       return { verdict: StatusMailVerdict.never, reason: 'the recipient is not one email address' };
     }
-    const transportOptions = this.buildTransportOptions();
+    const { transportOptions } = this;
     if (transportOptions === null) {
       return {
         verdict: StatusMailVerdict.tryLater,
         reason: 'email.smtpUrl is not a plain smtp:// or smtps:// address without a query string',
       };
     }
-    const transport = createTransport(transportOptions);
+    this.transport ??= this.openTransport(transportOptions);
     try {
-      await transport.sendMail({
+      await this.transport.sendMail({
         from: this.email.from,
         replyTo: this.email.replyTo,
         to: { name: '', address: mail.to },
         subject: mail.subject,
         text: mail.text,
+        messageId: mail.messageId,
+        signal: AbortSignal.timeout(this.options.sendLimitMs ?? mailRules.sendLimitMs),
         html: mail.html,
         headers: { ...mail.headers },
       });
@@ -68,9 +93,22 @@ export class SmtpStatusMailer implements IStatusMailer {
         verdict: this.resolveVerdict(failure),
         reason: this.describeFailure(failure, mail, transportOptions),
       };
-    } finally {
-      transport.close();
     }
+  }
+
+  /** @returns the kept-open connections, none of them open yet. */
+  private openTransport(
+    options: SMTPTransportOptions,
+  ): Transporter<SMTPPoolSentMessageInfo, SMTPPoolOptions> {
+    return createTransport({
+      ...options,
+      pool: true,
+      maxConnections: mailRules.connectionCount,
+      maxRequeues: 0,
+      idleTimeout: idleTimeoutMs,
+      // A send that is given up ends at once: what waits in the socket must not go out later.
+      socketCloseTimeout: 0,
+    });
   }
 
   /** @returns the monitor's options, with the certificate check on whatever the process says; `null` for an unusable URL. */

@@ -6,6 +6,8 @@ export enum LinkedReadFailure {
   indicatorMissing = 'indicatorMissing',
   /** The `status.indicator` is not one of `none`, `minor`, `major` and `critical`. */
   indicatorUnknown = 'indicatorUnknown',
+  /** A list the answer holds (`incidents`, `scheduled_maintenances`, `components`, `linked_pages`) is not a list of objects. */
+  listUnreadable = 'listUnreadable',
   /** The page is a hub: it lists other pages and has no components of its own, so it gives no state to anybody (H4.4). */
   isHub = 'isHub',
   /** A stainlex page says it is well, but its `live.json` is over ten minutes old or unreadable: its admin may be dead. */

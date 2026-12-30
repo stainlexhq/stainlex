@@ -1,5 +1,7 @@
 import {
   ComponentSignalService,
+  mailRules,
+  type NoticeReleaseService,
   type PublishPassService,
   RetentionService,
 } from '@stainlex/status';
@@ -10,7 +12,11 @@ import type { IStatusServerModuleParts } from './interfaces/i-status-server-modu
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
-import { ConfirmMailPartService } from './services/confirm-mail-part.service.js';
+import { DeliveryLeaseService } from './services/delivery-lease.service.js';
+import { DeliveryMailService } from './services/delivery-mail.service.js';
+import { DeliveryOutcomeService } from './services/delivery-outcome.service.js';
+import { DeliveryRateService } from './services/delivery-rate.service.js';
+import { DeliverySenderService } from './services/delivery-sender.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -24,14 +30,21 @@ import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
 
-/** @returns what sends the mails to new subscribers; `null` while nobody can sign up. */
-function createConfirmMails(
-  { reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+/** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
+function createDeliverySender(
+  { publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  noticeRelease: NoticeReleaseService,
   clock: IClock,
-): ConfirmMailPartService | null {
-  return subscriberMail === null
-    ? null
-    : new ConfirmMailPartService({ store, clock, reportFailure, ...subscriberMail });
+): DeliverySenderService | null {
+  if (subscriberMail === null) return null;
+  const { mailer, perSecond, subscriberUrl } = subscriberMail;
+  return new DeliverySenderService({
+    ...{ reader: store.reader, clock, noticeRelease, mailer, reportFailure },
+    leases: new DeliveryLeaseService(store, clock),
+    rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
+    mails: new DeliveryMailService(store.reader, publicUrl, subscriberUrl),
+    outcomes: new DeliveryOutcomeService(store, clock),
+  });
 }
 
 /**
@@ -99,6 +112,6 @@ export function createTickLoop(
     heartbeat,
     reportFailure,
   });
-  const confirmMails = createConfirmMails(options, clock);
-  return new TickLoopService(ticks, publishing, confirmMails);
+  const deliveries = createDeliverySender(options, clockServices.noticeRelease, clock);
+  return new TickLoopService(ticks, publishing, deliveries);
 }

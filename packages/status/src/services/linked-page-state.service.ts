@@ -40,8 +40,10 @@ export class LinkedPageStateService {
     return { state: LinkedPageState.unknown, sinceMs: readAt, stateBefore: state };
   }
 
-  /** @returns whether the last good read, if there was one, is less than five minutes old. */
+  /** @returns whether the last good read, if there was one, is less than five minutes old and not from further ahead than the clock's tolerance. */
   private isAnswering(readAt: number | null): boolean {
-    return readAt !== null && this.clock.now().getTime() - readAt < linkedPageLimits.unknownAfterMs;
+    if (readAt === null) return false;
+    const age = this.clock.now().getTime() - readAt;
+    return age < linkedPageLimits.unknownAfterMs && age >= -linkedPageLimits.clockAheadToleranceMs;
   }
 }

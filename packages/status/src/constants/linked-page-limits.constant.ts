@@ -6,4 +6,9 @@ export const linkedPageLimits = {
   unknownAfterMs: 5 * 60_000,
   /** A stainlex page whose `live.json` is older than this may have a dead admin, so its green files prove nothing (H4.3). */
   liveFileOldAfterMs: 10 * 60_000,
+  /**
+   * How far ahead of ours the clock of a page may be and still count: clocks of two machines differ a little. A time further
+   * ahead proves nothing, since it would stay "fresh" for as long as the difference lasts.
+   */
+  clockAheadToleranceMs: 60_000,
 } as const;

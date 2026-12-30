@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   pageOrigin,
@@ -127,17 +127,22 @@ describe('LeaveService (F50, task 1787)', () => {
     await world.signUp('second@example.com');
     const second = (await world.listSubscribers())[2]?.linkToken ?? '';
     const send = world.mailer.send.bind(world.mailer);
+    let noteSent = (): void => undefined;
+    const firstIsSent = new Promise<void>((resolve) => (noteSent = resolve));
     world.mailer.send = async (mail): ReturnType<typeof send> => {
       await world.leave(token);
       await world.leave(second);
+      noteSent();
       return send(mail);
     };
+    // The next message has its turn while the first one is on its way.
+    const waitForTurn = vi.fn(() => firstIsSent).mockResolvedValueOnce();
     await world.write('UPDATE delivery SET dueAt = dueAt + 1');
     await world.write(
       "UPDATE delivery SET dueAt = 0 WHERE subscriberId = (SELECT id FROM subscriber WHERE address = 'first@example.com')",
     );
     world.access.clock.advance(1_000);
-    await world.createMailPart().run();
+    await world.createMailPart({ rate: { waitForTurn } }).run();
 
     expect(world.mailer.mails.map(({ to }) => to)).toEqual(['first@example.com']);
   });
