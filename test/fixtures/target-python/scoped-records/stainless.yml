@@ -1,0 +1,21 @@
+# The shapes of the status page's API that the Python writer refused: a header parameter whose name is
+# no Python identifier (Idempotency-Key), and a nullable `date` in a model and below a body field.
+organization: { name: acme }
+environments:
+  production: https://production.conformance.invalid
+client_settings:
+  opts:
+    api_key: { type: string, read_env: ACME_API_KEY, auth: { security_scheme: BearerAuth } }
+resources:
+  components:
+    models: { component: Component }
+    methods:
+      list: get /v1/pages/{page_id}/components
+      create: post /v1/pages/{page_id}/components
+      delete: delete /v1/pages/{page_id}/components/{component_id}
+  visits:
+    models: { visit: Visit }
+    methods:
+      retrieve: get /v1/visits
+targets:
+  python: { package_name: acme }

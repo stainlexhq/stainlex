@@ -228,7 +228,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
     },
   );
 
-  it('refuses a date in a declared model, on its params twin too (UNCONFIRMED: no pinned SDK shows a date in a model)', () => {
+  it('writes a date in the params twin of a declared model, as in a params type (UNCONFIRMED: no pinned SDK shows a date in a model)', async () => {
     const method = requireMethod(oneBusAway, 'schedule_for_stop');
     const date = requireParameter(method, 'date');
     const modelsByName = modelFileService.mapModelsByName(oneBusAway);
@@ -242,23 +242,27 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
       wireUse: ModelWireUse.request,
       properties: [{ ...text, wireName: 'date', type: date.type }],
     };
-    let reason = 'written';
-    try {
+    const written = await formatTypeModule(
       modelFileService.buildModelModule(
         dated,
         { modelsByName, casing: oneBusAway.casing, sortsRequestFields: true },
         PythonTypeSide.params,
-      );
-    } catch (error) {
-      reason = error instanceof UnwritableSdkModelException ? error.reason : String(error);
-    }
+      ),
+    );
 
-    expect(reason).toBe('a string of the date format');
+    expect(written).toContain('import datetime\n');
+    expect(written).toContain(
+      'Annotated[Union[str, datetime.date], PropertyInfo(format="iso8601")]',
+    );
   });
 
-  it.each(['an inline object', 'a map', 'a union'])(
-    'refuses a date inside %s param, in the params module and the signature, as on a declared model params twin (UNCONFIRMED: no pinned SDK shows a date below a top-level field)',
-    (shape) => {
+  it.each([
+    ['writes', 'an inline object', 'written'],
+    ['refuses', 'a map', 'a string of the date format'],
+    ['refuses', 'a union', 'a string of the date format'],
+  ])(
+    '%s a date inside %s param, in the params module and the signature (UNCONFIRMED: no pinned SDK shows a date below a top-level field)',
+    (_verb, shape, outcome) => {
       const method = requireMethod(oneBusAway, 'schedule_for_stop');
       const date = requireParameter(method, 'date');
       const holder: IParameterModel = {
@@ -280,7 +284,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
             sortsRequestFields: true,
           }),
         ),
-      ).toBe('a string of the date format');
+      ).toBe(outcome);
       expect(
         describeRefusal(() =>
           resourceFileService.buildResourceFile(
@@ -289,7 +293,7 @@ describe('date-format parameters, as O writes them (M5a task 477)', () => {
             modelsByName,
           ),
         ),
-      ).toBe('a string of the date format');
+      ).toBe(outcome);
     },
   );
 

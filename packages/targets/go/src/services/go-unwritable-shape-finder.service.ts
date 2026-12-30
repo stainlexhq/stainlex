@@ -21,6 +21,7 @@ import {
 } from '../constants/go-keywords.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoUnwritableShapeFinderParts } from '../interfaces/i-go-unwritable-shape-finder-parts.js';
+import { toCollisionShape } from '../constants/go-name-collision.constant.js';
 import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -131,13 +132,7 @@ export class GoUnwritableShapeFinder {
             ...this.parts.nameCollisionService.listV1Collisions(typeContext),
             ...this.parts.v1PaginationSchemeService.listCollisions(typeContext),
           ]
-      ).map((description) =>
-        toRowShape(clientRows.nameCollision, {
-          description,
-          specPointer: null,
-          configKeyPath: null,
-        }),
-      ),
+      ).map((collision) => toCollisionShape(collision, model)),
     ];
   }
 

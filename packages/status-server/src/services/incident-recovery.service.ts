@@ -43,7 +43,6 @@ export class IncidentRecoveryService {
     const { nowMs, page, zone } = view;
     const message = draftWords.resolved(
       joinNames(watchedNames),
-      watchedNames.length === 1,
       formatClockBeside(passingSince, nowMs, page.timeZone),
     );
     const hidden = this.fields.renderHidden(

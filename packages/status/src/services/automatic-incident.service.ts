@@ -152,7 +152,7 @@ export class AutomaticIncidentService {
       componentIds: components.map(({ componentId }) => componentId),
       fields: {
         state: resolved,
-        message: draftWords.resolved(names, components.length === 1, time),
+        message: draftWords.resolved(names, time),
       },
     };
   }

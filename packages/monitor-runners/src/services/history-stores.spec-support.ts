@@ -13,6 +13,12 @@ import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { RoutingRunHistoryStore } from './routing.run-history-store.js';
 import { SqliteD1Database } from './sqlite-d1.spec-support.js';
 
+/** A run history on a Cloud Storage stand-in. */
+export interface ICloudStorageHistory {
+  store: IRunHistoryStore;
+  server: FakeGcsServer;
+}
+
 const cleanUps: Array<() => Promise<void>> = [];
 
 /** Removes the folders and stops the servers of the stores built since the last call. */
@@ -37,6 +43,21 @@ const unusedSources = {
   gcsClient: createGcsClient('http://127.0.0.1:9'),
 };
 
+/**
+ * A new Cloud Storage history with the server it is kept on; `cleanUpHistoryStores` stops it.
+ *
+ * @returns the store and its server.
+ */
+export async function buildCloudStorageHistory(): Promise<ICloudStorageHistory> {
+  const server = new FakeGcsServer();
+  const gcsClient = createGcsClient(await server.start());
+  cleanUps.push(() => server.stop());
+  return {
+    server,
+    store: new RoutingRunHistoryStore('gs://hist/team', { ...unusedSources, gcsClient }),
+  };
+}
+
 /** A new store of each kind; `cleanUpHistoryStores` removes what they leave. */
 export const historyStoreBuilders: Record<string, () => Promise<IRunHistoryStore>> = {
   file: () => {
@@ -50,12 +71,7 @@ export const historyStoreBuilders: Record<string, () => Promise<IRunHistoryStore
       new RoutingRunHistoryStore('s3://hist/team', { ...unusedSources, s3Client }),
     );
   },
-  'Cloud Storage': async () => {
-    const server = new FakeGcsServer();
-    const gcsClient = createGcsClient(await server.start());
-    cleanUps.push(() => server.stop());
-    return new RoutingRunHistoryStore('gs://hist/team', { ...unusedSources, gcsClient });
-  },
+  'Cloud Storage': async () => (await buildCloudStorageHistory()).store,
   R2: () => Promise.resolve(new R2RunHistoryStore(new InMemoryR2Bucket(), 'team/')),
   D1: () => Promise.resolve(new D1RunHistoryStore(new SqliteD1Database(d1Schema))),
 };

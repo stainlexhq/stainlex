@@ -34,18 +34,27 @@ import { isGoUnknownType } from './go-unknown-type.constant.js';
 export const isQueryField = (field: IParameterModel | IPropertyModel | IGoParamsField): boolean =>
   'location' in field && field.location === ParameterLocation.query;
 
+/**
+ * What a declared model's params form (H:ingress.go:149@8dd4897), and each inline object's struct in it, is
+ * named with at the end.
+ */
+export const paramFormSuffix = 'Param';
+
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
 const paramFormScope: IGoParamsScope = {
   encoding: GoParamsEncoding.json,
   inlineEnumOwner: null,
   isDeclaringInlineEnums: false,
   isInlineObject: false,
+  inlineObjectSuffix: paramFormSuffix,
 };
 
 /**
- * The scope of a declared model's params form: a JSON body whose inline enums are the response
- * struct's, `<Model><Field>`, when responses use the model too and declare every such enum (no
- * write-only one), and refused otherwise (no pin shows a request-only model's inline enum on v2).
+ * The scope of a declared model's params form: a JSON body whose inline enums are named
+ * `<Model><Field>`. The response struct declares them when responses use the model too; a write-only
+ * one is then refused, with every inline type beside it. A model only requests use declares its own
+ * (`CacheControlEphemeralTTL`, A:message.go:4040-4051@80df704). An inline object is a struct
+ * of its own, `<Model><Field>Param` (`ToolInputSchemaParam`, A:message.go@80df704).
  *
  * @param definition - a declared object model used in requests.
  * @returns the scope.
@@ -54,9 +63,12 @@ export function toParamFormScope(definition: IModelDefinition): IGoParamsScope {
   const hasWriteOnlyEnum = definition.properties.some(
     ({ type, isWriteOnly }) => isWriteOnly && type.kind === TypeReferenceKind.enum,
   );
-  return definition.wireUse === ModelWireUse.both && !hasWriteOnlyEnum
-    ? { ...paramFormScope, inlineEnumOwner: definition.name }
-    : paramFormScope;
+  if (definition.wireUse === ModelWireUse.request) {
+    return { ...paramFormScope, inlineEnumOwner: definition.name, isDeclaringInlineEnums: true };
+  }
+  return hasWriteOnlyEnum
+    ? paramFormScope
+    : { ...paramFormScope, inlineEnumOwner: definition.name };
 }
 
 /**
@@ -77,6 +89,7 @@ export function toMethodScope(method: IMethodModel, typeName: string): IGoParams
     inlineEnumOwner: typeName,
     isDeclaringInlineEnums: true,
     isInlineObject: false,
+    inlineObjectSuffix: '',
   };
 }
 
@@ -171,8 +184,8 @@ export const isFieldOfScope = (
 
 /**
  * Whether v2 writes a list field in a params struct's encoding: in a JSON body, or in the query
- * string when its items are no declared model and no unknown value (no pin shows `any` in a
- * query), as v1's `[]string` query field
+ * string when its items are no declared model, no map and no unknown value (no pin shows `any` or a
+ * list of maps in a query), as v1's `[]string` query field
  * (L:externalbankaccount.go:1623@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a query list
  * (M18 task 1338, design 2 §8.10).
  *
@@ -184,12 +197,13 @@ export const isWrittenListEncoding = (items: TypeReference, encoding: GoParamsEn
   encoding === GoParamsEncoding.json ||
   (encoding === GoParamsEncoding.query &&
     items.kind !== TypeReferenceKind.model &&
+    items.kind !== TypeReferenceKind.object &&
     !isGoUnknownType(items));
 
 /**
  * Whether v2 writes a map field in a params struct's encoding: in a JSON body, or in the query
- * string when its values are no unknown value (no pin shows `any` in a query; H's query map is
- * `map[string]string`, H:build.go:299@8dd4897).
+ * string when its values are no unknown value, map or enum (no pin shows one in a query; H's query map
+ * is `map[string]string`, H:build.go:299@8dd4897).
  *
  * @param values - the map's value type (`GoTypeService.findMapValues`), or `null` for no map.
  * @param encoding - the params struct's encoding.
@@ -200,13 +214,18 @@ export const isWrittenMapEncoding = (
   encoding: GoParamsEncoding,
 ): boolean =>
   encoding === GoParamsEncoding.json ||
-  (encoding === GoParamsEncoding.query && !isGoUnknownType(values));
+  (encoding === GoParamsEncoding.query &&
+    values?.kind !== TypeReferenceKind.object &&
+    values?.kind !== TypeReferenceKind.enum &&
+    !isGoUnknownType(values));
 
 /**
- * Whether v2 refuses a params field for being nullable: anything nullable but a list or a map in a
- * JSON body, which is the plain slice or map set to null with `param.NullSlice` / `param.NullMap`
- * (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs a nullable spec list or map
- * with its params field (M18 task 1422, ruling R37). Null is sent in a JSON body only: `URLQuery`
+ * Whether v2 refuses a params field for being nullable: anything nullable but a list, a map or an
+ * inline enum in a JSON body. A list or a map is the plain slice or map set to null with
+ * `param.NullSlice` / `param.NullMap` (H:packages/param/null.go:5-19@0.21.0), UNCONFIRMED: no pin pairs
+ * a nullable spec list or map with its params field (M18 task 1422, ruling R37). An enum is written as
+ * one that is not nullable, UNCONFIRMED for the same reason: its Go type is a string type, which holds
+ * no null, so null is sent through the struct's `SetExtraFields`. Null is sent in a JSON body only: `URLQuery`
  * writes no null, so a nullable list or map in the query string stays refused (the `parameter`
  * row; ruling R49). A nullable primitive is `param.Opt[T]`, typed before this check
  * (`ParamTypeService.toParamsFieldType`).
@@ -221,10 +240,12 @@ export const isUnwrittenV2Nullable = (
   mapValues: TypeReference | null,
   encoding: GoParamsEncoding,
 ): boolean => {
-  const isJsonContainer =
+  const isWrittenInJson =
     encoding === GoParamsEncoding.json &&
-    (type.kind === TypeReferenceKind.array || mapValues !== null);
-  return type.isNullable && !isJsonContainer;
+    (type.kind === TypeReferenceKind.array ||
+      type.kind === TypeReferenceKind.enum ||
+      mapValues !== null);
+  return type.isNullable && !isWrittenInJson;
 };
 
 /**

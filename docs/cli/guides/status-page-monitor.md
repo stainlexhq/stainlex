@@ -76,7 +76,7 @@ If all the checks of a component fail, the draft says major outage. If some fail
 
 A failure is over when no check has failed for five minutes and each has passed twice.
 
-- **You had published it.** The incident stays open, and your team is told that all checks pass. A person resolves it, because only a person knows that it is over.
+- **You had published it.** The incident stays open, and your team is told that all checks pass. A person resolves it, because only a person knows that it is over. The incident has a ready text for that.
 - **Nobody had published it.** The draft is withdrawn, and your team is told. You can still publish it as a past incident.
 
 ### During planned downtime

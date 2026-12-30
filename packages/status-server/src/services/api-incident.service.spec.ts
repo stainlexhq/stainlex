@@ -201,7 +201,8 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
   });
 
   it('gives downtime without a text the same message as the screen, and a check its own', async () => {
-    const usual = 'We are doing planned work on Refunds. It may be unavailable during this time.';
+    const usual =
+      'We are doing planned work on Refunds, which may be unavailable during this time.';
     for (const body of [undefined, '', ' ']) {
       expect((await planDowntime({ body })).incident_updates).toMatchObject([{ body: usual }]);
     }

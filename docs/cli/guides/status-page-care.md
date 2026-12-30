@@ -23,7 +23,9 @@ If the admin is down, this does the same:
 $ docker compose run --rm status doctor
 ```
 
-It checks the settings, the database, the admin, the stores, the page's address, the monitor and more. For each thing that is wrong it says what to do next. If there are several, begin at the top. It changes nothing but a small test file in your stores, which it deletes again.
+It checks the settings, the database, the admin, the stores, the page's address, the monitor, the clock and the last drill, among others. For each thing that is wrong it says what to do next. If there are several, begin at the top. It changes nothing but a small test file in your stores, which it deletes again.
+
+If you run the server without Docker and on a port of your own, tell the doctor: add `--admin-port` with that port.
 
 It does not try your mail server, Slack or your sign-in providers. For these, and for everything else that happened, look at the log:
 
@@ -40,7 +42,7 @@ $ docker compose logs --tail 50 status
 | The store takes no changes | The last page | Look at Home for the reason. The admin tries again every minute |
 | The store is down | The last copy of your CDN, if it has one, for up to a day | Wait, or [move the page](#move-the-page-to-another-store) |
 | The monitor | No change | Start it again. Home says that its feed is missing or silent |
-| Your own CSS, header or footer hides the news | A broken page | Clear these fields under **Look and settings**. If you cannot, use [`status publish --plain`](../commands/status-publish.md) |
+| Your own CSS, header or footer hides the news | A broken page | Clear these fields in **Look and settings**, under **Your own CSS and HTML**. If you cannot, use [`status publish --plain`](../commands/status-publish.md) |
 
 ## Set up backups
 
@@ -161,11 +163,25 @@ Do this when you change the provider, or when the store stays down.
    $ export STAINLEX_STATUS_S3_ENDPOINT=https://the-new-endpoint.example.com
    $ export STAINLEX_STATUS_S3_ACCESS_KEY_ID=AKIDEXAMPLE
    $ export STAINLEX_STATUS_S3_SECRET_ACCESS_KEY=the-secret-you-got
-   $ docker compose exec -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID \
-       -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY status stainlex status publish --to s3://acme-status-2
+   ```
+
+   In PowerShell:
+
+   ```powershell
+   $env:STAINLEX_STATUS_S3_ENDPOINT = "https://the-new-endpoint.example.com"
+   $env:STAINLEX_STATUS_S3_ACCESS_KEY_ID = "AKIDEXAMPLE"
+   $env:STAINLEX_STATUS_S3_SECRET_ACCESS_KEY = "the-secret-you-got"
+   ```
+
+   Then, in either of them:
+
+   ```sh
+   $ docker compose exec -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY status stainlex status publish --to s3://acme-status-2
    ```
 
    Your logo and very old pages are copied from the page's present address. If that does not answer, the page is published without them, and the command says how many are missing. Run it again later.
+
+   The command refuses an old copy of the database, because its page would lack what readers have. [Restore](#bring-a-backup-back) that copy first. It also refuses when it can read the page of today nowhere, since it cannot tell then. If you know that your database is the newest one, add `--allow-older`.
 3. Point the page's name at the new store.
 4. Write the new store into `publishTo` in `status.yml` and its key into `.env`. Then start the admin again:
 
@@ -179,6 +195,12 @@ Do this when you change the provider, or when the store stays down.
 
 ```sh
 $ docker compose exec -T status stainlex status export > status-export.json
+```
+
+In PowerShell, where `>` can change the letters of names:
+
+```powershell
+cmd /c "docker compose exec -T status stainlex status export > status-export.json"
 ```
 
 It holds the names and email addresses of your team, so keep it as you keep other personal data. It is not a backup: no command reads it back.

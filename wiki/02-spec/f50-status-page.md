@@ -1,7 +1,7 @@
 ---
 id: F50
 title: stainlex status page
-status: specified
+status: in-progress
 area: platform
 phase: 4
 depends_on: [F4, F42, F47, F48]

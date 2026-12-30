@@ -18,11 +18,11 @@ Ask your user for these. Do not look for a way around them.
   is let in, so let your user run the command, and never open such a link yourself.
 - **The first publish.** The page's name and components are written in the admin, on the screen behind that link.
 - **Your key.** An owner makes it in the admin, under **People and keys**, **Make a key**. Ask for **Write**, never for
-  **Admin**. It is shown once and ends after 30, 90 or 365 days.
-- **Whether to publish.** Unless you were told that you may publish by yourself, show your user the preview of section 4
-  first.
-
-- **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it.
+  **Admin**. It is shown once and ends after 30, 90 or 365 days. It never does more than the person who made it may.
+- **Whether to publish.** Unless you were told that you may publish by yourself, show your user what `preview` in section 4
+  gives first.
+- **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it. Until
+  then no key works: every call gets a 403 that says so. Wait for your user.
 
 Nobody outside the project has reviewed the security of the admin yet. If your user asks, say so, and never call it secure.
 
@@ -36,14 +36,23 @@ Do this only when your user asks for a new page. Run it in an empty folder. It a
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
 ```
 
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
+```
+
 That is a page on this machine alone. For a real one, name the page, the admin and a store, and pass the store's key on
 from your environment, by name:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY \
-  ghcr.io/stainlexhq/stainlex-status --format json init \
-  --page status.example.com --admin status-admin.example.net --store s3://acme-status
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY ghcr.io/stainlexhq/stainlex-status --format json init --page status.example.com --admin status-admin.example.net --store s3://acme-status
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY ghcr.io/stainlexhq/stainlex-status --format json init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 ```
 
 It writes `status.yml`, `compose.yml`, `.env` and `monitors/status-page.monitor.yml`, and never over a file. With
@@ -68,6 +77,12 @@ The public files need no key. They have the shapes of Statuspage's `/api/v2`, an
 curl -sS https://status.example.com/api/v2/summary.json
 ```
 
+In PowerShell:
+
+```powershell
+Invoke-RestMethod https://status.example.com/api/v2/summary.json
+```
+
 | File | Holds |
 |---|---|
 | `/api/v2/summary.json` | the page, its components, open incidents and downtime to come |
@@ -89,6 +104,14 @@ export STATUS_KEY=the-key-you-were-given
 curl -sS "$STATUS_API/components" -H "Authorization: OAuth $STATUS_KEY"
 ```
 
+In PowerShell:
+
+```powershell
+$env:STATUS_API = "https://status-admin.example.net/v1/pages/9l78h2ynr3qs"
+$env:STATUS_KEY = "the-key-you-were-given"
+Invoke-RestMethod "$env:STATUS_API/components" -Headers @{ Authorization = "OAuth $env:STATUS_KEY" }
+```
+
 Each component has an `id`, a `name` and a `status`. The examples below use the id `65osv1ztfn5c`. `Bearer` works in
 place of `OAuth`.
 
@@ -101,20 +124,25 @@ has every call and field, and somebody who is signed in to the admin can downloa
 `preview` takes what a new incident takes, and writes nothing. `html` in its answer is what readers would see:
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents/preview" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -d '{"incident": {"name": "Some card payments are failing", "status": "investigating",
-       "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+curl -sS -X POST "$STATUS_API/incidents/preview" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -d '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents/preview" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY" } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
 ```
 
 ### Open an incident
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29' \
-  -d '{"incident": {"name": "Some card payments are failing", "status": "investigating",
-       "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+curl -sS -X POST "$STATUS_API/incidents" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29' -d '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29' } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
 ```
 
 It answers 201 with the incident. Keep its `id`. `shortlink` is its public address.
@@ -126,14 +154,15 @@ new thing.
 ### Write updates, and resolve it
 
 ```sh
-curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29-found' \
-  -d '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
-curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29-over' \
-  -d '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
+curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29-found' -d '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
+curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29-over' -d '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents/ie8t5zes5dch" -Method PATCH -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29-found' } -ContentType 'application/json' -Body '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
+Invoke-RestMethod "$env:STATUS_API/incidents/ie8t5zes5dch" -Method PATCH -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29-over' } -ContentType 'application/json' -Body '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
 ```
 
 - `status` is `investigating`, `identified`, `monitoring` or `resolved`.
@@ -146,12 +175,13 @@ curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
 Planned downtime is an incident with a start and an end. Give both with their offset from UTC:
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: database-2027-01-10' \
-  -d '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.",
-       "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z",
-       "component_ids": ["65osv1ztfn5c"]}}'
+curl -sS -X POST "$STATUS_API/incidents" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: database-2027-01-10' -d '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.", "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z", "component_ids": ["65osv1ztfn5c"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'database-2027-01-10' } -ContentType 'application/json' -Body '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.", "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z", "component_ids": ["65osv1ztfn5c"]}}'
 ```
 
 - It starts and ends by itself. With `"scheduled_auto_in_progress": false` or `"scheduled_auto_completed": false` it does
@@ -167,7 +197,14 @@ incident of your own, and publish that one:
 
 ```sh
 curl -sS "$STATUS_API/drafts" -H "Authorization: OAuth $STATUS_KEY"
-curl -sS -X POST "$STATUS_API/drafts/q7n4c1x8r2vd/publish"   -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json'   -H 'Idempotency-Key: draft-q7n4c1x8r2vd'   -d '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
+curl -sS -X POST "$STATUS_API/drafts/q7n4c1x8r2vd/publish" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: draft-q7n4c1x8r2vd' -d '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/drafts" -Headers @{ Authorization = "OAuth $env:STATUS_KEY" }
+Invoke-RestMethod "$env:STATUS_API/drafts/q7n4c1x8r2vd/publish" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'draft-q7n4c1x8r2vd' } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
 ```
 
 Without a body it is published with its own text. `POST …/drafts/<id>/dismiss` keeps it off the page. That is a decision
@@ -210,6 +247,13 @@ line only if your user agreed to it: everything it writes is public at once. The
 - Keys of Statuspage that this page has no use for, such as those for postmortems and tweets, are in the answers as `null`,
   `false` or empty.
 
+### When readers do not get it
+
+The answer to a call that changes the page has `publishing_problem`. It is `null` when all is well, and readers see the change
+in about a minute. Otherwise your change is saved, but readers do not get it, and the text says why and what helps. Do not send
+the change again. Tell your user what the text says. `DELETE` of a component has no body, and says it in the header
+`Publishing-Problem`.
+
 ### When a call fails
 
 The answer is `{"message": "…"}`, and the message says what to do.
@@ -224,8 +268,8 @@ The answer is `{"message": "…"}`, and the message says what to do.
 | 429 | over 60 calls a minute, or the page is being changed | wait for the seconds of `Retry-After`, then send the same call |
 | 500 | a fault of the admin | send the same call again in a minute |
 
-If the admin does not answer at all, the page is still there for readers. Tell your user at once, because nobody can
-change the page until the admin is back.
+If the admin does not answer at all, the page is still there for readers. Tell your user at once. The page can then be changed
+only [without the admin](../cli/guides/status-page-outage.md#without-the-admin), with the key of its store.
 
 ## 5. What to write
 
@@ -287,12 +331,15 @@ switches off its own part and nothing else.
 | `Status/CheckUnknown` | A component names a check that the monitor does not have or cannot run. |
 | `Status/AlertFailed` | The team could not be told on one channel. Check `teamAlerts` and `email`. |
 | `Status/NotCaughtUp` | Downtime does not start or end by itself just now. The message names what waits. An editor can do it in the admin. |
-| `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. |
+| `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. If the server listens on another port than 8080, give `doctor` that port with `--admin-port`. |
 | `Status/BackupMissing` | There is no good backup of the last day, or no `backupTo`. Set it, or read why the last one failed. |
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
 | `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
+| `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
+| `Status/EmergencyFieldRefused` | A command with `--without-admin` got something that it does not take. The message names it. Nothing was written. |
+| `Status/EmergencyTakenIn` | A note, nothing to do: changes made without the admin are in the database now. |
 | `Status/EmergencyConflict` | A change made without the admin did not fit. A person decides about it in the admin, under `/log`. |
 | `Status/DiskNearlyFull` | Less than 512 MB are free where the database is. Free some space, or your user gets a larger disk. |
 | `Status/ClockWrong` | The server's clock is more than a minute off. Switch on NTP. |

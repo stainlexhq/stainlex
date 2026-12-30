@@ -237,7 +237,7 @@ ten minutes.
 | Reaching 10,000 by email | 10,000 / 10 a second | 16 min 40 s. At 50 a second 3 min 20 s. Statuspage's own largest plan, 25,000: 42 minutes at 10 |
 | A busy incident | 10 updates in an hour, 10,000 people, at 10 a second | 36,000 in the hour and at most 10,000 after it, instead of 100,000, because the newest wins |
 | Database size | 10,000 people and one notice to all: 4 MB on disk (measured) | with 40 updates a month at about 150 bytes a row, some 60 MB, cleaned after 30 days |
-| Front page size, 1,100 components | about 350 bytes each | 385 KB, under 60 KB compressed. **Budget: 500 KB** |
+| Front page size, 1,100 components | about 350 bytes each | 539 KB, 16 KB compressed (measured by [1743](m23-proof-v1.md)). **Budget: 100 KB compressed and 1 MB raw,** since what travels counts (ruled 2026-12-30) |
 | Feed | 100 checks x 150 bytes | 15 KB a minute |
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |

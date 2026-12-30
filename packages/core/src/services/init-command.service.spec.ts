@@ -294,7 +294,11 @@ describe('InitCommandService', () => {
     expect(asked.diagnostics[0]?.fix).toContain('stainlex.yml');
     expect(asked.isFailing).toBe(false);
     expect(readFileSync(join(directory, 'stainlex.yml'), 'utf8')).toBe(before);
+    expect(asked.diagnostics[0]?.fix).not.toContain('enable_v2');
     expect(held.diagnostics).toEqual([]);
+
+    const askedForGo = await createCore().init({ ...requestFor(directory), targets: ['go'] });
+    expect(askedForGo.diagnostics[0]?.fix).toContain('`targets.go.options.enable_v2: true`');
   });
 
   it('guesses a config beside a workspace file that names none', async () => {

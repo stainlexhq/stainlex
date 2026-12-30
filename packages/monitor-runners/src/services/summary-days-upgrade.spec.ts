@@ -1,6 +1,7 @@
 import {
   createRunHistoryProgress,
   DashboardModelService,
+  GlobalTimer,
   RunHistoryService,
   toCheckDayText,
   toRunHistoryText,
@@ -70,6 +71,7 @@ async function recordRun(
         keepDays: 30,
         failureDetailKept: 100,
         clock: { now: () => new Date(startedAt) },
+        timer: new GlobalTimer(),
         redactionSet: { secrets: [] },
         progress,
         partialSignal,
