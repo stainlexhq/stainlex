@@ -81,8 +81,9 @@ export class StatusSignInLinkCommandService {
   private async createLink(
     { email, role, state }: IStatusSignInLinkCommandOptions,
     adminUrl: string,
-    { startDirectory, stainlexCore: { status } }: ICommandRun,
+    { startDirectory, stainlexCore }: ICommandRun,
   ): Promise<ISignInLink> {
+    const status = await stainlexCore.loadStatus();
     const database = await status.openDatabase(resolve(startDirectory, state));
     try {
       const serverModule = await status.loadServerModule();

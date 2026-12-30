@@ -67,7 +67,9 @@ export class StatusDoctorCommandService {
           configPath,
           commandRun,
         );
-        const report = await commandRun.stainlexCore.status.doctor({
+        const report = await (
+          await commandRun.stainlexCore.loadStatus()
+        ).doctor({
           ...{ config, offParts, configDiagnostics: diagnostics, configDirectory: directory },
           adminPort,
           databasePath: resolve(commandRun.startDirectory, state),

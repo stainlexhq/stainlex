@@ -117,8 +117,10 @@ export class ServedPage {
   async withContent<T>(
     work: (content: IStatusContentServices, store: IStatusStore) => Promise<T>,
   ): Promise<T> {
-    const { statusModule } = this.core.status;
-    const database = await this.core.status.openDatabase(join(this.folder, 'status.sqlite'));
+    const { statusModule } = await this.core.loadStatus();
+    const database = await (
+      await this.core.loadStatus()
+    ).openDatabase(join(this.folder, 'status.sqlite'));
     try {
       const store = statusModule.createStore(database);
       return await work(statusModule.createContentServices(store), store);
@@ -233,7 +235,9 @@ export class ServedPage {
 
   private async fillDatabase(): Promise<void> {
     await writeFile(join(this.folder, 'status.sqlite'), '');
-    const database = await this.core.status.openDatabase(join(this.folder, 'status.sqlite'));
+    const database = await (
+      await this.core.loadStatus()
+    ).openDatabase(join(this.folder, 'status.sqlite'));
     const nowMs = Date.now();
     await new SchemaStepService(database, new SystemClock()).applyPendingSteps();
     await database.writeBatch([

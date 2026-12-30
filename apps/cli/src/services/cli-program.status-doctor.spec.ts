@@ -75,7 +75,7 @@ async function configure(more = 'trustedProxies: 1\n'): Promise<void> {
 /** Makes the database, with a page, an owner and the owner's key. */
 async function setUpPage(): Promise<void> {
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   const nowMs = clock.now().getTime();
   await database.writeBatch([

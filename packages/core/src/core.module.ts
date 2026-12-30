@@ -8,7 +8,6 @@ import { createSourcePositionsModule, type YamlSourceService } from '@stainlex/s
 import { createModelInspector } from './model-inspector.wiring.js';
 import { createMonitorMethods } from './monitor.wiring.js';
 import { createPostmanMethods } from './postman.wiring.js';
-import { createStatusMethods } from './status.wiring.js';
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import { childProcessKillGraceMs } from './constants/child-process-kill-grace.constant.js';
 import { silentCheckEnvironmentListener } from './constants/python-check-environment.constant.js';
@@ -102,7 +101,10 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     initWorkspace: (request) => workspaceService().initWorkspace(request),
     describeWorkspace: (request) => workspaceService().describeWorkspace(request),
     describeConfigKey: (keyPath) => describeConfigKey(configModule(), keyPath),
-    ...createStatusMethods(options, yamlSourceService, commonParts.httpRequester),
+    loadStatus: once(async () => {
+      const { createStatusCore } = await import('./status.wiring.js');
+      return createStatusCore(options, yamlSourceService, commonParts.httpRequester);
+    }),
     ...createProcessControls(childProcessService),
   };
 }

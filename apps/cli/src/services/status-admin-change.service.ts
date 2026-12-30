@@ -64,8 +64,9 @@ export class StatusAdminChangeService {
       throw new StatusCommandRefusedException(statusCommandWords.refusals.flagNeedsNoAdmin);
     }
     const isTold = readTell(options.tell);
-    const { status, version } = commandRun.stainlexCore;
-    const rehearsals = status.statusModule.createChangeRehearsal(version);
+    const { stainlexCore } = commandRun;
+    const { statusModule } = await stainlexCore.loadStatus();
+    const rehearsals = statusModule.createChangeRehearsal(stainlexCore.version);
     const isJson = options.format === OutputFormat.json;
     await this.adminService.use(command, commandRun, async (session) => {
       const { model } = await session.client.readPage();

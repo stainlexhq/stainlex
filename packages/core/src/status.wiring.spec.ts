@@ -13,12 +13,12 @@ vi.mock('@stainlex/status-server', async (importOriginal) => {
   return importOriginal<typeof statusServerPackage>();
 });
 
-describe('createStatusMethods (F50, task 1720)', () => {
+describe('createStatusCore (F50, task 1720)', () => {
   it('loads the server package only when a command asks for the admin', async () => {
-    const { status } = createStainlexCore({
+    const status = await createStainlexCore({
       clock: { now: () => new Date(0) },
       random: { nextFloat: () => 0.5 },
-    });
+    }).loadStatus();
 
     expect(status.statusModule).toHaveProperty('createStore');
     expect(serverLoads.count).toBe(0);

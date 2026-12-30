@@ -28,7 +28,7 @@ import type { IStatusRestoreOutcome } from './i-status-restore-outcome.js';
 import type { IStatusRestoreRequest } from './i-status-restore-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
 
-/** The status page as the front ends reach it, `IStainlexCore.status` (F50, design part 1 §3). */
+/** The status page as the front ends reach it, what `IStainlexCore.loadStatus` gives (F50, design part 1 §3). */
 export interface IStatusCore {
   /** The rules, the renderer and the publisher: all that writing without the admin needs. */
   readonly statusModule: IStatusModule;

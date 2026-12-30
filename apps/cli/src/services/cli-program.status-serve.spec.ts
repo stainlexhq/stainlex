@@ -66,9 +66,9 @@ async function serve(): Promise<IRunningCommand & { port: number }> {
 
 /** Opens the database as a command on the host does, for as long as some work takes. */
 async function withStore<T>(work: (store: IStatusStore) => Promise<T>): Promise<T> {
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   try {
-    return await work(core.status.statusModule.createStore(database));
+    return await work((await core.loadStatus()).statusModule.createStore(database));
   } finally {
     database.close();
   }
@@ -77,7 +77,7 @@ async function withStore<T>(work: (store: IStatusStore) => Promise<T>): Promise<
 /** Makes the database unless there is one, and an empty page in it, as the set-up screen will. */
 async function setUpPage(): Promise<void> {
   await writeFile(join(folder, 'status.sqlite'), '', { flag: 'a' });
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   await database.writeBatch([
     {
@@ -90,8 +90,9 @@ async function setUpPage(): Promise<void> {
 
 /** Puts a component on the page through its service. */
 async function addComponent(name: string): Promise<void> {
+  const { statusModule } = await core.loadStatus();
   await withStore((store) =>
-    core.status.statusModule.createContentServices(store).components.create(
+    statusModule.createContentServices(store).components.create(
       {
         change: {
           id: `add ${name}`,

@@ -38,7 +38,9 @@ export class StatusRestoreCommandService {
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
       .action(async (file: string, { state }: IStatusRestoreCommandOptions, command: Command) => {
         const { startDirectory, stainlexCore } = commandRun;
-        const outcome = await stainlexCore.status.restore({
+        const outcome = await (
+          await stainlexCore.loadStatus()
+        ).restore({
           backupPath: resolve(startDirectory, file),
           databasePath: resolve(startDirectory, state),
         });

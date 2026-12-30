@@ -84,7 +84,7 @@ export class StatusIncidentCommandService {
     this.changeService
       .addWriteOptions(command)
       .action(async (title: string, options: IStatusIncidentCommandOptions) => {
-        const { commandTimeService } = commandRun.stainlexCore.status;
+        const { commandTimeService } = await commandRun.stainlexCore.loadStatus();
         const isStateTyped = command.getOptionValueSource('state') === 'cli';
         await this.changeService.change(command, commandRun, (page) => {
           assertBackfillFits(options, isStateTyped);

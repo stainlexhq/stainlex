@@ -63,7 +63,7 @@ async function publishAsJson(
 
 /** Writes to the database past every rule, as a test may. */
 async function writeDatabase(...statements: readonly IStatusStatement[]): Promise<void> {
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   try {
     await database.writeBatch(statements);
   } finally {
@@ -73,9 +73,9 @@ async function writeDatabase(...statements: readonly IStatusStatement[]): Promis
 
 /** Opens the store of the database for as long as some work takes. */
 async function withStore<T>(work: (store: IStatusStore) => Promise<T>): Promise<T> {
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   try {
-    return await work(core.status.statusModule.createStore(database));
+    return await work((await core.loadStatus()).statusModule.createStore(database));
   } finally {
     database.close();
   }
@@ -159,7 +159,7 @@ beforeEach(async () => {
     `publicUrl: http://127.0.0.1:${String(port)}\npublishTo: ./page\n`,
   );
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   database.close();
   await writeDatabase({
@@ -175,7 +175,7 @@ afterEach(async () => {
 
 describe('stainlex status publish (F50, task 1740)', () => {
   it('publishes to the store of status.yml, and says when nothing changed', async () => {
-    const loadServerModule = vi.spyOn(core.status, 'loadServerModule');
+    const loadServerModule = vi.spyOn(await core.loadStatus(), 'loadServerModule');
     const [firstCode, { stdout, stderr }] = await run('publish');
     const before = await readFolder('page');
     const [secondCode, second] = await run('publish');
@@ -489,7 +489,7 @@ describe('stainlex status publish --to (F50, task 1740)', () => {
 
 describe('stainlex status preview (F50, task 1740)', () => {
   it('writes the whole page to a folder and publishes nothing', async () => {
-    const loadServerModule = vi.spyOn(core.status, 'loadServerModule');
+    const loadServerModule = vi.spyOn(await core.loadStatus(), 'loadServerModule');
     await addPastIncident();
     await run('publish');
     const published = await readFolder('page');

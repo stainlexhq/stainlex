@@ -138,7 +138,7 @@ describe('an admin that does not answer (F50, task 1762)', () => {
   });
 
   it('warns on stderr that the key can be read on the way to another computer over http', async () => {
-    const { status } = page.core;
+    const status = await page.core.loadStatus();
     const request = { commandArguments: [], signal: new AbortController().signal };
     const client = await status.openAdminClient({ ...request, adminAddress: page.adminAddress });
     // The page comes from the server of the test; only the address is another one.

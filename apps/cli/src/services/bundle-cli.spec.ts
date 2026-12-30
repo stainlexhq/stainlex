@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildCliBundle } from '../../tools/bundle-cli.mjs';
 import { releaseDependencyNames } from '../constants/release-package.constant.js';
 import { BundleProject, type ILoadedModules } from './bundle-loading.spec-support.js';
+import { AbandonedPage } from './status-without-admin.spec-support.js';
 
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 
@@ -44,21 +45,23 @@ function runBundle(
 }
 
 /**
- * Lists the files a bundle runs as soon as it starts: those that are reached without an `import()`.
+ * Names what a process could still import: each `import()` in a chunk it loaded whose own chunk it did not load.
  *
  * @param metafile - what esbuild says of the bundle.
- * @param entry - the file it starts with.
- * @returns the paths of the files.
+ * @param chunks - the chunks the process loaded, by file name.
+ * @returns the source files behind those imports, by name, in order.
  */
-function listLoadedAtStart({ inputs }: Metafile, entry: string): string[] {
-  const loaded = new Set([entry]);
-  for (const path of loaded) {
-    const imports = inputs[path]?.imports ?? [];
-    imports
-      .filter(({ kind }) => kind !== 'dynamic-import')
-      .forEach((imported) => loaded.add(imported.path));
-  }
-  return [...loaded];
+function listLateImports({ outputs }: Metafile, chunks: readonly string[]): string[] {
+  const byName = new Map(
+    Object.entries(outputs).map(([path, output]) => [path.split('/').at(-1) ?? '', output]),
+  );
+  const late = chunks
+    .flatMap((name) => byName.get(name)?.imports ?? [])
+    .filter(({ kind, external }) => kind === 'dynamic-import' && external !== true)
+    .map(({ path }) => path.split('/').at(-1) ?? '')
+    .filter((name) => !chunks.includes(name))
+    .map((name) => byName.get(name)?.entryPoint?.split('/').slice(-3).join('/') ?? name);
+  return [...new Set(late)].sort();
 }
 
 /**
@@ -111,7 +114,7 @@ async function serveOnce(prismEntry: string, specPath: string): Promise<number> 
   }
 }
 
-/** What only a build, `mcp` and an S3 store need: each is slow to load and holds megabytes. */
+/** What only a build, `mcp`, the status page and an S3 store need: each is slow to load and holds megabytes. */
 const partsOnCall = {
   generators: /packages\/targets\/[^/]+\/src\/services\//,
   ruff: /ruff-wasm-nodejs/,
@@ -119,7 +122,30 @@ const partsOnCall = {
   typescript: /node_modules\/typescript\//,
   mcp: /@modelcontextprotocol/,
   s3: /@aws-sdk/,
+  // Its smallest files, the words of an enum, are no load: the exit codes compare with one.
+  status: /packages\/status[^/]*\/src\/(?!enums\/)/,
+  statusAdmin: /packages\/status-server\//,
 };
+
+/**
+ * What `status serve` leaves unloaded: each is where another command begins. A new name here is either such a command, or
+ * something that a server which runs for months would load late, perhaps after an upgrade: load that in
+ * `status-serve.wiring.ts`.
+ */
+const importsOfOtherCommands = [
+  'core/src/generator.wiring.ts',
+  'core/src/status-admin-client.wiring.ts',
+  'core/src/status-backup.wiring.ts',
+  'core/src/status-doctor.wiring.ts',
+  'core/src/status-emergency.wiring.ts',
+  'core/src/status-init.wiring.ts',
+  'core/src/status-publish.wiring.ts',
+  'core/src/status-restore.wiring.ts',
+  'monitor/src/runscope-import.wiring.ts',
+  'src/services/mcp-server.service.ts',
+  'src/services/preview-folder.function.ts',
+  'status-runners/src/index.ts',
+];
 
 /** Names the parts on call that a command loaded. */
 const listPartsLoaded = ({ sources }: ILoadedModules): string[] =>
@@ -153,19 +179,6 @@ describe('bundle-cli', () => {
     expect(scripts).toContain('stainlex.mjs');
     expect(scripts.some((name) => /^generator\.wiring-[A-Z0-9]+\.mjs$/.test(name))).toBe(true);
     expect(readFileSync(bundle, 'utf8').split('\n')[0]).toBe('#!/usr/bin/env node');
-  });
-
-  it('starts with what writes to the status page without the admin, and without the admin', () => {
-    // An `import()` of the admin is inlined too, but runs only for a command that asks for it (F50, task 1738).
-    const loaded = listLoadedAtStart(metafile, 'src/main.ts');
-    expect(loaded.filter((path) => path.includes('packages/status-server/'))).toEqual([]);
-    expect(loaded.some((path) => path.endsWith('emergency-publish.service.ts'))).toBe(true);
-    const writer = Object.keys(metafile.inputs).find((path) =>
-      path.endsWith('packages/status/src/index.ts'),
-    );
-    const reached = listLoadedAtStart(metafile, writer ?? '');
-    expect(reached.length).toBeGreaterThan(100);
-    expect(reached.filter((path) => path.includes('packages/status-'))).toEqual([]);
   });
 
   it('ships every asset path the CLI reads', () => {
@@ -229,7 +242,8 @@ describe('bundle-cli', () => {
       { args: ['--help'], loaded: [] },
       { args: ['schema'], loaded: [] },
       { args: ['explain', 'targets.python'], loaded: [] },
-      { args: ['workspace', 'status'], loaded: [] },
+      // Any `status` on the command line loads the commands of the status page, this one for nothing.
+      { args: ['workspace', 'status'], loaded: ['status'] },
       // The check reads the SDK model, and still no generator is loaded.
       { args: ['monitor', 'run'], loaded: [] },
       {
@@ -243,6 +257,50 @@ describe('bundle-cli', () => {
       expect(loads.exitCode, loads.stderr).toBe(0);
       expect(loads.sources).toContain('src/main.ts');
       expect(listPartsLoaded(loads)).toEqual(loaded);
+    });
+
+    it('opens an incident without the admin, loading neither the admin nor a generator', async () => {
+      const page = await AbandonedPage.open();
+      try {
+        const loads = await project.runIn(
+          page.folder,
+          ...[
+            'status',
+            'incident',
+            'open',
+            'Payments fail',
+            '--without-admin',
+            '--dry-run',
+            '--store',
+            './page',
+          ],
+        );
+
+        expect(loads.exitCode, loads.stderr).toBe(0);
+        expect(listPartsLoaded(loads)).toEqual(['status']);
+        expect(loads.sources.some((path) => path.endsWith('emergency-publish.service.ts'))).toBe(
+          true,
+        );
+      } finally {
+        await page.close();
+      }
+    });
+
+    it('says that stainlex was replaced when a chunk of the status page is gone', async () => {
+      const run = await project.withoutChunk(/^status\.wiring-/, () =>
+        project.run('status', 'incident', 'open', 'Payments fail', '--without-admin'),
+      );
+
+      expect(run.exitCode).toBe(3);
+      expect(run.stderr).toContain('stainlex was replaced while it was running. Restart it.');
+    });
+
+    it('loads nothing after status serve has opened its database', async () => {
+      const loads = await project.serveStatusPage(await findFreePort());
+
+      expect(listPartsLoaded(loads)).toEqual(['s3', 'status', 'statusAdmin']);
+      expect(loads.afterFirstWork).toEqual([]);
+      expect(listLateImports(metafile, loads.chunks)).toEqual(importsOfOtherCommands);
     });
 
     it('serves mcp from the bundle: lists the tools and lints', async () => {

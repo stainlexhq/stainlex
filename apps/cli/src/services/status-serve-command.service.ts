@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 
-import { cliResultSchemaVersion, type IRunnableStatusConfig } from '@stainlex/core';
+import { cliResultSchemaVersion, type IRunnableStatusConfig, loadForLongRun } from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
 import {
@@ -69,7 +69,14 @@ export class StatusServeCommandService {
     file.diagnostics.forEach((diagnostic) =>
       reporter.writeErr(`${reporter.renderDiagnostic(diagnostic, debug)}\n`),
     );
-    await commandRun.stainlexCore.status.serve(
+    await loadForLongRun([
+      config.publishTo,
+      config.backupTo ?? null,
+      ...(config.monitorHistory ?? []),
+    ]);
+    await (
+      await commandRun.stainlexCore.loadStatus()
+    ).serve(
       {
         config,
         offParts: file.offParts,

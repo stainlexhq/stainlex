@@ -41,8 +41,8 @@ export async function loadCommandDocs() {
   const { stainlexVersion } = await import(
     sourceUrl('../../../packages/core/src/constants/stainlex-version.constant.ts')
   );
-  const commands = service.describeCommands();
-  const globalOptions = service.describeGlobalOptions();
+  const commands = await service.describeCommands();
+  const globalOptions = await service.describeGlobalOptions();
   return {
     groups: cliCommandGroups,
     commands,

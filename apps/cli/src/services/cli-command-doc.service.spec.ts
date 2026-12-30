@@ -6,7 +6,7 @@ import {
 } from './cli-program.spec-support.js';
 
 const program = createCliProgramServiceOverUncalledCore(new CapturingReporter());
-const commands = program.describeCommands();
+const commands = await program.describeCommands();
 
 describe('CliProgramService.describeCommands', () => {
   it('lists commands by full path, parents before their subcommands, in registration order', () => {
@@ -49,8 +49,8 @@ describe('CliProgramService.describeCommands', () => {
     ]);
   });
 
-  it('records the global flags with their choices and defaults, and marks commander built-ins', () => {
-    const globalOptions = program.describeGlobalOptions();
+  it('records the global flags with their choices and defaults, and marks commander built-ins', async () => {
+    const globalOptions = await program.describeGlobalOptions();
     const format = globalOptions.find((option) => option.long === '--format');
 
     expect(format).toMatchObject({

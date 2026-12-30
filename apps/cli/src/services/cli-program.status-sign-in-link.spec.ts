@@ -54,7 +54,7 @@ beforeEach(async () => {
   core = createStainlexCore({ clock, random: new CryptoRandom() });
   // As `status serve` leaves it: an empty file is a new database.
   await writeFile(join(folder, 'status.sqlite'), '');
-  const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+  const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
   await new SchemaStepService(database, clock).applyPendingSteps();
   database.close();
   await writeFile(join(folder, 'status.yml'), smallestFile);
@@ -77,12 +77,12 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
     expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
     expect(address).toMatch(/^https:\/\/status-admin\.example\.net\/sign-in\/link\/[\w-]{43}$/);
 
-    const database = await core.status.openDatabase(join(folder, 'status.sqlite'));
+    const database = await (await core.loadStatus()).openDatabase(join(folder, 'status.sqlite'));
     try {
       const handler = await (
-        await core.status.loadServerModule()
+        await (await core.loadStatus()).loadServerModule()
       ).createAdminHandler({
-        store: core.status.statusModule.createStore(database),
+        store: (await core.loadStatus()).statusModule.createStore(database),
         publishTarget: new InMemoryPublishTarget(),
         adminUrl,
         publicUrl: null,

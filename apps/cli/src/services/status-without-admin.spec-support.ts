@@ -70,7 +70,7 @@ export class AbandonedPage {
     );
     const databasePath = join(page.folder, 'status.sqlite');
     await writeFile(databasePath, '');
-    const database = await page.core.status.openDatabase(databasePath);
+    const database = await (await page.core.loadStatus()).openDatabase(databasePath);
     try {
       await new SchemaStepService(database, page.clock).applyPendingSteps();
       await database.writeBatch([
@@ -83,7 +83,9 @@ export class AbandonedPage {
     } finally {
       database.close();
     }
-    await page.core.status.publish({
+    await (
+      await page.core.loadStatus()
+    ).publish({
       ...{ databasePath, publicUrl, storeAddress: './page', directory: page.folder },
       ...{ isOtherStore: false, ownStore: null, isDryRun: false, isPlain: false },
       ...{ isOlderAllowed: false },

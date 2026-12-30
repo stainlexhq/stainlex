@@ -72,7 +72,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'serveDocs'
   | 'monitor'
   | 'postman'
-  | 'status'
+  | 'loadStatus'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -111,39 +111,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     generate: failUncalled,
     push: failUncalled,
   },
-  status: {
-    statusModule: {
-      createStore: failUncalled,
-      createContentServices: failUncalled,
-      createClockServices: failUncalled,
-      createPageServices: failUncalled,
-      createPublishPass: failUncalled,
-      createStorePublish: failUncalled,
-      createRestoreCatchUp: failUncalled,
-      createPagePreview: failUncalled,
-      createEmergencyPublisher: failUncalled,
-      createChangeRehearsal: failUncalled,
-    },
-    statusConfigService: { load: failUncalled, readPublishTo: failUncalled },
-    commandTimeService: {
-      readWindow: failUncalled,
-      moveWindow: failUncalled,
-      readPastMoment: failUncalled,
-    },
-    openAdminClient: failUncalled,
-    writePreview: failUncalled,
-    openEmergencyPublisher: failUncalled,
-    publishWithoutAdmin: failUncalled,
-    openDatabase: failUncalled,
-    publish: failUncalled,
-    preview: failUncalled,
-    loadServerModule: failUncalled,
-    serve: failUncalled,
-    backUp: failUncalled,
-    restore: failUncalled,
-    doctor: failUncalled,
-    init: failUncalled,
-  },
+  loadStatus: failUncalled,
 };
 
 /**

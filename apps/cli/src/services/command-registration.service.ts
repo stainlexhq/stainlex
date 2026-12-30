@@ -25,7 +25,6 @@ import { MonitorCommandService } from './monitor-command.service.js';
 import { PostmanCommandService } from './postman-command.service.js';
 import { PreviewCommandService } from './preview-command.service.js';
 import { ReleaseCommandService } from './release-command.service.js';
-import { StatusCommandService } from './status-command.service.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import type { ExitCodeService } from './exit-code.service.js';
 import { WorkspaceCommandService } from './workspace-command.service.js';
@@ -66,8 +65,14 @@ export class CommandRegistrationService {
    *
    * @param program - the program with its global flags.
    * @param commandRun - the run the commands call the pipeline for and record their exit code on.
+   * @param commandLine - the arguments about to be parsed, which decide whether the subcommands of `status` are loaded;
+   *   `null` adds every command, for a program that is described.
    */
-  register(program: Command, commandRun: ICommandRun): void {
+  async register(
+    program: Command,
+    commandRun: ICommandRun,
+    commandLine: readonly string[] | null,
+  ): Promise<void> {
     program.hook('preAction', (_program, actionCommand) => {
       this.refuseJsonl(actionCommand);
       this.refuseJunit(actionCommand);
@@ -117,12 +122,37 @@ export class CommandRegistrationService {
       program,
       commandRun,
     );
-    new StatusCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
-      program,
-      commandRun,
-    );
+    await this.addStatusCommands(program, commandRun, commandLine);
     new McpCommandService(this.diagnosticsReporterService).register(program, commandRun);
     this.addLaterPhaseCommands(program);
+  }
+
+  /**
+   * Adds the `status` group, and its subcommands when the command line can reach them.
+   *
+   * @remarks
+   * Without its subcommands the group is only a line in `stainlex --help`. A command line reaches them by naming
+   * `status`, or by starting `mcp`, which serves every command. The word may also be the value of an option; then they are
+   * loaded for nothing.
+   */
+  private async addStatusCommands(
+    program: Command,
+    commandRun: ICommandRun,
+    commandLine: readonly string[] | null,
+  ): Promise<void> {
+    const status = program
+      .command('status')
+      .summary('Run a status page on your own host.')
+      .description(
+        'Run a status page on your own host. The page is plain files in a store that readers open directly, so it stays up when your product is down.',
+      );
+    if (commandLine?.some((word) => word === 'status' || word === 'mcp') ?? true) {
+      const { StatusCommandService } = await import('./status-command.service.js');
+      new StatusCommandService(this.diagnosticsReporterService, this.exitCodeService).register(
+        status,
+        commandRun,
+      );
+    }
   }
 
   /**

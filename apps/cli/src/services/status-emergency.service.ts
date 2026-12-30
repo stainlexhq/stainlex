@@ -123,7 +123,9 @@ export class StatusEmergencyService {
     const { directory, storeAddress, storeArguments } = choice;
     const publishArguments = ['status', 'publish', '--without-admin', ...storeArguments];
     const diagnostics: IDiagnostic[] = [];
-    const publisher = await commandRun.stainlexCore.status.openEmergencyPublisher({
+    const publisher = await (
+      await commandRun.stainlexCore.loadStatus()
+    ).openEmergencyPublisher({
       ...{ storeAddress, directory, publishArguments },
       commandArguments: commandRun.commandArguments,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),

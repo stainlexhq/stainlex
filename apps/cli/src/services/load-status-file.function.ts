@@ -30,7 +30,7 @@ export async function loadStatusFile(
   }
   const directory = dirname(path);
   const environment = new EnvService().resolveProcessEnvironment();
-  const load = stainlexCore.status.statusConfigService.load({
+  const load = (await stainlexCore.loadStatus()).statusConfigService.load({
     path,
     bytes,
     directory,

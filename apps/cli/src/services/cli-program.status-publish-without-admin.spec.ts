@@ -62,7 +62,7 @@ afterEach(async () => {
 describe('stainlex status publish --without-admin (F50, task 1741)', () => {
   it('moves the page to a new store from its public address, with the changes the admin lacks', async () => {
     await page.runWithoutAdmin('incident', 'open', 'Card payments fail');
-    const loadServerModule = vi.spyOn(page.core.status, 'loadServerModule');
+    const loadServerModule = vi.spyOn(await page.core.loadStatus(), 'loadServerModule');
     const before = await page.readFolder();
     const [exitCode, report] = await move();
 
