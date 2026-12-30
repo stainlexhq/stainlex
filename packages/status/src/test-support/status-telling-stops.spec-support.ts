@@ -245,9 +245,11 @@ function defineCrowdTests(databases: IStatusStoreDatabases): void {
       expect(plan.filter((step) => step.includes(' delivery '))).toEqual([]);
       expect(plan.filter((step) => step.startsWith('SCAN '))).toEqual([
         expect.stringMatching(/^SCAN json_each /),
+        expect.stringMatching(/^SCAN json_each /),
       ]);
-      // The list of the incident's components is made once, and not for each person.
+      // The two lists of the incident's components are made once, and not for each person.
       expect(plan.filter((step) => step.includes('LIST SUBQUERY'))).toEqual([
+        expect.stringMatching(/^LIST SUBQUERY/),
         expect.stringMatching(/^LIST SUBQUERY/),
       ]);
     }
