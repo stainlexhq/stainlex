@@ -176,13 +176,13 @@ heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 
 - `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS.
 - `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
-- `subscriberUrl` lets readers [sign up for emails](#let-readers-sign-up-for-emails). It needs `email`.
+- `subscriberUrl` lets readers [sign up for status updates](#let-readers-sign-up-for-status-updates). It needs `email`.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
 - `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
 
 Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.
 
-## Let readers sign up for emails
+## Let readers sign up for status updates
 
 The page is only files, so the form on it posts to your server, at an address of its own. Give `subscriberUrl` a host that is neither the page's nor the admin's:
 
@@ -200,7 +200,7 @@ https://status-mail.example.net {
 
 - This port must be public, also when the admin is behind a VPN. It has no sign-in and nothing of the admin.
 - The form is under **Get updates** while both `subscriberUrl` and `email` are set. A reader chooses the whole page or some components.
-- Everybody gets the same answer, "Check your mail", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
+- Everybody gets the same answer, "Check your email", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
 - Whoever has confirmed and signs up again gets a mail with the link to their own page. There they change what they hear of, see and download what you keep about them, and leave.
 - Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in your privacy notice.
 - **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.

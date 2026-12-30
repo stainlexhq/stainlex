@@ -37,7 +37,7 @@ describe('ConfirmPageService (F50, task 1786)', () => {
     const { linkToken } = await world.readSubscriber();
     world.access.clock.advance(2 * dayMs);
     const text =
-      'Acme may send you emails about these components: Payments API, Webhooks. We write about incidents and planned maintenance only. Every email has a link to leave.';
+      'Acme may send you status updates about these components: Payments API, Webhooks. We write about incidents and planned maintenance only. Every email has a link to leave.';
     const page = await (await world.send({ path: `/confirm/${linkToken}` })).text();
     expect(page).toContain(`<p class="lead">${text}</p>`);
 

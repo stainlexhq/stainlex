@@ -4,10 +4,10 @@ import {
   NoticeKind,
   pageWords,
   type PublicEventState,
+  mailWords,
   toLeaveHeaders,
 } from '@stainlex/status';
 
-import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 
 /** A message with its person and its page. */
@@ -84,7 +84,7 @@ export class DeliveryMailService {
     linkToken,
     pageName,
   }: IDeliveryMailRow): Pick<IStatusMail, 'subject' | 'text'> {
-    const words = kind === NoticeKind.manage ? subscriberWords.manageMail : subscriberWords.mail;
+    const words = kind === NoticeKind.manage ? mailWords.manage : mailWords.confirm;
     const name = pageName.replace(/\s+/g, ' ');
     const link = new URL(`/${kind}/${linkToken}`, this.subscriberUrl).href;
     return {

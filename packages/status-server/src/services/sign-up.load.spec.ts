@@ -69,7 +69,9 @@ describe('sign-up under load (F50, task 1786)', () => {
     expect(answers.filter(({ status }) => status === 429)).toHaveLength(signUpCount - takenCount);
     expect(posts).toHaveLength(signUpCount / signUpsForEachPost);
     expect(tries).toBe(posts.length);
-    expect(world.logLines).toEqual([expect.stringContaining('Sign-up by email is paused')]);
+    expect(world.logLines).toEqual([
+      expect.stringContaining('Sign-up for status updates is paused'),
+    ]);
     expect(await world.listSubscribers()).toHaveLength(takenCount);
     expect(world.alerts).toHaveLength(1);
   }, 60_000);
