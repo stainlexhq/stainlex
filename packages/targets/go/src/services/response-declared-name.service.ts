@@ -10,6 +10,7 @@ import { goRootPackageScope } from '../constants/go-target.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
+import type { IGoResponseStruct } from '../interfaces/i-go-response-struct.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoTypeService } from './go-type.service.js';
 import type { ResponseTypeService } from './response-type.service.js';
@@ -72,7 +73,11 @@ export class ResponseDeclaredNameService {
     const { name } = definition;
     const source = `model ${name}`;
     return [
-      ...this.listResponseStructNames(name, definition.properties, source, context),
+      ...this.listResponseStructNames(
+        { name, properties: definition.properties, embeddedTypeName: null },
+        source,
+        context,
+      ),
       ...(definition.wireUse === ModelWireUse.both
         ? [{ scope: `type ${name}`, name: 'ToParam', source }]
         : []),
@@ -84,15 +89,13 @@ export class ResponseDeclaredNameService {
    * type, its fields and methods, its `JSON` metadata struct's fields and its inline types
    * (`listStructNames`).
    *
-   * @param name - the struct's type name.
-   * @param allProperties - its properties, request-only ones included.
+   * @param struct - its name, its properties, and the model it embeds, whose type's name is a field too.
    * @param source - what declares it, for the description.
    * @param context - the SDK model and its naming.
    * @returns the names.
    */
   listResponseStructNames(
-    name: string,
-    allProperties: readonly IPropertyModel[],
+    { name, properties: allProperties, embeddedTypeName }: Omit<IGoResponseStruct, 'description'>,
     source: string,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
@@ -100,9 +103,10 @@ export class ResponseDeclaredNameService {
     const fieldNames = properties.map(({ wireName }) =>
       this.responseTypeService.toFieldName(wireName, context),
     );
+    const embeddedNames = embeddedTypeName === null ? [] : [embeddedTypeName.replace(/^.*\./, '')];
     return [
       { scope: goRootPackageScope, name, source },
-      ...[...fieldNames, ...structMethodNames].map((member) => ({
+      ...[...fieldNames, ...structMethodNames, ...embeddedNames].map((member) => ({
         scope: `type ${name}`,
         name: member,
         source,
@@ -140,8 +144,11 @@ export class ResponseDeclaredNameService {
     }
     if (isWritten && inlineObject !== null) {
       return this.listResponseStructNames(
-        inlineObject.name,
-        inlineObject.type.properties,
+        {
+          name: inlineObject.name,
+          properties: inlineObject.type.properties,
+          embeddedTypeName: null,
+        },
         source,
         context,
       );

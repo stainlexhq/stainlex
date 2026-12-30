@@ -18,6 +18,7 @@ import {
   renderDraftNote,
   renderSentDraft,
   toIncidentDraftName,
+  toPostmortemDraftName,
   toReportDraftName,
 } from './form-draft.function.js';
 import { renderDone, renderSetback } from './incident-form-state.function.js';
@@ -85,6 +86,9 @@ export class IncidentScreenService {
     if (edit === 'draft') {
       return this.formServices.drafts.showText(request);
     }
+    if (edit === 'postmortem') {
+      return this.formServices.postmortems.show(request);
+    }
     if (edit === 'reopen' && isPublicIncident(request.incident)) {
       return this.formServices.updates.showReopening(request);
     }
@@ -118,6 +122,8 @@ export class IncidentScreenService {
         return this.formServices.drafts.dismiss(request);
       case 'correct':
         return this.formServices.corrections.save(request);
+      case 'publishPostmortem':
+        return this.formServices.postmortems.publish(request);
       case 'delete':
         return this.delete(request);
       default:
@@ -193,6 +199,9 @@ function renderSentForm(
   const done = new URL(url).searchParams.get('done') ?? '';
   if (['published', 'past'].includes(done)) {
     return renderSentDraft(toReportDraftName(view));
+  }
+  if (done === 'postmortem') {
+    return renderSentDraft(toPostmortemDraftName(view, id));
   }
   const isUpdate = ['posted', 'resolved', 'reopened'].includes(done);
   return isUpdate ? renderSentDraft(toIncidentDraftName(view, id)) : '';

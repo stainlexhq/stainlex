@@ -149,7 +149,7 @@ const goTarget: SchemaObject = target('The Go SDK.', {
     }),
     enable_v2: either(
       ['boolean', 'string'],
-      'Turns on the V2 generator, which is not backward compatible.',
+      'true writes version 2 of the Go SDK, which init sets for a new SDK. Without the key it is version 1. A change breaks the code that uses the SDK.',
     ),
     union_property_getters: flag('Getters for nested union properties.'),
     subtle_union_naming: flag('Drops the Union suffix and Of prefix from union names.'),

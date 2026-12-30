@@ -64,6 +64,7 @@ since an open tab runs yesterday's script on today's page. Times are UTC, like `
 | `data-status-notice="old"`, `"by-hand"` | The two notices, both always there and `hidden`, in a `role="status"` box | Shown by removing `hidden`, so the style must respect `hidden` (and dim the headline by it, not by `:target`). `data-status-time` inside is an empty `<span>` for the time |
 | `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
 | `data-status-sign-up`, `data-status-sign-up-failure` | The form for emails; each message for a sign-up that did not arrive: `refused`, `tooMany`, `unreachable` | The script sends the form and stays on the page. It shows one message by removing `hidden`, and a newer page leaves them alone (task 1786) |
+| `data-status-old` | The `<title>` of a hub | The title of the tab while the page may be out of date |
 | `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
 | `data-status-when="current"`, `"old"` | What rests on the states of other status pages; what is said in its place, `hidden` | While the notice `old` is shown, the script hides every `current` one and shows every `old` one (task 1856) |
 

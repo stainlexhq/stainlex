@@ -17,11 +17,13 @@ export class LeaveService {
    * @param suppression - deletes the person.
    * @param pages - draws the frame.
    * @param linkQuestions - offers another link where this one leads to nobody.
+   * @param noteLeaving - notes in the private store who left, once the answer has left. It waits for nothing and never throws.
    */
   constructor(
     private readonly suppression: SuppressionService,
     private readonly pages: SubscriberPageService,
     private readonly linkQuestions: AskForLinkService,
+    private readonly noteLeaving: () => void,
   ) {}
 
   /**
@@ -50,6 +52,7 @@ export class LeaveService {
       SuppressionReason.left,
     );
     if (deletedCount === 0) return this.linkQuestions.answerNobody(200);
+    this.noteLeaving();
     const content = this.pages.renderPageLink(subscriberWords.openPage);
     return this.pages.answer({ ...subscriberWords.left, content });
   }

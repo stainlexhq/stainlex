@@ -28,7 +28,7 @@ export const releaseDependencyNames: readonly string[] = checkToolchainPackages.
 );
 /** The one-line description the published package carries on npm (release 0.1, R1.6). */
 export const releaseDescription =
-  'Open-source, Stainless-compatible SDK generator: imports a stainless.yml once and adopts existing Stainless SDK repositories.';
+  'Open-source tools for your API: SDKs, an MCP server, a CLI, a docs site and API monitoring from one OpenAPI spec, and a status page. Imports Stainless projects.';
 
 /** The npm keywords the published package carries (release 0.1, R1.6). */
 export const releaseKeywords: readonly string[] = [
@@ -37,6 +37,11 @@ export const releaseKeywords: readonly string[] = [
   'stainless',
   'openapi',
   'codegen',
+  'openapi-generator',
+  'mcp',
+  'mcp-server',
+  'api-documentation',
   'api-monitoring',
+  'status-page',
   'cli',
 ];

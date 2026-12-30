@@ -124,8 +124,8 @@ export class PublishWriteService {
         this.target.write(key, body, { ...resolvePublishHeaders(key), ...condition }),
       );
       if (entityTag !== null) return entityTag;
-      const found = await callPublishStore(`list "${key}"`, () => this.target.list(key));
-      knownTag = found.find((file) => file.key === key)?.entityTag;
+      // From the file itself: a listing can be late, and some gateways list other tags than they compare with.
+      knownTag = (await callPublishStore(`read "${key}"`, () => this.target.read(key)))?.entityTag;
       // Asked after the look at the file: what is there now is then of nobody who has published.
       if (!(await guard.isCurrent())) return null;
     }

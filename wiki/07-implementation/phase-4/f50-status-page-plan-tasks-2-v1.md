@@ -198,7 +198,8 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Build.** [Part 3 §11][d3]. Every fixed word comes from one table. One SVG per component, as few shapes as days
   allow. Mockups go to the user before the style is final.
 - **Failing tests first.** `it('puts an open incident before the components')`; `it('shows a word and a shape with every
-  colour')`; `it('escapes hostile names everywhere')`; `it('stays under 500 KB with 1,100 components')`; `it('opens a
+  colour')`; `it('escapes hostile names everywhere')`; `it('stays under 100 KB
+  compressed and 1 MB raw with 1,100 components')`; `it('opens a
   closed group that has trouble')`; `it('asks no other host for anything')`.
 - **Done when.** The page reads well with styles and scripts off.
 - **Risk.** Taste. The mockups come first, as task 1217 did for the dashboard.

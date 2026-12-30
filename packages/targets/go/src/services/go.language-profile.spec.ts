@@ -8,7 +8,11 @@ import { ArtefactKind, ReadmeSectionKind, UnwritableSdkModelException } from '@s
 import { describe, expect, it } from 'vitest';
 
 import { buildFixtureModel } from '../../test/fixture-model.js';
+import { goTakenModelNames } from '../constants/go-taken-model-names.constant.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
 import { createGoModule } from '../go.module.js';
+import { GoRuntimeFilesService } from './go-runtime-files.service.js';
+import { GoSourceService } from './go-source.service.js';
 
 /** The conformance client-core fixture, whose model the api.md member is handed. */
 const clientCoreDirectory = fileURLToPath(
@@ -39,6 +43,19 @@ describe('GoLanguageProfile (M4 task 326)', () => {
   it('leaves any other option name free, whatever the schemes, since no scheme helper is written', () => {
     expect(languageProfile.isClientOptionNameFree('region', ['BearerAuth'])).toBe(true);
     expect(languageProfile.isClientOptionNameFree('api_key', [])).toBe(true);
+  });
+
+  it('takes the name of every type and function an SDK declares in its root package, on both surfaces', () => {
+    const goSourceService = new GoSourceService();
+    const runtimeFiles = new GoRuntimeFilesService(goSourceService);
+    const declared = [GoSurface.v1, GoSurface.v2].flatMap((surface) =>
+      runtimeFiles.listRootDeclaredNames(surface),
+    );
+    const exported = declared.filter((name) => /^[A-Z]/.test(name));
+
+    expect([...goTakenModelNames]).toEqual(expect.arrayContaining(exported));
+    expect(languageProfile.isModelNameFree?.('Error')).toBe(false);
+    expect(languageProfile.isModelNameFree?.('ErrorModel')).toBe(true);
   });
 
   it('is given the organisation files, the licence, the README, api.md, .stats.yml and the mock spec, the rest owned by F23 (M5)', () => {

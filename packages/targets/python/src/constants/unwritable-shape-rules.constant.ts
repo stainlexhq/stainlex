@@ -412,7 +412,7 @@ const nameSeparatorPattern = /[.-]/;
  * The writer's refusals of a method parameter, the first that holds naming why it is refused
  * (`ResourceMethodPartsService`, see its class remarks): a location that is neither a path, a
  * keyword (query or body) nor a header the method sends (`isWrittenHeaderParameter`: a list as A
- * writes `betas`, task 478, or an optional plain string under its own name, task 1432; any other header is still
+ * writes `betas`, task 478, or an optional plain string named as its header is cased, task 1432; any other header is still
  * `a header parameter`); a positional parameter that is no scalar path
  * parameter; a path parameter that is neither positional nor a scalar (a scalar one is a required
  * keyword argument, M7 parity round 1); a name Python does not take; the Python name

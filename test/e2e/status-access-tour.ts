@@ -1,11 +1,18 @@
+import type { IAdminHandlerOptions } from '../../packages/status-server/src/interfaces/i-admin-handler-options.js';
 import { AdminAccess } from '../../packages/status-server/src/test-support/admin-access.spec-support.js';
 import { FeedWorld } from '../../packages/status-server/src/test-support/feed-world.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
 import { doorOptions, listDoorStates, listSetUpStates } from './status-access-doors.ts';
 import { listDraftStates, listWithdrawnStates } from './status-access-drafts.ts';
 import { accentColours, StatusAccessPages } from './status-access-pages.ts';
-import { fillAdmin, type IAdminState, listAdminStates } from './status-access-screens.ts';
+import {
+  fillAdmin,
+  type IAdminContent,
+  type IAdminState,
+  listAdminStates,
+} from './status-access-screens.ts';
 import { StatusAccessSubscribers } from './status-access-subscribers.ts';
+import { listUpkeepStates, upkeepOptions } from './status-access-upkeep.ts';
 import { AdminVisitor } from './status-access-visitor.ts';
 import { serveAdmin, StatusAdminStage } from './status-admin-stage.ts';
 
@@ -18,17 +25,28 @@ export type AccessFaults = Record<string, readonly string[]>;
 /** The time of the admin's server: the day of the mockups. */
 const now = Date.parse('2026-12-29T14:12:30Z');
 
+/** An admin with an incident, a draft and downtime, and its owner. */
+interface IFilledAdmin {
+  /** The admin. */
+  readonly stage: StatusAdminStage;
+  /** What is on its page. */
+  readonly content: IAdminContent;
+  /** The owner, who is signed in. */
+  readonly visitor: AdminVisitor;
+}
+
 /** Opens the admin with an incident, a draft and downtime, signed in as an owner. */
 export async function openFilledAdmin(
   browser: HeadlessBrowser,
-): Promise<{ stage: StatusAdminStage; states: IAdminState[]; visitor: AdminVisitor }> {
-  const stage = await StatusAdminStage.open();
+  options: Partial<IAdminHandlerOptions> = {},
+): Promise<IFilledAdmin> {
+  const stage = await StatusAdminStage.open(options);
   const { clock } = stage.screens.access;
   clock.advance(now - clock.now().getTime());
   const content = await fillAdmin(stage);
   await stage.signIn(browser, 'owner');
   const visitor = new AdminVisitor(browser, stage.address);
-  return { stage, states: listAdminStates(stage, content), visitor };
+  return { stage, content, visitor };
 }
 
 /** Goes to every page of the status page and its admin, in each state that matters (F50, task 1776). */
@@ -80,9 +98,22 @@ export class StatusAccessTour {
   /** Looks at each screen of the admin, for somebody who is signed in. */
   static async visitAdmin(browser: HeadlessBrowser, look: AccessLook): Promise<AccessFaults> {
     const tour = new StatusAccessTour(browser, look);
-    const { stage, states, visitor } = await openFilledAdmin(browser);
+    const { stage, content, visitor } = await openFilledAdmin(browser);
     try {
-      await tour.visitStates(states, visitor);
+      await tour.visitStates(listAdminStates(stage, content), visitor);
+    } finally {
+      await browser.goTo('about:blank');
+      await stage.close();
+    }
+    return tour.faults;
+  }
+
+  /** Looks at the API, at conflicts and a restored page, and at what a viewer sees. */
+  static async visitUpkeep(browser: HeadlessBrowser, look: AccessLook): Promise<AccessFaults> {
+    const tour = new StatusAccessTour(browser, look);
+    const { stage, content, visitor } = await openFilledAdmin(browser, upkeepOptions);
+    try {
+      await tour.visitStates(listUpkeepStates(stage, content), visitor);
     } finally {
       await browser.goTo('about:blank');
       await stage.close();

@@ -14,6 +14,11 @@ export function toIncidentDraftName({ member }: IIncidentScreenView, incidentId:
   return `incident update ${incidentId} ${member.id}`;
 }
 
+/** @returns the name under which the browser keeps the postmortem of an incident that is being written, for one person. */
+export function toPostmortemDraftName({ member }: IIncidentScreenView, incidentId: string): string {
+  return `postmortem ${incidentId} ${member.id}`;
+}
+
 /**
  * Makes the attributes by which the admin's script keeps what is typed into a form, in the browser alone.
  *

@@ -158,7 +158,12 @@ CREATE TABLE subscriberComponent (
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE, componentId TEXT NOT NULL REFERENCES component(id),
   PRIMARY KEY (subscriberId, componentId)
 );
-CREATE TABLE suppression (addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE suppression (
+  addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL,
+  recordedAt INTEGER                     -- when backupTo got its note of it; empty until then
+);
+CREATE INDEX unrecordedSuppression ON suppression (at) WHERE recordedAt IS NULL;
+ALTER TABLE publication ADD COLUMN leavesMissingSince INTEGER; -- since a restore, until who left after the backup is out: no mail
 CREATE TABLE notice (                    -- one thing to tell people. The subject has no key, so deleting it deletes its notices by hand
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL,
   subjectKind TEXT NOT NULL CHECK (subjectKind IN ('incident','component','subscriber')), subjectId TEXT NOT NULL,
@@ -281,6 +286,7 @@ for a failed operation, 2 for wrong use.
 | `status incident update\|resolve <id> --message …` | A S | An update, or the last one |
 | `status incident list\|show`, `status draft list\|publish\|dismiss` | A | Reads, and acts on drafts |
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
+| `status hub list`, `status hub add <address>…`, `status hub remove <id>` | A | The status hub. `add` takes `--name`, `--group`, `--link-only`; `--dry-run` looks up and adds nothing |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
 | `status publish [--to <store> [--allow-older]] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
@@ -358,6 +364,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
 | + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
 | + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
+| + Status hub; the look-up saves nothing, and calls the addresses it is given | `GET, POST P/linked-pages`, `GET, PATCH, PUT, DELETE P/linked-pages/{id}`, `POST P/linked-pages/preview` | read, write | Preview |
 | Subscribers | `GET, POST P/subscribers`, `GET P/subscribers/count`, `GET, PATCH, DELETE P/subscribers/{id}` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |

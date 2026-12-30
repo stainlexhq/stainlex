@@ -87,6 +87,28 @@ export function readApiSwitch(part: IJsonObject, name: string): boolean | undefi
 }
 
 /**
+ * Reads a place in a list.
+ *
+ * @param part - the object it is in.
+ * @param name - the key.
+ * @returns the number; `undefined` when it was not sent. A text with it counts too, because a form has no other way to say it.
+ * @throws {RequestRefusedException} 422 for anything but a whole number from 0.
+ */
+export function readApiNumber(part: IJsonObject, name: string): number | undefined {
+  const value = part[name];
+  if (value === undefined) {
+    return undefined;
+  }
+  if (
+    (typeof value !== 'number' && typeof value !== 'string') ||
+    !/^\d{1,9}$/.test(String(value))
+  ) {
+    throw refuseValue(name, 'a whole number, 0 or more');
+  }
+  return Number(value);
+}
+
+/**
  * Reads one word of a fixed list.
  *
  * @param part - the object it is in.
@@ -114,10 +136,15 @@ export function readApiChoice<TChoice extends string>(
  *
  * @param part - the object it is in.
  * @param name - the key.
+ * @param wanted - what the list must be, for the refusal.
  * @returns the ids; `undefined` when the list was not sent.
  * @throws {RequestRefusedException} 422 when it is no list of texts.
  */
-export function readApiIds(part: IJsonObject, name: string): readonly string[] | undefined {
+export function readApiIds(
+  part: IJsonObject,
+  name: string,
+  wanted = 'a list of ids',
+): readonly string[] | undefined {
   const value = part[name];
   if (value === undefined) {
     return undefined;
@@ -125,7 +152,7 @@ export function readApiIds(part: IJsonObject, name: string): readonly string[] |
   const entries = isJsonList(value) ? value : [value];
   const ids = entries.filter((entry) => typeof entry === 'string');
   if (!isJsonList(value) || ids.length !== entries.length) {
-    throw refuseValue(name, 'a list of ids');
+    throw refuseValue(name, wanted);
   }
   return ids;
 }

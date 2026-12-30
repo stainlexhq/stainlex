@@ -8,7 +8,8 @@ import { toSubscriberDeletion } from './subscriber-deletion.function.js';
 
 /**
  * Deletes subscribers for good (F50, design part 2 §10.1): the row, their choice and whatever waits to be sent to them, all in
- * one batch. Only the keyed hash of the address stays, so that no old import brings them back.
+ * one batch. Only the keyed hash of the address stays, so that no old import brings them back. Its time is never before they
+ * confirmed, even when the clock was set back: a restore goes by the two.
  */
 export class SuppressionService {
   /**
@@ -60,8 +61,10 @@ export class SuppressionService {
     return [
       {
         sql: `INSERT INTO suppression (addressHash, at, reason)
-          SELECT addressHash, ?${String(atPlace)}, ?${String(reasonPlace)} FROM subscriber WHERE id IN (${sql})
-          ON CONFLICT (addressHash) DO UPDATE SET at = excluded.at, reason = excluded.reason`,
+          SELECT addressHash, max(?${String(atPlace)}, COALESCE(confirmedAt, createdAt)), ?${String(reasonPlace)}
+          FROM subscriber WHERE id IN (${sql})
+          ON CONFLICT (addressHash) DO UPDATE
+            SET at = max(excluded.at, suppression.at), reason = excluded.reason, recordedAt = NULL`,
         values: [...values, this.clock.now().getTime(), reason],
       },
       ...toSubscriberDeletion(subscribers),

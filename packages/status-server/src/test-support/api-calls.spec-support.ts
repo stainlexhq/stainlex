@@ -1,3 +1,4 @@
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { FakeHttpRequester } from './tick-world.spec-support.js';
 import { hashText } from '../services/hash-text.function.js';
@@ -16,6 +17,12 @@ export interface ITestKey {
   lifetimeMs?: number;
   /** Whether an owner has ended it. */
   isRevoked?: boolean;
+}
+
+/** How the API of a spec is opened. */
+export interface IApiCallsOptions extends Partial<IAdminHandlerOptions> {
+  /** Whether a test email has passed, so that somebody can be asked to confirm. */
+  isMailOn?: boolean;
 }
 
 /** One call of the API, as a script makes it. */
@@ -54,9 +61,10 @@ export class ApiCalls {
   /**
    * Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test.
    *
-   * @param isMailOn - whether a test email has passed, so that somebody can be asked to confirm.
+   * @param options - whether mail is on, and what the host sets otherwise.
    */
-  static async open(isMailOn = false): Promise<ApiCalls> {
+  static async open(options: IApiCallsOptions = {}): Promise<ApiCalls> {
+    const { isMailOn = false, ...hostOptions } = options;
     const screens = await ComponentScreens.open();
     const key = await addKey(screens, {});
     const { access } = screens;
@@ -68,7 +76,8 @@ export class ApiCalls {
           subscriberUrl: subscriberOrigin,
         }
       : {};
-    return new ApiCalls(screens, await access.buildAdminHandler({ doctor, ...mail }), key);
+    const handler = await access.buildAdminHandler({ doctor, ...mail, ...hostOptions });
+    return new ApiCalls(screens, handler, key);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

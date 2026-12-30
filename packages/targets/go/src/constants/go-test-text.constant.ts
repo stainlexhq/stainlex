@@ -1,5 +1,7 @@
+import type { IMethodModel, ITestSettingsModel } from '@stainlex/sdk-model';
+
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
-import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { renderGoSkipLine } from './go-skip-line.constant.js';
 
 /**
  * The address the generated mock tests call unless `TEST_API_BASE_URL` names another, the port
@@ -11,28 +13,23 @@ const defaultMockBaseUrl = 'http://localhost:4010';
 const mockTestsDisabledLine = '\tt.Skip("Mock server tests are disabled")';
 
 /**
- * The line that skips a test a required value of which is not written, with the reason, in K's form
- * (K:audience_test.go:17@4b86a0d; the reason's words are stainlex's own).
+ * The line that skips a test, if any: a method's own `skip_test_reason` first, as in the other targets,
+ * else under `disable_mock_tests` every mock test is skipped, else a test a required value of which is not
+ * written is skipped with the reason, in stainlex's own words.
  *
- * @param wireName - the parameter whose value is not written.
- * @param reason - why, worded to follow `is`.
- * @returns the line.
- */
-const renderSkipLine = (wireName: string, reason: string): string =>
-  `\tt.Skip(${toGoStringLiteral(`skipped: ${wireName} is ${reason}`)})`;
-
-/**
- * The line that skips a test, if any: under `disable_mock_tests` every mock test is skipped, else a
- * test a required value of which is not written is skipped with the reason.
- *
- * @param isMockTestDisabled - `settings.disable_mock_tests`.
+ * @param method - the method the test calls.
+ * @param testSettings - the SDK's test settings, `disable_mock_tests` among them.
  * @param blocking - the required values not written, in argument order.
  * @returns the line, or none.
  */
 export const listSkipLines = (
-  isMockTestDisabled: boolean,
+  { goSkipTestReason }: IMethodModel,
+  { isMockTestDisabled }: ITestSettingsModel,
   blocking: readonly IGoTestOmission[],
 ): string[] => {
+  if (goSkipTestReason !== null) {
+    return [renderGoSkipLine(goSkipTestReason)];
+  }
   if (isMockTestDisabled) {
     return [mockTestsDisabledLine];
   }
@@ -40,7 +37,7 @@ export const listSkipLines = (
   if (firstBlocking === undefined) {
     return [];
   }
-  return [renderSkipLine(firstBlocking.wireName, firstBlocking.reason)];
+  return [renderGoSkipLine(`${firstBlocking.wireName} is ${firstBlocking.reason}`)];
 };
 
 /**

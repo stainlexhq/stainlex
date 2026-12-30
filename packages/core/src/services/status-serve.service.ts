@@ -191,15 +191,17 @@ export class StatusServeService {
    *   them. Without mail the links in earlier emails still work, so that nobody is kept from leaving.
    */
   private async createSubscriberHandler(
-    { config, reportFailure }: IStatusServeRequest,
+    { config, configDirectory, reportFailure }: IStatusServeRequest,
     { afterAnswer, alerts, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService | null> {
-    const { leaveUrl, publicUrl, trustedProxies } = config;
+    const { backupTo, leaveUrl, publicUrl, trustedProxies } = config;
     const subscriberUrl = config.subscriberUrl ?? leaveUrl;
     if (subscriberUrl === undefined) return null;
     return this.parts.serverModule.createSubscriberHandler({
       ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
       publishTarget: target,
+      backupFiles:
+        backupTo === undefined ? null : this.parts.openBackupStore(backupTo, configDirectory),
       alerts,
       email: config.subscriberUrl === undefined ? null : (config.email ?? null),
       runAfterAnswer: (work) => afterAnswer.run(work),

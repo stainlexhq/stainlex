@@ -31,9 +31,7 @@ export function joinNames(names: readonly string[]): string {
 
 /** @returns what readers are told when nobody writes a text (F50, design part 2 §8.1); empty without components. */
 export function buildUsualMessage(names: readonly string[]): string {
-  return names.length === 0
-    ? ''
-    : downtimeFormWords.usualMessage(joinNames(names), names.length === 1);
+  return names.length === 0 ? '' : downtimeFormWords.usualMessage(joinNames(names));
 }
 
 /**
@@ -46,7 +44,7 @@ export function buildUsualMessage(names: readonly string[]): string {
 export function buildUsualResolvedMessage(names: readonly string[]): string {
   return names.length === 0
     ? pageWords.usualUpdates.resolved
-    : draftWords.resolvedWithoutTime(joinNames(names), names.length === 1);
+    : draftWords.resolvedWithoutTime(joinNames(names));
 }
 
 /**

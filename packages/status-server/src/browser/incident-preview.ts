@@ -132,7 +132,7 @@ function readStart(form: HTMLFormElement, fields: FormData): string {
 /** Shows the start in the page's time, or now while none is typed that can be read. */
 function fillStart(slot: HTMLElement, start: string): void {
   const words = start === '' ? (slot.dataset.now ?? '') : start;
-  slot.textContent = (slot.dataset.pattern ?? '').replace('*', () => words);
+  slot.textContent = (slot.dataset.pattern ?? '').replaceAll('*', () => words);
 }
 
 /** Shows the message as the page draws it, or what stands there while there is none. */

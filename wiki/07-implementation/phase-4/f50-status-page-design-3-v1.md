@@ -144,7 +144,7 @@ reviewed.
 **There is no application secret to lose.** Tokens are random and stored as hashes; sign-in state is a row. So a backup
 is complete, and unsubscribe links from last year still work after a move.
 
-**The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
+*(Changed 2026-12-30, D270: this review follows the first release and no longer holds it back.)* **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
 A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
 JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
@@ -198,6 +198,9 @@ whether a test email has passed. A missing record is an Error and does not hold 
   and to run `status restore` on the file in place. This does not end by itself.
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also
   written at once to `backupTo` as a keyed hash, and a restore applies those first.
+  *As built (task 1809, 2026-12-30):* the note is the key `leaves/<page id>/<hash>-<time>-<reason>`, kept for ever; the store's
+  outage delays it and never the leaving. Every start of a server reads the notes once; after `status restore` no email goes until
+  they are read. Whoever confirmed again after the time in a note stays. Without `backupTo` nobody can know, and Home says so.
 - A nightly CI job restores a backup on an empty host.
 
 ### 16.3 Upgrades
@@ -247,7 +250,7 @@ ten minutes.
 | Reaching 10,000 by email | 10,000 / 10 a second | 16 min 40 s. At 50 a second 3 min 20 s. Statuspage's own largest plan, 25,000: 42 minutes at 10 |
 | A busy incident | 10 updates in an hour, 10,000 people, at 10 a second | 36,000 in the hour and at most 10,000 after it, instead of 100,000, because the newest wins |
 | Database size | 10,000 people and one notice to all: 4 MB on disk (measured) | with 40 updates a month at about 150 bytes a row, some 60 MB, cleaned after 30 days |
-| Front page size, 1,100 components | about 350 bytes each | 385 KB, under 60 KB compressed. **Budget: 500 KB** |
+| Front page size, 1,100 components | about 350 bytes each | 539 KB, 16 KB compressed (measured by [1743](m23-proof-v1.md)). **Budget: 100 KB compressed and 1 MB raw,** since what travels counts (ruled 2026-12-30) |
 | Feed | 100 checks x 150 bytes | 15 KB a minute |
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |

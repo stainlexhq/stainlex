@@ -16,6 +16,11 @@ const linkedStatuses: Readonly<Record<LinkedPageState, ApiV2LinkedStatus>> = {
   [LinkedPageState.unknown]: 'unknown',
 };
 
+/** @returns the word of a state in `/api/v2`; `null` for a link without a state. */
+export function toApiV2LinkedStatus(state: LinkedPageState | null): ApiV2LinkedStatus | null {
+  return state === null ? null : linkedStatuses[state];
+}
+
 /**
  * Maps the list of other status pages for `summary.json` (F50, hub design H3.3).
  *
@@ -31,7 +36,7 @@ export function mapLinkedPages(
   return {
     linked_pages: linkedPages.map(({ groupName, id, name, sinceMs, state, url }) => ({
       ...{ id, name, group: groupName, url },
-      status: state === null ? null : linkedStatuses[state],
+      status: toApiV2LinkedStatus(state),
       since: sinceMs === null ? null : writeTime(sinceMs),
     })),
   };

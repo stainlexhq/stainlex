@@ -120,6 +120,7 @@ export const pageWords = {
     /** Said when nobody saw whether the work kept to its plan. */
     maintenanceStartPassed: 'The planned start of this maintenance has passed.',
     maintenanceTimeOver: 'The planned time for this maintenance is over.',
+    /** Also what `/api/v2` and the API say of it before any other text, as Statuspage has no state for it. */
     maintenanceCancelled: 'This maintenance was cancelled.',
     nothingPlanned: 'Nothing is planned.',
     nothingSoon: 'Nothing in the next 7 days. Later:',
@@ -128,8 +129,6 @@ export const pageWords = {
     fullHistory: 'Full history',
     nothingElse: 'Nothing else happened in these 14 days.',
     nothingHappened: 'Nothing happened in these 14 days.',
-    /** What `/api/v2` says of a cancelled maintenance, for which Statuspage has no state. */
-    wasCancelled: 'This maintenance was cancelled.',
   },
 
   /** What an update of an incident says, by its state, when a script sends the state without a text. */

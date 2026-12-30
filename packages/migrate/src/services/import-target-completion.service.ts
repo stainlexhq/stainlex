@@ -9,6 +9,7 @@ import {
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 
+import { goVersionFinding } from '../constants/go-version-finding.constant.js';
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { ISdkNameRules } from '../interfaces/i-sdk-name-rules.js';
@@ -92,7 +93,10 @@ export class ImportTargetCompletionService {
   public complete(configText: string, collector: DiagnosticCollector): string {
     const config = this.readConfig(configText);
     const targets = this.readObject(config, 'targets');
-    const guesses = this.guessNames(config, collector);
+    const guesses = [
+      ...this.guessNames(config, collector),
+      ...this.guessGoSurface(config, collector),
+    ];
     this.checkGoModule(targets, collector);
     this.checkEnvironment(config, targets, collector);
     return this.writeGuesses(configText, guesses);
@@ -111,6 +115,7 @@ export class ImportTargetCompletionService {
       ...this.guessTypescriptName(config, collector),
       ...this.guessNames(config, collector),
       ...this.guessGoModule(config, collector),
+      ...this.guessGoSurface(config, collector),
       ...this.guessCliModule(config, collector),
       ...this.guessEnvironment(config, collector),
     ]);
@@ -189,6 +194,24 @@ export class ImportTargetCompletionService {
       'the path Go code imports, so set it to your repository before you publish',
       collector,
     );
+  }
+
+  /**
+   * The version of a new Go SDK: `enable_v2: true`. A Go target with no key gets version 1 (the config
+   * reference's default, P9), but the two are not compatible, so an SDK that began on version 1 could
+   * leave it only by breaking its users. An SDK imported from another generator is new too: nobody uses
+   * it in this shape yet. A Stainless import never gets here, so its config keeps its version.
+   */
+  private guessGoSurface(
+    config: IJsonObject,
+    collector: DiagnosticCollector,
+  ): readonly IConfigFragment[] {
+    const { go } = this.readObject(config, 'targets');
+    if (!isJsonObject(go) || this.readObject(go, 'options').enable_v2 !== undefined) {
+      return [];
+    }
+    reportImportFinding(collector, goVersionFinding);
+    return [{ keyPath: ['targets', 'go', 'options', 'enable_v2'], value: true }];
   }
 
   /**

@@ -24,7 +24,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
       ...['pageId', 'publisherId', 'publishedRevision', 'serial', 'publishedAt', 'passStartedAt'],
       ...['takenInAt', 'restoredAt', 'failingSince', 'lastError', 'lastDrillAt'],
       ...['publishedChangeMark', 'takenBackChangeMark', 'ownAfterRevision'],
-      ...['behindSince', 'strayFileCount'],
+      ...['behindSince', 'strayFileCount', 'leavesMissingSince'],
     ],
     leftOut: [],
   },
@@ -127,7 +127,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
   },
   subscriberComponent: { columns: ['subscriberId', 'componentId'], leftOut: [] },
   // Without the hash of who left, the rest says nothing.
-  suppression: { ...nothing, leftOut: ['addressHash', 'at', 'reason'] },
+  suppression: { ...nothing, leftOut: ['addressHash', 'at', 'reason', 'recordedAt'] },
   notice: {
     columns: [
       ...['id', 'pageId', 'subjectKind', 'subjectId', 'kind', 'occasion', 'isByPerson'],

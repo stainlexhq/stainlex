@@ -27,6 +27,9 @@ const repeatedReferenceThreshold = 3;
 /** The casing `init` names resource classes with: no `custom_casings` exist before the config does. */
 const initCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
 
+/** What a model's name gets added when an enabled target's SDK already uses it (stainlex choice). */
+const takenNameSuffix = '_model';
+
 /** The dotted path of the `$shared` pseudo-resource, whose class family is the top level's. */
 const sharedPath = '$shared';
 
@@ -63,13 +66,21 @@ export class ModelGuessService {
    *   `components.responses` `$ref` response is followed one level. `retrieve` wins; `create` is read only when `retrieve` gave none.
    * - A model is named by the snake_cased component name; of two components that snake to the same
    *   name in one scope, the first in component-name order keeps it and the other is left undeclared.
+   * - A name an enabled target's SDK declares itself, such as Go's `Error`, gets `_model` added, and a number
+   *   when another component has that name.
    *
    * @param document - the typed spec the OpenAPI loader returned.
    * @param methods - the resource tree with its methods named.
+   * @param isModelNameFree - whether every enabled target can declare a model of a class name (the
+   *   writers' `ILanguageProfile.isModelNameFree`, combined by the caller); by default each can.
    * @returns the models per resource and the shared models. Two runs over the same spec give the same
    *   result: components are visited in code-point order.
    */
-  public guessModels(document: IOpenApiDocument, methods: IMethodGuess): IModelGuess {
+  public guessModels(
+    document: IOpenApiDocument,
+    methods: IMethodGuess,
+    isModelNameFree: (className: string) => boolean = () => true,
+  ): IModelGuess {
     const schemas = this.specWalkService.listSchemas(document);
     const componentNames = schemas.map(({ name }) => name);
     const usage: IModelUsage = {
@@ -78,14 +89,16 @@ export class ModelGuessService {
     };
     const context: IModelContext = {
       knownSchemas: new Set(componentNames),
+      componentModelNames: new Set(componentNames.map(toPropertySnakeName)),
       componentResponses: document.components?.responses ?? {},
       classNamesByFamily: this.listClassNames(methods.resources, '', new Map()),
+      isModelNameFree,
     };
     this.collectUsage(methods.resources, '', context, usage);
     const referenceCounts = this.countReferences(document);
     const models = componentNames.flatMap((componentName) => {
       const source = this.resolveSource(componentName, referenceCounts, usage);
-      return source === null ? [] : [this.toModel(componentName, source)];
+      return source === null ? [] : [this.toModel(componentName, source, context)];
     });
     const { shared } = this.placeModels(models, usage.resourcePathsByComponent, context);
     const usedByShared = this.schemaReferenceService.listUsedComponents(
@@ -206,13 +219,40 @@ export class ModelGuessService {
     return isRepeated ? ModelSelectionSource.repeatedReference : null;
   }
 
-  private toModel(componentName: string, source: ModelSelectionSource): IGuessedModel {
+  /** The model of a component, named after it (`resolveModelName`). */
+  private toModel(
+    componentName: string,
+    source: ModelSelectionSource,
+    context: IModelContext,
+  ): IGuessedModel {
     return {
-      name: toPropertySnakeName(componentName),
+      name: this.resolveModelName(toPropertySnakeName(componentName), context),
       componentName,
       reference: `#/components/schemas/${componentName}`,
       source,
     };
+  }
+
+  /**
+   * A component's own name when every target can declare it; else the name with `_model` added, then
+   * `_model_2`, `_model_3`, until no target and no other component has it.
+   */
+  private resolveModelName(name: string, context: IModelContext): string {
+    const isFree = (candidate: string): boolean =>
+      context.isModelNameFree(this.modelNamingService.toPascalCase(candidate, initCasing));
+    if (isFree(name)) {
+      return name;
+    }
+    const base = `${name}${takenNameSuffix}`;
+    let candidate = base;
+    for (
+      let number = 2;
+      context.componentModelNames.has(candidate) || !isFree(candidate);
+      number += 1
+    ) {
+      candidate = `${base}_${String(number)}`;
+    }
+    return candidate;
   }
 
   /**

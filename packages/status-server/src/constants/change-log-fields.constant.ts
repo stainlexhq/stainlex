@@ -35,6 +35,7 @@ const incidentFields: Record<string, IChangeField> = {
     answer,
   ),
   message: toField('the text', 'Text'),
+  postmortem: toField('the postmortem', 'Postmortem'),
   displayAt: toField('the time', 'Time', time),
 };
 

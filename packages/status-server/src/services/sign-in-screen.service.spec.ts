@@ -35,7 +35,10 @@ let send: ITestServer['send'];
 
 /** The calls of the admin to its providers, each to the fake one that plays it. */
 const fetchFromProvider: IAdminHandlerOptions['fetchFromProvider'] = (address, options) =>
-  (address.startsWith('https://accounts.google.com') ? google : okta).fetch(address, options);
+  (new URL(address).origin === 'https://accounts.google.com' ? google : okta).fetch(
+    address,
+    options,
+  );
 
 /** Starts the admin over the database, with these settings. */
 async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<void> {

@@ -96,7 +96,7 @@ const reownedScenarioIds: readonly string[] = [
   // uploads: a form-urlencoded body (task 438)
   'f15-form-space',
   'f15-form-urlencoded',
-  // serialisation: a sent default (task 425), a constant and a header parameter (task 436)
+  // serialisation: a sent default (task 425) and a constant (task 436), which refuse the whole fixture
   'f19-acceptance-3-b',
   'f19-const-filled',
   'f19-header-parameter',

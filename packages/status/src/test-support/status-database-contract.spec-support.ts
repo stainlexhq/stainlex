@@ -81,6 +81,7 @@ const indexNames = [
     'openSpan',
     'spanByTime',
     'subscriberByAddress',
+    'unrecordedSuppression',
     'updateByIncident',
   ],
 ];

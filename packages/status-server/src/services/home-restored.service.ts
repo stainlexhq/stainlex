@@ -5,6 +5,7 @@ import { restoredWords as words } from '../constants/restored-words.constant.js'
 import { roleLabels } from '../constants/role-labels.constant.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
+import type { IRestoreMark } from '../interfaces/i-restore-mark.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import { isKeyAlive } from './api-key.service.js';
 import { toComponentPath } from './component-facts.function.js';
@@ -18,7 +19,14 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 /** What of Home the panel needs. */
 type RestoredParts = Pick<
   IHomeScreenParts,
-  'pages' | 'forms' | 'changeForms' | 'members' | 'keys' | 'restoreMarks' | 'restoreCatchUp'
+  | 'pages'
+  | 'forms'
+  | 'changeForms'
+  | 'members'
+  | 'keys'
+  | 'restoreMarks'
+  | 'restoreCatchUp'
+  | 'hasBackups'
 >;
 
 /**
@@ -43,7 +51,7 @@ export class HomeRestoredService {
     if (mark === null) return '';
     const findings = mark.isCaughtUp ? await this.readFindings(page.id) : null;
     const since = words.since(formatDayAndClock(mark.restoredAt, nowMs, zone.zoneId));
-    const lines = [`${since} ${words.off}`, words.look];
+    const lines = [`${since} ${words.off}`, words.look, ...this.listLeaverWords(mark)];
     const rows =
       findings === null
         ? [...lines, words.waiting].map(renderLine)
@@ -74,6 +82,12 @@ ${await this.renderAccess(view)}`;
     const mark = await restoreMarks.readMark(page.id);
     if (mark?.isCaughtUp === true) await restoreMarks.confirm(change);
     return new Response(null, { status: 303, headers: { Location: '/' } });
+  }
+
+  /** @returns what an owner has to know of who left after the backup; nothing once they are taken out. */
+  private listLeaverWords({ areLeaversOut }: IRestoreMark): readonly string[] {
+    if (!this.parts.hasBackups) return [words.leaversUnknown];
+    return areLeaversOut ? [] : [words.leaversUnread];
   }
 
   /** @returns what the public page no longer shows; `null` while the public store cannot be read. */

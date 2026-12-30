@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { PublishStage } from '../enums/publish-stage.enum.js';
 import { InMemoryPublishTarget } from '../test-support/in-memory-publish-target.spec-support.js';
+import { resolvePublishHeaders } from './publish-headers.function.js';
 import { PublishWriteService } from './publish-write.service.js';
 
 describe('PublishWriteService (F50, task 1735)', () => {
@@ -33,5 +34,30 @@ describe('PublishWriteService (F50, task 1735)', () => {
     landLate();
     expect(String(await writing)).toContain('could not write "history"');
     expect([...target.files.keys()]).toEqual(['uptime']);
+  });
+
+  it.each([
+    ['gives other tags than it compares with', 'W/"other"'],
+    ['is late', '"of-the-edition-before"'],
+  ])('replaces a page in a store whose listing %s', async (_name, listedTag) => {
+    const target = new InMemoryPublishTarget();
+    const write = (text: string): Promise<string | null> =>
+      target.write('history', new TextEncoder().encode(text), resolvePublishHeaders('history'));
+    await write('old');
+    const service = new PublishWriteService(target);
+    const { files, ...listing } = await service.listStore();
+    const [listed] = files.values();
+    if (listed === undefined) throw new Error('Nothing is listed.');
+    const stale = { ...listed, entityTag: listedTag };
+    vi.spyOn(target, 'list').mockResolvedValue([stale]);
+
+    const page = { key: 'history', sha256: '', stage: PublishStage.pages };
+    const tags = await service.writeFiles([{ ...page, body: new TextEncoder().encode('new') }], {
+      listing: { ...listing, files: new Map([[stale.key, stale]]) },
+      isCurrent: () => Promise.resolve(true),
+    });
+
+    expect(tags).not.toBeNull();
+    expect((await target.read('history'))?.text).toBe('new');
   });
 });

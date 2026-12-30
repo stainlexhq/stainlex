@@ -1,7 +1,7 @@
 ---
 title: stainlex status restore
 description: "Put a backup in the place of the database."
-order: 28
+order: 32
 group: Status
 ---
 
@@ -54,6 +54,8 @@ The page never goes back in time. When the server starts, it first takes back fr
 ## What an old database cannot know
 
 A backup is up to an hour old, or as old as the last change. Drafts, people, API keys and notes of the time after it are lost. **Look at People and at the keys:** somebody you removed since then is back, and so is a key that you ended.
+
+**Nobody who left your emails comes back.** Each leaving is noted at once in the store of `backupTo`, as a hash. The server reads these notes when it starts, and no email goes to subscribers before that. So `backupTo` must name the store that the backup is from. Without it nobody can know who left, and Home says so.
 
 **Until an owner has looked, the clock and email stay off:** planned downtime neither starts nor ends by itself, because it may have been cancelled since. Home says so, and has the button that lets them go on.
 

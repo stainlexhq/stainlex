@@ -2,6 +2,7 @@ import { apiAnswerSchemas, referToAnswer } from '../constants/api-answer-schemas
 import { apiComponentDocs, apiGroupDocs } from '../constants/api-component-docs.constant.js';
 import { apiDoctorDocs } from '../constants/api-doctor-docs.constant.js';
 import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.constant.js';
+import { apiLinkedPageDocs } from '../constants/api-linked-page-docs.constant.js';
 import { apiPreviewDocs } from '../constants/api-preview-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { apiRules } from '../constants/api-rules.constant.js';
@@ -24,12 +25,12 @@ import type {
 
 const resources: readonly IApiResourceDoc[] = [
   ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs],
-  ...[apiSubscriberDocs, apiPreviewDocs, apiDoctorDocs],
+  ...[apiSubscriberDocs, apiLinkedPageDocs, apiPreviewDocs, apiDoctorDocs],
 ];
 
 /** What the document begins with. It holds no address and no name of anybody's page. */
 const intro =
-  'Reads and changes a status page: its components, incidents, planned downtime, drafts and subscribers. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
+  'Reads and changes a status page: its components, incidents, planned downtime, drafts and subscribers, and the other status pages it lists. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
 
 /** The path of every call begins with the page. */
 const pagePath = '/v1/pages/{page_id}';

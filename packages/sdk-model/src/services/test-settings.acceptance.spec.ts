@@ -136,6 +136,35 @@ describe('the generated tests settings (F35, M2c task 121)', () => {
     ).toEqual([null, null]);
   });
 
+  it('reads the Go reason from the string form, else the map’s go entry', async () => {
+    const goReason = async (createLines: string[]): Promise<string | null | undefined> =>
+      (await buildWith([], createLines)).model.resources[0]?.methods[1]?.goSkipTestReason;
+
+    expect(await goReason([])).toBeNull();
+    expect(await goReason(['        skip_test_reason: needs fixtures'])).toBe('needs fixtures');
+    expect(
+      await goReason([
+        '        skip_test_reason:',
+        '          go: go only',
+        '          node: node',
+      ]),
+    ).toBe('go only');
+    expect(
+      await goReason(['        skip_test_reason:', '          python: python only']),
+    ).toBeNull();
+  });
+
+  it('reads the CLI reason from the string form, else the map’s cli entry', async () => {
+    const cliReason = async (createLines: string[]): Promise<string | null | undefined> =>
+      (await buildWith([], createLines)).model.resources[0]?.methods[1]?.cliSkipTestReason;
+
+    expect(await cliReason(['        skip_test_reason: needs fixtures'])).toBe('needs fixtures');
+    expect(
+      await cliReason(['        skip_test_reason:', '          cli: cli only', '          go: go']),
+    ).toBe('cli only');
+    expect(await cliReason(['        skip_test_reason:', '          go: go only'])).toBeNull();
+  });
+
   it('disable_mock_tests turns every mock test off', async () => {
     const build = await buildWith(['  disable_mock_tests: true']);
 

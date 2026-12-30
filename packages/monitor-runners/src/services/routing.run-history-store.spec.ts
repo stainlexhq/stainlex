@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 
 import {
   MonitorCheckStatus,
+  GlobalTimer,
   RunHistoryService,
   type IMonitorCheckResult,
   type IMonitorRunReport,
@@ -174,6 +175,7 @@ async function recordRun(store: IRunHistoryStore, run: ISpecRun): Promise<string
       keepDays: 30,
       failureDetailKept: 100,
       clock: { now: () => new Date(startedAt) },
+      timer: new GlobalTimer(),
       redactionSet: { secrets: [] },
     },
   );

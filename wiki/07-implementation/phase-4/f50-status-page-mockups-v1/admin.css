@@ -39,6 +39,10 @@
 .rows p { color: var(--status-text-muted); }
 .row-title { color: var(--status-text); font-weight: 500; text-decoration: none; }
 a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+/* The title of a row takes a finger too, without moving a line. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  a.row-title { padding-block: 0.8125rem; }
+}
 .rows > li > .icon-chevron { width: 0.875rem; height: 0.875rem; color: var(--status-text-muted); }
 .rows .done { justify-content: flex-start; gap: var(--status-space-2); color: var(--status-text-muted); }
 .rows .done .icon { color: var(--status-ok); }

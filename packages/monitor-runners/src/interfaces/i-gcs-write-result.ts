@@ -10,4 +10,6 @@ export interface IGcsWriteResult {
   problem: string | null;
   /** The generation the write gave the object; `null` when nothing was written or the answer did not name it. */
   generation: string | null;
+  /** `true` when Cloud Storage refused it because the object was written too often (HTTP 429); absent otherwise. */
+  isThrottled?: true;
 }

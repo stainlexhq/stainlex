@@ -195,7 +195,7 @@ bookshop books:covers create b1 --file @cover.png
 cat cover.png | bookshop books:covers create b1 --file -
 ```
 
-A command that uploads a file as `multipart/form-data` needs version 2 of the Go SDK, because version 1 refuses the method. Set it in `stainlex.yml`:
+A command that uploads a file as `multipart/form-data` needs version 2 of the Go SDK, because version 1 refuses the method. `stainlex init` sets it for a new Go SDK. For an older config, set it in `stainlex.yml`; code that uses the Go SDK then has to change:
 
 ```yaml
 targets:

@@ -1,6 +1,7 @@
 import { customTextStyle } from './custom-text-style.constant.js';
 import { adminDoorStyle } from './admin-door-style.constant.js';
 import { apiScreenStyle } from './api-screen-style.constant.js';
+import { changeLogStyle } from './change-log-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
 import { linkedPageStyle } from './linked-page-style.constant.js';
 
@@ -61,6 +62,10 @@ export const adminStyle = `/* The admin: the same properties and parts as status
 .rows p { color: var(--status-text-muted); }
 .row-title { color: var(--status-text); font-weight: 500; text-decoration: none; }
 a.row-title:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+/* The title of a row takes a finger too, without moving a line. */
+@media (max-width: 47.99rem), (pointer: coarse) {
+  a.row-title { padding-block: 0.8125rem; }
+}
 .rows > li > .icon-chevron { width: 0.875rem; height: 0.875rem; color: var(--status-text-muted); }
 .rows .done { justify-content: flex-start; gap: var(--status-space-2); color: var(--status-text-muted); }
 .rows .done .icon { color: var(--status-ok); }
@@ -220,15 +225,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
-/* The change log: what to show, and what stood there before */
-.log-filter { display: flex; align-items: flex-end; gap: var(--status-space-2); }
-.log-filter > div { flex: 0 1 17rem; min-width: 0; }
-.log > li > div { min-width: 0; overflow-wrap: anywhere; }
-.log p { color: var(--status-text-muted); }
-.old-text { margin-top: var(--status-space-1); }
-.old-text .preview { margin: var(--status-space-1) 0 var(--status-space-2); }
-.old-text dt { color: var(--status-text-muted); font-size: var(--status-size-label); }
-.old-text dd { margin: 0; white-space: pre-wrap; }
+${changeLogStyle}
 
 /* Look and settings: files, the accent colour and links */
 .input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }

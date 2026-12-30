@@ -4,6 +4,7 @@ import { ComponentStatus, IncidentImpact, IncidentState } from '@stainlex/status
 import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { describeText as text, describeWhole } from '../services/describe-api-shape.function.js';
 import { apiEventStates } from './api-incident-states.constant.js';
+import { apiLinkedPageSchemas } from './api-linked-page-schemas.constant.js';
 import { apiPreviewSchemas } from './api-preview-schemas.constant.js';
 import {
   apiSubscriberCountSchema,
@@ -305,6 +306,9 @@ export const apiAnswerSchemas = {
   Subscriber: withProblem(apiSubscriberSchema),
   SubscriberCount: apiSubscriberCountSchema,
   ...apiPreviewSchemas,
+  ...apiLinkedPageSchemas,
+  LinkedPage: withProblem(apiLinkedPageSchemas.LinkedPage),
+  LinkedPageLookUp: withProblem(apiLinkedPageSchemas.LinkedPageLookUp),
   DoctorReport: doctorReport,
   DoctorCheck: doctorCheck,
   DoctorFinding: doctorFinding,

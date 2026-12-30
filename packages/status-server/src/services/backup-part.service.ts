@@ -26,6 +26,7 @@ interface IFailedTry {
  *   no second copy.
  * - **A try that failed stays failed** for ten minutes, so that a store that refuses does not have the database copied every
  *   minute. A failure is `Status/BackupMissing` once the last good backup is a day old.
+ * - **Who left goes first,** since they were promised no more emails: the notes are in the same store.
  */
 export class BackupPartService implements ITickPart {
   readonly leaseName = LeaseName.backup;
@@ -44,15 +45,23 @@ export class BackupPartService implements ITickPart {
   /** @param services - what makes the backups, and what remembers them. */
   constructor(private readonly services: IBackupPartServices) {}
 
-  /** Makes a backup if one is due. Before the set-up there is no page, and nothing to keep. */
+  /** Keeps the notes about who left, and makes a backup if one is due. Before the set-up there is no page, and nothing to keep. */
   async run(): Promise<void> {
-    const { backups } = this.services;
     const page = await readPage(this.services.reader);
-    if (backups === null || page === null) return;
-    this.underWay ??= this.attempt(backups, page.id).finally(() => {
+    if (page === null) return;
+    this.underWay ??= this.keepBoth(page.id).finally(() => {
       this.underWay = null;
     });
     await this.underWay;
+  }
+
+  /** Does the one whatever becomes of the other. */
+  private async keepBoth(pageId: string): Promise<void> {
+    const { backups, leaves } = this.services;
+    const leavesRun = leaves.run();
+    await leavesRun.catch(() => undefined);
+    if (backups !== null) await this.attempt(backups, pageId);
+    await leavesRun;
   }
 
   /** Keeps nothing: the log and the team have it, and Home has the time of the last backup. */

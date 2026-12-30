@@ -11,18 +11,18 @@ import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createHomeRoutes } from './home-screens.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
-import { linkedPageWords } from './constants/linked-page-words.constant.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
 import type { IHomeScreenParts } from './interfaces/i-home-screen-parts.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { ILinkedPageTools } from './interfaces/i-linked-page-screen.js';
 import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
-import { createLinkedPageRoutes } from './linked-page-screens.module.js';
+import { createLinkedPageRoutes, createLinkedPageTools } from './linked-page-screens.module.js';
 import { createPeopleRoutes } from './people-screens.module.js';
 import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
@@ -41,7 +41,6 @@ import { EmailTeamAlerter } from './services/email.team-alerter.js';
 import { ExportService } from './services/export.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { LastBackupService } from './services/last-backup.service.js';
-import { LinkedPageLookUpService } from './services/linked-page-look-up.service.js';
 import { MemberService } from './services/member.service.js';
 import { MonitorViewService } from './services/monitor-view.service.js';
 import { PageBrandService } from './services/page-brand.service.js';
@@ -91,12 +90,13 @@ function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): Team
   );
 }
 
-/** @returns what the screens of the components work with. */
+/** @returns what the screens of the components work with, and what finds and adds the pages of the status hub. */
 function createComponentTools(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl, monitorHistory }: IAdminHandlerOptions,
+  options: IAdminHandlerOptions,
   shell: AdminShellService,
-): IComponentScreenTools {
+): IComponentScreenTools & ILinkedPageTools {
+  const { store, publicUrl, monitorHistory } = options;
   const content = statusModule.createContentServices(store);
   const pages = new AdminPageService(store.reader, shell, publicUrl);
   return {
@@ -113,26 +113,8 @@ function createComponentTools(
     changeForms: new ChangeFormService(random),
     setbacks: new ChangeSetbackService(store.reader),
     clock,
+    ...createLinkedPageTools(options, content, clock),
   };
-}
-
-/** @returns the hosts of our own that no status hub can list, each with the reason (F50, hub design H4.2). */
-function listOwnHosts({
-  adminUrl,
-  publicUrl,
-  subscriberUrl,
-}: IAdminHandlerOptions): ReadonlyMap<string, string> {
-  const { admin, subscriberLinks, thisPage } = linkedPageWords.found.refusals;
-  const reasons: ReadonlyArray<readonly [string | null | undefined, string]> = [
-    [subscriberUrl, subscriberLinks],
-    [adminUrl, admin],
-    [publicUrl, thisPage],
-  ];
-  return new Map(
-    reasons.flatMap(([url, reason]) =>
-      typeof url === 'string' ? [[new URL(url).hostname, reason] as const] : [],
-    ),
-  );
 }
 
 /** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings, its mail. */
@@ -142,7 +124,8 @@ function createContentRoutes(
   tools: IIncidentScreenParts &
     Pick<ISetUpScreenParts, 'shell'> &
     IComponentScreenTools &
-    Pick<IHomeScreenParts, 'lastBackup'>,
+    Pick<IHomeScreenParts, 'lastBackup'> &
+    ILinkedPageTools,
 ): readonly Route[] {
   const { statusModule, clock, random, secretSource } = parts;
   const { store, publicUrl, publishTarget, reportFailure, ...host } = options;
@@ -166,13 +149,7 @@ function createContentRoutes(
     }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
-    ...createLinkedPageRoutes({
-      ...{ ...tools, store, images, reportFailure },
-      lookUps: new LinkedPageLookUpService({
-        ...{ guardedFetch: host.guardedFetch, leases: store.leases, clock },
-        ownHosts: listOwnHosts(options),
-      }),
-    }),
+    ...createLinkedPageRoutes({ ...tools, store, images, reportFailure }),
     ...createIncidentRoutes(tools),
     ...createTemplateRoutes(tools),
     ...createDowntimeRoutes(tools, { dues, hasTeamAlerts }),

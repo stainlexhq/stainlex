@@ -27,6 +27,7 @@ import { renderGoContributingGuide } from '../constants/go-contributing.constant
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
 import { goTarget } from '../constants/go-target.constant.js';
 import { isGoPackageNameUsable } from '../constants/go-taken-package-names.constant.js';
+import { goTakenModelNames } from '../constants/go-taken-model-names.constant.js';
 import { isGoOptionNameTaken } from '../constants/go-taken-option-names.constant.js';
 import {
   goShapeOwner,
@@ -164,7 +165,7 @@ export class GoLanguageProfile implements ILanguageProfile {
   /**
    * Resolves the naming context of a profile call that is given only a casing, not the model: the
    * casing and the surface a Go target with no surface option selects, v1. `init` and the README's
-   * option names reach it, and name a new SDK, which has no `enable_v2`. A call with the model
+   * option names reach it, and the surfaces differ there in their initialisms only. A call with the model
    * resolves its own surface (`listWrittenResources`).
    */
   private toNamingContext(casing: ICasingModel): IGoNamingContext {
@@ -199,6 +200,11 @@ export class GoLanguageProfile implements ILanguageProfile {
   /** {@inheritDoc ILanguageProfile.isPackageNameWritable} */
   isPackageNameWritable(packageName: string): boolean {
     return isGoPackageNameUsable(packageName);
+  }
+
+  /** {@inheritDoc ILanguageProfile.isModelNameFree} */
+  isModelNameFree(className: string): boolean {
+    return !goTakenModelNames.includes(className);
   }
 
   /** {@inheritDoc ILanguageProfile.toMemberName} */

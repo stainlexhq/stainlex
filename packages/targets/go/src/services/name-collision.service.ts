@@ -23,12 +23,14 @@ import {
 } from '../constants/go-written-scope.constant.js';
 import {
   describeNameCollisions,
+  markInlineTypeNames,
   toSharedModelNames,
   toV1MethodNames,
 } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
+import type { IGoNameCollision } from '../interfaces/i-go-name-collision.js';
 import type { IGoNameCollisionParts } from '../interfaces/i-go-name-collision-parts.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -59,9 +61,9 @@ export class NameCollisionService {
    * Describes each name declared twice in one scope.
    *
    * @param context - the SDK model and its naming, on v2.
-   * @returns one description per clashing name, in first-declaration order.
+   * @returns one collision per clashing name, in first-declaration order.
    */
-  listCollisions(context: IGoTypeContext): string[] {
+  listCollisions(context: IGoTypeContext): IGoNameCollision[] {
     return describeNameCollisions(this.listDeclaredNames(context));
   }
 
@@ -82,9 +84,9 @@ export class NameCollisionService {
    * inline enums and unions, response struct fields) v2's lists do not describe, so they are not checked here.
    *
    * @param context - the SDK model and its naming, on v1.
-   * @returns one description per clashing name, in first-declaration order.
+   * @returns one collision per clashing name, in first-declaration order.
    */
-  listV1Collisions(context: IGoTypeContext): string[] {
+  listV1Collisions(context: IGoTypeContext): IGoNameCollision[] {
     const resources = listWrittenResources(context.model.resources);
     const { goNamingService, v1TypeService } = this.parts;
     const { namingContext } = context;
@@ -199,7 +201,7 @@ export class NameCollisionService {
           context,
         );
     return [
-      ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams)),
+      ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams, context)),
       ...inlineNames,
     ].map((typeName) => ({ scope: goRootPackageScope, name: typeName, source: `model ${name}` }));
   }
@@ -296,8 +298,7 @@ export class NameCollisionService {
             ...(response === null
               ? []
               : this.parts.responseDeclaredNameService.listResponseStructNames(
-                  response.name,
-                  response.type.properties,
+                  { ...response, properties: response.type.properties },
                   `method ${resource.resourcePath.join('.')}.${method.name} (its response)`,
                   context,
                 )),
@@ -342,13 +343,7 @@ export class NameCollisionService {
       })),
       ...(rawBody === null
         ? []
-        : [
-            {
-              scope,
-              name: goRawBodyArgumentName,
-              source: `raw body ${rawBody.wireName}`,
-            },
-          ]),
+        : [{ scope, name: goRawBodyArgumentName, source: `raw body ${rawBody.wireName}` }]),
       ...(hasParamsStruct(method, GoSurface.v2)
         ? [{ scope, name: toParamsArgumentName(method), source: 'the params argument' }]
         : []),
@@ -381,19 +376,21 @@ export class NameCollisionService {
     definition: IModelDefinition,
     context: IGoTypeContext,
   ): IGoDeclaredName[] {
-    const { responseDeclaredNameService } = this.parts;
-    const source = `model ${definition.name}`;
-    return [
-      ...(definition.wireUse === ModelWireUse.request
+    const { paramStructService, responseDeclaredNameService } = this.parts;
+    const { name, wireUse } = definition;
+    const responseNames =
+      wireUse === ModelWireUse.request
         ? []
-        : responseDeclaredNameService.listStructNames(definition, context)),
-      ...(definition.wireUse === ModelWireUse.response
-        ? []
-        : this.parts.paramStructService.listParamsStructNames(
-            this.parts.paramStructService.buildParamForm(definition, context),
-            context,
-            `${source} (its params form)`,
-          )),
-    ];
+        : responseDeclaredNameService.listStructNames(definition, context);
+    if (wireUse === ModelWireUse.response) {
+      return responseNames;
+    }
+    const form = paramStructService.buildParamForm(definition, context);
+    const formNames = paramStructService.listParamsStructNames(
+      form,
+      context,
+      `model ${name} (its params form)`,
+    );
+    return [...responseNames, ...markInlineTypeNames(formNames, name)];
   }
 }

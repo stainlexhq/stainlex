@@ -43,6 +43,8 @@ interface IDevToolsMessage {
     readonly targetId?: string;
     /** The session attached to it. */
     readonly sessionId?: string;
+    /** Why a page could not be opened. */
+    readonly errorText?: string;
     /** A script that runs before each page, to remove it by. */
     readonly identifier?: string;
     /** An evaluated expression's value. */
@@ -133,12 +135,20 @@ export class HeadlessBrowser {
    * Goes to an address and waits until its page is loaded.
    *
    * @param url - the whole address.
+   * @throws {Error} when it does not load in time, with where the browser is instead and why.
    */
   async goTo(url: string): Promise<void> {
-    await this.send('Page.navigate', { url });
-    await this.waitFor(
-      `location.pathname === ${JSON.stringify(new URL(url).pathname)} && document.readyState === 'complete'`,
-    );
+    const { errorText = 'no reason given' } = await this.send('Page.navigate', { url });
+    try {
+      await this.waitFor(
+        `location.pathname === ${JSON.stringify(new URL(url).pathname)} && document.readyState === 'complete'`,
+      );
+    } catch (error) {
+      const place = await this.evaluate<string>("location.href + ', ' + document.readyState");
+      throw new Error(`${url} did not load (${errorText}); the browser is at ${place}`, {
+        cause: error,
+      });
+    }
   }
 
   /**

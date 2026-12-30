@@ -134,7 +134,7 @@ describe('the screen of an incident (F50, task 1751)', () => {
   });
 
   describe('the ready text of Resolved', () => {
-    const sentence = 'This is resolved. Payments API works normally again.';
+    const sentence = 'This is resolved. The problem with Payments API is over.';
     let api = '';
     let path = '';
     beforeEach(async () => {
@@ -170,7 +170,7 @@ describe('the screen of an incident (F50, task 1751)', () => {
       const html = await (await screens.send(path, form)).text();
 
       expect(html).toMatch(
-        /<textarea[^>]*name="message"[^>]*>\nThis is resolved\. Payments API works/,
+        /<textarea[^>]*name="message"[^>]*>\nThis is resolved\. The problem with Payments API/,
       );
       expect(readWords(html.slice(html.indexOf('data-preview>')))).toContain(sentence);
       expect((await screens.read(path)).updates).toHaveLength(1);

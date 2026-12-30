@@ -72,28 +72,55 @@ const renameClashingParamsFields = (
 };
 
 /**
- * Gives each field of a method's params struct one place and one name: a composed body's redeclared
- * fields are merged (`mergeRedeclaredFields`), then a query parameter and a body field of one Go name are
+ * Names the params models a method's request names (`toMethodWithParamsModels`), but for the fields of a body
+ * v2 holds whole: they are the fields of the declared model, which name what its spec names.
+ */
+const nameParamsModels = (
+  method: IMethodModel,
+  { model, namingContext }: IGoTypeContext,
+  goNamingService: GoNamingService,
+): IMethodModel => {
+  const named = goNamingService.toMethodWithParamsModels(method, model.models);
+  const isHeldWhole =
+    namingContext.surface === GoSurface.v2 && findWholeBodyModelName(method) !== null;
+  return isHeldWhole && named !== method
+    ? {
+        ...named,
+        parameters: named.parameters.map((parameter, index) =>
+          parameter.location === ParameterLocation.body
+            ? (method.parameters[index] ?? parameter)
+            : parameter,
+        ),
+      }
+    : named;
+};
+
+/**
+ * Gives each field of a method's params struct its type, one place and one name: a model with a
+ * `param_model` is that params model in a request, as in TypeScript (`toMethodWithParamsModels`; how a
+ * pinned Go SDK writes one is UNCONFIRMED), a composed body's redeclared fields are merged (`mergeRedeclaredFields`), then a query parameter and a body field of one Go name are
  * renamed (`renameClashingParamsFields`).
  *
  * @param method - a method of the SDK model.
  * @param context - the SDK model, which declares the composed models, and its naming.
  * @param goNamingService - names a field as Go writes it.
- * @returns the method Go writes its params struct from; settling it twice changes nothing.
+ * @returns the method Go writes its params struct from.
  */
-export const settleParamsFields = (
+const settleParamsFields = (
   method: IMethodModel,
-  { model, namingContext }: IGoTypeContext,
+  context: IGoTypeContext,
   goNamingService: GoNamingService,
 ): IMethodModel =>
   renameClashingParamsFields(
-    mergeRedeclaredFields(method, model.models),
+    mergeRedeclaredFields(nameParamsModels(method, context, goNamingService), context.model.models),
     goNamingService,
-    namingContext,
+    context.namingContext,
   );
 
 /**
- * Applies `settleParamsFields` to every resource method of an SDK model.
+ * Applies `settleParamsFields` to every resource method of an SDK model, once: what writes a method takes it from
+ * the settled model, which finds the resource that holds it (`resolveMethodResponseTypeName`). A params model then
+ * links none of its own.
  *
  * @param context - the SDK model and its naming.
  * @param goNamingService - names a field as Go writes it.
@@ -108,5 +135,13 @@ export const settleModelParamsFields = (
     methods: resource.methods.map((method) => settleParamsFields(method, context, goNamingService)),
     subresources: resource.subresources.map(settleResource),
   });
-  return { ...context.model, resources: context.model.resources.map(settleResource) };
+  const { models } = context.model;
+  const paramsModelNames = new Set(models.map(({ paramsModelName }) => paramsModelName));
+  return {
+    ...context.model,
+    models: models.map((definition) =>
+      paramsModelNames.has(definition.name) ? { ...definition, paramsModelName: null } : definition,
+    ),
+    resources: context.model.resources.map(settleResource),
+  };
 };

@@ -162,8 +162,7 @@ export class GoSurfacePositionService {
             {
               names: toRootNames(
                 responseDeclaredNameService.listResponseStructNames(
-                  response.name,
-                  response.type.properties,
+                  { ...response, properties: response.type.properties },
                   source,
                   context,
                 ),

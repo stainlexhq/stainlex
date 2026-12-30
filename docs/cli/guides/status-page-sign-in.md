@@ -9,7 +9,7 @@ group: Guides
 
 A [link from the server](#when-nothing-else-works) always lets you in. Beside it, your team can sign in with Google, GitHub, Microsoft, Okta or any other OpenID Connect provider, or with a link by email. Turn on as many as you like.
 
-**Nobody outside the project has reviewed the sign-in yet.** That review is still to come. If you can, let only your own network or VPN reach the admin's address until then.
+**No outside person has reviewed the security of the sign-in yet.** Read [what to do until then](status-page-hosting.md#before-you-put-the-admin-on-the-internet).
 
 What this page says about the providers comes from their documentation, read on 2026-12-29. No app was made at any of them for it.
 
@@ -190,6 +190,7 @@ Whoever has the link can sign in with it, so do not put it in a chat. Home shows
 | GitHub does not show you as a member | The person is not an active member of the organisation or the team: check that they accepted the invitation. Or the app belongs to somebody else: make one that the organisation owns, and change `clientId` and the secret |
 | This account may not sign in here | It is not an account of your domain or directory |
 | You already have an account | Sign in the way you did before. Then add the new one under **Ways to sign in** |
+| An owner has to look first | The page was [restored from a backup](status-page-care.md#bring-a-backup-back). Only owners get in, and no API key works, until one of them has pressed **I have looked. Go on** on Home |
 | Your account here is switched off | An owner lets the person back in under **People and keys** |
 | The answer of the sign-in provider could not be trusted | If it happens to everybody, the client secret is wrong, ended or was deleted. Make a new one |
 | The sign-in provider does not answer | Try again in a minute, or use a [link from the server](#when-nothing-else-works) |

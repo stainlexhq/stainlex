@@ -168,10 +168,10 @@ describe('everyone can fill in the forms of the admin (F50, task 1776)', options
     await visitor.open('/people');
     await browser.evaluate(`(() => {
       const main = document.querySelector('main');
-      main.insertAdjacentHTML('beforeend', '<input class="input planted"><p class="faint">faint</p><div class="wide"></div><button class="low">low</button>');
+      main.insertAdjacentHTML('beforeend', '<input class="input planted"><p class="faint">faint</p><div class="wide"></div><button class="low">low</button><button class="away">away</button><button class="under">under</button><div class="cover"></div>');
       const style = new CSSStyleSheet();
       // The policy of the admin takes no style from an attribute.
-      style.replaceSync('.planted { border-color: #000; } .planted:focus { outline: none; } .faint { color: #777; background: #888; } .wide { width: 2000px; height: 1px; } .low { height: 20px; }');
+      style.replaceSync('.planted { border-color: #000; } .planted:focus { outline: none; } .faint { color: #777; background: #888; } .wide { width: 2000px; height: 1px; } .low { height: 20px; } .away { position: fixed; top: -100px; } .under, .cover { position: fixed; top: 0; left: 0; width: 100px; height: 44px; } .cover { z-index: 99; background: #000; }');
       document.adoptedStyleSheets = [style];
     })()`);
 
@@ -181,6 +181,9 @@ describe('everyone can fill in the forms of the admin (F50, task 1776)', options
     expect(await check.findFaintParts()).toEqual([expect.stringMatching(/^input ".*to 1$/)]);
     expect(await check.findSmallTargets()).toContainEqual(expect.stringMatching(/^button "low"/));
     expect((await check.findWideParts()).length).toBeGreaterThan(0);
-    expect(await check.findKeyboardFaults()).toContain('input "": no ring');
+    const keyboardFaults = await check.findKeyboardFaults();
+    expect(keyboardFaults).toContain('input "": no ring');
+    expect(keyboardFaults).toContain('button "away": outside the window');
+    expect(keyboardFaults).toContain('button "under": covered by something');
   });
 });

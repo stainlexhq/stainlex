@@ -14,7 +14,7 @@ export interface IStatusAdminRequest {
 /** One change of the page, as the API takes it (F50, design appendix §D). */
 export interface IStatusAdminCall {
   /** The HTTP method. */
-  method: 'POST' | 'PATCH';
+  method: 'POST' | 'PATCH' | 'DELETE';
   /** The path after the page, such as `/incidents`. */
   path: string;
   /** The body; `null` for a call that needs none. */

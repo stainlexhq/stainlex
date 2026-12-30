@@ -14,6 +14,14 @@ import { findBrowser, HeadlessBrowser } from './headless-browser.ts';
 import { StatusPageReader } from './status-page-reader.ts';
 import { StatusPageStage } from './status-page-stage.ts';
 
+/** @returns the page without its one script. */
+function removeScript(html: string): string {
+  const [before = '', script = '', ...others] = html.split('<script ');
+  expect(script).toContain('</script>');
+  expect(others).toEqual([]);
+  return before + script.slice(script.indexOf('</script>') + '</script>'.length);
+}
+
 /**
  * F50, task 1737: the status page's script in a real browser, on the front page as it is drawn, behind a CDN that is 30 seconds
  * late. Its timing rules by themselves are in `packages/status/src/browser/page-freshness.spec.ts`.
@@ -80,6 +88,30 @@ function testLinkedStates(
     await getReader().wait(110);
     expect(await readList()).toEqual(linesBefore);
     expect(await readTop()).toBe(topBefore);
+  });
+
+  it('takes the old headline out of the title of the tab too, and brings it back', async () => {
+    const readTitle = (): Promise<string> => getReader().evaluate('document.title');
+    getStage().publish('hub-ok', 8);
+    await getReader().open();
+    const title = await readTitle();
+    expect(title).toMatch(/^All systems operational \| /);
+
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
+
+    getStage().writer = 'admin';
+    await getReader().wait(110);
+    expect(await readTitle()).toBe(title);
+
+    // A newer page brings a title of its own.
+    getStage().publish('hub-unknown', 9);
+    await getReader().wait(110, "document.title.startsWith('22')");
+    expect(await readTitle()).toMatch(/^22 of 23 operational \| /);
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
   });
 
   it('keeps what a page says of its own components, and takes back what it says of a supplier', async () => {
@@ -566,7 +598,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
 
     it('works in full without the script', async () => {
       await reader.forgetClock();
-      stage.publish('page-incident', 8, (html) => html.replace(/<script [^>]*><\/script>/, ''));
+      stage.publish('page-incident', 8, removeScript);
       await browser.goTo('about:blank');
       await browser.goTo(stage.address);
 

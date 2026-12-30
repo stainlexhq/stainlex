@@ -168,7 +168,7 @@ from the design; the script checked that each test is in the brief it names.
 | A double click | 1751 | `makes one update from a double click` |
 | A retried request | 1723 | `gives the first result when the same change id comes twice` |
 | A rush of sign-ups | 1786 | `posts an incident at the first try during 1,000 sign-ups a minute` |
-| A rush of readers: page size | 1733 | `stays under 500 KB with 1,100 components` |
+| A rush of readers: page size | 1733 | `stays under 100 KB compressed and 1 MB raw with 1,100 components` |
 | A setting or secret is missing | 1739 | `switches off only the part whose secret is missing` |
 | An upgrade goes wrong | 1770 | `leaves the page alone when a step fails` |
 | A pass stops halfway | 1735 | `ends with the same files after a stop at every write` |

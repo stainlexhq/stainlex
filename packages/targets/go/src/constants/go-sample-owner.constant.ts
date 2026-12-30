@@ -1,17 +1,21 @@
 import {
   type IMethodModel,
   type IModelDefinition,
-  ModelWireUse,
+  type IPropertyModel,
+  orderSchemaFields,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type ITestObjectValue, TestValueKind } from '@stainlex/writer-kit';
 
-import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoExampledField } from '../interfaces/i-go-exampled-field.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import { toParamFormScope } from './go-params-scope.constant.js';
+import { listRequestProperties } from './go-written-scope.constant.js';
 
 /**
  * The params form of a declared model, as the struct that holds a sample's fields.
@@ -30,7 +34,7 @@ export const toFormOwner = (definition: IModelDefinition): IGoSampleOwner => ({
  * @param modelName - the body's model.
  * @returns the field, a required one of the model's type.
  */
-export const toWholeBodyField = (modelName: string): IGoSampleField => ({
+export const toWholeBodyField = (modelName: string): IGoParamsField => ({
   wireName: modelName,
   name: modelName,
   type: {
@@ -43,26 +47,7 @@ export const toWholeBodyField = (modelName: string): IGoSampleField => ({
   description: null,
   deprecation: null,
   location: ParameterLocation.body,
-});
-
-/**
- * Reads the declared models as a v2 SDK writes them where a body is held whole: the SDK model flattens that
- * body, so it counts the body's model and those it holds as used by responses alone, though the SDK declares
- * their params forms (`GoWriter.toWrittenModel`).
- *
- * @param context - the SDK.
- * @returns the SDK, each response model used by requests too.
- */
-export const withRequestForms = (context: IGoSdkContext): IGoSdkContext => ({
-  ...context,
-  model: {
-    ...context.model,
-    models: context.model.models.map((definition) =>
-      definition.wireUse === ModelWireUse.response
-        ? { ...definition, wireUse: ModelWireUse.both }
-        : definition,
-    ),
-  },
+  isWholeBody: true,
 });
 
 /**
@@ -87,4 +72,26 @@ export const toWholeBodyValue = (
     return value === null ? [] : [{ wireName: parameter.wireName, value, isOptional: false }];
   });
   return { kind: TestValueKind.object, entries };
+};
+
+/**
+ * Lists the fields of a params struct a call can set, in its order: v2 sends a constant itself.
+ *
+ * @param properties - the properties of the model or the inline object.
+ * @param context - the SDK.
+ * @returns the fields.
+ */
+export const listStructFields = (
+  properties: readonly IPropertyModel[],
+  { model, namingContext }: IGoSdkContext,
+): IGoExampledField[] => {
+  const isV2 = namingContext.surface === GoSurface.v2;
+  const fields = listRequestProperties(properties)
+    .filter(({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant))
+    .map((property) => ({
+      ...property,
+      name: property.wireName,
+      location: ParameterLocation.body,
+    }));
+  return orderSchemaFields(fields, model.sortsSchemaProperties);
 };

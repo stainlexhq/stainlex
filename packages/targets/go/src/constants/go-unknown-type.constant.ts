@@ -27,13 +27,27 @@ const goUnknownTypes: ReadonlyMap<GoSurface, string> = new Map([
 export const goV1ResultScalarTypes: readonly string[] = ['string', goV1UnknownType];
 
 /**
+ * Whether a type is an object that says nothing of what it holds: no properties, no map and no
+ * composition. `x-stainless-empty-object` alone marks one as empty (openapi-extensions.md).
+ */
+const isUndescribedObject = (type: TypeReference): boolean =>
+  type.kind === TypeReferenceKind.object &&
+  !type.isEmptyObject &&
+  type.additionalProperties === null &&
+  type.properties.length + type.composedModels.length + type.unmergedTypes.length === 0;
+
+/**
  * Whether a type is an unknown value.
  *
  * @param type - a type, or `null` where there is none (a type that is no map has no values).
- * @returns whether it is a `PrimitiveKind.unknown` primitive.
+ * @returns whether it is a `PrimitiveKind.unknown` primitive, or an object that says nothing of what it
+ *   holds (UNCONFIRMED in Go: no pin shows one).
  */
 export const isGoUnknownType = (type: TypeReference | null): boolean =>
-  type?.kind === TypeReferenceKind.primitive && type.primitive === PrimitiveKind.unknown;
+  type !== null &&
+  (type.kind === TypeReferenceKind.primitive
+    ? type.primitive === PrimitiveKind.unknown
+    : isUndescribedObject(type));
 
 /**
  * Whether a type is a primitive other than an unknown value: what a v1 query field may be, as no v1

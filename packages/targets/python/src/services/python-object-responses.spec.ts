@@ -380,7 +380,7 @@ describe('responses that are not declared models, as O writes them (M5a task 477
     },
   );
 
-  it('refuses a date in a response class, as in a declared model (UNCONFIRMED: no pinned SDK shows a date in a model)', () => {
+  it('writes a date in a response class, as in a declared model (UNCONFIRMED: no pinned SDK shows a date in a model)', async () => {
     const method = requireMethod(oneBusAway, 'current_time');
     const [data] =
       method.responseType?.kind === TypeReferenceKind.object ? method.responseType.properties : [];
@@ -391,19 +391,19 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       properties: [{ ...data, wireName: 'day', type: dateType }],
     });
 
-    expect(
-      describeRefusal(() =>
-        modelFileService.buildResponseModule(
-          dated,
-          ['types'],
-          modelFileService.mapModelsByName(oneBusAway),
-          oneBusAway.casing,
-        ),
-      ),
-    ).toBe('method retrieve: a string of the date format');
+    const module = modelFileService.buildResponseModule(
+      dated,
+      ['types'],
+      modelFileService.mapModelsByName(oneBusAway),
+      oneBusAway.casing,
+    );
+    const written = module === null ? '' : await formatTypeModule(module);
+
+    expect(written).toContain('from datetime import date\n');
+    expect(written).toMatch(/^ {4}day: (?:date|Optional\[date\] = None)$/m);
   });
 
-  it('refuses a date in a declared model on its response side (UNCONFIRMED: no pinned SDK shows a date in a model)', () => {
+  it('writes a date in a declared model on its response side (UNCONFIRMED: no pinned SDK shows a date in a model)', async () => {
     const modelsByName = modelFileService.mapModelsByName(oneBusAway);
     const wrapper = modelsByName.get('ResponseWrapper');
     const [text] = wrapper?.properties ?? [];
@@ -416,14 +416,15 @@ describe('responses that are not declared models, as O writes them (M5a task 477
       properties: [{ ...text, wireName: 'day', type: dateType }],
     };
 
-    expect(
-      describeRefusal(() =>
-        modelFileService.buildModelModule(
-          dated,
-          { modelsByName, casing: oneBusAway.casing, sortsRequestFields: true },
-          PythonTypeSide.model,
-        ),
+    const written = await formatTypeModule(
+      modelFileService.buildModelModule(
+        dated,
+        { modelsByName, casing: oneBusAway.casing, sortsRequestFields: true },
+        PythonTypeSide.model,
       ),
-    ).toMatch(/: a string of the date format$/);
+    );
+
+    expect(written).toContain('from datetime import date\n');
+    expect(written).toMatch(/^ {4}day: (?:date|Optional\[date\] = None)$/m);
   });
 });

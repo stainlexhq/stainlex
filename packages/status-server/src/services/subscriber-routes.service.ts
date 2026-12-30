@@ -1,4 +1,4 @@
-import { pageWords, signUpFormParts } from '@stainlex/status';
+import { pageWords, removeTrailingSlashes, signUpFormParts } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -128,7 +128,7 @@ export class SubscriberRoutesService {
       runAfterAnswer(() => signUps.keep(wish));
     }
     if (isFromScript) return new Response(null, { status: 204 });
-    const Location = `${publicUrl.replace(/\/+$/, '')}/#${signUpFormParts.sentAnchor}`;
+    const Location = `${removeTrailingSlashes(publicUrl)}/#${signUpFormParts.sentAnchor}`;
     return new Response(null, { status: 303, headers: { Location } });
   }
 

@@ -35,6 +35,7 @@ const interfaceKeys = {
   pattern: true,
   minItems: true,
   maxItems: true,
+  uniqueItems: true,
   minProperties: true,
   maxProperties: true,
   not: true,

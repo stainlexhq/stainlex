@@ -138,7 +138,7 @@ const one = {
   lastTry: 'Last try',
   never: 'Never',
   from: 'From',
-  summaryFile: '/api/v2/summary.json',
+  summaryFile: 'Its public status file',
   notRead: 'Nothing. It is a link without a state.',
   /** What readers see under the name, in the words of the public list. */
   since: (time: string): string => `Since ${time}`,

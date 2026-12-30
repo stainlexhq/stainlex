@@ -82,7 +82,7 @@ Next:
       ...[true, true, false],
     ]);
     expect(incident?.updates.find(({ state }) => state === IncidentState.resolved)?.body).toBe(
-      'This is resolved. Payments API works normally again.',
+      'This is resolved. The problem with Payments API is over.',
     );
   });
 

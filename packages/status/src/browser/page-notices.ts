@@ -29,6 +29,19 @@ function formatTime(time: number, now: number): string {
   return formatDay(time) === formatDay(now) ? clock : `${formatDay(time)}, ${clock}`;
 }
 
+/** Takes a headline that nobody knows to be true any more out of the title of the tab, and puts it back. */
+function showTitle(isOld: boolean): void {
+  const { dataset } = document.querySelector('title') ?? document.documentElement;
+  const { statusCurrent, statusOld } = dataset;
+  if (isOld && statusOld !== undefined && statusCurrent === undefined) {
+    dataset.statusCurrent = document.title;
+    document.title = statusOld;
+  } else if (!isOld && statusCurrent !== undefined) {
+    document.title = statusCurrent;
+    delete dataset.statusCurrent;
+  }
+}
+
 /**
  * Shows the notice that fits, if any, and hides the other. While the page may be out of date it also shows no state of
  * another status page, since nobody knows those any more: what the page has to say instead is in its HTML.
@@ -48,6 +61,7 @@ export function showNotice(trust: PageTrust, time: number, now: number): void {
     }
     notice.hidden = !isWanted;
   }
+  showTitle(trust === 'old');
   for (const part of document.querySelectorAll<HTMLElement>('[data-status-when]')) {
     part.hidden = (part.dataset.statusWhen === 'old') !== (trust === 'old');
   }

@@ -1366,6 +1366,64 @@
     ]
   },
   {
+    "path": "status hub",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status hub list",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status hub add",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--name",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--group",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--link-only",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status hub remove",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--admin",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status publish",
     "effect": "unservable",
     "optionEffects": [

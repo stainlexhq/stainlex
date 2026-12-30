@@ -141,6 +141,10 @@ function createSdkNameRules(sdkWriters: readonly ISdkTargetWriter[]): ISdkNameRu
       sdkWriters
         .filter((writer) => writer.target === target)
         .every(({ languageProfile }) => languageProfile.isPackageNameWritable(packageName)),
+    isModelNameFree: (target, className) =>
+      sdkWriters
+        .filter((writer) => writer.target === target)
+        .every(({ languageProfile }) => languageProfile.isModelNameFree?.(className) ?? true),
   };
 }
 

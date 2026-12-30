@@ -70,6 +70,8 @@ export type { ILinkedSummary } from './interfaces/i-linked-summary.js';
 export { LinkedReadFailure } from './enums/linked-read-failure.enum.js';
 export { linkedPageLimits } from './constants/linked-page-limits.constant.js';
 export { LinkedPageStateService } from './services/linked-page-state.service.js';
+export type { ApiV2LinkedStatus } from './interfaces/i-api-v2-linked-page.js';
+export { toApiV2LinkedStatus } from './services/api-v2-linked-page.function.js';
 export { toLinkedPageAddress } from './services/linked-page-address.function.js';
 export { readLinkedSummary } from './services/read-linked-summary.function.js';
 export type { PageSettingsService } from './services/page-settings.service.js';

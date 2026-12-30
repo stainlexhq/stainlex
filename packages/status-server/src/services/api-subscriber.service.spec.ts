@@ -28,7 +28,7 @@ let api: ApiCalls;
 let adminKey: string;
 
 beforeEach(async () => {
-  api = await ApiCalls.open(true);
+  api = await ApiCalls.open({ isMailOn: true });
   adminKey = await api.makeKey({ id: 'boss', scope: 'admin' });
 });
 afterEach(async () => {
