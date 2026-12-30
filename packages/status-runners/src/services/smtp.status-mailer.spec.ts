@@ -61,6 +61,31 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     expect(relay.messages[0]).toContain('We are looking into it.');
   });
 
+  it('tries the login and sends nothing', async () => {
+    const tryLogin = async (
+      replies: Record<string, string>,
+    ): Promise<[ILoopbackSmtpRelay, IStatusMailOutcome]> => {
+      const relay = await startLoopbackSmtpRelay(replies);
+      relays.push(relay);
+      const smtpUrl = `smtp://${user}:${password}@127.0.0.1:${String(relay.port)}`;
+      const email = { smtpUrl, from: 'status@example.com' };
+      const options = { trustedCa: testOnlySmtpCertificate };
+      return [relay, await new SmtpStatusMailer(email, options).checkLogin()];
+    };
+    const [relay, outcome] = await tryLogin({});
+    expect(outcome).toEqual({ verdict: accepted, reason: null });
+    expect(relay.commands.some((command) => command.startsWith('AUTH'))).toBe(true);
+    expect(relay.commands.some((command) => command.startsWith('MAIL'))).toBe(false);
+
+    const [, refused] = await tryLogin({ AUTH: `535 5.7.8 ${user} is not welcome` });
+    expect(refused.verdict).toBe(pause);
+    expect(refused.reason).toContain('535 5.7.8');
+    expect(refused.reason).not.toContain(user);
+    expect(
+      await new SmtpStatusMailer({ smtpUrl: 'https://example.com', from: 'a@b.c' }).checkLogin(),
+    ).toMatchObject({ verdict: pause });
+  });
+
   it('names the address that answers go to, when the host has set one', async () => {
     const relay = await startLoopbackSmtpRelay({});
     relays.push(relay);

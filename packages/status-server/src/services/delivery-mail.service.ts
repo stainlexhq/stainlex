@@ -1,5 +1,4 @@
 import {
-  type IMailPage,
   type IStatusMail,
   type IStatusReader,
   type ISubscriberMailRequest,
@@ -12,6 +11,7 @@ import {
 
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDeliveryMailAddresses } from '../interfaces/i-delivery-mail-addresses.js';
+import { toMailPage } from './mail-page.function.js';
 import { SubscriberChoiceService } from './subscriber-choice.service.js';
 
 /** A message with its person and its page. */
@@ -38,8 +38,6 @@ interface IDeliveryMailRow {
 export class DeliveryMailService {
   private readonly messageHost: string;
 
-  private readonly pageUrl: string;
-
   private readonly rows: SiteRowsService;
 
   private readonly events = new SiteModelMapperService();
@@ -57,7 +55,6 @@ export class DeliveryMailService {
     private readonly addresses: IDeliveryMailAddresses,
   ) {
     this.messageHost = new URL(addresses.subscriberUrl).hostname;
-    this.pageUrl = addresses.publicUrl.replace(/\/$/, '');
     this.rows = new SiteRowsService(reader);
     this.choices = new SubscriberChoiceService(reader);
   }
@@ -87,7 +84,7 @@ export class DeliveryMailService {
     subscriberId: string,
   ): Promise<ISubscriberMailRequest | null> {
     const { address, kind, linkToken, occasion, pageId, subjectId } = row;
-    const page = this.toMailPage(row);
+    const page = toMailPage(readPageFields(row), this.addresses);
     if (kind === NoticeKind.confirm || kind === NoticeKind.manage) {
       return { address, kind, linkToken, page };
     }
@@ -98,16 +95,5 @@ export class DeliveryMailService {
     const componentNames =
       row.isWholePage === 1 ? null : await this.choices.listChosenNames(subscriberId);
     return { event, kind, page, subscriber: { address, componentNames, linkToken }, update };
-  }
-
-  /** @returns what a mail needs to know of the page. A mail is light, so the logo is the one for a light page. */
-  private toMailPage(row: IDeliveryMailRow): IMailPage {
-    const { darkLogoKey, logoKey, name, timeZone } = readPageFields(row);
-    const key = logoKey ?? darkLogoKey;
-    return {
-      ...{ name, timeZone, url: this.pageUrl },
-      subscriberUrl: this.addresses.subscriberUrl,
-      logoUrl: key === null ? null : `${this.pageUrl}/${key}`,
-    };
   }
 }

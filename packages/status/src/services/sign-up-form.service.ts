@@ -1,8 +1,10 @@
+import { linkedPageWords } from '../constants/linked-page-words.constant.js';
 import { pageWords } from '../constants/page-words.constant.js';
 import { signUpFormParts } from '../constants/sign-up-form-parts.constant.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISubscriberChoice } from '../interfaces/i-subscriber-choice.js';
 import { labelComponents } from './component-labels.function.js';
+import { isHub } from './is-hub.function.js';
 import { renderPageIcon } from './page-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { renderChoices } from './sign-up-choices.function.js';
@@ -38,9 +40,9 @@ export class SignUpFormService {
 <p class="subscribe-sent small" id="${parts.sentAnchor}" tabindex="-1"><b>${words.sentTitle}</b> ${words.sent}</p>
 ${failures.map(renderFailure)}<div><label class="label" for="email">${words.address}</label>
 <div class="subscribe-row"><input class="input" id="email" type="email" name="${parts.addressField}" autocomplete="email" maxlength="254" required><button class="button">${words.subscribe}</button></div></div>
-${renderChoices(listChoices(model), true)}
+${isHub(model) ? renderWholePage() : renderChoices(listChoices(model), true)}
 <div class="subscribe-topic"><label class="label" for="topic">${words.trap}</label><input class="input" id="topic" name="${parts.trapField}" tabindex="-1" autocomplete="off"></div>
-<p class="small muted">${words.promise}</p>
+<p class="small muted">${isHub(model) ? linkedPageWords.signUpPromise : words.promise}</p>
 <p class="subscribe-without-script small muted">${words.withoutScript}</p>
 </form>
 `;
@@ -51,6 +53,11 @@ ${renderChoices(listChoices(model), true)}
 function renderFailure([outcome, title, text]: (typeof failures)[number]): SafeHtml {
   return safeHtml`<p class="subscribe-failed small" role="alert" data-status-sign-up-failure="${outcome}" hidden>${renderPageIcon('degraded')}<span><b>${title}</b> ${text}</span></p>
 `;
+}
+
+/** @returns what a hub's form sends in place of a choice: there is nothing to choose, and the server asks for the scope. */
+function renderWholePage(): SafeHtml {
+  return safeHtml`<input type="hidden" name="${parts.scopeField}" value="${parts.wholePage}">`;
 }
 
 /** @returns the components a reader can choose, none of them chosen yet. */

@@ -30,7 +30,8 @@ function formatTime(time: number, now: number): string {
 }
 
 /**
- * Shows the notice that fits, if any, and hides the other.
+ * Shows the notice that fits, if any, and hides the other. While the page may be out of date it also shows no state of
+ * another status page, since nobody knows those any more: what the page has to say instead is in its HTML.
  *
  * @param trust - what the page says about itself.
  * @param time - the time the notice names.
@@ -46,6 +47,9 @@ export function showNotice(trust: PageTrust, time: number, now: number): void {
       slot.textContent = slot.textContent === words ? slot.textContent : words;
     }
     notice.hidden = !isWanted;
+  }
+  for (const part of document.querySelectorAll<HTMLElement>('[data-status-when]')) {
+    part.hidden = (part.dataset.statusWhen === 'old') !== (trust === 'old');
   }
 }
 
@@ -72,7 +76,8 @@ export function announceChange(): void {
   }
   announcer.textContent = '';
   setTimeout(() => {
-    const headline = document.querySelector('h1')?.textContent ?? '';
+    // What stands hidden in the headline of a hub is not read out.
+    const headline = document.querySelector('h1')?.innerText ?? '';
     announcer.textContent = `${announcer.dataset.statusAnnounce ?? ''} ${headline}`;
   }, announceAfter);
 }

@@ -308,6 +308,16 @@ email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
 `,
     );
     await setUpPage();
+    // The test email has passed, so that mail goes out at all.
+    await withStore((store) =>
+      store.outsideWrites.write([
+        {
+          sql: `INSERT INTO mailTest (channel, passedSender, passedAt)
+            VALUES ('email', 'status@example.com 127.0.0.1', 1)`,
+          values: [],
+        },
+      ]),
+    );
     const { exitCode, hostProcess, port, reporter } = await serve();
     const { subscriberPort } = JSON.parse(reporter.stdout) as IStatusServeJsonReport;
     expect(subscriberPort).not.toBe(port);

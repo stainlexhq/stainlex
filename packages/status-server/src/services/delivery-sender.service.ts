@@ -7,6 +7,7 @@ import {
 } from '@stainlex/status';
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
+import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
@@ -39,6 +40,7 @@ const haltingVerdicts: ReadonlySet<StatusMailVerdict> = new Set([
  * - **Nothing goes twice,** but for that one case: a message is claimed right before it is sent, so at most
  *   `mailRules.connectionCount` were on their way when a sender died. They keep their `Message-ID`.
  * - **What is about every message pauses the queue,** and costs nobody an attempt. What is about one address holds up no other.
+ * - **Nothing goes before a test email has passed,** not even the mail that asks to confirm: `sendSwitch` says so.
  * - **The newest text wins.** It is read when the message is claimed, and whoever still waits for an older update of the same
  *   incident gets only the newest.
  * - **Nobody holds up the others.** A message on which the provider hangs keeps one connection busy. The others go on, and so
@@ -66,14 +68,14 @@ export class DeliverySenderService implements ITickPart {
    * @returns whether a run would do something.
    */
   async hasWork(): Promise<boolean> {
-    const { holds, leases, noticeRelease, outcomes, pauses, reader, sweeps } = this.parts;
+    const { holds, leases, noticeRelease, outcomes, reader, sweeps } = this.parts;
     const page = await readPage(reader);
     if (page === null) return false;
     const heldUpTo = await holds.readHeldUpTo(page.id);
     await noticeRelease.releaseDue(page.id);
     if (await sweeps.hasWork(page.id)) return true;
     if (await outcomes.hasExpired(page.id)) return true;
-    return !(await pauses.isPaused()) && leases.hasWork(page.id, heldUpTo);
+    return (await this.maySend()) && leases.hasWork(page.id, heldUpTo);
   }
 
   /**
@@ -120,8 +122,8 @@ export class DeliverySenderService implements ITickPart {
     // Before each batch, so that an update made meanwhile takes the place of the one that is going out.
     await noticeRelease.releaseDue(pageId);
     const hasSwept = await this.sweep(pageId, run);
-    // What is not to be sent is ended while the queue is paused, too.
-    if (await this.parts.pauses.isPaused()) return hasSwept;
+    // What is not to be sent is ended while nothing may go out, too.
+    if (!(await this.maySend())) return hasSwept;
     const due = await this.readBatch(pageId, heldUpTo);
     await this.beginAll(due, run);
     // A batch that is not full was all there is. The next look is worth it once a message is over, or some time has passed.
@@ -189,10 +191,19 @@ export class DeliverySenderService implements ITickPart {
     await Promise.all(this.onTheirWay.values());
   }
 
+  /** Claims one message; gives `null` when nobody may be sent anything, or somebody else has it. */
+  private async claim(due: IDueDelivery, run: ISenderRun): Promise<IClaimedDelivery | null> {
+    const { leases, sendSwitch } = this.parts;
+    if (await sendSwitch.isOn()) return leases.claim(due);
+    // The rest of the queue waits too. Without this the run would read it again and again.
+    run.isHalted = true;
+    return null;
+  }
+
   /** Sends one message if nobody else has it. */
   private async sendOne(due: IDueDelivery, run: ISenderRun): Promise<void> {
-    const { clock, leases, mailer, mails, outcomes } = this.parts;
-    const claimed = await leases.claim(due);
+    const { clock, mailer, mails, outcomes } = this.parts;
+    const claimed = await this.claim(due, run);
     if (claimed === null) return;
     const mail = await mails.write(claimed);
     if (mail === null) return outcomes.drop(claimed);
@@ -206,6 +217,12 @@ export class DeliverySenderService implements ITickPart {
     this.parts.reportFailure(
       logLine`An email to the subscriber ${due.subscriberId} was not sent yet: ${outcome.reason ?? ''}`,
     );
+  }
+
+  /** @returns whether anything may go out now: the queue is not paused, and a test email has passed. */
+  private async maySend(): Promise<boolean> {
+    const { pauses, sendSwitch } = this.parts;
+    return !(await pauses.isPaused()) && (await sendSwitch.isOn());
   }
 
   private mayGoOn({ endsAtMs, isHalted }: ISenderRun): boolean {

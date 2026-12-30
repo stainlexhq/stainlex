@@ -1,5 +1,6 @@
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
+import { testEmailPath } from './test-email-path.constant.js';
 
 /**
  * The admin's menu, in its two groups (F50, design appendix §D): what happens on the page and who did it, for everybody, by
@@ -20,6 +21,7 @@ export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   ],
   [
     { path: '/templates', label: 'Templates', icon: 'templates', role: MemberRole.viewer },
+    { path: testEmailPath, label: 'Email', icon: 'subscribers', role: MemberRole.owner },
     { path: '/people', label: 'People and keys', icon: 'people', role: MemberRole.owner },
     { path: '/settings', label: 'Look and settings', icon: 'settings', role: MemberRole.owner },
   ],

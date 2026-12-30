@@ -11,7 +11,10 @@ import type { ISitePage } from '../interfaces/i-site-page.js';
 import type { ApiV2ComponentService } from './api-v2-component.service.js';
 import type { ApiV2IncidentService } from './api-v2-incident.service.js';
 import { mapLinkedPages, mapPageStatus } from './api-v2-linked-page.function.js';
+import { toHeadlineText } from './headline-parts.function.js';
 import { createOffsetTimeWriter, type TimeWriter } from './offset-time.function.js';
+import type { PageEventsService } from './page-events.service.js';
+import type { PageHeadlineService } from './page-headline.service.js';
 
 /** How many incidents, and how many maintenances, the two full lists hold, as Statuspage's (raw 15 §9.1). */
 const mostRecentCount = 50;
@@ -37,10 +40,14 @@ export class ApiV2SummaryService {
   /**
    * @param components - maps components and groups.
    * @param incidents - maps incidents and maintenances.
+   * @param events - sorts the events, for the headline.
+   * @param headlines - says what a hub's status is in words.
    */
   constructor(
     private readonly components: ApiV2ComponentService,
     private readonly incidents: ApiV2IncidentService,
+    private readonly events: PageEventsService,
+    private readonly headlines: PageHeadlineService,
   ) {}
 
   /**
@@ -52,6 +59,7 @@ export class ApiV2SummaryService {
     const components = this.components.mapComponents(model, writeTime);
     const incidents = this.incidents.mapIncidents(model, components, writeTime);
     const maintenances = this.incidents.mapMaintenances(model, components, writeTime);
+    const headline = this.headlines.resolveHeadline(model, this.events.sortEvents(model));
     const summary: IApiV2Summary = {
       page: mapPage(model.page, writeTime(model.changedAtMs)),
       components,
@@ -60,7 +68,7 @@ export class ApiV2SummaryService {
         ...upcomingStatuses,
         ...activeStatuses,
       ]),
-      status: mapPageStatus(model),
+      status: mapPageStatus(model, toHeadlineText(headline)),
       ...mapLinkedPages(model, writeTime),
     };
     const { page, status } = summary;

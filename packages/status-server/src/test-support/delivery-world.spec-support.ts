@@ -194,6 +194,7 @@ export class DeliveryWorld {
       }),
       outcomes: new DeliveryOutcomeService(store, pauses, clock),
       ...{ pauses, reportFailure },
+      sendSwitch: { isOn: () => Promise.resolve(true) },
       ...parts,
     });
   }

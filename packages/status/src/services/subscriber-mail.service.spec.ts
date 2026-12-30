@@ -153,7 +153,9 @@ describe('SubscriberMailService (F50, task 1792)', () => {
       const addresses = [...(html + text).matchAll(/https?:\/\/[^\s"'<>)]+/g)].map(
         ([address]) => new URL(address).host,
       );
-      for (const host of addresses) expect([page, port], id).toContain(host);
+      // The test email of an owner leads back to its own screen of the admin; no other mail names the admin.
+      const admin = 'screenUrl' in request ? [new URL(request.screenUrl).host] : [];
+      for (const host of addresses) expect([page, port, ...admin], id).toContain(host);
       expect(html, id).not.toMatch(
         /utm_|[?&](?:track|click|open|ref)=|width="1"\s+height="1"|height="1"\s+width="1"/i,
       );

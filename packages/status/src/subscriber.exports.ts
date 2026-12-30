@@ -29,11 +29,14 @@ export { toSubscriberDeletion } from './services/subscriber-deletion.function.js
 export { SuppressionService } from './services/suppression.service.js';
 export { mailWords } from './constants/mail-words.constant.js';
 export { MailHtmlService } from './services/mail-html.service.js';
+export type { ISignUpSettings } from './interfaces/i-sign-up-settings.js';
+export { toMailSender, toPlainAddress, toSignUpSettings } from './services/mail-sender.function.js';
 export { MailTextService } from './services/mail-text.service.js';
 export { SubscriberMailService } from './services/subscriber-mail.service.js';
 export type { IEventMailRequest } from './interfaces/i-event-mail-request.js';
 export type { ILinkMailRequest } from './interfaces/i-link-mail-request.js';
 export type { IMailPage } from './interfaces/i-mail-page.js';
 export type { IMailSubscriber } from './interfaces/i-mail-subscriber.js';
+export type { ITestMailRequest } from './interfaces/i-test-mail-request.js';
 export type { ISubscriberMailRequest } from './interfaces/i-subscriber-mail-request.js';
 export { toServiceName } from './services/page-name.function.js';

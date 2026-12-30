@@ -179,8 +179,8 @@ export class PublishPassService {
     { changedAtMs, serial }: Pick<ISiteEdition, 'changedAtMs' | 'serial'>,
     emergencyFileIds: readonly string[],
   ): ISiteModel {
-    const { isPlain, publicUrl, subscriberUrl } = this.settings;
-    const edition = { serial, changedAtMs, publicUrl, subscriberUrl, emergencyFileIds };
+    const { isPlain, publicUrl, signUp } = this.settings;
+    const edition = { serial, changedAtMs, publicUrl, signUp, emergencyFileIds };
     const model = this.services.mapper.mapSiteModel({ ...content, edition });
     return isPlain === true ? toPlainModel(model) : model;
   }

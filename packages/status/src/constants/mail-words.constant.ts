@@ -71,4 +71,13 @@ export const mailWords = {
     button: 'Open your status updates',
     notYou: 'If it was not you, ignore this mail. Nothing changes.',
   },
+  /** The test email of an owner (task 1793). */
+  test: {
+    subject: (pageName: string): string => `Test: status updates about ${toServiceName(pageName)}`,
+    title: 'The test email is here',
+    request: (pageName: string): string =>
+      `Nothing is wrong. Copy the headers of this email, and paste them on the page that the button opens. Then status updates about ${toServiceName(pageName)} can go out.`,
+    button: 'Paste the headers',
+    notYou: 'If you did not ask for this test, ignore this email. Nothing changes.',
+  },
 };

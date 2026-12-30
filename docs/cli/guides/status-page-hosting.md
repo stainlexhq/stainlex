@@ -199,7 +199,7 @@ https://status-mail.example.net {
 ```
 
 - This port must be public, also when the admin is behind a VPN. It has no sign-in and nothing of the admin.
-- The form is under **Get updates** while both `subscriberUrl` and `email` are set. A reader chooses the whole page or some components.
+- The form is under **Get updates** while both `subscriberUrl` and `email` are set and [a test email has passed](#switch-the-emails-on). A reader chooses the whole page or some components.
 - Everybody gets the same answer, "Check your email", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
 - Whoever has confirmed and signs up again gets a mail with the link to their own page. There they change what they hear of, see and download what you keep about them, and leave.
 - Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in your privacy notice.
@@ -209,7 +209,15 @@ https://status-mail.example.net {
 - **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network.
 - When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
 
-For now only the mails with such a link go out. **Mails about incidents do not go to readers yet.**
+### Switch the emails on
+
+Until one test email has passed, no status updates go out by email, and the page has no sign-up: **Get updates** shows the feeds alone. An owner does it once, in the admin under **Email**:
+
+1. Send a test email to your own address. Gmail and Outlook show what is needed.
+2. Copy the headers of the email that arrives. The screen says where your mail program has them.
+3. Paste them, and press **Check it**. If something is wrong, the screen says what, and what to do.
+
+The test shows that your provider signs the two headers by which people leave with one click. Gmail and other mail programs ignore them without that signature (DKIM). When you change `from` or the mail server, send another test: until it has passed the form is gone again. Whoever is signed up stays so, and the links to confirm, change and leave always work.
 
 ## When something is wrong
 

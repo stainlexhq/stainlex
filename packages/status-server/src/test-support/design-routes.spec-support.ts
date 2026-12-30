@@ -11,6 +11,7 @@ const builtReleases: readonly string[] = ['Preview'];
 
 /** The screens of later releases that are built already, by the name the design gives them in the column "Screen". */
 const builtLaterScreens: readonly string[] = [
+  'The test email',
   'Templates',
   'Status hub: the list, pasting addresses, the order, the title',
   'Status hub: one page of the list, its logo, its removal',

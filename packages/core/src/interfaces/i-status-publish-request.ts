@@ -1,3 +1,5 @@
+import type { ISignUpSettings } from '@stainlex/status';
+
 /** The store the page is in now. */
 export interface IStatusOwnStore {
   /** `publishTo` of `status.yml`. */
@@ -12,8 +14,8 @@ export interface IStatusPublishRequest {
   databasePath: string;
   /** Where readers open the page: `publicUrl` of `status.yml`. */
   publicUrl: string;
-  /** Where readers sign up for emails: `subscriberUrl` of `status.yml`; without it the page has no form for that. */
-  subscriberUrl?: string | undefined;
+  /** Where readers sign up for emails, from `status.yml`; without it the page has no form for that. */
+  signUp?: ISignUpSettings | undefined;
   /** The store to publish to: `publishTo` of `status.yml`, or `--to`. */
   storeAddress: string;
   /** The absolute folder that a store such as `./page` is in. */

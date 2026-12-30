@@ -53,14 +53,17 @@ export class FakeDns implements IDnsLookup {
   /** The name servers, by domain. */
   readonly nameServers = new Map<string, string[]>();
 
+  /** The TXT records, by name. */
+  readonly textRecords = new Map<string, string[]>();
+
   /** The addresses, by host. */
   readonly addresses = new Map<string, string[]>();
 
   /** The names that no server answers for. */
   readonly silentNames = new Set<string>();
 
-  readTextRecords(): Promise<string[]> {
-    return Promise.resolve([]);
+  readTextRecords(name: string): Promise<string[]> {
+    return this.read(this.textRecords, name);
   }
 
   readNameServers(name: string): Promise<string[]> {

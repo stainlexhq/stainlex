@@ -8,6 +8,7 @@ import {
   createGoodDayModel,
   exampleAssets,
 } from '../test-support/front-page-models.spec-support.js';
+import { hubModels } from '../test-support/hub-models.spec-support.js';
 import { createComponent } from '../test-support/site-model-parts.spec-support.js';
 
 const { assets, frontPage, historyPage } = createStatusPageServices();
@@ -107,5 +108,24 @@ describe('SignUpFormService (F50, task 1786)', () => {
       ['api-us', 'API (America)'],
       ['docs', 'Docs'],
     ]);
+  });
+
+  it('says that a sign-up brings news of this page only', () => {
+    const hub = hubModels['hub-ok']();
+    const page = frontPage
+      .renderFrontPage({ ...hub, page: { ...hub.page, subscriberUrl } }, exampleAssets)
+      .toString();
+
+    expect(page).toContain(
+      'You get what we announce on this page. For news of one product, open its page and sign up there. Every email has a link to leave.',
+    );
+    expect(page).not.toContain('We write about incidents');
+    // There is nothing to choose, and the server still has to hear that it is the whole page.
+    expect(page).not.toContain('<fieldset>');
+    expect(page).toContain('<input type="hidden" name="what" value="all">');
+
+    const { linkedPages } = hubModels['page-suppliers']();
+    expect(draw({ linkedPages })).toContain('We write about incidents');
+    expect(draw({ linkedPages })).toContain('<fieldset>');
   });
 });

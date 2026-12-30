@@ -7,6 +7,7 @@ import type { IPageFrame } from '../interfaces/i-page-frame.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import { renderBrand } from './brand.function.js';
 import type { CustomHtmlService } from './custom-html.service.js';
+import { isHub } from './is-hub.function.js';
 import { isSafeLink, toPageAddress } from './page-address.function.js';
 import { renderPageIcon } from './page-icon.function.js';
 import { toPageTitle } from './page-name.function.js';
@@ -133,7 +134,7 @@ function resolveContentPolicy({ assets, model, navigationPath }: IPageFrame): st
   return `${contentPolicy}; connect-src 'self' ${origin}; base-uri 'none'; form-action 'self' ${origin}`;
 }
 
-/** @returns the header: the page's name, the three pages and the way to the feeds. */
+/** @returns the header: the page's name, its other pages and the way to the feeds. A hub has no uptime to show. */
 function renderHeader(frame: IPageFrame): SafeHtml {
   const { model, navigationPath } = frame;
   const { page } = model;
@@ -142,7 +143,8 @@ function renderHeader(frame: IPageFrame): SafeHtml {
     ['history', words.history],
     ['uptime', words.uptime],
   ] as const;
-  const links = entries.map(([path, label]) => {
+  const shown = isHub(model) ? entries.filter(([path]) => path !== 'uptime') : entries;
+  const links = shown.map(([path, label]) => {
     const current = path === navigationPath ? safeHtml` aria-current="page"` : '';
     return safeHtml`<a href="${toPageAddress(page, path)}"${current}>${label}</a> `;
   });

@@ -112,7 +112,7 @@ that can be pressed: 40 and 28 px with a mouse, both 44 px on a phone or any tou
 **Public page.** The order is the same at every width, in the HTML and on the screen:
 
 `.status-header` → `.status-notice` (when needed) → `.status-hero` → open incidents → downtime running or within 7 days
-→ components with their uptime → planned maintenance → past 14 days → get updates → `.status-footer`
+→ components with their uptime → other status pages the team lists → planned maintenance → past 14 days → get updates → `.status-footer`
 
 During an incident, "Get updates" is therefore last on a phone; on a wide screen the header has a button to it. With
 nothing planned within 7 days, the planned panel says "Nothing in the next 7 days. Later:" and lists what is known. With
@@ -121,8 +121,8 @@ nothing planned at all it says "Nothing is planned."
 - `.container` holds the width. `.status-main` is a grid of panels. `.columns` puts two side by side from 1024 px
   (`.columns-even`: 1.2 to 1). Panels in one row share their height, but "Get updates" keeps its own: beside a long "Past 14
   days" it would be a tall empty box.
-- `.status-hero` takes `.is-ok`, `.is-degraded`, `.is-partial`, `.is-major` or `.is-maintenance`. The class sets the
-  colours of `.highlight`, and dims the glow during an incident.
+- `.status-hero` takes `.is-ok`, `.is-degraded`, `.is-partial`, `.is-major`, `.is-maintenance` or, on a hub, `.is-unknown`. The
+  class sets the colours of `.highlight`, and dims the glow during an incident.
 - The team's own headline, if they wrote one, is a small muted line above the `h1`. Their description is only the page's
   `<meta name="description">`.
 - `.status-facts` under the headline: "Started", "Last update", "Impact" in an incident; "Started", "Ends" in downtime;
@@ -152,6 +152,18 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | Downtime running | **Planned maintenance**: Payments API | Planned work until 18:00. The other 6 components are working. |
 | An open incident with no component | The incident's name, nothing highlighted | All 7 components are working. |
 
+**A hub,** a page with only a list of other status pages, speaks about that list ([hub design](f50-status-page-design-hub-v1.md)
+H6, which has every sentence). `/api/v2` has the same headline as plain text. Links without a state are never counted, and the
+line under the headline says "All 23 status pages below" only when there is none of them.
+
+| When | Headline | Line under it |
+|---|---|---|
+| All well | All systems **operational** | All 23 status pages below report no trouble. |
+| Several | Larkmoor Payouts and one more are **affected** | The first three by name and state, those that do not answer, the others |
+| Some do not answer | 22 of 23 **operational** | Larkmoor Terminal has not answered since 14:02. The other 22 report no trouble. |
+| None answers | No **current information** | No status page below has been read since 14:04. Open one to see how it is. |
+| Only links | Status pages of Larkmoor, nothing highlighted | This page has no state of its own. Open one to see how it is. |
+
 - The highlighted phrase is always the state, in the colours of the worst one.
 - The component named first has the worst state; between equals, the first on the page.
 - An incident goes before downtime. The page's `<title>` is the headline, then the page's name.
@@ -174,6 +186,7 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `.event-head`, `.event-title`, `.event-when`, `.event-parts` | An incident or downtime: state, name, window, components | `.event-wide` with `.event-side`: from 1024 px the updates stand beside it |
 | `.timeline`, `.timeline-item`, `.timeline-state`, `.timeline-text` | Updates, newest first. The newest has a filled dot and full-strength text; older ones are muted | "edited" after the state |
 | `.part-group`, `.part`, `.part-name` | Components in groups that fold. A description is one muted line under the name, of a component and of a group alike, 13 px | A group with trouble is open |
+| `.linked-list`, `.linked-page`, `.linked-logo`, `.group-sum` | Other status pages: the rows of `.part` in two columns from 1024 px, a 24 px logo, the name as a link, the state. `.has-news` has the state under the name on a phone | Up to 30 lines groups are open. From 31 on only those with news are, and each says its sum. Once the page is out of date, every state is "No information" |
 | `.uptime-bars`, `.uptime-axis`, `.uptime-legend`, `.uptime-words` | §7 | |
 | `.past`, `.past-head` | One past event: name, date, text, state | |
 | `.subscribe`, `.feeds` | Sign-up and feeds. Each feed has its logo before its words | The components appear when "Only these components" is chosen, by CSS |

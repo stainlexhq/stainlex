@@ -14,9 +14,7 @@ export interface IPreviewFolder {
 
 /** What `status preview` is asked to do (F50, design appendix §C). */
 export interface IStatusPreviewRequest
-  extends
-    IPreviewFolder,
-    Pick<IStatusPublishRequest, 'databasePath' | 'publicUrl' | 'subscriberUrl'> {
+  extends IPreviewFolder, Pick<IStatusPublishRequest, 'databasePath' | 'publicUrl' | 'signUp'> {
   /** The page's own store, which has the team's images. It is only read. */
   publishTo: string;
 }

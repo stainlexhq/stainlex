@@ -1,5 +1,6 @@
 import type {
   IPublishTarget,
+  ISignUpSettings,
   IStatusModule,
   IStatusStore,
   PagePreviewService,
@@ -18,8 +19,8 @@ export interface IApiPreviewParts {
   previews: Pick<PagePreviewService, 'readModel'>;
   /** Where readers open the page; `null` when `status.yml` does not say. */
   publicUrl: string | null;
-  /** Where readers sign up for emails: `subscriberUrl` of `status.yml`; without it they cannot. */
-  subscriberUrl?: string | undefined;
+  /** Where readers sign up for emails, from `status.yml`; without it they cannot. */
+  signUp?: ISignUpSettings | undefined;
   /** The version of stainlex. */
   generator: string;
   /** The only source of now. */

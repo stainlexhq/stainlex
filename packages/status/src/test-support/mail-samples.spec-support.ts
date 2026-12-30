@@ -237,8 +237,7 @@ export const mailSamples: readonly IMailSample[] = [
     request: {
       kind: NoticeKind.confirm,
       page: larkmoorPage,
-      address: wholePageReader.address,
-      linkToken: wholePageReader.linkToken,
+      ...wholePageReader,
     },
   },
   {
@@ -247,8 +246,14 @@ export const mailSamples: readonly IMailSample[] = [
     request: {
       kind: NoticeKind.manage,
       page: haverstockPage,
-      address: haverstockReader.address,
-      linkToken: haverstockReader.linkToken,
+      ...haverstockReader,
+    },
+  },
+  {
+    ...{ id: 'test', label: 'Test email' },
+    request: {
+      ...{ ...wholePageReader, kind: NoticeKind.welcomeTest, page: larkmoorPage },
+      screenUrl: 'https://status-admin.larkmoor.example/subscribers/test',
     },
   },
   {

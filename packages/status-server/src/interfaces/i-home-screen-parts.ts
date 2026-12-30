@@ -5,6 +5,7 @@ import type { DowntimeDueService } from '../services/downtime-due.service.js';
 import type { LastBackupService } from '../services/last-backup.service.js';
 import type { MonitorViewService } from '../services/monitor-view.service.js';
 import type { RestoreMarkService } from '../services/restore-mark.service.js';
+import type { SendSwitchService } from '../services/send-switch.service.js';
 import type { IIncidentScreenParts } from './i-incident-screen-parts.js';
 
 /** What Home and the change log are built from (F50, design appendix §D, screens 1 and 9). */
@@ -24,6 +25,8 @@ export interface IHomeScreenParts extends Pick<
   hasTeamAlerts: boolean;
   /** Whether `backupTo` names a store. */
   hasBackups: boolean;
+  /** Knows whether a test email has passed; `null` while `status.yml` lets nobody sign up for emails. */
+  sendSwitch: Pick<SendSwitchService, 'isOn'> | null;
   /** Knows when the last backup was made. */
   lastBackup: Pick<LastBackupService, 'madeAtMs'>;
   /** Lists the API keys, for an owner who looks at a restored page. */

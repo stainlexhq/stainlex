@@ -1,3 +1,4 @@
+import { SubscriberChannel } from '../enums/subscriber-channel.enum.js';
 import type { ILastChangeRow } from '../interfaces/i-last-change-row.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { IPageTimeZoneRow } from '../interfaces/i-page-time-zone-row.js';
@@ -12,6 +13,11 @@ import type { SiteRowsService } from './site-rows.service.js';
 /** What `publish.json` calls a change. */
 interface IChangeMarkRow {
   mark: string | null;
+}
+
+/** The row of `mailTest`. */
+interface IPassedMailTestRow {
+  passedSender: string | null;
 }
 
 /** The services whose answers change while nobody changes the page. */
@@ -66,7 +72,11 @@ export class SiteContentService {
     const figures = this.figures.workOutFigures({ ...rows, linkedStates }, localDays);
     const lastWrittenAtMs = await this.readLastWrittenAt(pageId);
     const lastChangeMark = await this.readChangeMark(pageId, rows.page.revision);
-    return { rows, days: window, figures, linkedPages, lastWrittenAtMs, lastChangeMark };
+    const provedMailSender = await this.readProvedMailSender();
+    return {
+      ...{ rows, days: window, figures, linkedPages, provedMailSender },
+      ...{ lastWrittenAtMs, lastChangeMark },
+    };
   }
 
   /** Reads the zone the days are cut in, before the rows, which are read for those days. */
@@ -77,6 +87,15 @@ export class SiteContentService {
     });
     if (page === undefined) throw new Error(`There is no page ${pageId} to publish.`);
     return page.timeZone;
+  }
+
+  /** Reads whose test email has passed: no mail goes out for any other sender, so nobody may be asked to sign up. */
+  private async readProvedMailSender(): Promise<string | null> {
+    const [test] = await this.reader.readAll<IPassedMailTestRow>({
+      sql: 'SELECT passedSender FROM mailTest WHERE channel = ?1',
+      values: [SubscriberChannel.email],
+    });
+    return test?.passedSender ?? null;
   }
 
   /** Reads which change made a revision. */

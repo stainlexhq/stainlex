@@ -1,6 +1,7 @@
 import type {
   ICatchUpGate,
   IPublishTarget,
+  IStatusEmailConfig,
   IStatusSignInConfig,
   IStatusStore,
   RestoreCatchUpService,
@@ -35,6 +36,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   monitorHistory?: readonly string[] | undefined;
   /** How mail goes out; without it nobody gets a sign-in link by email. */
   mail?: IAdminMailOptions | null;
+  /** `email` of `status.yml`, for the test email; without it, or without `subscriberUrl`, nobody can sign up. */
+  email?: IStatusEmailConfig | undefined;
   /** Says whether the clock may change the page now, for what the screens say about downtime. */
   catchUpGate: ICatchUpGate;
   /** The parts of `status.yml` that a fault switches off, for Home to say so; none when left out. */

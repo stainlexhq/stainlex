@@ -174,7 +174,7 @@ CREATE TABLE delivery (                  -- one person, one notice
   newerNoticeId TEXT REFERENCES notice(id) ON DELETE SET NULL, PRIMARY KEY (noticeId, subscriberId)  -- the newer update they get instead
 );
 CREATE INDEX deliveryDue ON delivery (noticeId, newerNoticeId, dueAt) WHERE state IN ('waiting','sending'); CREATE INDEX deliveryByNewer ON delivery (newerNoticeId) WHERE newerNoticeId IS NOT NULL; CREATE INDEX deliveryBySubscriber ON delivery (subscriberId);
-CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL); CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER);
 
 CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
   importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,
@@ -319,9 +319,9 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 7 | People and keys | `GET, POST /people` | owner | Preview |
 | 7 | Own ways to sign in: each person their own | `GET, POST /me` | viewer | Preview |
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
-| 9 | Change log | `GET /log` | viewer | Preview |
-| 9 | Deciding a conflict | `POST /log` | editor | Preview |
-| 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 9 | Change log, and deciding a conflict | `GET, POST /log` | viewer; editor to post | Preview |
+| 10 | The test email | `GET, POST /subscribers/test` | owner | Core |
+| 10, 11 | Subscribers, the queue; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 | 13 | Status hub: the list, pasting addresses, the order, the title | `GET, POST /status-hub` | viewer; editor to post | Core |
 | 13 | Status hub: one page of the list, its logo, its removal | `GET, POST /status-hub/<id>` | viewer; editor to post | Core |
