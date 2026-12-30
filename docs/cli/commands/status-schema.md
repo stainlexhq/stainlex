@@ -27,6 +27,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - The smallest file has `publicUrl`, `adminUrl` and `publishTo`. A key that the schema does not name is an error.
 - `publicUrl` and `adminUrl` must have different hosts.
+- `subscriberUrl` needs `email`. In `email`, `perSecond` is 10 when it is not there, and `perDay` has no default.
 - A store is `s3://bucket/folder`, `gs://bucket/folder` or a folder such as `./page`. `backupTo` and `monitorHistory` must not be inside `publishTo`, since anyone can read that store.
 - A secret (`heartbeatUrl`, each `clientSecret`, `smtpUrl`, `slackWebhook`) is the name of an environment variable, written `"{{env.NAME}}"` with the quotes. A secret written out is an error.
 - The keys of the stores are never in the file.

@@ -110,6 +110,36 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     ],
     leftOut: ['tokenHash'],
   },
+  template: {
+    columns: [
+      ...['id', 'pageId', 'folder', 'name', 'kind', 'title', 'body', 'state', 'componentIdsJson'],
+      'isTold',
+    ],
+    leftOut: [],
+  },
+  subscriber: {
+    columns: [
+      ...['id', 'pageId', 'channel', 'address', 'state', 'isWholePage', 'createdAt', 'confirmedAt'],
+      ...['consentJson', 'quarantinedAt'],
+    ],
+    // Whoever has the token can change and end the subscription.
+    leftOut: ['addressHash', 'linkToken'],
+  },
+  subscriberComponent: { columns: ['subscriberId', 'componentId'], leftOut: [] },
+  // Without the hash of who left, the rest says nothing.
+  suppression: { ...nothing, leftOut: ['addressHash', 'at', 'reason'] },
+  notice: {
+    columns: [
+      ...['id', 'pageId', 'subjectKind', 'subjectId', 'kind', 'occasion', 'isByPerson'],
+      ...['detailJson', 'createdAt', 'fannedOutAt', 'finishedAt', 'countsJson'],
+    ],
+    leftOut: [],
+  },
+  delivery: {
+    columns: ['noticeId', 'subscriberId', 'state', 'attempts', 'dueAt', 'leaseUntil', 'reason'],
+    leftOut: [],
+  },
+  mailPause: { columns: ['channel', 'since', 'untilAt', 'reason'], leftOut: [] },
   lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
   stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
   session: {
@@ -126,3 +156,8 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
   // The bucket is a hash of who asked. What is left says nothing.
   rateCount: { ...nothing, leftOut: ['bucket', 'windowStart', 'count'] },
 };
+
+/** The tables that say who subscribes and what was sent to each: `--without-subscribers` leaves them out. */
+export const subscriberTables: ReadonlySet<string> = new Set([
+  ...['subscriber', 'subscriberComponent', 'delivery'],
+]);

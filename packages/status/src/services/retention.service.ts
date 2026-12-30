@@ -4,13 +4,14 @@ import { retentionBatchSize, retentionRules } from '../constants/retention-rules
 import type { IRetentionRule } from '../interfaces/i-retention-rule.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
+import { toSubscriberDeletion } from './subscriber-deletion.function.js';
 
 /**
  * Deletes the rows that have been kept for long enough (F50, design part 3 §16.4). It touches nothing that is, or ever was,
  * on the page.
  *
  * @remarks
- * Each table's rows go in a batch of their own, so the database is locked for a moment only.
+ * The rows of each rule go in a batch of their own, so the database is locked for a moment only.
  */
 export class RetentionService {
   /**
@@ -30,11 +31,15 @@ export class RetentionService {
    */
   async deleteOldRows(pageId: string): Promise<boolean> {
     const nowMs = this.clock.now().getTime();
-    const { change: changeRule, ...plainRules } = retentionRules;
+    const { change: changeRule, delivery: deliveryRule, ...ownTimeRules } = retentionRules;
+    const batches = [
+      toDeliveryDeletion(nowMs - deliveryRule.keptMs),
+      ...Object.values(ownTimeRules).map((rule) => toDeletion(rule, nowMs)),
+    ];
     const deletedCounts: number[] = [];
-    for (const [table, rule] of Object.entries(plainRules)) {
-      const statement = toDeletion(table, rule, nowMs);
-      deletedCounts.push(...(await this.store.outsideWrites.write([statement])));
+    for (const statements of batches) {
+      const counts = await this.store.outsideWrites.write(statements);
+      deletedCounts.push(counts.at(-1) ?? 0);
     }
     deletedCounts.push(
       await this.store.outsideWrites.deleteOldChanges(
@@ -47,14 +52,42 @@ export class RetentionService {
   }
 }
 
-/** @returns the statement that deletes a batch of a table's old rows. */
-function toDeletion(
-  table: string,
-  { keyColumn, timeColumn, keptMs }: IRetentionRule,
-  nowMs: number,
-): IStatusStatement {
-  return {
-    sql: `DELETE FROM ${table} WHERE ${keyColumn} IN (SELECT ${keyColumn} FROM ${table} WHERE ${timeColumn} <= ?1 LIMIT ?2)`,
+/** @returns the statements that delete a batch of the old rows of a rule. The last one's count is their number. */
+function toDeletion(rule: IRetentionRule, nowMs: number): IStatusStatement[] {
+  const { table, keyColumn, timeColumn, keptMs, onlyWhere } = rule;
+  const condition =
+    onlyWhere === undefined ? '' : `${onlyWhere.column} = '${onlyWhere.value}' AND `;
+  const oldRows: IStatusStatement = {
+    sql: `SELECT ${keyColumn} FROM ${table} WHERE ${condition}${timeColumn} <= ?1 ORDER BY ${keyColumn} LIMIT ?2`,
     values: [nowMs - keptMs, retentionBatchSize],
   };
+  if (table === 'subscriber') return toSubscriberDeletion(oldRows);
+  return [
+    { sql: `DELETE FROM ${table} WHERE ${keyColumn} IN (${oldRows.sql})`, values: oldRows.values },
+  ];
+}
+
+/**
+ * Makes the statements that delete a batch of old deliveries.
+ *
+ * @remarks
+ * A notice that was finished has its counts. One that never was gets them here, from all its rows, before the first goes.
+ *
+ * @param untilMs - the time of the youngest notice whose deliveries go.
+ * @returns the statements, for one batch. The last one's count is the number of deliveries.
+ */
+function toDeliveryDeletion(untilMs: number): IStatusStatement[] {
+  return [
+    {
+      sql: `UPDATE notice SET countsJson = (SELECT json_group_object(state, rowCount) FROM (
+    SELECT state, COUNT(*) AS rowCount FROM delivery WHERE noticeId = notice.id GROUP BY state ORDER BY state))
+  WHERE createdAt <= ?1 AND countsJson IS NULL AND EXISTS (SELECT 1 FROM delivery WHERE noticeId = notice.id)`,
+      values: [untilMs],
+    },
+    {
+      sql: `DELETE FROM delivery WHERE rowid IN (
+  SELECT rowid FROM delivery WHERE noticeId IN (SELECT id FROM notice WHERE createdAt <= ?1) LIMIT ?2)`,
+      values: [untilMs, retentionBatchSize],
+    },
+  ];
 }

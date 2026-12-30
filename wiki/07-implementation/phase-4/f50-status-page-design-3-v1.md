@@ -202,7 +202,7 @@ within a release line. The page keeps its last look until the new version's firs
 | What | Kept |
 |---|---|
 | Public history | For ever; the front page and `site.json` hold 90 days |
-| Per-person delivery rows | 30 days, then only counts |
+| Per-person delivery rows, and notices about one subscription | 30 days from the notice, then only counts |
 | Unconfirmed sign-ups, import staging | 7 days |
 | Quarantined | 90 days |
 | Change log | 400 days, then exported or dropped |

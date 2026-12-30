@@ -175,6 +175,8 @@ heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 ```
 
 - `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS. **No email goes to readers yet.**
+- `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
+- `subscriberUrl` is the address, on a host of its own, where subscribers will confirm, change and leave. It needs `email`. Without it there is no sign-up by email.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
 - `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
 

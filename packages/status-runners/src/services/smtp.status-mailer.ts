@@ -31,11 +31,11 @@ const oneAddressPattern = /^[^\s<>()[\],;:"@]+@[^\s<>()[\],;:"@]+$/u;
  */
 export class SmtpStatusMailer implements IStatusMailer {
   /**
-   * @param email - the `email` part of `status.yml`: the server with its login, and the sender.
+   * @param email - the `email` part of `status.yml`: the server with its login, the sender, and where answers go.
    * @param options - what a spec changes.
    */
   constructor(
-    private readonly email: IStatusEmailConfig,
+    private readonly email: Pick<IStatusEmailConfig, 'smtpUrl' | 'from' | 'replyTo'>,
     private readonly options: ISmtpStatusMailerOptions = {},
   ) {}
 
@@ -55,6 +55,7 @@ export class SmtpStatusMailer implements IStatusMailer {
     try {
       await transport.sendMail({
         from: this.email.from,
+        replyTo: this.email.replyTo,
         to: { name: '', address: mail.to },
         subject: mail.subject,
         text: mail.text,

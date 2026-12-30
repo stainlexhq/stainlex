@@ -184,7 +184,8 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Depends on.** 1780, 1812, 1813.
 - **Build.** Acceptance 24 to 32 of [F50][f50], and 1 to 23 again.
 - **Failing tests first.** None new.
-- **Done when.** The full gate is green and the user says release.
+- **Done when.** The full gate is green, `lastReleaseBefore` of schema step 2 names the last release of Preview (1785 wrote
+  `0.5.0` before there was one), and the user says release.
 - **Risk.** Low.
 
 [f50]: ../../02-spec/f50-status-page.md [d2]: f50-status-page-design-2-v1.md [d3]: f50-status-page-design-3-v1.md [a1]:

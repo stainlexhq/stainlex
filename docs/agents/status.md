@@ -254,7 +254,7 @@ admin is down, use `docker compose run --rm status doctor --format json`.
 | `stainlex status publish --dry-run` | lists what a publish would change |
 | `stainlex status preview --out <folder>` | writes the whole page to a folder, and publishes nothing |
 | `stainlex status backup` | makes a backup now; do it before you change something on the server |
-| `stainlex status export` | prints everything as JSON, with the names and addresses of the team |
+| `stainlex status export` | prints everything as JSON, with the names and addresses of the team and of the subscribers |
 | `stainlex status restore`, `stainlex status sign-in-link` | for your user, not for you |
 
 The server publishes every change by itself, so you need no command for that. Never delete the volume `status-state`: the

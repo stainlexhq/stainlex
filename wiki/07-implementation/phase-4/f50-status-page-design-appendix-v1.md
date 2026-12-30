@@ -173,7 +173,7 @@ CREATE TABLE delivery (                  -- one person, one notice
   state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, dueAt INTEGER NOT NULL, leaseUntil INTEGER, reason TEXT,
   PRIMARY KEY (noticeId, subscriberId)
 );
-CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending');
+CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending'); CREATE INDEX deliveryBySubscriber ON delivery (subscriberId);
 CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL);
 
 CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
@@ -203,9 +203,9 @@ and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part ke
 
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.
-
 `incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
-Core, which sends the first mail. `isTold` says something else, that people were told.
+Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2026-12-30 (task 1785): without it, each leave
+reads every delivery. `countsJson` is `{ sent: 2, refused: 1 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.

@@ -56,6 +56,18 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     expect(relay.messages[0]).toContain('We are looking into it.');
   });
 
+  it('names the address that answers go to, when the host has set one', async () => {
+    const relay = await startLoopbackSmtpRelay({});
+    relays.push(relay);
+    const smtpUrl = `smtp://${user}:${password}@127.0.0.1:${String(relay.port)}`;
+    const email = { smtpUrl, from: 'status@example.com', replyTo: 'Help <help@example.com>' };
+
+    await new SmtpStatusMailer(email, { trustedCa: testOnlySmtpCertificate }).send(mail);
+
+    expect(relay.messages[0]).toContain('Reply-To: Help <help@example.com>');
+    expect((await sendTo({})).relay.messages[0]).not.toContain('Reply-To');
+  });
+
   it('uses TLS or refuses', async () => {
     const withoutTls = await sendTo({ EHLO: '250 loopback', STARTTLS: '502 not here' });
     expect(withoutTls.outcome.verdict).toBe(tryLater);

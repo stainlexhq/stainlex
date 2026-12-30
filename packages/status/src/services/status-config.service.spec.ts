@@ -42,6 +42,14 @@ email: { smtpUrl: "{{env.SMTP_URL}}", from: "Acme status <status@example.com>" }
 teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["team@example.com"] }
 `;
 
+/** The same with the settings that Core adds (task 1785). */
+const coreFile = fullFile
+  .replace(
+    'from: "Acme status <status@example.com>" }',
+    'from: "Acme status <status@example.com>", replyTo: "help@example.com", perSecond: 25, perDay: 50000 }',
+  )
+  .concat('subscriberUrl: https://status-mail.example.net\n');
+
 const fullEnvironment = {
   STATUS_HEARTBEAT_URL: 'https://heartbeat.example.com/1',
   GOOGLE_CLIENT_SECRET: 'google-value',
@@ -81,7 +89,7 @@ function summarize({ diagnostics }: Pick<IStatusConfigLoad, 'diagnostics'>): str
 
 /** Every setting of the full file, each with a way to put another value in its place. */
 function listPlaces(): Array<readonly [string, (value: string) => string]> {
-  const lines = fullFile.trimEnd().split('\n');
+  const lines = coreFile.trimEnd().split('\n');
   return lines.flatMap((line, index) => {
     const put = (changed: string): string => lines.with(index, changed).join('\n');
     const whole = /^(\s*\w+:) /.exec(line)?.[1] ?? '';
@@ -131,6 +139,38 @@ describe('StatusConfigService.load (F50, task 1739)', () => {
       email: { smtpUrl: 'smtps://mail.example.com' },
       teamAlerts: { email: ['team@example.com'] },
     });
+  });
+
+  it('loads a file of Preview unchanged, and sends 10 messages a second', () => {
+    const { config, diagnostics } = load(fullFile);
+
+    expect(diagnostics).toEqual([]);
+    expect(config.subscriberUrl).toBeUndefined();
+    expect(config.email).toEqual({
+      smtpUrl: 'smtps://mail.example.com',
+      from: 'Acme status <status@example.com>',
+      perSecond: 10,
+    });
+  });
+
+  it('loads the settings for subscribers', () => {
+    const { config, offParts, diagnostics } = load(coreFile);
+
+    expect([diagnostics, offParts]).toEqual([[], []]);
+    expect(config.subscriberUrl).toBe('https://status-mail.example.net');
+    expect(config.email).toMatchObject({
+      replyTo: 'help@example.com',
+      perSecond: 25,
+      perDay: 50_000,
+    });
+  });
+
+  it('switches off sign-up by email when email is off, and nothing of the page', () => {
+    const loaded = load(coreFile, { ...fullEnvironment, SMTP_URL: '' });
+
+    expect(loaded.offParts).toContain(StatusConfigPart.subscriberSignUp);
+    expect(loaded.config.subscriberUrl).toBeUndefined();
+    expect(loaded.config.publishTo).toBe('s3://acme-status');
   });
 
   it('names the line and key of an unknown setting', () => {
@@ -200,8 +240,8 @@ email: { smtpUrl: "${secrets[3]}", from: status@example.com }
     expect(repeated).toEqual([]);
     // An address with a name and a password in it would be on the page, in alerts and in the log.
     const kept = texts.filter(([, { config }]) =>
-      ['publicUrl', 'adminUrl', 'publishTo', 'backupTo', 'monitorHistory'].some((key) =>
-        JSON.stringify(config[key as keyof IStatusConfig] ?? null).includes('ada:'),
+      ['publicUrl', 'adminUrl', 'subscriberUrl', 'publishTo', 'backupTo', 'monitorHistory'].some(
+        (key) => JSON.stringify(config[key as keyof IStatusConfig] ?? null).includes('ada:'),
       ),
     );
     expect(kept.map(([name]) => name)).toEqual([]);
@@ -258,6 +298,18 @@ email: { smtpUrl: "${secrets[3]}", from: status@example.com }
       'signIn: { github: { organisation: acme, clientId: "{{env.APP}}", clientSecret: "{{env.GITHUB_CLIENT_SECRET}}" } }',
       'signIn.github.clientId',
       [StatusConfigPart.githubSignIn],
+    ],
+    ...['perSecond: 0', 'perSecond: 2.5', 'perDay: 0', 'perDay: many', 'replyTo: 5'].map(
+      (setting): [string, string, StatusConfigPart[]] => [
+        `email: { smtpUrl: "{{env.SMTP_URL}}", from: a@example.com, ${setting} }`,
+        `email.${setting.split(':')[0] ?? ''}`,
+        [StatusConfigPart.email],
+      ],
+    ),
+    [
+      'subscriberUrl: https://status-mail.example.net',
+      'subscriberUrl',
+      [StatusConfigPart.subscriberSignUp],
     ],
     ['teamAlerts: { email: [team] }', 'teamAlerts.email[0]', [StatusConfigPart.emailAlerts]],
   ])('goes on without the wrong part of %s', (line, keyPath, offParts) => {

@@ -1,0 +1,13 @@
+/**
+ * The subscribers' part of `@stainlex/status`'s public surface (F50, design part 2 §10), re-exported whole by `index.ts`: who
+ * is told, what, and what became of it.
+ */
+export { DeliveryState } from './enums/delivery-state.enum.js';
+export { NoticeKind } from './enums/notice-kind.enum.js';
+export { NoticeSubjectKind } from './enums/notice-subject-kind.enum.js';
+export { SubscriberChannel } from './enums/subscriber-channel.enum.js';
+export { SubscriberState } from './enums/subscriber-state.enum.js';
+export type { IDelivery } from './interfaces/i-delivery.js';
+export type { INotice, NoticeCounts } from './interfaces/i-notice.js';
+export type { ISubscriber, ISubscriberConsent } from './interfaces/i-subscriber.js';
+export { toSubscriberDeletion } from './services/subscriber-deletion.function.js';

@@ -33,6 +33,8 @@ const pageId = fullDatabasePageId;
 const memberId = `${privateTextMark}MemberId`;
 const draftId = `${privateTextMark}DraftId`;
 const archivedId = `${privateTextMark}ArchivedId`;
+const subscriberId = `${privateTextMark}SubscriberId`;
+const noticeId = `${privateTextMark}NoticeId`;
 
 /** What the page says that a component's own columns do not. */
 const settings = {
@@ -259,13 +261,28 @@ const adminRows: readonly ITestRow[] = [
   { table: 'apiToken', values: { scope: 'admin' } },
 ];
 
+const subscriberRows: readonly ITestRow[] = [
+  { table: 'subscriber', values: { id: subscriberId, pageId, state: 'active' } },
+  { table: 'subscriberComponent', values: { subscriberId, componentId: 'paymentsapi1' } },
+  {
+    table: 'notice',
+    values: { id: noticeId, pageId, subjectKind: 'incident', subjectId: 'outage000001' },
+  },
+  { table: 'delivery', values: { noticeId, subscriberId } },
+];
+
 /**
  * Fills a database with a page that uses everything: an open incident, a past one and a planned downtime that are public,
- * incidents that are not, an archived component, notes, people and keys. Every private value is marked.
+ * incidents that are not, an archived component, notes, people, keys and a subscriber. Every private value is marked.
  *
  * @param database - a database with its tables and no rows.
  * @returns the marks.
  */
 export function fillFullDatabase(database: IStatusDatabase): Promise<string[]> {
-  return insertMarkedRows(database, [...contentRows, ...eventRows, ...adminRows]);
+  return insertMarkedRows(database, [
+    ...contentRows,
+    ...eventRows,
+    ...adminRows,
+    ...subscriberRows,
+  ]);
 }

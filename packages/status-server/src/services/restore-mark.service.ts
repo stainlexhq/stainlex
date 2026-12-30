@@ -42,7 +42,8 @@ export class RestoreMarkService {
    *
    * @remarks
    * Whoever was signed in signs in again, since a session in the backup may have been ended after it. What servers note about
-   * themselves is forgotten: the leases, the counts of requests and the parts that did not work are of another time.
+   * themselves is forgotten: the leases, the counts of requests, the parts that did not work and a pause of the mail are of
+   * another time.
    *
    * @param pageId - the page in it.
    */
@@ -53,7 +54,14 @@ export class RestoreMarkService {
       target: { kind: ChangeTargetKind.page, id: pageId },
       writtenTexts: [],
     });
-    const forgotten = ['session', 'signInAttempt', 'rateCount', 'lease', 'stoppedPart'];
+    const forgotten = [
+      'session',
+      'signInAttempt',
+      'rateCount',
+      'lease',
+      'stoppedPart',
+      'mailPause',
+    ];
     await this.store.outsideWrites.writeLogged(change, [
       {
         sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES (?1, ?2, 0, ?3)

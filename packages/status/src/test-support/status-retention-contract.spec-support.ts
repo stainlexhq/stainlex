@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { retentionRules } from '../constants/retention-rules.constant.js';
+import type { IRetentionRule } from '../interfaces/i-retention-rule.js';
 import { RetentionService } from '../services/retention.service.js';
 import {
   fillFullDatabase,
@@ -30,14 +31,29 @@ const tablesWithoutRule: ReadonlyMap<string, string> = new Map([
   ['signal', 'one row for each component'],
   ['feedSource', 'one row for each location, and the feed reader deletes it'],
   ['stoppedPart', 'goes when the part works again'],
+  ['template', 'the text of the team, until somebody deletes it'],
+  ['subscriberComponent', 'goes by its subscriber'],
+  ['suppression', 'without it, an old import would bring back whoever has left'],
+  ['mailPause', 'one row for each channel, and it goes when mail is sent again'],
 ]);
 
 /** Five years after the full database's incidents, so that all its public history is older than any rule. */
 const nowMs = fullDatabaseTimes.plannedEndAt + 5 * 365 * 86_400_000;
 
-type RuledTable = keyof typeof retentionRules;
+type RuleName = keyof typeof retentionRules;
 
-const ruledTables = Object.keys(retentionRules) as RuledTable[];
+const ruleNames = Object.keys(retentionRules) as RuleName[];
+
+/** The rules by which a row goes by a time of its own. A delivery goes by that of its notice, and has tests of its own. */
+const ownTimeRules = ruleNames.filter((name) => name !== 'delivery');
+
+const ruledTables = [...new Set(ruleNames.map((name) => retentionRules[name].table))];
+
+/** The other columns in which no two rows of a table may be the same. */
+const uniqueColumns: ReadonlyMap<string, readonly string[]> = new Map([
+  ['subscriber', ['addressHash', 'linkToken']],
+  ['notice', ['occasion']],
+]);
 
 const changeCutoffMs = nowMs - retentionRules.change.keptMs;
 
@@ -95,17 +111,25 @@ async function readLeftChanges(): Promise<string[]> {
 /**
  * Writes a row that is exactly so old that it goes, and one that is a millisecond younger.
  *
- * @param table - a table with a rule.
+ * @param name - a rule.
  * @returns the younger one, as the database has it.
  */
-async function insertOldAndYoung(table: RuledTable): Promise<object[]> {
-  const { keyColumn, timeColumn, keptMs } = retentionRules[table];
+async function insertOldAndYoung(name: RuleName): Promise<object[]> {
+  const rule: IRetentionRule = retentionRules[name];
+  const { table, keyColumn, timeColumn, keptMs, onlyWhere } = rule;
   const goneAt = nowMs - keptMs;
-  await insertLike(table, { [keyColumn]: 'old', [timeColumn]: goneAt });
-  await insertLike(table, { [keyColumn]: 'young', [timeColumn]: goneAt + 1 });
+  const insert = (key: string, at: number): Promise<void> =>
+    insertLike(table, {
+      ...Object.fromEntries((uniqueColumns.get(table) ?? []).map((column) => [column, key])),
+      ...(onlyWhere === undefined ? {} : { [onlyWhere.column]: onlyWhere.value }),
+      [keyColumn]: key,
+      [timeColumn]: at,
+    });
+  await insert(`old ${name}`, goneAt);
+  await insert(`young ${name}`, goneAt + 1);
   return servers.first.reader.readAll<object>({
-    sql: `SELECT * FROM ${table} WHERE ${keyColumn} = 'young'`,
-    values: [],
+    sql: `SELECT * FROM ${table} WHERE ${keyColumn} = ?1`,
+    values: [`young ${name}`],
   });
 }
 
@@ -124,8 +148,9 @@ function defineDeletionTests(): void {
     expect([...tablesWithoutRule.keys(), ...ruledTables].sort()).toEqual(tables);
     const expected = await readSorted();
     for (const table of tables) expect(expected.get(table), table).not.toHaveLength(0);
-    for (const table of ruledTables) {
-      const young = (await insertOldAndYoung(table)).map((row) => JSON.stringify(row));
+    for (const name of ownTimeRules) {
+      const { table } = retentionRules[name];
+      const young = (await insertOldAndYoung(name)).map((row) => JSON.stringify(row));
       expected.set(table, [...(expected.get(table) ?? []), ...young].sort());
     }
 
@@ -157,6 +182,74 @@ function defineDeletionTests(): void {
     expect(await countOld()).toBe(1);
     await expect(retention.deleteOldRows(fullDatabasePageId)).resolves.toBe(false);
     expect(await countOld()).toBe(0);
+  });
+}
+
+/** The tests of what is kept of subscribers and of what was sent to them. */
+function defineSubscriberTests(): void {
+  const dayMs = 86_400_000;
+  const count = async (table: string, condition: string): Promise<number> =>
+    (
+      await servers.first.reader.readAll({
+        sql: `SELECT 1 FROM ${table} WHERE ${condition}`,
+        values: [],
+      })
+    ).length;
+
+  it('keeps an active subscriber however old, and deletes one who never confirmed with all that is about them', async () => {
+    const old = { createdAt: 1, confirmedAt: null, quarantinedAt: 1 };
+    for (const state of ['active', 'held', 'unconfirmed']) {
+      await insertLike('subscriber', {
+        ...{ id: state, state, addressHash: state, linkToken: state },
+        ...old,
+      });
+      await insertLike('subscriberComponent', { subscriberId: state });
+      await insertLike('delivery', { subscriberId: state });
+      const notice = { id: `about ${state}`, subjectKind: 'subscriber', subjectId: state };
+      await insertLike('notice', { ...notice, createdAt: nowMs });
+    }
+
+    await retention.deleteOldRows(fullDatabasePageId);
+
+    const isOfStranger = "= 'unconfirmed'";
+    expect(await count('subscriber', "id IN ('active', 'held')")).toBe(2);
+    expect(await count('notice', "subjectKind = 'subscriber'")).toBe(2);
+    for (const [table, column] of [
+      ['subscriber', 'id'],
+      ['subscriberComponent', 'subscriberId'],
+      ['delivery', 'subscriberId'],
+      ['notice', 'subjectId'],
+    ] as const) {
+      expect(await count(table, `${column} ${isOfStranger}`), table).toBe(0);
+    }
+  });
+
+  it('keeps only the counts of what was sent 30 days ago', async () => {
+    const ages = { old: nowMs - 30 * dayMs, counted: 1, young: nowMs - 30 * dayMs + 1 };
+    for (const [id, createdAt] of Object.entries(ages)) {
+      const countsJson = id === 'counted' ? '{"sent":9}' : null;
+      await insertLike('notice', { id, occasion: id, createdAt, countsJson });
+    }
+    for (const [place, state] of ['sent', 'sent', 'refused'].entries()) {
+      const id = `person${String(place)}`;
+      await insertLike('subscriber', { id, addressHash: id, linkToken: id });
+      for (const noticeId of Object.keys(ages)) {
+        await insertLike('delivery', { noticeId, subscriberId: id, state });
+      }
+    }
+
+    await retention.deleteOldRows(fullDatabasePageId);
+
+    const notices = await servers.first.reader.readAll({
+      sql: `SELECT id, countsJson, (SELECT COUNT(*) FROM delivery WHERE noticeId = notice.id) AS rowCount
+  FROM notice WHERE id IN ('old', 'counted', 'young') ORDER BY id`,
+      values: [],
+    });
+    expect(notices).toEqual([
+      { id: 'counted', countsJson: '{"sent":9}', rowCount: 0 },
+      { id: 'old', countsJson: '{"refused":1,"sent":2}', rowCount: 0 },
+      { id: 'young', countsJson: null, rowCount: 3 },
+    ]);
   });
 }
 
@@ -218,6 +311,7 @@ export function describeStatusRetentionContract(
     });
 
     defineDeletionTests();
+    defineSubscriberTests();
     defineChangeLogTests();
   });
 }

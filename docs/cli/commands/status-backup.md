@@ -42,7 +42,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 ## Who may read a backup
 
-A backup is the whole database: the names and email addresses of your team, drafts that readers never saw, and the hashes of sessions and API keys. Whoever can read it can read all of that.
+A backup is the whole database: the names and email addresses of your team, the addresses of your subscribers, drafts that readers never saw, and the hashes of sessions and API keys. Whoever can read it can read all of that.
 
 - **Use a store of its own, never the public one.** The server refuses a `backupTo` inside `publishTo`.
 - **Give it a key of its own:** `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID` and `STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY`. Let that key reach nothing else, and let only the people who may see the whole admin read the store.

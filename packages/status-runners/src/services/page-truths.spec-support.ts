@@ -21,7 +21,7 @@ export const searchTimeoutMs = 900_000;
 /** Leaves two incidents of the full database, an open one and a past one, so that a page is drawn in no time. */
 const smallPageStatements = [
   ...['componentStatusSpan', 'componentDay', 'componentCheck', 'componentClaim'],
-  ...['incidentComponent', 'signal', 'component', 'componentGroup'],
+  ...['incidentComponent', 'subscriberComponent', 'signal', 'component', 'componentGroup'],
 ].map((table) => ({ sql: `DELETE FROM ${table}`, values: [] }));
 
 /** Keeps the small pages that the searches through the orders of two writers begin from, each in a database of its own. */

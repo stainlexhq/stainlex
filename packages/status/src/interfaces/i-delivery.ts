@@ -1,0 +1,19 @@
+import type { DeliveryState } from '../enums/delivery-state.enum.js';
+
+/** One person who is told of one notice (F50, design part 2 §10.2, appendix §A, table `delivery`). */
+export interface IDelivery {
+  /** The notice. */
+  noticeId: string;
+  /** The person. */
+  subscriberId: string;
+  /** What became of it. */
+  state: DeliveryState;
+  /** How often it was tried. */
+  attempts: number;
+  /** When it is to be tried next, in milliseconds since 1970. */
+  dueAt: number;
+  /** Until when a sender has it; `null` while none has. */
+  leaseUntil: number | null;
+  /** What the provider said last, without any address; `null` when it said nothing. */
+  reason: string | null;
+}

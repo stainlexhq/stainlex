@@ -232,7 +232,7 @@ describe('NodeSqliteStatusDatabase', () => {
     const keptPath = await database.keepCopyOfSchema();
     await database.writeBatch([{ sql: 'DELETE FROM filler', values: [] }]);
 
-    expect(keptPath).toBe(`${filePath}.schema-1`);
+    expect(keptPath).toBe(`${filePath}.schema-2`);
     const kept = await NodeSqliteStatusDatabase.open(keptPath);
     await expect(kept.readAll({ sql: 'SELECT id FROM filler', values: [] })).resolves.toHaveLength(
       10,

@@ -73,7 +73,7 @@ $ docker compose logs --tail 50 status
 
 From then on the admin makes one in every hour in which something changed, and one a day in any case. It keeps the newest of each of the last 24 hours and of each of the last 14 days. Home shows when the last one was made, and your `teamAlerts` hear of it when one fails.
 
-**Whoever can read a backup can read everything in the admin:** names, email addresses and unpublished drafts. So give few people access to that bucket.
+**Whoever can read a backup can read everything in the admin:** names, email addresses, those of your subscribers too, and unpublished drafts. So give few people access to that bucket.
 
 A backup does not hold `status.yml`, `compose.yml` and `.env`. Keep a copy of these three where you keep other secrets.
 
@@ -181,7 +181,7 @@ Do this when you change the provider, or when the store stays down.
 $ docker compose exec -T status stainlex status export > status-export.json
 ```
 
-It holds the names and email addresses of your team, so keep it as you keep other personal data. It is not a backup: no command reads it back.
+It holds the names and email addresses of your team and of your subscribers, so keep it as you keep other personal data. `--without-subscribers` leaves the subscribers out. It is not a backup: no command reads it back.
 
 ## What is kept, and for how long
 
@@ -190,6 +190,10 @@ It holds the names and email addresses of your team, so keep it as you keep othe
 | Incidents, downtime, their updates, and uptime | For good, until you delete them |
 | The change log: who changed what | 400 days. For longer, run `status export` now and then |
 | Sessions | 7 days from the sign-in |
+| Subscribers | Until they leave. Of somebody who left, only a keyed hash stays, so that an old import cannot bring them back |
+| Sign-ups that nobody confirmed | 7 days |
+| Addresses that refuse mail for good | 90 days |
+| What was sent to whom | 30 days, and then only how many |
 | Sign-in links | 15 minutes |
 | Addresses of visitors to the admin, for the request limits | 24 hours, and only as a hash |
 | API keys | Until the day that you chose, a year at most |

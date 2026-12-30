@@ -149,8 +149,9 @@ export const statusCommandGroup: ICliCommandGroup = {
     {
       path: 'status export',
       effect: CommandEffect.unservable,
-      unservedReason: 'it prints the names and email addresses of your team. Run it on the host',
-      optionEffects: readOptions('--state'),
+      unservedReason:
+        'it prints the names and email addresses of your team and of your subscribers. Run it on the host',
+      optionEffects: readOptions('--state', '--without-subscribers'),
     },
     {
       path: 'status sign-in-link',

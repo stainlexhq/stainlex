@@ -31,7 +31,7 @@ import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.j
 import { ExitCodeService } from './exit-code.service.js';
 
 /** What a restore changes on purpose: who was signed in, what servers noted of themselves, and the mark. */
-const changedTables = ['change', 'lease', 'publication', 'stoppedPart'];
+const changedTables = ['change', 'lease', 'mailPause', 'publication', 'stoppedPart'];
 
 const clock = new FakeClock(new Date('2026-12-30T09:00:00.000Z'));
 let folder: string;
