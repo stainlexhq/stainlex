@@ -72,6 +72,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
   | 'serveDocs'
   | 'monitor'
   | 'postman'
+  | 'loadStatus'
 > = {
   init: failUncalled,
   initWorkspace: failUncalled,
@@ -110,6 +111,7 @@ export const uncalledWorkspaceWatchAndConformanceMethods: Pick<
     generate: failUncalled,
     push: failUncalled,
   },
+  loadStatus: failUncalled,
 };
 
 /**

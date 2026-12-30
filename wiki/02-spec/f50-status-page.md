@@ -1,7 +1,7 @@
 ---
 id: F50
 title: stainlex status page
-status: specified
+status: in-progress
 area: platform
 phase: 4
 depends_on: [F4, F42, F47, F48]
@@ -49,7 +49,7 @@ from Statuspage.
   link. One click publishes it. A component can be switched to publish by itself. A service that goes up and down makes
   one incident, not twenty.
 - **Team sign-in:** Google (one company domain), GitHub (one organisation or team), Microsoft, Okta or any OpenID
-  Connect provider, and an email link. Three roles: owner, editor, reader.
+  Connect provider, and an email link. Three roles: owner, editor, viewer.
 - **A second way in, and a second way to write.** The host's command line prints a sign-in link when the identity
   provider or email is down. The same commands publish straight to the public store when the admin itself is down, from
   several laptops at once if need be, and the admin takes those updates in before it does anything by itself.
@@ -57,6 +57,8 @@ from Statuspage.
   old page keep working.
 - **An API and a CLI for agents,** in the shapes of Statuspage's Manage API, for components, incidents and maintenances.
   Keys can be read-only. Every command is non-interactive and prints JSON.
+- **Professional by default, yours when you want.** The page wears the approved stainlex look. Name, logo and accent are
+  settings; your own CSS, and your own HTML header and footer, change everything else.
 - **A log of every change,** with who and when.
 - **Looks after itself.** Backups, schema upgrades, retries and retention need no person. One command says what is
   wrong.
@@ -78,7 +80,7 @@ table](../07-implementation/phase-4/f50-status-page-coverage-v1.md):
 |---|---|
 | **R2, Cloudflare, channels and comforts** | The same product on Cloudflare; SMS, webhook, Slack and Teams subscribers; single-incident subscriptions; bounce handling; a second provider; the embed and badge; a calendar file; uptime corrections; template folders and ready-made texts; the rest of the API; more reminder times; repeating downtime; MCP tools |
 | **R3, integrations and metrics** | Alerts from PagerDuty, Opsgenie and others; email automation; third-party components; metric charts, from the monitor too; Jira, Zendesk, Intercom; posts to X |
-| **R4, teams and look** | Several pages, finer roles, passkeys, custom CSS, HTML and JavaScript, languages, page analytics |
+| **R4, teams and look** | Several pages, finer roles, passkeys, custom JavaScript, languages, page analytics |
 | **R5, private and audience pages** | Viewer sign-in, SAML, IP allowlist, viewer groups, each viewer's own page |
 
 ## The rules that shape it
@@ -159,8 +161,10 @@ Each line is a test that runs in CI unless it says otherwise.
     from Core, in email.
 21. No draft, team member's name or note appears in any published file, `emergency/` included; from Core, no
     subscriber's address either, nor in any log line.
-22. The public page passes an automated WCAG 2.2 AA check, and a person has used it by keyboard and screen reader.
-23. **Before Preview ships, a person, not an agent, has reviewed the admin's security** and signed the review.
+22. The public page passes an automated WCAG 2.2 AA check. *(Until 2026-12-30 also: a person has used it by keyboard and
+    screen reader. Waived by the user, D270.)*
+23. **A person, not an agent, has reviewed the admin's security** and signed the review. *(Until 2026-12-30 this came before
+    the release. It now follows it, D270, and users are told that it is open.)*
 
 **Core**
 

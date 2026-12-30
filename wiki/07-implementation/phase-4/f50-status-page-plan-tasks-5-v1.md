@@ -89,7 +89,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Build.** Screens 1 and 9 of [appendix §D][a1]; [part 2 §9.1][d2].
 - **Failing tests first.** `it('shows a conflict until a person adds or discards it')`; `it('shows not published yet
   while the store refuses')`; `it('shows the page as healthy when nothing waits')`; `it('keeps the public store and the
-  log apart for a reader')`.
+  log apart for a viewer')`.
 - **Done when.** Every state of [part 1 §2][d1] that the team must act on has a line on Home.
 - **Risk.** Low.
 
@@ -186,14 +186,14 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** It will find things. Fixes go back to the task that owns the file.
 
 ### Task 1776: everyone can use it (M)
-- **Goal.** WCAG 2.2 AA by machine, and by a person.
+- **Goal.** WCAG 2.2 AA by machine. *(Until 2026-12-30 also by a person; the user waived that, D270.)*
 - **Files.** Create `test/e2e/f50-accessibility.e2e.spec.ts`; change the page and admin styles.
 - **Depends on.** 1734, 1737, 1750, 1752, 1753, 1768.
 - **Build.** The accessibility point of [part 3 §11][d3].
 - **Failing tests first.** `it('passes the WCAG 2.2 AA rules on every page, light and dark')`; `it('has targets of 44
   pixels')`; `it('reaches everything by keyboard in reading order')`.
-- **Done when.** A person has used both the page and the downtime form by keyboard and with a screen reader, and signed
-  that in the proof page.
+- **Done when.** The tests pass. The walk by a person with a screen reader stays open in the proof page, for whoever offers,
+  and nothing waits for it (D270). Until somebody has done it, no text says more than that machines checked it.
 - **Risk.** The checker is a new dev dependency: check licence and age.
 
 ### Task 1777: Preview's documents (M)
@@ -219,21 +219,81 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Done when.** Every step has a time and a result, and each surprise has a task or a line in the runbook.
 - **Risk.** Needs accounts and an hour of the user.
 
+### Task 1781: custom CSS (S)
+- **Goal.** A team changes any colour, font, space or shape of its page.
+- **Files.** Create `S/services/custom-style.service.ts`; change `V/services/settings-screen.service.ts`,
+  `S/services/page-shell.service.ts`, `S/constants/schema-step-1.constant.ts` (`customCss` on the page).
+- **Depends on.** 1753.
+- **Build.** D263. The CSS is a published file of its own, loaded after ours, up to 100 KB. It cannot end the page or load
+  a script. The class names and `--status-*` names it may rely on are in the look guide.
+- **Failing tests first.** `it('loads the own style after ours, as a file')`; `it('shows the page as another brand with
+  CSS alone')`; `it('keeps the admin unchanged by the page style')`; `it('lets only an owner change it')`.
+- **Done when.** The other brand of the approved mockup is drawn from its stylesheet.
+- **Risk.** A broken style hides news. The settings preview comes before Save, and `status publish --plain` leaves it out.
+- **SP rows.** SP-153.
+
+### Task 1782: custom HTML header and footer (M)
+- **Goal.** The page carries the team's own header and footer.
+- **Files.** Create `S/services/custom-html.service.ts`; change `V/services/settings-screen.service.ts`,
+  `settings-preview.service.ts`, `S/services/page-shell.service.ts`, `S/constants/schema-step-1.constant.ts`
+  (`customHeaderHtml`, `customFooterHtml`).
+- **Depends on.** 1781.
+- **Build.** D263. No scripts, event attributes, frames, forms or `javascript:` addresses: the text is refused with the
+  place and the reason, never changed quietly. The page's Content-Security-Policy holds even if a check fails. The
+  admin shows it only in the frame that cannot reach the admin.
+- **Failing tests first.** `it('refuses a script, an event attribute and a javascript address, and names the place')`;
+  `it('refuses a frame and a form')`; `it('runs no script even when a refused text is written to the database')`;
+  `it('never draws the own HTML inside the admin')`; `it('keeps the page whole when a tag is left open')`; `it('lets only
+  an owner change it')`.
+- **Done when.** The page passes its accessibility checks with a custom header and footer.
+- **Risk.** High: hostile or careless HTML. It is part of the review of 1779.
+- **SP rows.** SP-154.
+
+### Task 1783: the API's documentation in the admin (M)
+- **Goal.** Anybody who is signed in finds out how to call the API, and tries it, without leaving the admin.
+- **Files.** Create `V/constants/api-document.constant.ts` and the parts beside it, `V/services/api-screen.service.ts`,
+  `api-screen-content.service.ts`, `V/browser/api-trial.ts`, `tools/generate-status-api-reference.mjs`,
+  `docs/cli/guides/status-page-api.md`; change `V/constants/admin-menu.constant.ts`, `security-headers.constant.ts`.
+- **Depends on.** 1761, 1782.
+- **Build.** D264. One OpenAPI 3.1 document; the screen, its download and the public page are made from it. The key that a
+  person pastes stays in the field.
+- **Failing tests first.** `it('has every call of the route table, with its scope, and no other')`; `it('describes every
+  field a call reads, and no other')`; `it('describes every field of every real answer')`; `it('opens for every role, and
+  for no key')`; `it('allows calls to our own host on this page alone')`; `it('sends nothing but reading calls from the
+  document, without the session')`; `it('keeps the key in the field')`; `it('shows an answer as text')`; `it('is named
+  nowhere on the public page')`; `it('is read by stainlex without a diagnostic')`.
+- **Done when.** Every example is taken by the real API as it stands, but for `YOUR_KEY` and the ids.
+- **Risk.** A place to paste keys is a place to steal them: it is part of the review of 1779.
+- **SP rows.** SP-173.
+
 ### Task 1779: security review by a person (S, a person)
-- **Goal.** Gate G3: a named person signs, or Preview does not ship.
+- **Goal.** Gate G3: a named person reviews the released status page and signs. *(Until 2026-12-30 the release waited for it, D270.)*
 - **Files.** Change `wiki/07-implementation/phase-4/preview-security-evidence-v1.md` (findings and signature).
 - **Depends on.** 1775, 1777.
 - **Build.** D260 and [part 3 §15][d3]. The agent prepares and fixes; it never signs.
-- **Failing tests first.** One for each finding, before its fix.
-- **Done when.** The person has signed, with the commit they reviewed.
+- **Failing tests first.** One for each finding, before its fix. Fixes go out in a fix release.
+- **Done when.** The person has signed, with the commit they reviewed, and the texts for users that say "no outside person
+  has reviewed" are corrected.
 - **Risk.** Finding the person takes longer than the review. Ask when M23 ends.
+
+### Tasks 1815, 1816, 1817: the README and the website (M, S, M)
+- **Goal.** A stranger learns from the README and from stainlex.dev what the status page is, and what it cannot do yet.
+- **1815, the plan.** All texts, pictures, keywords and the proof of every claim. The user approves it before anything is built.
+- **1816, the README.** Its part and picture, on the release branch, so it is public with the release. Depends on 1777, 1815.
+- **1817, the website.** The product page with its looping story, "Statuspage alternative", menu, home page, docs, changelog.
+  Depends on 1777, 1815. Merged on the day of the release.
+- **Build.** Nothing reads as if it were there before it is: subscribers and the import come with Core. Every named tool has its
+  logo, every comparison a source.
+- **Done when.** Every command was run, links and keywords are checked, both walks of a UI review pass at 390 and 1440 (by
+  keyboard and with reduced motion too), and the user has seen it.
+- **Risk.** Low. A claim whose task does not land comes out.
 
 ### Task 1780: the Preview gate (S)
 - **Goal.** Release Preview.
 - **Files.** Create `wiki/07-implementation/phase-4/preview-proof-v1.md`; change `wiki/02-spec/f50-status-page.md`
   (dated note).
-- **Depends on.** 1711, 1770, 1776, 1778, 1779.
-- **Build.** Acceptance 1 to 23 of [F50][f50], one line each with its test, run and date.
+- **Depends on.** 1711, 1770, 1776, 1778, 1816, 1817. Not 1779, which follows the release (D270).
+- **Build.** Acceptance 1 to 22 of [F50][f50], one line each with its test, run and date; of 22 the automated part (D270).
 - **Failing tests first.** None new: every acceptance line names a test that exists.
 - **Done when.** The full gate is green and the user says release.
 - **Risk.** Low.

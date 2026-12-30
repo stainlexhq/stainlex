@@ -149,7 +149,7 @@ documented key at exactly one owning feature.
 | **F47** | [stainlex MCP server](f47-stainlex-mcp.md) | platform | 3 | built |
 | **F48** | [stainlex monitor](f48-stainlex-monitor.md) | platform | 3 | in-progress |
 | **F49** | [Postman collection generation and sync](f49-postman-collection.md) | platform | 3 | built |
-| **F50** | [stainlex status page](f50-status-page.md) | platform | 4 | specified |
+| **F50** | [stainlex status page](f50-status-page.md) | platform | 4 | in-progress |
 
 ---
 
@@ -165,7 +165,7 @@ front-matter, the table above and the groups below change together in M8, with t
 
 **D168 note (2026-12-25).** D129 was proposed and never applied. The phase renumber now lands: phase 3 is F30, F31, F36, F45, F47, F48 and F49; phase 4 is F43 and F44; phase 5 is F24–F28 and F32; phase 6 is F29 and F33. F36 and F45 join phase 3 (F31's `depends_on` keeps F45). The feature count is 49. The table above and the groups below follow the F-pages' `phase:` front matter.
 
-**Status count, 2026-12-29.** F31 and F48 move from `specified` to `in-progress`: both ship in 0.4, and each page says what is left (F31: the review of the `execute` sandbox, tasks 749 and 779; F48: the maintainer's real exports, timed walk, 24-hour soak and agent trial). Of the 49 features before F50: 30 `built`, 10 `in-progress` and 9 `specified`. F50 is `specified` too.
+**Status count, 2026-12-29.** F31 and F48 move from `specified` to `in-progress`: both ship in 0.4, and each page says what is left (F31: the review of the `execute` sandbox, tasks 749 and 779; F48: the maintainer's real exports, timed walk, 24-hour soak and agent trial). Of the 49 features before F50: 30 `built`, 10 `in-progress` and 9 `specified`. F50 is `specified` too. **2026-12-30:** F50 moves to `in-progress`: its first part is built, and its page lists what is left.
 
 **Note, 2026-12-27 (M10, M20).** F30, F32, F36 and F45 are `built`: their targets ship. F32 joins phase 3, where M20 built it with F36.
 

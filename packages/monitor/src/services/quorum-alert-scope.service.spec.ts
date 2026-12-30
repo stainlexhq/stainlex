@@ -75,6 +75,7 @@ function scopeOf(): IAlertScope {
       {
         checkName: 'held',
         isRecovered: false,
+        isNewlyFailing: false,
         failedRuns: 0,
         failingSince: null,
         missedRuns: 3,
@@ -154,8 +155,16 @@ describe('QuorumAlertScopeService (F48 M17, task 1251)', () => {
 
     expect(presented.checkNames).toEqual(['chatty', 'opened', 'resolved']);
     expect(
-      presented.transitions.map(({ checkName, isRecovered }) => [checkName, isRecovered]),
-    ).toEqual([['resolved', true]]);
+      presented.transitions.map(({ checkName, isNewlyFailing, isRecovered }) => [
+        checkName,
+        isNewlyFailing,
+        isRecovered,
+      ]),
+    ).toEqual([
+      ['opened', true, false],
+      ['resolved', false, true],
+    ]);
+    expect(presented.transitions[0]?.failingSince?.toISOString()).toBe(startedAt);
     const previous = new Map(presented.previous.checks.map((entry) => [entry.name, entry]));
     expect(previous.has('opened')).toBe(false);
     expect(previous.get('resolved')?.openIncidents).toEqual(['oncall']);

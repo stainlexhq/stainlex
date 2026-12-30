@@ -21,6 +21,18 @@ function orderCheckKeys(check: IMonitorCheckState): IMonitorCheckState {
   if (check.lastClaimSeq !== undefined) {
     ordered.lastClaimSeq = check.lastClaimSeq;
   }
+  if (check.outages !== undefined) {
+    ordered.outages = check.outages.map(({ startedAt, endedAt, failedRuns, isSlowOnly }) => ({
+      startedAt,
+      endedAt,
+      failedRuns,
+      isSlowOnly,
+    }));
+  }
+  if (check.lastTold !== undefined) {
+    const { lastRunAt, consecutiveFailures, failingSince } = check.lastTold;
+    ordered.lastTold = { lastRunAt, consecutiveFailures, failingSince };
+  }
   return ordered;
 }
 
@@ -37,6 +49,7 @@ export function toMonitorStateText(state: IMonitorState): string {
     checks: state.checks
       .map(orderCheckKeys)
       .sort((left, right) => (left.name < right.name ? -1 : 1)),
+    ...(state.unfinishedRunId === undefined ? {} : { unfinishedRunId: state.unfinishedRunId }),
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }

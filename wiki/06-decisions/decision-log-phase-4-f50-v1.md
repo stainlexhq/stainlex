@@ -1,7 +1,7 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 22
-date: 2026-12-28
+count: 25
+date: 2026-12-30
 ---
 
 # Decision log — phase 4, F50
@@ -181,6 +181,8 @@ take their own advice.
 
 ### D260 — A named person reviews the admin's security before Preview ships, and again before Core
 
+*Changed by [D270](#d270--the-status-page-is-released-before-the-outside-review-and-without-the-walk-by-a-person) on 2026-12-30: the first review follows the release.*
+
 **Options.** Agents' reviews only; a person on the team; an outside reviewer. **Proposed: a person, outside if
 possible,** with design §15 as the list. Preview has accounts and can change a public page; Core brings personal data.
 It is the first code here with accounts and personal data, and the closest projects have dozens of advisories. The same
@@ -218,3 +220,53 @@ Ruled by the controller on 2026-12-28. The build plan listed the points in its
 | X-11 | `nodemailer` moves before Preview sends anything | This month's advisories |
 
 **Cost if wrong.** Low for all but X-1, whose names users will have in their `.env`.
+
+### D263 — The approved look, and custom CSS and HTML in Preview
+
+Ruled by the user on 2026-12-29. After a first round that looked amateur, the user chose direction A of two: the status
+page and its admin follow stainlex.dev's own design system, dark first, with an equal light theme. The user also asked
+that custom CSS and HTML can override anything.
+
+- **Custom CSS and a custom HTML header and footer move from R4 to Preview** (tasks 1781 and 1782). Custom JavaScript
+  stays in R4 with its own review.
+- **The HTML takes no scripts,** event attributes, frames or forms. It is refused with the reason, not cleaned quietly. It
+  is only ever part of the public page, whose host is never the admin's.
+- **The names a style may rely on are a promise,** listed in the look guide, and change only with a major version.
+
+**Options.** Settings only; CSS; CSS and HTML; everything at once. **Cost if wrong.** Medium: published names are hard to
+take back, and HTML from an owner is one more thing for the review of D260.
+
+### D264 — The API's documentation is a page of the admin
+
+Asked for by the user on 2026-12-29, "so that anyone can easily look at the docs", with a look at security. Ruled by the
+controller (task 1783).
+
+- **It is in the admin, for every signed-in person,** and nowhere on the public status page, which would tell everybody
+  where the admin is. The same reference, with placeholders for addresses, is in stainlex's public docs.
+- **There is one OpenAPI document.** The page, the download and the public docs are made from it, and a test compares it
+  with the route table and with real answers. No viewer such as Swagger UI: nothing is loaded from another host.
+- **Reading calls can be tried with a key that the person pastes.** The key stays in the field: it is not stored, not in an
+  address and not in a form that is sent. The call goes out without the session, so it can do what the key may do and no
+  more. Calls that change something are only copied, because this is a live page.
+- **The Content-Security-Policy of `/api` gets `connect-src 'self'`,** without which no script may call anything. Every
+  other page keeps the policy it had. The security evidence (1775) lists it.
+
+**Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
+go without a change to the API.
+
+### D270 — The status page is released before the outside review, and without the walk by a person
+
+Ruled by the user on 2026-12-30. It changes D260 for the first release. D265 to D269 are not part of this log.
+
+- **Gate G3 no longer holds the release back.** A named person, never an agent, still reviews the admin's security
+  (task 1779), after the release. Each finding gets a test that fails first, and goes out in a fix release.
+- **Users read it before they put the admin on the internet:** that AI agents wrote the code, that automated tests check
+  it, that no outside person has reviewed its security yet, what to do until then, and how to report a problem in private.
+  It is in the README, the quickstart, the hosting guide, the sign-in guide and the page for agents.
+- **The walk with a screen reader (task 1776) is waived for the release.** Wherever we speak of accessibility, we say that
+  it was checked by automated tests against WCAG 2.2 AA and not yet tried by a person with a screen reader.
+- **What stays:** the outage drill (G2) comes before the release. The second review before Core (G4) is not changed.
+
+**Options.** Wait for a reviewer; release and say nothing; release and say it plainly. **Cost if wrong.** High: somebody
+could get into an admin that a review would have closed. The advice to keep the admin behind a VPN or an identity proxy
+makes that less likely, and only for those who follow it.

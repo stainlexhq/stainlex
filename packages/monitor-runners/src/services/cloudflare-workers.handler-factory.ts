@@ -31,7 +31,9 @@ import { bundledBuildSource, bundledReportsPrefix } from '../constants/bundled-r
 import { runnerEnvironmentVariables } from '../constants/runner-environment.constant.js';
 import {
   workersD1HistoryLocation,
+  workersHostTimeLimitMs,
   workersHistoryLocation,
+  workersMonitorConcurrency,
   workersStatePath,
 } from '../constants/workers-runner.constant.js';
 import type { ID1Database } from '../interfaces/i-d1-database.js';
@@ -41,6 +43,7 @@ import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-
 import { D1MonitorStateStore } from './d1.monitor-state-store.js';
 import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { D1RunLease } from './d1.run-lease.js';
+import { readIncludesDashboardExcerpts } from './dashboard-excerpts.function.js';
 import { readDashboardPrefix } from './dashboard-prefix.function.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { R2RunReportStore } from './r2.run-report-store.js';
@@ -179,7 +182,8 @@ function readWorkersHistory(
  * @param httpRequester - makes every request.
  * @returns the run's totals.
  * @throws Error naming the binding or variable, never a value, when the D1 or R2 binding is missing or
- *   `STAINLEX_MONITOR_REPORT_BUCKET_NAME` is not a bucket name, or the history is set twice or to another value;
+ *   `STAINLEX_MONITOR_REPORT_BUCKET_NAME` is not a bucket name, the history is set twice or to another value, or
+ *   `STAINLEX_MONITOR_NO_EXCERPTS` is not `true` or `false`;
  *   nothing has run then.
  */
 async function runScheduled(
@@ -204,7 +208,9 @@ async function runScheduled(
       location: readMonitorLocation(variables),
       history: readWorkersHistory(buckets, variables),
       dashboard: readDashboardPrefix(variables),
-      includesDashboardExcerpts: true,
+      includesDashboardExcerpts: readIncludesDashboardExcerpts(variables),
+      concurrency: workersMonitorConcurrency,
+      hostTimeLimitMs: workersHostTimeLimitMs,
       runnerLabel: runnerLabels.cloudflareWorkers,
       label: null,
       buildSource: bundledBuildSource,

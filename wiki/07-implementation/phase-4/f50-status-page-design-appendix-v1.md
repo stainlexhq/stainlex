@@ -21,32 +21,35 @@ the spike before release R2.
 
 ```sql
 CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL);
-CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL);  -- publish, feed, time, mail
+CREATE TABLE lease (id TEXT PRIMARY KEY, holder TEXT NOT NULL, expiresAt INTEGER NOT NULL, fileId TEXT); -- publish, feed, time, mail
 
 CREATE TABLE page (
   id TEXT PRIMARY KEY, revision INTEGER NOT NULL DEFAULT 1, name TEXT NOT NULL, timeZone TEXT NOT NULL,
-  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, switches, reminder hours
+  settingsJson TEXT NOT NULL,            -- headline, description, links, colours, images, own CSS and HTML, switches, reminder hours
   suppressionKey TEXT NOT NULL           -- random; keys the hashes in subscriber and suppression
 );
 CREATE TABLE publication (
   pageId TEXT PRIMARY KEY REFERENCES page(id), publisherId TEXT NOT NULL, publishedRevision INTEGER NOT NULL,
   serial INTEGER NOT NULL DEFAULT 0, publishedAt INTEGER, passStartedAt INTEGER,
-  takenInAt INTEGER,                     -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
-  restoredAt INTEGER,                    -- set only by `status restore`; cleared when an owner has looked (§16.2)
-  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER
+  takenInAt INTEGER,  -- the last time emergency/ was read and taken in; opens the clock's gate (§5.4)
+  restoredAt INTEGER, -- set only by `status restore`; cleared when an owner has looked (§16.2)
+  failingSince INTEGER, lastError TEXT, lastDrillAt INTEGER, publishedChangeMark TEXT, -- change.mark that publish.json names
+  takenBackChangeMark TEXT, ownAfterRevision INTEGER, -- what a restore took back, and what is of the old copy (appendix 3 §F)
+  behindSince INTEGER, strayFileCount INTEGER NOT NULL DEFAULT 0 -- an old copy since (§16.2); files not ours in emergency/
 );
 
 -- Every write a person, a key, the clock or the monitor makes to the page starts with one row here (design §4.2). It is
--- the audit log. Nothing refers to it, so old rows can be deleted.
+-- the audit log. Nothing refers to it, so old rows can be deleted. `mark` is random; publish.json names it, never the id.
 CREATE TABLE change (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, guard INTEGER NOT NULL, at INTEGER NOT NULL,
   actorKind TEXT NOT NULL CHECK (actorKind IN ('member','token','monitor','clock','emergency','import','host')),
-  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL
+  actorId TEXT, action TEXT NOT NULL, targetKind TEXT NOT NULL, targetId TEXT, detailJson TEXT NOT NULL, mark TEXT
 );
-CREATE INDEX changeByTime ON change (pageId, at);
+CREATE INDEX changeByTime ON change (pageId, at); CREATE INDEX changeByMark ON change (mark) WHERE mark IS NOT NULL;
 
 CREATE TABLE componentGroup (
-  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL
+  id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL, description TEXT, position INTEGER NOT NULL,
+  createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL
 );
 CREATE TABLE component (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, groupId TEXT REFERENCES componentGroup(id), name TEXT NOT NULL,
@@ -66,6 +69,14 @@ CREATE TABLE componentStatusSpan (
 );
 CREATE UNIQUE INDEX openSpan ON componentStatusSpan (componentId) WHERE endedAt IS NULL;
 CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
+CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
+  componentId TEXT NOT NULL REFERENCES component(id),
+  claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+);
+CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL;
+CREATE INDEX claimByTime ON componentClaim (componentId, startedAt);
+CREATE INDEX claimByMaker ON componentClaim (claimedBy);
 CREATE TABLE componentDay (              -- an imported whole day; it wins over the spans of that day
   componentId TEXT NOT NULL REFERENCES component(id), day TEXT NOT NULL, majorSeconds INTEGER NOT NULL,
   partialSeconds INTEGER NOT NULL, isCorrected INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (componentId, day)
@@ -80,8 +91,7 @@ CREATE TABLE incident (                  -- incidents and planned downtime, as i
   monitoringAt INTEGER, resolvedAt INTEGER, scheduledFor INTEGER, scheduledUntil INTEGER,
   stepsJson TEXT,                        -- maintenance: which of the steps of §8.2 are on, and which are done
   postmortemText TEXT, postmortemPublishedAt INTEGER, metadataJson TEXT,
-  teamRemindersJson TEXT,                -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
-  revision INTEGER NOT NULL DEFAULT 1
+  teamRemindersJson TEXT                 -- what the team was already told: { draft: [10,30], open: [3,6], suggestedAt }
 );
 CREATE INDEX incidentByState ON incident (pageId, kind, state);
 CREATE INDEX incidentByStart ON incident (pageId, startedAt);
@@ -92,7 +102,8 @@ CREATE TABLE incidentComponent (         -- the status an open incident claims f
 CREATE TABLE incidentUpdate (
   id TEXT PRIMARY KEY, incidentId TEXT NOT NULL REFERENCES incident(id) ON DELETE CASCADE, state TEXT NOT NULL, body TEXT NOT NULL,
   displayAt INTEGER NOT NULL, createdAt INTEGER NOT NULL, editedAt INTEGER, isPublic INTEGER NOT NULL DEFAULT 1,
-  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus }]
+  isTellingWanted INTEGER NOT NULL DEFAULT 1,                        -- whether its maker wants people told
+  isTold INTEGER NOT NULL DEFAULT 0, componentsJson TEXT NOT NULL    -- [{ id, oldStatus, newStatus, isSaid }]
 );
 CREATE INDEX updateByIncident ON incidentUpdate (incidentId, displayAt);
 CREATE TABLE template (
@@ -103,17 +114,20 @@ CREATE TABLE template (
 CREATE TABLE signal (                    -- what the checks say about a component (design §6.4)
   componentId TEXT PRIMARY KEY REFERENCES component(id), state TEXT NOT NULL, failingSince INTEGER, passingSince INTEGER,
   dismissedSince INTEGER,                -- the failingSince a person waved away; nothing opens for it again
-  lastSeenAt INTEGER, incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
+  incidentId TEXT REFERENCES incident(id) ON DELETE SET NULL,
   automaticDay TEXT, automaticCount INTEGER NOT NULL DEFAULT 0
 );
-CREATE TABLE feedSource (location TEXT PRIMARY KEY, writtenAt INTEGER, readAt INTEGER, isQuietTold INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE feedSource (                -- the last good feed of each location (design §6.2); private, as the feed is
+  store TEXT NOT NULL, location TEXT NOT NULL, writtenAt INTEGER NOT NULL, readAt INTEGER NOT NULL,
+  feedJson TEXT NOT NULL, PRIMARY KEY (store, location)
+);
 CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/; a conflict stays until a person decides
   id TEXT PRIMARY KEY, state TEXT NOT NULL CHECK (state IN ('takenIn','conflict','decided')), reason TEXT,
   documentJson TEXT NOT NULL, seenAt INTEGER NOT NULL, isTellingDecided INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE member (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','reader')),
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')),
   createdAt INTEGER NOT NULL, lastSignInAt INTEGER, disabledAt INTEGER
 );
 CREATE UNIQUE INDEX memberByEmail ON member (email) WHERE email IS NOT NULL;
@@ -170,10 +184,31 @@ CREATE TABLE importedRow (               -- what an import wrote, to tell an edi
   kind TEXT NOT NULL, externalId TEXT NOT NULL, writtenHash TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, externalId)
 );
 CREATE TABLE rateCount (bucket TEXT PRIMARY KEY, windowStart INTEGER NOT NULL, count INTEGER NOT NULL);
+CREATE TABLE stoppedPart (               -- a part that does not work, so that the team hears of it once
+  part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
+  claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
+);
 ```
 
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
 Statuspage's: an incident's name has 255 characters, an update 25,000.
+
+`change.detailJson` is `{ revision, writtenTexts, replacedTexts }`: the page revision the change made (`null` outside the
+page content), what its maker typed, and the old values the log must keep, each text as `{ name, text }`. Design §4.2
+finds "the same incident changed" by it: a row with the same target and a later revision than the person saw.
+
+`incident.teamRemindersJson` also holds (task 1754): `openSince`, from which the hours in `open` count, since an incident can
+be opened again; and for downtime the planned times of which the team was told, `startToldFor`, `endHeldFor`, `endAskedFor`
+and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part keeps the keys of the others.
+
+`componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
+component would have shown without that incident, and the spans hold only the worst status of each moment.
+
+`incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
+Core, which sends the first mail. `isTold` says something else, that people were told.
+
+Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
+no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
 
 ## B. `status.yml`
 
@@ -202,7 +237,7 @@ email: { smtpUrl: "{{env.SMTP_URL}}", from: "Acme status <…>", replyTo: "…",
 teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["…"] }
 ```
 
-Defaults: `email.perSecond` 10; `newMembers` `reader`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
+Defaults: `email.perSecond` 10; `newMembers` `viewer`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
 database is `/state/status.sqlite` (`--state`). The smallest file that runs has `publicUrl`, `adminUrl` and `publishTo`;
 `init` writes it.
 
@@ -216,8 +251,10 @@ have different owners.
 | `monitorHistory` | The monitor's own `STAINLEX_MONITOR_S3_ENDPOINT`, `STAINLEX_MONITOR_S3_ACCESS_KEY_ID`, `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY`; here with a key that may only read |
 
 - **Unset means the standard AWS credentials.** An endpoint is needed only for a store that is not Amazon's. A key pair
-  counts with or without one; half a pair is `Status/SecretMissing`. The standard `AWS_REGION` serves all three; the
-  client follows a bucket to its own region, and a store with an endpoint gets `auto` when it is unset.
+  counts with or without one; half a pair is `Status/SecretMissing`.
+- **Each store has a region of its own** (2026-12-29): `STAINLEX_STATUS_S3_REGION`, `STAINLEX_STATUS_BACKUP_S3_REGION`,
+  `STAINLEX_MONITOR_S3_REGION`; else `AWS_REGION`; else `auto` with an endpoint and `us-east-1` without one, from where the
+  client follows a bucket to its own region. The monitor itself leaves an unset region to the SDK, as before.
 - **`gs://` works only where Google's own credentials are present,** as on its virtual machines and Cloud Run. There is
   no key for it, so `--without-admin` does not work from a laptop. `init` and `doctor` warn and advise S3 or the R2
   store.
@@ -246,7 +283,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
 | `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
-| `status publish [--to <store>]` | H S | A full publish, to another store if asked. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
+| `status publish [--to <store> [--allow-older]] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
 | `status export` | H | Everything as JSON, the change log included; no secrets. `--without-subscribers` |
@@ -263,109 +300,100 @@ scope is the session: no API key opens it.
 |---|---|
 | `read` | 300 requests a minute for a session |
 | `write` | 30 a minute for a session |
-| `open` | 300 a minute for an IP address |
-| `signIn` | 10 in 10 minutes for an IP address, and 5 in 15 minutes for an account |
+| `open` | 300 a minute for an IP address. The admin's own style, script and typefaces are not counted: they come from memory, and an office shares one address |
+| `signIn` | 60 in 10 minutes for an IP address, which an office shares, and 5 an hour for an account from one address. A mailbox gets 20 sign-in links an hour at most |
 | `signUp` | Design §10.1 |
 | `api` | 60 a minute for a key, as Statuspage's |
 
-Screens have `read` for a GET and `write` for a POST.
+Screens have `read` for a GET and `write` for a POST. A test compares the tables below with the routes the admin has (task
+1775): each stands there with its method and whole address, and a planned one says "not built yet" until it is there.
 
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
-| 1 | Home | `/` | reader | Preview |
-| 2 | Report a problem | `/incidents/new` | editor | Preview |
-| 3 | Incidents, one incident, a draft | `/incidents`, `/incidents/<id>` | reader; editor to post | Preview |
-| 4 | Add downtime | `/downtime/new` | editor | Preview |
-| 5 | Planned downtime, one downtime | `/downtime`, `/downtime/<id>` | reader; editor to post | Preview |
-| 6 | Components, a component, a group | `/components`, `/components/<id>`, `/components/groups/<id>` | reader; editor to post | Preview |
-| 7 | People and keys; own ways to sign in | `/people`, `/me` | owner; self | Preview |
-| 8 | Look and settings, with preview | `/settings` | owner | Preview |
-| 9 | Change log and conflicts | `/log` | reader; editor to decide | Preview |
-| 10 | Subscribers, the queue, the test email | `/subscribers` | owner | Core |
-| 11 | Import | `/import` | owner | Core |
-| 12 | Templates | `/templates` | reader; editor to post | Core |
+| 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | viewer; owner to post | Preview |
+| 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
+| 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | viewer; editor to post | Preview |
+| 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |
+| 5 | Planned downtime, one downtime | `GET /downtime`, `GET, POST /downtime/<id>` | viewer; editor to post | Preview |
+| 6 | Components, a component, a group | `GET, POST /components`, `GET, POST /components/<id>`, `GET, POST /components/groups/<id>` | viewer; editor to post | Preview |
+| 7 | People and keys | `GET, POST /people` | owner | Preview |
+| 7 | Own ways to sign in: each person their own | `GET, POST /me` | viewer | Preview |
+| 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
+| 9 | Change log | `GET /log` | viewer | Preview |
+| 9 | Deciding a conflict | `POST /log` | editor | Preview |
+| 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
 
 | Route | Does | Role | Limit | Scope |
 |---|---|---|---|---|
-| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style, scripts and icon; nothing else is served from a file | none | `open` | none |
-| `GET, POST /set-up` | The first screen; 404 once there is a page | owner | `read`, `write` | session |
+| `GET /assets/<hash>.<ext>`, `GET /favicon.ico` | The admin's own style and scripts, and the team's logos and icon out of the public store; nothing else is served from a file | none | `open` | none |
+| `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
-| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return` | Signing in | none | `signIn` | none |
-| `GET, POST /sign-in/link/<token>` | The link of the host or of the email | none | `signIn` | none |
-| `POST /sign-out` | Ends the session | reader | `write` | session |
+| `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return`, `GET, POST /sign-in/link/<token>` | Signing in; the last is the link of the host or of the email | none | `signIn` | none |
+| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | viewer | `read` | session |
+| `POST /sign-out` | Ends the session | viewer | `write` | session |
+| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | viewer | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
 **Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
 
-| Route | Limit |
-|---|---|
-| `POST /subscribe`, `POST /manage` | `signUp` |
-| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>` | `open` |
-| `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` |
+| Route | Limit | From |
+|---|---|---|
+| `POST /subscribe`, `POST /manage` | `signUp` | Core |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
-and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's
-scope: `read`, `write` or `admin`, each holding the one before.
+and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's scope:
+`read`, `write` or `admin`, each holding the one before, never more than its maker's role, and none while a restore waits.
 
 | Resource | Calls | Scope | From |
 |---|---|---|---|
-| Components, groups | `GET, POST P/components`, `GET, PATCH, DELETE …/{id}`; the same under `P/component-groups` | read, write | Preview |
-| Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, DELETE …/{id}`, `PATCH …/{id}/incident_updates/{id}`; lists `unresolved`, `scheduled`, `upcoming`, `active_maintenance` | read, write | Preview |
-| + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `…/dismiss`; `POST P/incidents/{id}/cancel`, `…/extend`; `POST P/incidents/preview` | read, write | Preview |
-| + For the CLI | `GET P/preview`, every file as it would be published; `GET P/doctor`, the findings of `status doctor` | read; admin | Preview |
+| Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE P/components/{id}`, `GET, POST P/component-groups`, `GET, PATCH, PUT, DELETE P/component-groups/{id}` | read, write | Preview |
+| Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, PUT, DELETE P/incidents/{id}`, `PATCH, PUT P/incidents/{id}/incident_updates/{id}`; lists: `GET P/incidents/unresolved`, `GET P/incidents/scheduled`, `GET P/incidents/upcoming`, `GET P/incidents/active_maintenance` | read, write | Preview |
+| + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
+| + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
+| + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
 | Subscribers | list, get, create, change, delete, `count` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
 | `page_access_*` | Statuspage's | admin | R5 |
 
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
-many calls answers 429 with `Retry-After`.
+many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
+form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
+if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+
+As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
+
+- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
+  switches about telling people are taken, not kept, and come back as `false`. So are
+  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
+- **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
+  (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
+  update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
+  its offset, and is in the years 2000 to 2100, on the screens as well.
+- **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
+  JSON at most. A new one takes the place of the old. It is on no public file.
+- **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
+  all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
+  with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
+- **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
+- **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
+  in uptime. One created as `resolved` without any time is over now, and has no length.
+- **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
+- **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
+  a decision, not the dismissed and the withdrawn ones.
+- **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
+  a `read` key may ask. It does not preview downtime.
+- **`GET P/preview`** (task 1762): its shapes are in the API's document. `-` stands for the page's id.
 
 ## E. Public files
 
-`Cache-Control: public, max-age=30, stale-if-error=86400`, but `assets/` for a year. HTML files have no ending on object
-stores; a folder target writes `<name>/index.html`.
-
-| Key | Holds |
-|---|---|
-| `index.html`, `404.html` | The front page; not found |
-| `incidents/<id>` | One incident or downtime, with its postmortem |
-| `history`, `history/<yyyy-mm>`, `uptime` | Latest three months; one month; uptime by month |
-| `history.rss`, `history.atom` | 25 newest events |
-| `maintenance.ics` (R2) | Upcoming and last 90 days of downtime |
-| `api/v2/summary.json`, `status.json`, `components.json` | As Statuspage |
-| `api/v2/incidents.json`, `incidents/unresolved.json`, `incidents/<id>.json` | As Statuspage |
-| `api/v2/scheduled-maintenances.json`, `…/upcoming.json`, `…/active.json`, `components/<id>.json` | As Statuspage |
-| `embed.js`, `badge.svg` (R2) | For the team's own site |
-| `assets/<hash>.<ext>` | Style, script, logo, favicon |
-| `live.json`, `publish.json`, `site/<hash>.json`, `emergency/<id>.json` | §F. The design calls the live `site/<hash>.json` simply `site.json` |
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md), because this page had grown too long.
 
 ## F. Documents
 
-```text
-live.json       { serial, checkedAt, writer: admin | cli }
-publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
-                  adminRevision,            the page revision an admin last published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day
-                  files: { "<key>": { sha256, entityTag } }, dropped: { "<key>": <time> } }
-                  committed only if its own entity tag has not changed
-site.json       { schemaVersion, serial, page, groups[], components[] (with 90 days of spans and days),
-                  events[] (open, planned, last 90 days, and at least the 50 newest, each with its updates),
-                  emergencyIds[] (the files of emergency/ this model holds; an id leaves when its file is deleted) }
-emergency/<id>  { schemaVersion, id, at, generator, seen: [emergency ids its writer had read],
-                  incidentId (made by the CLI for the two actions that open something), action, fields }
-```
-
-| Action | Fields it may hold, and no other |
-|---|---|
-| `openIncident` | `name`, `state`, `message`, `components: [{ id, status }]`, `startedAt` |
-| `addUpdate`, `resolve` | `state` (not for `resolve`), `message`, `components` |
-| `addDowntime` | `name`, `message`, `componentIds`, `scheduledFor`, `scheduledUntil` |
-| `startDowntime`, `finishDowntime`, `cancelDowntime` | `message` |
-| `changeDowntime` | `scheduledFor`, `scheduledUntil`, `message` |
-| `setComponent` | `componentId`, `status` |
-
-An unknown action or field is refused by the CLI before it writes, and is a conflict in the admin. An update's public id
-is made from the file's id, so it is the same in the CLI's page and in the admin.
+Moved to [appendix 3](f50-status-page-design-appendix-3-v1.md).

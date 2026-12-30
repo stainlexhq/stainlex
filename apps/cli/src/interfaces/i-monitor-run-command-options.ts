@@ -20,6 +20,8 @@ export interface IMonitorRunCommandOptions {
   excerpts: boolean;
   /** `--label <text>`: the label the report and the Slack header carry; absent for the default. */
   label?: string;
+  /** `--concurrency <n>`: the most checks one run executes at once, a whole number from 1; `defaultMonitorConcurrency` when not given. */
+  concurrency: number;
   /** `--runner-interval <d>`: the CI runner's interval in milliseconds, already parsed; absent when there is none. */
   runnerInterval?: number;
   /** `--no-notify` sets this to `false`; `true` when not given. */

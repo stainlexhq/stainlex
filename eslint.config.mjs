@@ -132,6 +132,103 @@ const processStreamRestrictions = ['stdout', 'stderr'].map((property) => ({
     'Diagnostics are data and one reporter renders them (P6). Write through the reporter, not process streams.',
 }));
 
+/**
+ * What `@stainlex/status` and `@stainlex/status-server` may not load (F50, design part 1 §3). Both run on Workers too, so
+ * a Node built-in belongs in an adapter; and the page must be writable without the admin, so the first never loads the
+ * second.
+ */
+const nodeImportRestriction = {
+  regex: '^node:',
+  message:
+    'The status packages also run on Workers. Put the Node built-in in an adapter in packages/status-runners.',
+};
+const statusServerImportRestriction = {
+  regex: String.raw`\bstatus-server\b`,
+  message:
+    'Writing the status page must work without a server, so status never loads status-server.',
+};
+
+/**
+ * Who may hold the status database itself (F50, design part 1 §4.2): the services that keep the rule for every write, and
+ * the wiring that gives them to the others as an `IStatusStore`. A service that needs one of its own, such as the
+ * backup's, is added here, where a reviewer sees it.
+ */
+const statusDatabaseHolders = [
+  'packages/status/src/index.ts',
+  'packages/status/src/status-store.module.ts',
+  'packages/status/src/interfaces/i-status-module.ts',
+  'packages/status/src/services/assert-schema-not-newer.function.ts',
+  'packages/status/src/services/content-write.service.ts',
+  'packages/status/src/services/outside-write.service.ts',
+  'packages/status/src/services/read-schema-version.function.ts',
+  'packages/status/src/services/schema-step.service.ts',
+];
+const statusDatabaseMessage =
+  'Read and write through IStatusStore: page content goes through its contentWrites, so that no change is lost or unlogged.';
+const statusDatabasePortRestriction = {
+  regex: String.raw`\bstatus-database\.port\b`,
+  message: statusDatabaseMessage,
+};
+/** Text from outside becomes markup in one place, where a reviewer sees it (F50, design part 3 §15). */
+const trustedRenderers = [
+  'packages/status/src/services/incident-markdown.service.ts',
+  // The header and the footer that a team writes in HTML (F50, D263).
+  'packages/status/src/services/custom-html.service.ts',
+];
+const trustedMarkupRestriction = {
+  regex: String.raw`\bsafe-html\.function\b`,
+  importNames: ['trustRenderedMarkup'],
+  message: `Only ${trustedRenderers.join(' and ')} may call their own output safe. Use safeHtml, which escapes.`,
+};
+const statusDatabaseNameRestriction = {
+  regex: '^@stainlex/status$',
+  importNames: ['IStatusDatabase'],
+  message: statusDatabaseMessage,
+};
+
+/** What a value is called that is somebody's address: an email address, or the IP address of a client. */
+const addressNamePattern = '/e-?mail|address|recipient|^(?:to|cc|bcc|replyTo|subscriber)$/i';
+
+/**
+ * Keeps addresses out of the log (F50, design part 3 §17). A log line is a `LogLine`, which only the tag `logLine` makes,
+ * so what is put into one is all there is to look at.
+ */
+const addressLogRestriction = {
+  selector: [
+    'TaggedTemplateExpression[tag.name="logLine"]',
+    'CallExpression[callee.name="reportFailure"]',
+    'CallExpression[callee.property.name="reportFailure"]',
+  ]
+    .map((call) => `${call} Identifier[name=${addressNamePattern}]`)
+    .join(', '),
+  message: 'No address may reach the log. Name a person by their id.',
+};
+
+/**
+ * Refuses modules by name, imported or exported from (`no-restricted-imports`) and loaded with `import()`, which that
+ * rule does not see (`no-restricted-syntax`). A restriction of single names is about types, which `import()` cannot load.
+ *
+ * @param {Array<{ regex: string, message: string, importNames?: string[] }>} restrictions what to refuse, and why
+ * @param {Array<{ selector: string, message: string }>} syntaxRestrictions what else to refuse, because a later block
+ *   that sets `no-restricted-syntax` replaces an earlier one
+ * @returns {Record<string, unknown>} an ESLint rules object
+ */
+function importRestrictionRules(restrictions, syntaxRestrictions = [addressLogRestriction]) {
+  return {
+    'no-restricted-imports': ['error', { patterns: restrictions }],
+    'no-restricted-syntax': [
+      'error',
+      ...restrictions
+        .filter(({ importNames }) => importNames === undefined)
+        .map(({ regex, message }) => ({
+          selector: `ImportExpression > Literal[value=/${regex}/]`,
+          message,
+        })),
+      ...syntaxRestrictions,
+    ],
+  };
+}
+
 export default tseslint.config(
   {
     ignores: [
@@ -340,6 +437,59 @@ export default tseslint.config(
     rules: { 'no-restricted-properties': ['error', ...processStreamRestrictions] },
   },
 
+  // The status packages' layers (F50, task 1720). Specs and their support run on Node only, so they may use its built-ins.
+  {
+    files: ['packages/status/src/**/*.ts'],
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      statusDatabasePortRestriction,
+      trustedMarkupRestriction,
+    ]),
+  },
+  {
+    files: statusDatabaseHolders,
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      trustedMarkupRestriction,
+    ]),
+  },
+  {
+    files: trustedRenderers,
+    rules: importRestrictionRules([
+      nodeImportRestriction,
+      statusServerImportRestriction,
+      statusDatabasePortRestriction,
+    ]),
+  },
+  {
+    files: ['packages/status/src/**/*.{spec,spec-support}.ts'],
+    rules: importRestrictionRules([statusServerImportRestriction], []),
+  },
+  {
+    files: ['packages/status-server/src/**/*.ts'],
+    ignores: ['**/*.{spec,spec-support}.ts'],
+    rules: importRestrictionRules([nodeImportRestriction, statusDatabaseNameRestriction]),
+  },
+  {
+    files: ['packages/status-runners/src/**/*.ts'],
+    ignores: ['**/*.{spec,spec-support}.ts'],
+    rules: { 'no-restricted-syntax': ['error', addressLogRestriction] },
+  },
+
+  // The scripts of the status page and of its admin run in a browser (F50, tasks 1737 and 1750): their globals are the
+  // browser's, and Node's are not there. `src/browser/tsconfig.json` says the same to the type checker.
+  {
+    files: ['packages/status/src/browser/**/*.ts', 'packages/status-server/src/browser/**/*.ts'],
+    languageOptions: {
+      globals: {
+        ...Object.fromEntries(Object.keys(globals.node).map((name) => [name, 'off'])),
+        ...globals.browser,
+      },
+    },
+  },
+
   // SDK runtime files — see code-conventions-v1.md §0. They ship verbatim into customers' SDKs and
   // follow the shape of Stainless's published SDKs, so renaming `ClientOptions` to `IClientOptions`
   // or splitting `core/` to meet a file cap would break a public surface. Correctness stays on:
@@ -439,6 +589,8 @@ export default tseslint.config(
       'apps/cli/tools/*.mjs',
       // The monitor runners' runtime build, run by its `pnpm build`.
       'packages/monitor-runners/tools/*.mjs',
+      // The scripts of the status page and its admin, made into constants by `pnpm --filter @stainlex/status page-script`.
+      'packages/status/tools/*.mjs',
       'eslint.config.mjs',
     ],
     languageOptions: { globals: { ...globals.node } },

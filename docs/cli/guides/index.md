@@ -1,6 +1,6 @@
 ---
 title: Guides
-description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, keep a Postman collection up to date from GitHub Actions, and release a generated CLI."
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, host a status page and let your team sign in to it, keep a Postman collection up to date from GitHub Actions, and release a generated CLI."
 order: 1
 group: Guides
 ---
@@ -30,6 +30,17 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 | [Watch the API monitor itself with a heartbeat](monitor-heartbeat.md) | pairing a ping URL with a service you choose, `url` and `failUrl`, and what counts as the monitor being impaired |
 | [Run API monitor checks from several locations and alert once](monitor-locations.md) | one location per runner, one shared history, a quorum of failing locations, claims, and failing open |
 | [Skip API monitor steps with conditions](monitor-conditions.md) | condition blocks, what a false one skips, and the markers the Runscope importer leaves |
+
+## Status page
+
+| Guide | What it covers |
+|---|---|
+| [Host your status page](status-page-hosting.md) | where the page and the admin belong, the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys and your alerts |
+| [Sign in to the status page admin](status-page-sign-in.md) | Google, GitHub, Microsoft, Okta or any OpenID Connect provider, a link by email, and the link from the server when nothing else works |
+| [From a failing check to an incident](status-page-monitor.md) | connecting your monitor, which check watches which component, drafts, and publishing without asking |
+| [Status page runbook: during an outage](status-page-outage.md) | what to type when something is down, with the admin and without it, and how to practise it |
+| [Look after your status page](status-page-care.md) | what to run first when something is wrong, backups and bringing one back, upgrades and going back, moving to another store, and what is kept for how long |
+| [The status page API](status-page-api.md) | every call for components, incidents, planned downtime and drafts, with a command for each, and the limits |
 
 ## Postman
 

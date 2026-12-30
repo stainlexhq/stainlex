@@ -18,6 +18,12 @@ export interface ILoopbackSmtpRelay {
   close(): Promise<void>;
 }
 
+/**
+ * What the relay answers instead, by command verb; `greeting` and `message` stand for the first line and for the answer to
+ * a whole message. An empty text is no answer at all.
+ */
+export type RelayReplies = Readonly<Record<string, string>>;
+
 /** The reply to each command the relay answers with more than `250 ok`. */
 const commandReplies: Readonly<Record<string, string>> = {
   AUTH: '235 2.7.0 accepted',
@@ -35,9 +41,15 @@ class RelayConnection {
   constructor(
     private socket: Socket,
     private readonly relay: ILoopbackSmtpRelay,
+    private readonly replies: RelayReplies,
     private isSecure = false,
   ) {
     this.listen();
+  }
+
+  /** Writes the first line of the conversation. */
+  greet(): void {
+    this.write(this.replies.greeting ?? '220 loopback ESMTP');
   }
 
   /** Reads the socket's data line by line. */
@@ -62,7 +74,7 @@ class RelayConnection {
     } else if (line === '.') {
       this.relay.messages.push(this.body.join('\r\n'));
       this.body = null;
-      this.socket.write('250 2.0.0 queued\r\n');
+      this.write(this.replies.message ?? '250 2.0.0 queued');
     } else {
       this.body.push(line.startsWith('..') ? line.slice(1) : line);
     }
@@ -72,13 +84,23 @@ class RelayConnection {
   private handleCommand(line: string): void {
     const verb = line.split(' ')[0]?.toUpperCase() ?? '';
     this.relay.commands.push(verb === 'AUTH' ? 'AUTH' : line);
-    if (verb === 'STARTTLS') {
+    const reply = this.replies[verb];
+    if (reply !== undefined) {
+      this.write(reply);
+    } else if (verb === 'STARTTLS') {
       this.upgrade();
     } else if (verb === 'EHLO') {
       const extension = this.isSecure ? 'AUTH PLAIN' : 'STARTTLS';
       this.socket.write(`250-loopback\r\n250 ${extension}\r\n`);
     } else {
       this.reply(verb);
+    }
+  }
+
+  /** Writes one reply; an empty one is silence. */
+  private write(reply: string): void {
+    if (reply !== '') {
+      this.socket.write(`${reply}\r\n`);
     }
   }
 
@@ -110,9 +132,12 @@ class RelayConnection {
  * Starts an SMTP relay on 127.0.0.1 that offers STARTTLS with the test-only certificate, accepts `AUTH PLAIN` and
  * messages, and answers `QUIT`. For the mail specs only: it checks nothing about the sender.
  *
+ * @param replies - what it answers instead, for a relay that refuses or stalls.
  * @returns the relay.
  */
-export async function startLoopbackSmtpRelay(): Promise<ILoopbackSmtpRelay> {
+export async function startLoopbackSmtpRelay(
+  replies: RelayReplies = {},
+): Promise<ILoopbackSmtpRelay> {
   const relay: ILoopbackSmtpRelay = {
     port: 0,
     commands: [],
@@ -120,8 +145,7 @@ export async function startLoopbackSmtpRelay(): Promise<ILoopbackSmtpRelay> {
     close: () => new Promise((resolve) => server.close(() => resolve())),
   };
   const server = createServer((socket: Socket) => {
-    socket.write('220 loopback ESMTP\r\n');
-    new RelayConnection(socket, relay);
+    new RelayConnection(socket, relay, replies).greet();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   relay.port = (server.address() as AddressInfo).port;

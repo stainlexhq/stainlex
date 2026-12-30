@@ -1,0 +1,5 @@
+/** The flags of `stainlex status export`, as commander parses them (F50, design appendix §C). */
+export interface IStatusExportCommandOptions {
+  /** `--state`: the status database. */
+  state: string;
+}

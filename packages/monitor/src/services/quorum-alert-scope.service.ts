@@ -53,6 +53,18 @@ const deduplicatedEvents: Readonly<
   },
 };
 
+/** What a transition says of a check this location has seen no change of. */
+const unchanged: Omit<ICheckTransition, 'checkName'> = {
+  isRecovered: false,
+  isNewlyFailing: false,
+  failedRuns: 0,
+  failingSince: null,
+  missedRuns: 0,
+  lastRunAt: null,
+  gapMs: null,
+  intervalMs: null,
+};
+
 /**
  * Presents a run's quorum verdicts to the alert channels (F48 M17, design 2 §7.5): what each channel is told about
  * each check, so the channels plan from the quorum's changes with no knowledge of it, and what each delivery records.
@@ -136,43 +148,49 @@ export class QuorumAlertScopeService {
   }
 
   /**
-   * The transitions the channel sees: as today for `alone` and `opened` checks, a recovery for a `resolved` one (its
-   * own when this location recovered, else one with no failed runs of its own), none for the rest.
+   * The transitions the channel sees: as today for `alone` and `owned` checks, a first failure for an `opened` one, a
+   * recovery for a `resolved` one (its own when this location recovered, else one with no failed runs of its own),
+   * none for the rest.
    */
   private presentTransitions(
     scope: IAlertScope,
     roleOf: (name: string) => QuorumAlertRole,
   ): ICheckTransition[] {
-    const kept = scope.transitions.filter(
-      ({ checkName }) =>
-        !quietRoles.has(roleOf(checkName)) && roleOf(checkName) !== QuorumAlertRole.resolved,
-    );
-    const recovered = scope.checkNames
-      .filter((name) => roleOf(name) === QuorumAlertRole.resolved)
-      .map((checkName) =>
-        this.toRecovery(
-          checkName,
-          scope.transitions.find((transition) => transition.checkName === checkName),
-        ),
-      );
-    return [...kept, ...recovered].sort((left, right) =>
-      compareText(left.checkName, right.checkName),
-    );
+    return scope.checkNames
+      .flatMap((checkName): ICheckTransition[] => {
+        const role = roleOf(checkName);
+        const own = scope.transitions.find((transition) => transition.checkName === checkName);
+        if (role === QuorumAlertRole.opened) {
+          return [this.toFirstFailure(checkName, own, scope.report.startedAt)];
+        }
+        if (role === QuorumAlertRole.resolved) {
+          return [this.toRecovery(checkName, own)];
+        }
+        return own === undefined || quietRoles.has(role) ? [] : [own];
+      })
+      .sort((left, right) => compareText(left.checkName, right.checkName));
+  }
+
+  /**
+   * An opened check's first failure, as of this run even when this location saw it fail before the quorum agreed; the
+   * runs this location missed stay in it.
+   */
+  private toFirstFailure(
+    checkName: string,
+    own: ICheckTransition | undefined,
+    startedAt: string,
+  ): ICheckTransition {
+    return {
+      ...(own ?? { ...unchanged, checkName }),
+      isNewlyFailing: true,
+      failingSince: new Date(startedAt),
+    };
   }
 
   /** A resolved check's recovery: its own when this location recovered, else one with no failed runs of its own. */
   private toRecovery(checkName: string, own: ICheckTransition | undefined): ICheckTransition {
     if (own === undefined) {
-      return {
-        checkName,
-        isRecovered: true,
-        failedRuns: 0,
-        failingSince: null,
-        missedRuns: 0,
-        lastRunAt: null,
-        gapMs: null,
-        intervalMs: null,
-      };
+      return { ...unchanged, checkName, isRecovered: true };
     }
     return own.isRecovered
       ? own

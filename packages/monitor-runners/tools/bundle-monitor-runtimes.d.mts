@@ -15,6 +15,12 @@ export function scanWorkersRuntime(runtime: string): string[];
 export function buildWorkersRuntime(entryPoint: string, outFile: string): Promise<void>;
 
 /**
+ * Bundles one entry for Node, whose built-ins stay imports. The Lambda runtime is built with it, and so are the scripts
+ * that specs run in processes of their own.
+ */
+export function buildLambdaRuntime(entryPoint: string, outFile: string): Promise<void>;
+
+/**
  * Builds both prebuilt runtimes, `<outDirectory>/aws-lambda/index.mjs` and
  * `<outDirectory>/cloudflare-workers/index.mjs`, the same bytes on every run.
  *

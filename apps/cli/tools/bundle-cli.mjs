@@ -47,7 +47,8 @@ import {
 
 /**
  * The workspace paths the CLI's packages read from `import.meta.url`: the action's, plus the monitor's
- * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, and the pinned
+ * script sandbox, its deploy templates and the prebuilt runner runtimes `monitor bundle` copies, the status page's
+ * compose file (F50), and the pinned
  * Postman converter's manifest and lock (F49, D161), the vendored collection schema (F49, D160) and the licences of
  * the fonts the monitor's HTML pages embed (F48, task 1218).
  */
@@ -55,6 +56,7 @@ const cliWorkspacePaths = [
   ...actionWorkspacePaths,
   'packages/monitor/sandbox',
   'packages/monitor/templates',
+  'packages/status/templates',
   'packages/monitor-runners/dist/runtime',
   postmanConverterWorkspacePath,
   postmanSchemasWorkspacePath,
@@ -124,7 +126,7 @@ async function buildPrismBundle(distDirectory) {
  *
  * @param {string} outDirectory the package directory the bundle's `dist/` is written under
  * @param {readonly string[]} externals the packages left out of the bundle and installed beside it
- * @returns {Promise<void>}
+ * @returns {Promise<import('esbuild').Metafile>} which file of the CLI's bundle loads which
  * @throws {Error} when esbuild fails (either bundle), or an asset is missing (a side asset's module is
  *   not in the bundle, a workspace path or a grammar file does not exist): the bundle would fail at
  *   run time.
@@ -153,6 +155,7 @@ export async function buildCliBundle(outDirectory, externals) {
   await copyWorkspaceAssets(repositoryRoot, distDirectory, cliWorkspacePaths, isShippedAsset);
   await copyGrammarFiles(repositoryRoot, distDirectory);
   await buildPrismBundle(distDirectory);
+  return metafile;
 }
 
 if (import.meta.main) {

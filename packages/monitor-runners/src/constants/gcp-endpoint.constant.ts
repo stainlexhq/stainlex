@@ -16,6 +16,12 @@ export const gcpMetadataFlavor = 'Google';
 /** How long one call to Cloud Storage or the metadata server may take, in milliseconds. */
 export const gcpRequestTimeoutMs = 30_000;
 
+/**
+ * How often one read of an object is begun, because the object was replaced between its two calls, before it is a
+ * problem. Each read that fails so took a write of another run, and Cloud Storage takes about one a second of an object.
+ */
+export const gcsReadAttempts = 20;
+
 /** How long before its expiry a token is replaced, in milliseconds, so a call never starts with a dying one. */
 export const gcpTokenExpirySkewMs = 60_000;
 

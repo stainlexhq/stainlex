@@ -1,11 +1,18 @@
 import { ClaimCreateOutcome, type IAlertClaim } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import type { IR2Bucket } from '../interfaces/i-r2-bucket.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
 /** The most keys one R2 `delete` takes (facts G9). */
 const r2DeleteKeysMax = 1000;
+
+/**
+ * The end of the error R2 gives a key written more than once a second: the binding puts the number of the error there
+ * (https://developers.cloudflare.com/r2/api/error-codes/, retrieved 2026-12-30).
+ */
+const r2TooManyRequestsEnding = '(10058)';
 
 /** The media type of every history object. */
 const httpMetadata = { contentType: 'application/json' };
@@ -55,13 +62,25 @@ export class R2RunHistoryStore extends ObjectRunHistoryStore {
     key: string,
     text: string,
     revision: string | null,
-  ): Promise<boolean> {
-    const stored = await this.bucket.put(
-      key,
-      text,
-      revision === null ? { httpMetadata } : { httpMetadata, onlyIf: { etagMatches: revision } },
-    );
-    return stored !== null;
+  ): Promise<IObjectReplacement> {
+    try {
+      const stored = await this.bucket.put(
+        key,
+        text,
+        revision === null ? { httpMetadata } : { httpMetadata, onlyIf: { etagMatches: revision } },
+      );
+      return { isWritten: stored !== null, revision: stored?.etag ?? null };
+    } catch (error) {
+      if (error instanceof Error && error.message.endsWith(r2TooManyRequestsEnding)) {
+        return { isWritten: false, revision: null, isThrottled: true };
+      }
+      throw error;
+    }
+  }
+
+  /** @inheritdoc */
+  protected async overwriteObject(key: string, text: string): Promise<void> {
+    await this.bucket.put(key, text, { httpMetadata });
   }
 
   /** @inheritdoc */

@@ -5,6 +5,7 @@ import {
   d1HistoryStatements,
   d1SummaryChunkMaxBytes,
 } from '../constants/d1-statements.constant.js';
+import type { ID1Statement } from '../interfaces/i-d1-statement.js';
 import { splitSummaryText } from './d1-summary-chunk.function.js';
 import { D1RunHistoryStore } from './d1.run-history-store.js';
 import { InMemoryD1HistoryDatabase } from './in-memory-d1-history.spec-support.js';
@@ -120,7 +121,7 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     await store.writeSummary({ ...buildSummary(['newer']), updatedAt: 'x' }, read.revision);
     database.failingSql = null;
 
-    await store.prune(specLocation, '2026-12-01', 100);
+    await store.prune(specLocation, '2026-12-01', 100, '2025-11-14');
 
     expect(database.summaryChunks.map((chunk) => chunk.version)).toEqual([1, 2]);
     expect((await store.readSummary(specLocation)).summary).toEqual(old);
@@ -221,6 +222,54 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     expect(read.revision).toBe('1');
   });
 
+  it('writes 4 rows more for each partial write of a run, whose record keeps its row (F50 task 1705)', async () => {
+    const { database, store } = build();
+    const record = buildRecord('2026-12-18T10:00:00.000Z', 'r1');
+    await store.writeRecord(record);
+    const first = await store.writeSummary(buildSummary(['cards']), null);
+    const rowsBefore = database.rowsWritten;
+    await store.replaceRecord({ ...record, label: 'again' });
+    await store.writeSummary(buildSummary(['cards']), first.revision ?? null);
+
+    // 1 run + 1 chunk + 1 header + the old version's 1 chunk deleted.
+    expect(database.rowsWritten - rowsBefore).toBe(4);
+    expect(database.runs).toHaveLength(1);
+    expect(database.runs[0]?.document).toContain('again');
+  });
+
+  it('reads a summary again when its location committed between the two reads of the list (F50 task 1705)', async () => {
+    const { database, store } = build();
+    await store.writeSummary(buildSummary(['cards']), null);
+    const prepare = database.prepare.bind(database);
+    let hasCommitted = false;
+    database.prepare = (sql): ID1Statement => {
+      if (sql === d1HistoryStatements.listSummaryChunks && !hasCommitted) {
+        hasCommitted = true;
+        // The header was read at version 1; by the time the chunks are read, version 2 has replaced its two.
+        const [header] = database.summaries;
+        const [chunk] = database.summaryChunks;
+        if (header !== undefined && chunk !== undefined) {
+          const half = Math.floor(chunk.document.length / 2);
+          Object.assign(header, { version: 2, chunkCount: 2 });
+          database.summaryChunks.splice(
+            0,
+            1,
+            { ...chunk, version: 2, document: chunk.document.slice(0, half) },
+            { ...chunk, version: 2, chunkIndex: 1, document: chunk.document.slice(half) },
+          );
+        }
+      }
+      return prepare(sql);
+    };
+
+    const [read] = await store.listSummaries();
+
+    expect(hasCommitted).toBe(true);
+    expect(read?.problem).toBeNull();
+    expect(read?.revision).toBe('2');
+    expect(read?.summary?.checks.map(({ name }) => name)).toEqual(['cards']);
+  });
+
   it('lists every location summary sorted', async () => {
     const { store } = build();
     await store.writeSummary({ ...buildSummary(['cards']), location: 'us-east' }, null);
@@ -264,7 +313,7 @@ describe('D1RunHistoryStore (F48 M17, task 1212)', () => {
     const newest = await store.readFailureDetails(specLocation, 'cards', 2);
     expect(newest.map((detail) => detail.runId)).toEqual(['r02', 'r01']);
 
-    await store.prune(specLocation, '2026-12-01', 1);
+    await store.prune(specLocation, '2026-12-01', 1, '2025-11-14');
 
     expect(database.runs.map((row) => row.runId)).toEqual(['new']);
     expect(database.failures.map((row) => row.runId)).toEqual(['r02']);

@@ -25,7 +25,7 @@ import { GlobalRandom } from './services/global.random.js';
 import { InMemoryMonitorFileSource } from './services/in-memory.monitor-file-source.js';
 import { MonitorRunService } from './services/monitor-run.service.js';
 import { NoRunLease } from './services/no.run-lease.js';
-import { FakeClock, FakeTimer } from './test-support/fake-time.spec-support.js';
+import { FakeClock, HoldingTimer } from './test-support/fake-time.spec-support.js';
 import { RefusingScriptSandbox } from './test-support/refusing-script-sandbox.spec-support.js';
 
 /** Every `node:fs` function throws, so a run that touched the disk fails the spec. */
@@ -165,7 +165,7 @@ function buildParts(
     reportStore: new MemoryReportStore(),
     scriptSandbox: new RefusingScriptSandbox(),
     fileSource: new InMemoryMonitorFileSource(files),
-    timer: new FakeTimer(clock),
+    timer: new HoldingTimer(),
     yamlSourceService: createSourcePositionsModule().yamlSourceService,
     specPointerService: new SpecPointerService(),
     generatorVersion: '1.2.3',
@@ -185,6 +185,8 @@ const request: IMonitorRunOnceRequest = {
   history: null,
   dashboard: null,
   includesDashboardExcerpts: true,
+  concurrency: 4,
+  hostTimeLimitMs: 300_000,
   reportDirectory: 'state/reports',
   environment: {},
   environmentName: null,

@@ -31,7 +31,7 @@ Both quorum and the dashboard read that store, so the store is the only thing th
 | Cloudflare D1 | yes; re-apply `monitor-d1-schema.sql` once to add the `_stainlex_monitor_claim` table (it is idempotent) |
 | Cloudflare R2 through a Worker's binding | no: that location cannot create a claim and alerts alone |
 
-For an S3-compatible endpoint set `STAINLEX_MONITOR_S3_ENDPOINT` to the store's URL, and the key pair `STAINLEX_MONITOR_S3_ACCESS_KEY_ID` and `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY` when it has keys of its own (both or neither). The endpoint is yours; there is no default.
+For an S3-compatible endpoint set `STAINLEX_MONITOR_S3_ENDPOINT` to the store's URL, and the key pair `STAINLEX_MONITOR_S3_ACCESS_KEY_ID` and `STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY` when it has keys of its own (both or neither). `STAINLEX_MONITOR_S3_REGION` sets the region; without it the AWS SDK finds one, for example in `AWS_REGION`. The endpoint is yours; there is no default.
 
 ## Turn on the quorum
 

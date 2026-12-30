@@ -1,0 +1,889 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add downtime | Larkmoor status admin</title>
+<link rel="stylesheet" href="status.css">
+<link rel="stylesheet" href="admin.css">
+<script src="mockup.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+<symbol id="icon-home" viewBox="0 0 16 16"><path d="M2.5 7 8 2.5 13.5 7v6.5h-11z"/><path d="M6.5 13.5V9.5h3v4"/></symbol>
+<symbol id="icon-incidents" viewBox="0 0 16 16"><path d="M1.75 8.5h2.5l2-5 3 9.5 2-4.5h3"/></symbol>
+<symbol id="icon-scheduled" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol>
+<symbol id="icon-components" viewBox="0 0 16 16"><path d="M2.5 2.5h4.25v4.25H2.5zM9.25 2.5h4.25v4.25H9.25zM2.5 9.25h4.25v4.25H2.5zM9.25 9.25h4.25v4.25H9.25z"/></symbol>
+<symbol id="icon-templates" viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9z"/><path d="M6 8h4M6 10.75h4"/></symbol>
+<symbol id="icon-subscribers" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2z"/><path d="m2.25 4 5.75 5 5.75-5"/></symbol>
+<symbol id="icon-people" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.4-3 2.4-4.5 5.25-4.5s4.85 1.5 5.25 4.5"/></symbol>
+<symbol id="icon-settings" viewBox="0 0 16 16"><path d="M2 5h6M11.5 5H14M2 11h2.5M8 11h6"/><circle cx="9.75" cy="5" r="1.75"/><circle cx="6.25" cy="11" r="1.75"/></symbol>
+<symbol id="icon-import" viewBox="0 0 16 16"><path d="M8 2v8M5 7.25 8 10l3-2.75M2.5 13.5h11"/></symbol>
+<symbol id="icon-log" viewBox="0 0 16 16"><path d="M5.5 4H14M5.5 8H14M5.5 12H14M2.25 4h.1M2.25 8h.1M2.25 12h.1"/></symbol>
+<symbol id="icon-external" viewBox="0 0 16 16"><path d="M6 3H3v10h10v-3M9 2.75h4.25V7M13 3 7.5 8.5"/></symbol>
+<symbol id="icon-signout" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M6 8h7.5M11 5.25 13.75 8 11 10.75"/></symbol>
+<symbol id="icon-major" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m6 6 4 4M10 6l-4 4"/></symbol>
+<symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+<symbol id="icon-degraded" viewBox="0 0 16 16"><path d="M8 2.4 14 13H2z"/><path d="M8 6.6v2.9M8 11.2v.1"/></symbol>
+<symbol id="icon-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.5 8.2 1.8 1.8 3.3-3.7"/></symbol>
+<symbol id="icon-maintenance" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M6.5 6v4M9.5 6v4"/></symbol>
+<symbol id="icon-unknown" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M5.75 8h4.5"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="admin">
+<header class="admin-side">
+<div class="admin-bar"><a class="status-brand" href="admin-home.html"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</a><button class="button button-secondary button-small admin-menu-button" popovertarget="menu">Menu</button></div>
+<nav class="admin-nav" id="menu" popover aria-label="Admin">
+<ul>
+<li><a href="admin-home.html"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Home</a></li>
+<li><a href="admin-incident.html"><svg class="icon" aria-hidden="true"><use href="#icon-incidents"/></svg>Incidents</a></li>
+<li><a href="admin-downtime.html#list" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Downtime</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-components"/></svg>Components</a></li>
+</ul>
+<ul>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-templates"/></svg>Templates</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-subscribers"/></svg>Subscribers</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>People and keys</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>Look and settings</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-import"/></svg>Import</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-log"/></svg>Change log</a></li>
+</ul>
+<ul><li><a href="page-incident.html"><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Open the public page</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>Ines Falk<span class="admin-role">Owner</span></a></li>
+<li><a href="admin-sign-in.html"><svg class="icon" aria-hidden="true"><use href="#icon-signout"/></svg>Sign out</a></li></ul>
+</nav>
+</header>
+<main class="admin-main" id="main"><div class="views">
+<div class="view" id="form">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f1-title">What are you doing?</label>
+<input class="input" id="f1-title" name="title" type="text" maxlength="255" required value="">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114">Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f1-date">Date, like 10 Jan 2027</label><input class="input" id="f1-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="29 Dec 2026" aria-describedby="f1-read f1-date-error"></div>
+<div><label class="sub-label" for="f1-time">Start, like 22:00</label><input class="input" id="f1-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="15:00" aria-describedby="f1-read f1-time-error"></div>
+<div><label class="sub-label" for="f1-len">For</label><select class="input" id="f1-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f1-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f1-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f1-read" data-zones aria-live="polite">Tuesday 29 December 2026, 15:00 to 16:00. 15:00 UTC. 10:00 in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Tuesday 29 December 2026, 15:00 to 16:00. 15:00 UTC. 10:00 in New York, the page's time."></div>
+
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f1-message">Message</label><textarea class="input" id="f1-message" name="message" rows="3"></textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>Tick a component to see how many people will be told.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Your title</p>
+<p class="muted"><span data-show="when">Tuesday 29 December, 10:00 to 11:00</span></p>
+<p data-show="message">Your message</p>
+<p class="preview-parts"><b data-show="parts">No components yet</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>Subscribers</span> are told</span></li>
+<li data-step="180" hidden><time>12:00</time><span>The team is told</span></li>
+<li data-step="60" hidden><time>14:00</time><span><span data-people-count>Subscribers</span> are reminded</span></li>
+<li data-step="0"><time>15:00</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>16:00</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="filled">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f2-title">What are you doing?</label>
+<input class="input" id="f2-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f2-date">Date, like 10 Jan 2027</label><input class="input" id="f2-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="10 Jan 2027" aria-describedby="f2-read f2-date-error"></div>
+<div><label class="sub-label" for="f2-time">Start, like 22:00</label><input class="input" id="f2-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="22:00" aria-describedby="f2-read f2-time-error"></div>
+<div><label class="sub-label" for="f2-len">For</label><select class="input" id="f2-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f2-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f2-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f2-read" data-zones aria-live="polite">Sunday 10 January 2027, 22:00 to 23:00. 22:00 UTC. 17:00 in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Sunday 10 January 2027, 22:00 to 23:00. 22:00 UTC. 17:00 in New York, the page's time."></div>
+
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f2-message">Message</label><textarea class="input" id="f2-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now, 1 hour before, at the start and at the end.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Sunday 10 January, 17:00 to 18:00</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>19:00</time><span>The team is told</span></li>
+<li data-step="60"><time>21:00</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>22:00</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>23:00</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="no-email">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="0" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f3-title">What are you doing?</label>
+<input class="input" id="f3-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f3-date">Date, like 10 Jan 2027</label><input class="input" id="f3-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="10 Jan 2027" aria-describedby="f3-read f3-date-error"></div>
+<div><label class="sub-label" for="f3-time">Start, like 22:00</label><input class="input" id="f3-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="22:00" aria-describedby="f3-read f3-time-error"></div>
+<div><label class="sub-label" for="f3-len">For</label><select class="input" id="f3-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f3-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f3-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f3-read" data-zones aria-live="polite">Sunday 10 January 2027, 22:00 to 23:00. 22:00 UTC. 17:00 in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Sunday 10 January 2027, 22:00 to 23:00. 22:00 UTC. 17:00 in New York, the page's time."></div>
+
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f3-message">Message</label><textarea class="input" id="f3-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+
+</div>
+</details>
+<div class="form-send">
+<p data-will>It goes on the page now. It starts and ends by itself.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Sunday 10 January, 17:00 to 18:00</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li><time>Now</time><span>It goes on the page</span></li>
+<li data-step="180"><time>19:00</time><span>The team is told</span></li>
+
+<li data-step="0"><time>22:00</time><span>It says "In progress"</span></li>
+<li data-step="end"><time>23:00</time><span>It says "Completed"</span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="read-back">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f4-title">What are you doing?</label>
+<input class="input" id="f4-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f4-date">Date, like 10 Jan 2027</label><input class="input" id="f4-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="Jan 10, 2027" aria-describedby="f4-read f4-date-error"></div>
+<div><label class="sub-label" for="f4-time">Start, like 22:00</label><input class="input" id="f4-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="10 pm" aria-describedby="f4-read f4-time-error"></div>
+<div><label class="sub-label" for="f4-len">For</label><select class="input" id="f4-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f4-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f4-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f4-read" data-zones aria-live="polite"></p>
+<input type="hidden" name="readBack" value=""></div>
+<div id="f4-say"><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>We read this as Sunday 10 January 2027, 22:00 to 23:00, your time (London).</b> 22:00 UTC. 17:00 in New York, the page's time. Is that right?</p></div></div></div>
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f4-message">Message</label><textarea class="input" id="f4-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now, 1 hour before, at the start and at the end.</p>
+<button class="button">Yes, schedule it</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Sunday 10 January, 17:00 to 18:00</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>19:00</time><span>The team is told</span></li>
+<li data-step="60"><time>21:00</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>22:00</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>23:00</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="which-date">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f5-title">What are you doing?</label>
+<input class="input" id="f5-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f5-date">Date, like 10 Jan 2027</label><input class="input" id="f5-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="10/01/2027" aria-describedby="f5-read f5-date-error" aria-invalid="true"></div>
+<div><label class="sub-label" for="f5-time">Start, like 22:00</label><input class="input" id="f5-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="22:00" aria-describedby="f5-read f5-time-error"></div>
+<div><label class="sub-label" for="f5-len">For</label><select class="input" id="f5-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f5-date-error" data-error="date"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span>This date can be read in two ways.</span></p>
+<p class="field-error" id="f5-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f5-read" data-zones aria-live="polite"></p>
+<input type="hidden" name="readBack" value=""></div>
+<div id="f5-say"><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><fieldset class="message-body"><legend><b>Which day is 10/01/2027?</b></legend><div><label class="choice"><input type="radio" name="date-choice" value="2027-01-10">10 January 2027</label><label class="choice"><input type="radio" name="date-choice" value="2027-10-01">1 October 2027</label></div></fieldset></div></div>
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f5-message">Message</label><textarea class="input" id="f5-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>Nothing is scheduled yet.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">No date yet</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps hidden><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>19:00</time><span>The team is told</span></li>
+<li data-step="60"><time>21:00</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>22:00</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>23:00</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="unreadable">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f6-title">What are you doing?</label>
+<input class="input" id="f6-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f6-date">Date, like 10 Jan 2027</label><input class="input" id="f6-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="next week" aria-describedby="f6-read f6-date-error" aria-invalid="true"></div>
+<div><label class="sub-label" for="f6-time">Start, like 22:00</label><input class="input" id="f6-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="25:00" aria-describedby="f6-read f6-time-error" aria-invalid="true"></div>
+<div><label class="sub-label" for="f6-len">For</label><select class="input" id="f6-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f6-date-error" data-error="date"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span>"next week" is not a date we can read. Write it like 10 Jan 2027.</span></p>
+<p class="field-error" id="f6-time-error" data-error="time"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span>"25:00" is not a time we can read. Write it like 22:00.</span></p>
+<p class="hint" id="f6-read" data-zones aria-live="polite"></p>
+<input type="hidden" name="readBack" value=""></div>
+
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f6-message">Message</label><textarea class="input" id="f6-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>Nothing is scheduled yet.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">No date yet</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps hidden><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>19:00</time><span>The team is told</span></li>
+<li data-step="60"><time>21:00</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>22:00</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>23:00</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="past">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f7-title">What are you doing?</label>
+<input class="input" id="f7-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f7-date">Date, like 10 Jan 2027</label><input class="input" id="f7-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="29 Dec 2026" aria-describedby="f7-read f7-date-error"></div>
+<div><label class="sub-label" for="f7-time">Start, like 22:00</label><input class="input" id="f7-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="13:30" aria-describedby="f7-read f7-time-error"></div>
+<div><label class="sub-label" for="f7-len">For</label><select class="input" id="f7-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f7-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f7-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f7-read" data-zones aria-live="polite">Tuesday 29 December 2026, 13:30 to 14:30. 13:30 UTC. 08:30 in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Tuesday 29 December 2026, 13:30 to 14:30. 13:30 UTC. 08:30 in New York, the page's time."></div>
+
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f7-message">Message</label><textarea class="input" id="f7-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now and at the end.</p>
+<span></span><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>13:30 today has passed. Is it running now?</b></p><div class="actions"><button class="button" formaction="#running">Yes, start it now</button><a class="button button-secondary" href="#filled">No, change the time</a></div></div></div>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Tuesday 29 December, 08:30 to 09:30</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180" hidden><time>10:30</time><span>The team is told</span></li>
+<li data-step="60" hidden><time>12:30</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>13:30</time><span>It says "In progress"<span data-tell="start" hidden>, and people are told</span></span></li>
+<li data-step="end"><time>14:30</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="overlap">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f8-title">What are you doing?</label>
+<input class="input" id="f8-title" name="title" type="text" maxlength="255" required value="New payment routes">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f8-date">Date, like 10 Jan 2027</label><input class="input" id="f8-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="10 Jan 2027" aria-describedby="f8-read f8-date-error"></div>
+<div><label class="sub-label" for="f8-time">Start, like 22:00</label><input class="input" id="f8-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="22:30" aria-describedby="f8-read f8-time-error"></div>
+<div><label class="sub-label" for="f8-len">For</label><select class="input" id="f8-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f8-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f8-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f8-read" data-zones aria-live="polite">Sunday 10 January 2027, 22:30 to 23:30. 22:30 UTC. 17:30 in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Sunday 10 January 2027, 22:30 to 23:30. 22:30 UTC. 17:30 in New York, the page's time."></div>
+<div id="f8-say"><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>Database upgrade</b> is planned on Payments API at the same time, 22:00 to 23:00. You can still schedule this one.</p></div></div></div>
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f8-message">Message</label><textarea class="input" id="f8-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now, 1 hour before, at the start and at the end.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">New payment routes</p>
+<p class="muted"><span data-show="when">Sunday 10 January, 17:30 to 18:30</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>19:30</time><span>The team is told</span></li>
+<li data-step="60"><time>21:30</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>22:30</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>23:30</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="missing-time">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f9-title">What are you doing?</label>
+<input class="input" id="f9-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f9-date">Date, like 10 Jan 2027</label><input class="input" id="f9-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="28 Mar 2027" aria-describedby="f9-read f9-date-error"></div>
+<div><label class="sub-label" for="f9-time">Start, like 22:00</label><input class="input" id="f9-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="02:30" aria-describedby="f9-read f9-time-error"></div>
+<div><label class="sub-label" for="f9-len">For</label><select class="input" id="f9-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f9-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f9-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f9-read" data-zones aria-live="polite">Sunday 28 March 2027, 02:30 (UTC+1) to 03:30 (UTC+1). 01:30 UTC. 21:30 on Saturday in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Sunday 28 March 2027, 02:30 (UTC+1) to 03:30 (UTC+1). 01:30 UTC. 21:30 on Saturday in New York, the page's time."></div>
+<div id="f9-say"><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><div class="message-body"><p><b>01:30 does not exist on 28 March.</b> The clocks go from 01:00 to 02:00 that night, so the start moved to 02:30.</p></div></div></div>
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f9-message">Message</label><textarea class="input" id="f9-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now, 1 hour before, at the start and at the end.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Saturday 27 March, 21:30 to 22:30</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>22:30</time><span>The team is told</span></li>
+<li data-step="60"><time>00:30</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>02:30</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>03:30</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="twice">
+<div class="page-head"><h1>Add downtime</h1></div>
+<div class="columns">
+<form class="panel" action="#scheduled" data-downtime data-email="1" autocomplete="off">
+<div class="form-section">
+<label class="label" for="f10-title">What are you doing?</label>
+<input class="input" id="f10-title" name="title" type="text" maxlength="255" required value="Database upgrade">
+</div>
+<fieldset class="form-section">
+<legend class="hidden-text">Which components are affected?</legend>
+<div><p class="label" aria-hidden="true">Which components are affected?</p>
+<div class="part-choices">
+<label class="choice"><input type="checkbox" name="part" value="Payments API" data-people="114" checked>Payments API</label>
+<label class="choice"><input type="checkbox" name="part" value="Checkout page" data-people="61">Checkout page</label>
+<label class="choice"><input type="checkbox" name="part" value="Refunds" data-people="22">Refunds</label>
+<label class="choice"><input type="checkbox" name="part" value="Dashboard" data-people="40">Dashboard</label>
+<label class="choice"><input type="checkbox" name="part" value="Reports" data-people="9">Reports</label>
+<label class="choice"><input type="checkbox" name="part" value="Webhooks" data-people="57">Webhooks</label>
+<label class="choice"><input type="checkbox" name="part" value="Sandbox" data-people="5">Sandbox</label>
+<label class="choice"><input type="checkbox" name="all">Everything</label>
+</div></div>
+</fieldset>
+<fieldset class="form-section">
+<legend class="hidden-text">When?</legend>
+<div><p class="label" aria-hidden="true">When?<span class="muted">Your time: London</span></p>
+<div class="field-row">
+<div><label class="sub-label" for="f10-date">Date, like 10 Jan 2027</label><input class="input" id="f10-date" name="date" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="31 Oct 2027" aria-describedby="f10-read f10-date-error"></div>
+<div><label class="sub-label" for="f10-time">Start, like 22:00</label><input class="input" id="f10-time" name="time" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" required value="01:30" aria-describedby="f10-read f10-time-error"></div>
+<div><label class="sub-label" for="f10-len">For</label><select class="input" id="f10-len" name="len"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="60" selected>1 hour</option><option value="120">2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">8 hours</option><option value="1440">1 day</option></select></div>
+</div>
+<p class="field-error" id="f10-date-error" data-error="date" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="field-error" id="f10-time-error" data-error="time" hidden><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><span></span></p>
+<p class="hint" id="f10-read" data-zones aria-live="polite">Sunday 31 October 2027, 01:30 (UTC+1) to 01:30 (UTC+0). 00:30 UTC. 20:30 on Saturday in New York, the page's time.</p>
+<input type="hidden" name="readBack" value="Sunday 31 October 2027, 01:30 (UTC+1) to 01:30 (UTC+0). 00:30 UTC. 20:30 on Saturday in New York, the page's time."></div>
+<div id="f10-say"><div class="message message-ask"><svg class="icon" aria-hidden="true"><use href="#icon-degraded"/></svg><fieldset class="message-body"><legend><b>01:30 happens twice on 31 October. Which one?</b></legend><div><label class="choice"><input type="radio" name="which" checked>The first 01:30, before the clocks go back</label><label class="choice"><input type="radio" name="which" value="second">The second 01:30, an hour later</label></div></fieldset></div></div>
+</fieldset>
+<details class="form-section form-more">
+<summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Message and other options</summary>
+<div class="form-more-body">
+<div><label class="label" for="f10-message">Message</label><textarea class="input" id="f10-message" name="message" rows="3">We are doing planned work on Payments API, which may be unavailable during this time.</textarea></div>
+<fieldset><legend class="label">What happens by itself</legend>
+<div class="switches">
+<div><p class="sub-label">Before</p><label class="choice"><input type="checkbox" name="tellNow" checked>Tell subscribers now</label><label class="choice"><input type="checkbox" name="tellBefore" checked>Remind them 1 hour before</label></div>
+<div><p class="sub-label">At the start</p><label class="choice"><input type="checkbox" checked>Say "In progress"</label><label class="choice"><input type="checkbox" checked>Set "Under maintenance"</label><label class="choice"><input type="checkbox" name="tellStart" checked>Tell subscribers</label></div>
+<div><p class="sub-label">At the end</p><label class="choice"><input type="checkbox" checked>Say "Completed"</label><label class="choice"><input type="checkbox" checked>Release the components</label><label class="choice"><input type="checkbox" name="tellEnd" checked>Tell subscribers</label></div>
+</div></fieldset>
+</div>
+</details>
+<div class="form-send">
+<p data-will>412 people will be told now, 1 hour before, at the start and at the end.</p>
+<button class="button">Schedule downtime</button>
+</div>
+</form>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<div class="panel-body"><div class="preview">
+<span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span>
+<p class="preview-title" data-show="title">Database upgrade</p>
+<p class="muted"><span data-show="when">Saturday 30 October, 20:30 to 21:30</span></p>
+<p data-show="message">We are doing planned work on Payments API, which may be unavailable during this time.</p>
+<p class="preview-parts"><b data-show="parts">Payments API</b></p>
+</div></div>
+</section>
+<div data-steps><section class="panel"><div class="panel-header"><h2 class="panel-title">What happens by itself</h2><span class="small muted">Your time</span></div>
+<ol class="panel-body steps">
+<li data-tell="now"><time>Now</time><span><span data-people-count>412 people</span> are told</span></li>
+<li data-step="180"><time>22:30</time><span>The team is told</span></li>
+<li data-step="60"><time>00:30</time><span><span data-people-count>412 people</span> are reminded</span></li>
+<li data-step="0"><time>01:30</time><span>It says "In progress"<span data-tell="start">, and people are told</span></span></li>
+<li data-step="end"><time>01:30</time><span>It says "Completed"<span data-tell="end">, and people are told</span></span></li>
+</ol>
+</section></div>
+</div>
+</div>
+</div>
+
+<div class="view" id="scheduled">
+<div class="message" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>Scheduled.</b> It is on the page in about a minute. 412 people are being told.</p></div></div>
+<a class="back" href="#list"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Downtime</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Database upgrade</h1><span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span></div><p class="big">Sun 10 Jan, 22:00 to 23:00</p><p class="muted">Your time (London). 22:00 UTC. 17:00 in New York, the page's time.</p></div><form class="actions" action="#running"><button class="button button-secondary">Start now</button><button class="button button-secondary" formaction="#filled">Change</button></form></div>
+<div class="columns columns-even">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<dl class="details"><div><dt>Component</dt><dd>Payments API</dd></div>
+<div><dt>Message</dt><dd>We are doing planned work on Payments API, which may be unavailable during this time.</dd></div>
+<div><dt>Readers see</dt><dd>Sunday 10 January, 17:00 to 18:00 EST</dd></div></dl>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">What happens next</h2></div>
+<ol class="panel-body steps">
+<li><time>19:00</time><span>The team is told</span></li>
+<li><time>21:00</time><span>412 people are reminded</span></li>
+<li><time>22:00</time><span>It says "In progress", Payments API is "Under maintenance", and people are told</span></li>
+<li><time>23:00</time><span>It says "Completed", Payments API is released, and people are told</span></li>
+</ol>
+</section>
+</div>
+<details class="confirm"><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Cancel this downtime</summary>
+<form class="message message-bad" action="#cancelled"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><div class="message-body"><p><b>Cancel Database upgrade?</b> 412 people get an email that says so. It cannot be brought back.</p>
+<div class="actions"><button class="button button-destructive">Cancel it and email 412 people</button><a class="button button-secondary" href="#scheduled" data-keep>Keep it</a></div></div></form></details>
+</div>
+
+<div class="view" id="running">
+<a class="back" href="#list"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Downtime</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Database upgrade</h1><span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>In progress</span></div><p class="big">Ends at 23:00, in 40 minutes</p><p class="muted">Started 22:00, your time (London). It ends at 18:00 in New York, the page's time.</p></div></div>
+<div class="columns columns-even">
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Finish or extend</h2></div>
+<form class="panel-body" action="#running"><div class="actions"><button class="button" formaction="#list">Finish now</button><button class="button button-secondary">+30 min</button><button class="button button-secondary">+1 h</button></div><p class="hint">Each one tells 412 people.</p></form>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Write an update</h2></div>
+<form action="#running"><div class="form-section"><fieldset><legend class="label">State</legend><div class="segments"><label><input type="radio" name="running-state" checked><span>In progress</span></label><label><input type="radio" name="running-state"><span>Verifying</span></label></div></fieldset>
+<div><label class="label" for="running-message">Message</label><textarea class="input" id="running-message" rows="3"></textarea></div></div>
+<div class="form-send"><label class="choice"><input type="checkbox" checked>Tell subscribers (412 people)</label><button class="button button-secondary">Post update</button></div></form>
+</section>
+</div>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">On the page</h2></div>
+<dl class="details"><div><dt>Component</dt><dd>Payments API<br><span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>Under maintenance</span></dd></div>
+<div><dt>Message</dt><dd>We are doing planned work on Payments API, which may be unavailable during this time.</dd></div>
+<div><dt>Then</dt><dd>At 23:00 it says "Completed" and Payments API is released.</dd></div></dl>
+</section>
+</div>
+<details class="confirm"><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>Cancel this downtime</summary>
+<form class="message message-bad" action="#cancelled"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><div class="message-body"><p><b>Cancel Database upgrade?</b> 412 people get an email that says so. It cannot be brought back.</p>
+<div class="actions"><button class="button button-destructive">Cancel it and email 412 people</button><a class="button button-secondary" href="#running" data-keep>Keep it</a></div></div></form></details>
+</div>
+
+<div class="view" id="still-failing">
+<a class="back" href="#list"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Downtime</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Database upgrade</h1><span class="state state-maintenance"><svg class="icon" aria-hidden="true"><use href="#icon-maintenance"/></svg>In progress</span></div><p class="big">Was to end at 23:00</p><p class="muted">It is 23:02, your time (London).</p></div></div>
+<div class="message message-bad"><svg class="icon" aria-hidden="true"><use href="#icon-major"/></svg><div class="message-body"><p><b>The time is over, but Payments API still fails.</b></p><p>2 of 3 checks have failed since 22:04. The page goes on saying "In progress" until you choose.</p>
+<form class="actions" action="#running"><button class="button">+30 min</button><button class="button button-secondary">+1 h</button><a class="button button-secondary" href="admin-incident.html#new">Finish and report a problem</a></form></div></div>
+</div>
+
+<div class="view" id="cancelled">
+<div class="message" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>Cancelled.</b> 412 people are being told.</p></div></div>
+<a class="back" href="#list"><svg class="icon" aria-hidden="true"><use href="#icon-chevron"/></svg>Downtime</a>
+<div class="page-head"><div class="page-head-text"><div class="page-title"><h1>Database upgrade</h1><span class="state state-unknown"><svg class="icon" aria-hidden="true"><use href="#icon-unknown"/></svg>Cancelled</span></div><p class="big">Was planned for Sun 10 Jan, 22:00 to 23:00</p></div><a class="button button-secondary" href="#form">Add downtime</a></div>
+</div>
+
+<div class="view" id="list">
+<div class="page-head"><div class="page-head-text"><h1>Downtime</h1><p class="muted">Times are your time (London).</p></div><div class="actions"><a class="button button-secondary" href="admin-incident.html#new">Report a problem</a><a class="button button-secondary" href="admin-downtime.html">Add downtime</a></div></div>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Planned</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="#scheduled">Database upgrade</a><p>Sun 10 Jan, 22:00 to 23:00. Payments API.</p></div><span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span></li><li><div><a class="row-title" href="#scheduled">New address for webhooks</a><p>Wed 13 Jan, 10:00 to 10:30. Webhooks.</p></div><span class="state state-scheduled"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Scheduled</span></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Past</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="index.html#not-drawn">Certificate renewal on the checkout page</a><p>17 Dec, 11:00 to 11:20. Checkout page.</p></div><span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Completed</span></li><li><div><a class="row-title" href="index.html#not-drawn">Move of the reports database</a><p>6 Oct. Reports.</p></div><span class="state state-unknown"><svg class="icon" aria-hidden="true"><use href="#icon-unknown"/></svg>Cancelled</span></li></ul>
+</section>
+</div>
+</div>
+</div></main>
+</div>
+<script src="downtime.js"></script>
+</body>
+</html>

@@ -66,6 +66,21 @@ describe('check-file-placement', () => {
     expect(run.stdout).toContain("not '@stainlex/sdk-json'");
   });
 
+  it("allows only the package's browser/ and interfaces/ from a browser script", async () => {
+    const path = 'packages/status/src/browser/page-script.ts';
+    const allowed = ['./page-notices.js', '../interfaces/i-time-mark.js'];
+    const refused = ['@stainlex/monitor', 'node:fs', '../services/lease.service.js'];
+
+    for (const specifier of allowed) {
+      expect((await checkImport(path, specifier)).status).toBe(0);
+    }
+    for (const specifier of refused) {
+      const run = await checkImport(path, specifier);
+      expect(run.status).toBe(1);
+      expect(run.stdout).toContain(`${path}: a browser file may import only`);
+    }
+  });
+
   it('refuses @stainlex/config from the docs target', async () => {
     const path = 'packages/targets/docs/src/services/docs.writer.ts';
     const run = await checkImport(path, '@stainlex/config');
@@ -91,6 +106,40 @@ describe('check-file-placement', () => {
     expect(run.stdout).toContain(
       `${path}: a target with no language profile may import only @stainlex/sdk-model, @stainlex/writer-kit`,
     );
+  });
+
+  it('places each new role noun in services', async () => {
+    const roleNouns = [
+      { packageName: 'status-runners', fileName: 'node-sqlite.status-database.ts' },
+      { packageName: 'status-runners', fileName: 'folder.publish-target.ts' },
+      { packageName: 'status-runners', fileName: 'smtp.status-mailer.ts' },
+      { packageName: 'status-server', fileName: 'github.sign-in-method.ts' },
+      { packageName: 'status-server', fileName: 'slack.team-alerter.ts' },
+      { packageName: 'status-runners', fileName: 'node.dns-lookup.ts' },
+      { packageName: 'status-server', fileName: 'web-crypto.secret-source.ts' },
+    ];
+
+    for (const { packageName, fileName } of roleNouns) {
+      const suffix = fileName.slice(fileName.indexOf('.'));
+      const placed = await checkImport(`packages/${packageName}/src/services/${fileName}`, 'ajv');
+      const misplaced = await checkImport(`packages/${packageName}/src/${fileName}`, 'ajv');
+
+      expect(placed.status).toBe(0);
+      expect(misplaced.status).toBe(1);
+      expect(misplaced.stdout).toContain(`${fileName}: *${suffix} belongs in services/`);
+    }
+  });
+
+  it('holds only spec support in the test-support folder of the status packages', async () => {
+    for (const packageName of ['status', 'status-server']) {
+      const folder = `packages/${packageName}/src/test-support`;
+      const support = await checkImport(`${folder}/contract.spec-support.ts`, 'vitest');
+      const service = await checkImport(`${folder}/contract.service.ts`, 'vitest');
+
+      expect(support.status).toBe(0);
+      expect(service.status).toBe(1);
+      expect(service.stdout).toContain('src/test-support/ holds only *.spec-support.ts files');
+    }
   });
 
   it('still refuses any target from artefacts', async () => {

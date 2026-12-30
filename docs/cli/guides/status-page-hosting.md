@@ -1,0 +1,209 @@
+---
+title: Host your status page
+description: "Where to put a self-hosted stainlex status page: the bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, the domain and CDN in front, the store's keys and your alerts."
+order: 14
+group: Guides
+---
+
+# Host your status page
+
+A status page has two parts. The **page** is a set of plain files in a store, which readers open directly. The **admin** is a small server where your team writes. Readers never touch the admin, so the page stays up when the admin is down.
+
+This guide covers where to put both, how to make the store, and what to connect. If you have not seen the page yet, start with the [quickstart](../quickstarts/status-page.md).
+
+**What was run for real.** The commands of stainlex and Docker on this page were run on 2026-12-29, the ones for an `s3://` store against a stand-in for S3 on the same machine. Nothing was made at Cloudflare, Amazon or Google: those steps follow their documentation, read on the same day.
+
+## The one rule
+
+**Keep the page and its store away from your product.** Use another provider than the one your product runs on, and better another DNS zone too. If they share one, the outage that you want to tell people about can take the page down with it.
+
+The same goes for the admin, so that you can write during an outage.
+
+| If your product runs on | Put the page on | Put the admin on |
+|---|---|---|
+| Amazon Web Services | Cloudflare R2 | a virtual machine at a third provider |
+| Google Cloud | Cloudflare R2, or Amazon S3 with CloudFront | a virtual machine at a third provider |
+| Cloudflare, also as the CDN or DNS of your product | Amazon S3 with CloudFront | any virtual machine |
+
+## Before you put the admin on the internet
+
+AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it. If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
+
+## Choose a store
+
+| Store | `--store` and `publishTo` | Good to know |
+|---|---|---|
+| Cloudflare R2 | `s3://acme-status`, with an endpoint | The CDN and the certificate come with it |
+| Amazon S3 | `s3://acme-status` | Needs CloudFront in front, for `https` at your own name |
+| Another store with the S3 interface | `s3://acme-status`, with an endpoint | It must support conditional writes. `status init` tests that, and refuses a store that does not |
+| Google Cloud Storage | `gs://acme-status` | Opens only on Google's machines, so the admin must run there too |
+| A folder | `./page` | The page is on the same server as the admin, and goes down with it. Good for a try |
+
+Use a bucket for the page alone. **Everything in it is public.** Never put your backups, your monitor's history or anything else in it.
+
+The store must do four things. `status init` opens the page's address and says which of them is missing.
+
+1. Let everybody read the files.
+2. Show `index.html` at `/`. No other address needs a rule.
+3. Pass on the `Cache-Control` header of each file. A change then reaches readers in about a minute, and a CDN can show the last copy for a day while the store is down.
+4. Send `Access-Control-Allow-Origin: *`, so that your own site can read the status.
+
+### Cloudflare R2
+
+1. Make a bucket. In its **Settings**, under **Custom Domains**, add `status.example.com`. The domain must be [a zone in the same account](https://developers.cloudflare.com/r2/buckets/public-buckets/). Do not use the `r2.dev` address: Cloudflare limits its traffic and means it for development only.
+2. In the same **Settings**, under **CORS Policy**, [add this](https://developers.cloudflare.com/r2/buckets/cors/):
+
+   ```json
+   [{ "AllowedOrigins": ["*"], "AllowedMethods": ["GET"] }]
+   ```
+
+3. Show `index.html` at `/` with a [URL rewrite rule](https://developers.cloudflare.com/rules/transform/url-rewrite/create-dashboard/). The request URL is `https://status.example.com/`, the target path is `/`, and it is rewritten to `/index.html`.
+4. Cloudflare does not cache pages and JSON [by itself](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). Add a [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/create-dashboard/) for the hostname: **Eligible for cache**, with two [settings](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/):
+
+   - **Edge TTL:** use the cache-control header if present, and bypass the cache if not. Otherwise Cloudflare keeps "not found" for three minutes, and somebody who opens a new incident too early does not see it.
+   - **Browser TTL:** respect the origin. Otherwise Cloudflare tells browsers to keep the page for four hours, unless you changed that for the domain, and readers see old news.
+
+5. Switch **Always Online** off for the domain. While it is on, Cloudflare [ignores the part of the header](https://developers.cloudflare.com/cache/concepts/cache-control/) that keeps the last copy when the store is down.
+6. Make an [API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write** for this bucket alone. You get an access key ID, a secret access key and an endpoint such as `https://<account id>.r2.cloudflarestorage.com`. `status init` asks for all three.
+
+### Amazon S3 with CloudFront
+
+1. Make a bucket, and leave it private.
+2. Make a CloudFront distribution with the bucket as its origin. Let it read the bucket through [origin access control](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/private-content-restricting-access-to-s3.html), which includes a bucket policy.
+3. Set the [default root object](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DefaultRootObject.html) to `index.html`, without a slash.
+4. Choose the managed cache policy [`CachingOptimized`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-cache-policies.html), which keeps to the `Cache-Control` of each file, and the managed response headers policy [`SimpleCORS`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/using-managed-response-headers-policies.html).
+5. Add `status.example.com` as an alternate domain name, with a certificate from AWS Certificate Manager in [`us-east-1`](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/cnames-and-https-requirements.html). Then point the name at the distribution.
+6. Make a user with a key that may do this and nothing more:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::acme-status" },
+       {
+         "Effect": "Allow",
+         "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+         "Resource": "arn:aws:s3:::acme-status/*"
+       }
+     ]
+   }
+   ```
+
+When `status init` asks for the endpoint, press Enter.
+
+### Google Cloud Storage
+
+There is no key for Cloud Storage. The admin uses the credentials that Google gives to its own machines, so it must run on a virtual machine at Google, and you cannot publish from a laptop. If that does not suit you, take R2 or S3.
+
+1. Make a bucket, let `allUsers` read it, and set its main page to `index.html` and its error page to `404.html`.
+2. Put an external Application Load Balancer with a certificate in front, and point `status.example.com` at it. [Google's guide](https://docs.cloud.google.com/storage/docs/hosting-static-website) has the steps and commands for this and the step before.
+3. Allow `GET` from every origin in the [CORS configuration](https://docs.cloud.google.com/storage/docs/using-cors) of the bucket.
+4. Give the service account of the virtual machine the role [Storage Object User](https://docs.cloud.google.com/storage/docs/access-control/iam-roles) on the bucket.
+
+`status init` asks for no key with a `gs://` store.
+
+### A folder on your server
+
+With `--store ./page` and your two names, the proxy in `compose.yml` serves both the page and the admin, and gets the certificates for both:
+
+```sh
+$ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
+```
+
+One server is then all there is. When it is down, so is the page.
+
+## The server and the admin's name
+
+Any small Linux server with Docker Compose 2.23.1 or newer will do. The admin needs 256 MB of memory; the monitor and the proxy come on top.
+
+- Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open to the internet. If the admin is behind a VPN, give the proxy [a certificate of your own](https://caddyserver.com/docs/caddyfile/directives/tls) in `compose.yml`.
+- Browsers keep a session only over `https`. The one exception is `localhost`, where Safari does not do it either.
+- If you put a CDN, an identity proxy or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
+- The database is in the volume `status-state` on this server. `docker compose down --volumes` deletes it.
+
+[`status init`](../commands/status-init.md) writes the files, as the [quickstart](../quickstarts/status-page.md#put-it-online) shows.
+
+## The store's keys
+
+The keys are never in `status.yml`. They are in `.env` beside `compose.yml`, and each store has variables of its own:
+
+| Store | Setting | Its variables begin with |
+|---|---|---|
+| The page's | `publishTo` | `STAINLEX_STATUS_S3_` |
+| The backups' | `backupTo` | `STAINLEX_STATUS_BACKUP_S3_` |
+| The monitor's history | `monitorHistory` | `STAINLEX_MONITOR_S3_` |
+
+Each set has an `ENDPOINT`, an `ACCESS_KEY_ID`, a `SECRET_ACCESS_KEY` and a `REGION`.
+
+- The endpoint is empty for Amazon S3.
+- Set the ID and the secret of a key both, or neither. With neither, the standard AWS credentials are used.
+- The key of the monitor's history counts only together with an endpoint. For Amazon S3, that is the address of the bucket's region, such as `https://s3.eu-west-1.amazonaws.com`.
+- You seldom need the region. [Environment](../environment.md#status-page) says when.
+
+Give each store a key of its own, and let each key do only its own work.
+
+Keep a copy of the page's key where you can reach it when this server and your company's sign-in are down.
+
+## Change a setting
+
+`status.yml` holds the settings of the host, and [`status schema`](../commands/status-schema.md) describes all of them. A secret is never written there. Write `"{{env.NAME}}"`, with the quotes, and put `NAME=…` into `.env`.
+
+Then start the admin again:
+
+```sh
+$ docker compose up -d --force-recreate status
+```
+
+If a setting is wrong or its secret is missing, only that part is switched off. Home shows it, and the log says why:
+
+```sh
+$ docker compose logs status
+error Status/SecretMissing /work/status.yml:11:50 signIn.github.clientSecret
+  signIn.github.clientSecret reads the environment variable GITHUB_CLIENT_SECRET, which is not set. This switches off sign-in with GitHub, and nothing else. Set GITHUB_CLIENT_SECRET, or remove the setting.
+The admin listens on port 8080. Open it at https://status-admin.example.net
+```
+
+**When you change `publicUrl`,** feed readers show the old entries as new once. The address of an incident is also its name in the feeds, and it begins with `publicUrl`.
+
+## Hear of trouble yourself
+
+Tell your team when a part of the status page stops working, by Slack, by email or both:
+
+```yaml
+teamAlerts:
+  slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}"
+  email: [on-call@example.com]
+email:
+  smtpUrl: "{{env.SMTP_URL}}"
+  from: Acme status <status@example.com>
+heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
+```
+
+- `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS. **No email goes to readers yet.**
+- `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
+- `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
+
+Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.
+
+## When something is wrong
+
+Run [`status doctor`](../commands/status-doctor.md) on the server. It checks the settings, the stores, the page's address, the admin and the monitor, and gives you one next step for each thing that is wrong:
+
+```sh
+$ docker compose exec status stainlex status doctor
+```
+
+[Look after your status page](status-page-care.md) has the rest: what each failure means for readers, backups, upgrades, and moving the page to another store.
+
+## See also
+
+- [From a failing check to an incident](status-page-monitor.md): connect your monitor
+- [Sign in to the status page admin](status-page-sign-in.md)
+- [`status serve`](../commands/status-serve.md): what the server does by itself
+- [The status page API](status-page-api.md), and [stainlex status, a guide for AI agents](../../agents/status.md)

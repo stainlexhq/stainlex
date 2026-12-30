@@ -121,12 +121,13 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** The most important flow. The user tries it on their own phone before the task closes.
 
 ### Task 1753: look and settings (M)
-- **Goal.** The page has the team's name, logo and links.
+- **Goal.** The page has the team's name, logo, links and accent colour.
 - **Files.** Create `V/services/settings-screen.service.ts`, `image-upload.service.ts`, `settings-preview.service.ts`,
   `S/services/image-kind.service.ts`.
 - **Depends on.** 1734, 1749.
-- **Build.** Screen 8 of [appendix §D][a1]; the last point of [part 3 §11][d3].
-- **Failing tests first.** `it('refuses an SVG by its bytes, whatever its name says')`; `it('refuses an image over 1
+- **Build.** Screen 8 of [appendix §D][a1]; the last point of [part 3 §11][d3]; one accent colour, as the look guide's §11
+  has it.
+- **Failing tests first.** `it('refuses an accent colour that is hard to read, and says why')`; `it('refuses an SVG by its bytes, whatever its name says')`; `it('refuses an image over 1
   MB')`; `it('shows the preview in a frame that cannot reach the admin')`; `it('asks search engines to stay away when
   told so')`.
 - **Done when.** Nothing changes on the page before Save.

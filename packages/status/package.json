@@ -1,0 +1,44 @@
+{
+  "name": "@stainlex/status",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./preview": {
+      "source": "./src/preview.exports.ts",
+      "types": "./dist/preview.exports.d.ts",
+      "default": "./dist/preview.exports.js"
+    },
+    "./test-support/*": {
+      "source": "./src/test-support/*.spec-support.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/browser/tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/status/",
+    "page-script": "node tools/generate-page-script.mjs"
+  },
+  "dependencies": {
+    "@csstools/css-tokenizer": "4.0.3",
+    "@stainlex/config": "workspace:*",
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/monitor": "workspace:*",
+    "@stainlex/source-positions": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "ajv": "^8.20.0",
+    "micromark": "4.0.3",
+    "micromark-extension-gfm": "3.0.0",
+    "parse5": "8.1.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fast-xml-parser": "5.12.0"
+  }
+}

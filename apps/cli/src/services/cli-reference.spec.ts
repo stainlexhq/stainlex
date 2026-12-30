@@ -35,8 +35,8 @@ import { McpToolCatalogueService } from './mcp-tool-catalogue.service.js';
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url));
 const cliDocsDirectory = join(repositoryRoot, 'docs', 'cli');
 const program = createCliProgramServiceOverUncalledCore(new CapturingReporter());
-const commands = program.describeCommands();
-const globalOptions = program.describeGlobalOptions();
+const commands = await program.describeCommands();
+const globalOptions = await program.describeGlobalOptions();
 const mcpDocs: ICliMcpDocs = {
   version: stainlexVersion,
   accesses: new McpToolCatalogueService().describeAccess(commands, globalOptions, cliCommandGroups),
@@ -188,8 +188,9 @@ function findUnknownFlags(page: string, text: string): string[] {
     return isOtherProgram ? '' : line;
   };
   const bareLines = text.split('\n').map((line) => {
-    if (line.startsWith('```')) {
-      fenceLanguage = fenceLanguage === undefined ? line.slice(3).trim() : undefined;
+    // A block inside a list is indented.
+    if (line.trimStart().startsWith('```')) {
+      fenceLanguage = fenceLanguage === undefined ? line.trim().slice(3).trim() : undefined;
       isContinued = false;
       return '';
     }
@@ -433,6 +434,17 @@ describe('the CLI reference', () => {
     expect(findUnknownFlags('commands/lint.md', '```sh\nstainlex schema --watch\n```')).toEqual([
       '--watch',
     ]);
+  });
+
+  it('knows a fenced block inside a list', () => {
+    const listed = (command: string): string => `- Do this:
+
+  \`\`\`sh
+  ${command}
+  \`\`\`
+`;
+    expect(findUnknownFlags('index.md', listed('npx wrangler d1 execute db --remote'))).toEqual([]);
+    expect(findUnknownFlags('index.md', listed('stainlex schema --watch'))).toEqual(['--watch']);
   });
 
   it('refuses a bare flag the page command lacks', () => {

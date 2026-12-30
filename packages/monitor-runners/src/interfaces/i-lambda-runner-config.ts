@@ -12,6 +12,8 @@ export interface ILambdaRunnerConfig {
   history: string | null;
   /** Where the dashboard site is rewritten after each run, from `STAINLEX_MONITOR_DASHBOARD`; `null` writes none. */
   dashboard: string | null;
+  /** Whether the dashboard holds response excerpts: `false` when `STAINLEX_MONITOR_NO_EXCERPTS` is `true`. */
+  includesDashboardExcerpts: boolean;
   /** The Deno binary in the layer, from `STAINLEX_TOOLCHAIN_DENO`; `null` when the bundle has no scripts. */
   denoPath: string | null;
 }

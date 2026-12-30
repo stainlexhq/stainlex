@@ -5,7 +5,6 @@ import {
   daemonReportDirectoryName,
   daemonReportsKept,
   daemonRescanIntervalMs,
-  maxConcurrentChecks,
   reportFileUnwritableCode,
 } from '../constants/monitor-defaults.constant.js';
 import { HeartbeatStatus } from '../enums/heartbeat-status.enum.js';
@@ -198,7 +197,7 @@ export class MonitorDaemonService {
    * Writes the health file (D-9); a failed write is reported through the listener and the daemon goes on.
    *
    * @param dueCount - how many checks the run about to start has, whose worst case is every batch of
-   *   {@link maxConcurrentChecks} taking the full {@link checkTimeLimitMs}; `0` for a pass that starts none.
+   *   the request's `concurrency` taking the full {@link checkTimeLimitMs}; `0` for a pass that starts none.
    */
   private async recordHealth(
     scope: IDaemonPassScope,
@@ -206,7 +205,7 @@ export class MonitorDaemonService {
     dueCount: number,
   ): Promise<void> {
     const now = this.parts.clock.now();
-    const runWorstCaseMs = Math.ceil(dueCount / maxConcurrentChecks) * checkTimeLimitMs;
+    const runWorstCaseMs = Math.ceil(dueCount / scope.request.concurrency) * checkTimeLimitMs;
     try {
       await this.health.record(scope.request.statePath, {
         writtenAt: now.toISOString(),
@@ -226,7 +225,7 @@ export class MonitorDaemonService {
    * Each scheduled check's next fire, from its `lastRunAt` in the state.
    *
    * @returns by check name, the first fire after `lastRunAt` that is later than the check's covered time; `null` for
-   *   a check that has never run and is not covered, which is due now.
+   *   a check that has never run, or has a change that was never told, and is not covered: it is due now.
    */
   private async resolveNextFires(
     schedules: ReadonlyMap<string, ILoadedSchedule>,
@@ -234,9 +233,7 @@ export class MonitorDaemonService {
     memory: IDaemonPassMemory,
   ): Promise<Map<string, Date | null>> {
     const { state } = await this.parts.stateStore.read(statePath);
-    const lastRunByName = new Map(
-      state.checks.map((entry) => [entry.name, new Date(entry.lastRunAt)]),
-    );
+    const lastRunByName = this.schedules.indexToldRuns(state);
     const nextFires = new Map<string, Date | null>();
     for (const [name, schedule] of schedules) {
       const coveredUntil = this.resolveCoveredUntil(name, memory);
@@ -289,7 +286,14 @@ export class MonitorDaemonService {
     const reportDirectory = join(dirname(request.statePath), daemonReportDirectoryName);
     const reportPath = join(reportDirectory, toRunReportName(this.parts.clock.now()));
     const report = await this.runService.run(
-      { ...request, names: dueNames, isDueOnly: false, reportPath, overlapSkippedByName },
+      {
+        ...request,
+        names: dueNames,
+        isDueOnly: false,
+        reportPath,
+        overlapSkippedByName,
+        hostTimeLimitMs: null,
+      },
       signal,
     );
     if (signal.aborted && !(await this.isStateWritten(report, request.statePath))) {
@@ -304,12 +308,16 @@ export class MonitorDaemonService {
     return report;
   }
 
-  /** Whether the run wrote its state: a check of the report has the run's start as its `lastRunAt`. */
+  /**
+   * Whether the run wrote its last state: a check of the report has the run's start as its `lastRunAt`, and the state is
+   * not one the run wrote while its checks still went.
+   */
   private async isStateWritten(report: IMonitorRunReport, statePath: string): Promise<boolean> {
     const names = new Set(report.checks.map(({ name }) => name));
     const { state } = await this.parts.stateStore.read(statePath);
-    return state.checks.some(
-      (entry) => names.has(entry.name) && entry.lastRunAt === report.startedAt,
+    return (
+      state.unfinishedRunId !== report.runId &&
+      state.checks.some((entry) => names.has(entry.name) && entry.lastRunAt === report.startedAt)
     );
   }
 

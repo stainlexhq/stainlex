@@ -20,6 +20,7 @@ import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { ISlackRunLinks } from '../interfaces/i-slack-run-links.js';
 import { HtmlCheckSectionService } from './html-check-section.service.js';
 import { HtmlMarkupService } from './html-markup.service.js';
+import { countNotRun, describeRunVerdict } from './run-verdict.function.js';
 import { SlackCardService } from './slack-card.service.js';
 
 /**
@@ -94,17 +95,19 @@ export class HtmlRunReportService {
       `<dl>${this.markup.renderFact('Label', report.label, set)}${this.renderLocation(report, set)}</dl>`,
       '</div></header>',
       '<main id="main" class="wrap">',
-      report.isFailing ? '<h1 class="failing">Run failed</h1>' : '<h1>Run passed</h1>',
+      `<h1${report.isFailing ? ' class="failing"' : ''}>${describeRunVerdict(report)}</h1>`,
       `<p class="lede">${this.markup.escape(this.describeCheckCounts(report), set)}</p>`,
       this.renderFacts(report, links),
     ]);
   }
 
-  /** `<p> passed, <f> failed, <s> skipped of <n>`: the run's checks by how they ended. */
+  /** `<p> passed, <f> failed, <s> skipped of <n>`, with `, <r> not run` when the deadline cut checks off. */
   private describeCheckCounts(report: IMonitorRunReport): string {
     const countOf = (status: MonitorCheckStatus): number =>
       report.checks.filter((check) => check.status === status).length;
-    return `${countOf(MonitorCheckStatus.passed)} passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped of ${report.checks.length}`;
+    const notRun = countNotRun(report);
+    const cutOff = notRun === 0 ? '' : `, ${notRun} not run`;
+    return `${countOf(MonitorCheckStatus.passed)} passed, ${countOf(MonitorCheckStatus.failed)} failed, ${countOf(MonitorCheckStatus.skipped)} skipped${cutOff} of ${report.checks.length}`;
   }
 
   /** The run's facts: when, where, against what, and how its checks and messages ended. */

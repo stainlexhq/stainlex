@@ -132,6 +132,14 @@ describe('diagnosticCatalogue', () => {
     });
   });
 
+  it('catalogues Status/EmergencyConflict at Error, owner F50', () => {
+    expect(definitionsWithoutMeanings).toContainEqual({
+      code: 'Status/EmergencyConflict',
+      allowedSeverities: [DiagnosticSeverity.error],
+      owner: 'F50',
+    });
+  });
+
   it('catalogues Monitor/CheckFileInvalid at Error, owner F48', () => {
     expect(definitionsWithoutMeanings).toContainEqual({
       code: 'Monitor/CheckFileInvalid',

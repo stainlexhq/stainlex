@@ -3,8 +3,8 @@
  * `monitor-d1-schema.sql` (task 1032) is checked against.
  *
  * @remarks
- * Each run writes 3 rows whatever the check count: the lease taken, the state replaced, the lease given back. The
- * free tier allows 100,000 rows written a day. The upsert in `writeState` is UNCONFIRMED for D1 (facts G8).
+ * A run writes 3 rows whatever the check count: the lease taken, the state replaced, the lease given back, and one more
+ * for each time it stores its finished checks, at most every 15 s. The free tier allows 100,000 rows written a day. The upsert in `writeState` is UNCONFIRMED for D1 (facts G8).
  */
 export const d1Statements = {
   /** Reads the state document. */
@@ -42,6 +42,8 @@ export const d1HistoryStatements = {
   /** Creates a run row: `?1` runId, `?2` location, `?3` startedAt, `?4` the record's text. */
   insertRun:
     'INSERT OR IGNORE INTO _stainlex_monitor_run (runId, location, startedAt, document) VALUES (?1, ?2, ?3, ?4)',
+  /** Replaces the text of a run's own row: `?1` runId, `?2` the record's text. */
+  updateRun: 'UPDATE _stainlex_monitor_run SET document = ?2 WHERE runId = ?1',
   /** Creates a failure row: `?1` runId, `?2` location, `?3` checkName, `?4` startedAt, `?5` the detail's text. */
   insertFailure:
     'INSERT OR IGNORE INTO _stainlex_monitor_failure (runId, location, checkName, startedAt, document) VALUES (?1, ?2, ?3, ?4, ?5)',
@@ -90,3 +92,33 @@ export const d1HistoryStatements = {
   deleteFailuresBeyond:
     'DELETE FROM _stainlex_monitor_failure WHERE location = ?1 AND (runId, checkName) IN (SELECT runId, checkName FROM (SELECT runId, checkName, ROW_NUMBER() OVER (PARTITION BY checkName ORDER BY startedAt DESC, runId DESC) AS position FROM _stainlex_monitor_failure WHERE location = ?1) WHERE position > ?2)',
 } as const;
+
+/** The most checks in one group row of a day (F50, appendix 2 §G); its bytes are held to `d1SummaryChunkMaxBytes`. */
+export const d1DayGroupMaxChecks = 200;
+
+/** Whether a day still is as it was read: its first group starts with the header read, or, for `''`, is missing. */
+const isDayUnchanged = (header: string): string =>
+  `COALESCE((SELECT substr(document, 1, max(1, length(${header}))) FROM _stainlex_monitor_day WHERE location = ?1 AND day = ?2 AND groupIndex = 0), '') = ${header}`;
+
+/**
+ * The SQL of the daily figures (F50, appendix 2 §G), one row per group of checks, location and day.
+ *
+ * @remarks
+ * A day is replaced in one `batch`, which D1 runs as one transaction (D1-BATCH). Every statement does nothing when the
+ * day changed since it was read, and the first group is written last, because it is what the others look at.
+ */
+export const d1DayStatements = {
+  /** Reads the groups of a location's days: `?1` location, `?2` the oldest day, `?3` the newest. */
+  readDays:
+    'SELECT day, groupIndex, document FROM _stainlex_monitor_day WHERE location = ?1 AND day >= ?2 AND day <= ?3 ORDER BY day, groupIndex',
+  /** Writes one group: `?1` location, `?2` day, `?3` groupIndex, `?4` the text, `?5` the header read. */
+  replaceGroup: `INSERT OR REPLACE INTO _stainlex_monitor_day (location, day, groupIndex, document) SELECT ?1, ?2, ?3, ?4 WHERE ${isDayUnchanged('?5')}`,
+  /** Deletes the groups a day no longer has: `?1` location, `?2` day, `?3` how many it has, `?4` the header read. */
+  deleteGroupsFrom: `DELETE FROM _stainlex_monitor_day WHERE location = ?1 AND day = ?2 AND groupIndex >= ?3 AND ${isDayUnchanged('?4')}`,
+  /** Deletes a location's days before a UTC day: `?1` location, `?2` the day, `yyyy-mm-dd`. */
+  deleteDaysBefore: 'DELETE FROM _stainlex_monitor_day WHERE location = ?1 AND day < ?2',
+} as const;
+
+/** Creates the table of the daily figures, as `monitor-d1-schema.sql` does; a database made before F50 lacks it. */
+export const d1DayTableSql =
+  'CREATE TABLE IF NOT EXISTS _stainlex_monitor_day (location TEXT NOT NULL, day TEXT NOT NULL, groupIndex INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY (location, day, groupIndex));';

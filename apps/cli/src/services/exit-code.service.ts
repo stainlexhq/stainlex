@@ -2,6 +2,7 @@ import type {
   IBuildOutcome,
   IConformanceReport,
   IDiffOutcome,
+  IDoctorReport,
   IMigrateOutcome,
   IPreviewOutcome,
   IReleaseStatusOutcome,
@@ -9,6 +10,7 @@ import type {
 import { DomainException } from '@stainlex/diagnostics';
 import type { IDenoSetupOutcome, IMonitorRunReport, IMonitorWriteOutcome } from '@stainlex/monitor';
 import type { IPostmanGenerateOutcome } from '@stainlex/postman';
+import { type IStorePublishOutcome, PublishResult } from '@stainlex/status';
 import { CommanderError } from 'commander';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -29,6 +31,27 @@ export class ExitCodeService {
       return this.resolveErrorExitCode(outcome.error);
     }
     return outcome.isFailing ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of `stainlex status publish` and `stainlex status preview` (F50).
+   *
+   * @param outcome - how the publishing pass ended.
+   * @returns `1` when somebody else published during every try, so that this page is not public, else `0`. Whatever keeps the
+   *   pass from its end throws instead, and exits through {@link resolveErrorExitCode}.
+   */
+  resolveStatusPublishExitCode({ result }: Pick<IStorePublishOutcome, 'result'>): ExitCode {
+    return result === PublishResult.overtaken ? ExitCode.failed : ExitCode.success;
+  }
+
+  /**
+   * The exit code of `stainlex status doctor` (F50).
+   *
+   * @param report - what was found.
+   * @returns `1` when there is an Error among the findings, else `0`: a Warning or a Note does not fail the command.
+   */
+  resolveStatusDoctorExitCode({ isFailing }: Pick<IDoctorReport, 'isFailing'>): ExitCode {
+    return isFailing ? ExitCode.failed : ExitCode.success;
   }
 
   /**

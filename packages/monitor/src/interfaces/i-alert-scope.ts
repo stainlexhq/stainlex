@@ -18,9 +18,8 @@ export interface IAlertScope {
   /** Each check's `notify`, parallel to `checkNames`. */
   notifyModes: readonly MonitorNotifyMode[];
   /**
-   * The state the previous run left: a PagerDuty channel reads the incidents it holds open, and a channel decides
-   * what is a change from `checks` (a check with no entry, or none failing, is failing for the first time when it
-   * fails now).
+   * The state the previous run left: a PagerDuty channel reads the incidents it holds open. What changed since is in
+   * `transitions`, which no channel works out for itself.
    */
   previous: IMonitorState;
   /** The run's links, runner and environment, and its redaction set. */

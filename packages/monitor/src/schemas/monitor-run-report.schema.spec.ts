@@ -28,6 +28,27 @@ describe('monitorRunReportSchema', () => {
     expect(validate(oldReport), JSON.stringify(validate.errors)).toBe(true);
   });
 
+  it('validates a report from before M22 and one with a check that was not run (F50 task 1704)', () => {
+    const passed: IMonitorCheckResult = {
+      name: 'cards',
+      file: 'monitors/cards.monitor.yml',
+      status: MonitorCheckStatus.passed,
+      attempts: 1,
+      maxAttempts: 1,
+      durationMs: 5,
+      steps: [],
+      recovered: false,
+      missedRuns: 0,
+      overlapSkipped: 0,
+    };
+    const notRun = { ...passed, status: MonitorCheckStatus.notRun, attempts: 0 };
+    for (const check of [passed, notRun]) {
+      expect(validate({ ...oldReport, checks: [check] }), JSON.stringify(validate.errors)).toBe(
+        true,
+      );
+    }
+  });
+
   it('validates a report with the run identity and a heartbeat', () => {
     const report: IMonitorRunReport = {
       ...oldReport,

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.4](https://github.com/stainlexhq/stainlex/compare/v0.4.3...v0.4.4) (2026-12-29)
+
+
+### Bug Fixes
+
+* **cli:** the config that stainlex init --target cli writes now builds at once ([b3493fe](https://github.com/stainlexhq/stainlex/commit/b3493fe1a7666fc12c8dae429d4acecba971be26))
+* **core:** a broken $ref that no method uses no longer stops the build at the mock server ([9582fb3](https://github.com/stainlexhq/stainlex/commit/9582fb315a6ccfece8874b293bd17bfbc1cbd18b))
+
 ## [0.4.3](https://github.com/stainlexhq/stainlex/compare/v0.4.2...v0.4.3) (2026-12-29)
 
 Installing stainlex no longer reports known vulnerabilities, and the CLI it writes for your API no longer hangs in agents and CI.

@@ -5,12 +5,16 @@ import {
   type ClaimCreateOutcome,
   type IAlertClaim,
   type IAlertClaimStore,
+  type ICheckDay,
+  type ICheckDayRead,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeed,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import type { IRunHistoryStoreSources } from '../interfaces/i-run-history-store-sources.js';
@@ -65,6 +69,11 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    return this.target.replaceRecord(record);
+  }
+
+  /** @inheritdoc */
   writeFailureDetail(detail: IRunFailureDetail): Promise<IMonitorStateWriteOutcome> {
     return this.target.writeFailureDetail(detail);
   }
@@ -88,13 +97,48 @@ export class RoutingRunHistoryStore implements IRunHistoryStore, IAlertClaimStor
   }
 
   /** @inheritdoc */
+  readDay(location: string, date: string): Promise<ICheckDayRead> {
+    return this.target.readDay(location, date);
+  }
+
+  /** @inheritdoc */
+  readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    return this.target.readDays(location, firstDate, lastDate);
+  }
+
+  /** @inheritdoc */
+  writeDay(
+    location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.target.writeDay(location, date, day, revision);
+  }
+
+  /** @inheritdoc */
+  readFeed(location: string): Promise<IStatusFeedRead> {
+    return this.target.readFeed(location);
+  }
+
+  /** @inheritdoc */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.target.writeFeed(feed);
+  }
+
+  /** @inheritdoc */
   readFailureDetails(location: string, check: string, kept: number): Promise<IRunFailureDetail[]> {
     return this.target.readFailureDetails(location, check, kept);
   }
 
   /** @inheritdoc */
-  prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    return this.target.prune(location, before, failureDetailKept);
+  prune(
+    location: string,
+    before: string,
+    failureDetailKept: number,
+    daysBefore: string,
+  ): Promise<void> {
+    return this.target.prune(location, before, failureDetailKept, daysBefore);
   }
 
   /** @inheritdoc */

@@ -133,6 +133,53 @@ This amends the §1 table; the text above stays as written. One adapter suffix g
 `*.alert-channel.ts` (the monitor's `IAlertChannel`, e.g. `slack.alert-channel.ts`,
 [M17 design §5.4](../phase-3/m17-monitor-gaps-design-v1.md)). The placement checker has the row.
 
+## Amendment, 2026-12-29 (F50 task 1720)
+
+This amends the §1 table; the text above stays as written. Six adapter suffixes of the status page go in `services/`
+([F50 design §3](../phase-4/f50-status-page-design-v1.md)): `*.status-database.ts` (`IStatusDatabase`),
+`*.publish-target.ts` (`IPublishTarget`), `*.status-mailer.ts` (`IStatusMailer`), `*.sign-in-method.ts`
+(`ISignInMethod`), `*.team-alerter.ts` (`ITeamAlerter`) and `*.dns-lookup.ts` (`IDnsLookup`). The placement checker has
+the six rows. `src/test-support/` of `packages/status` and `packages/status-server` follows the monitor's rule; another
+package's spec imports a file of it as `@stainlex/status/test-support/<name>`.
+
+ESLint refuses a `node:` import, `import()` included, in `packages/status/src` and `packages/status-server/src`, specs and
+their support excepted, and any import of `status-server` in `packages/status/src`.
+
+## Amendment, 2026-12-29 (F50 task 1737)
+
+`packages/status/src/browser/` holds the script of the public status page. It runs in a reader's browser, so it has its own
+`tsconfig.json` (DOM types, no Node types) and browser globals in ESLint, and reads the browser's clocks and `Math.random`
+instead of `IClock` and `IRandom`. The placement checker lets it import only `browser/` and `interfaces/` of its package.
+After a change run `pnpm --filter @stainlex/status page-script`; `pnpm harness` fails when the committed text is stale.
+
+## Amendment, 2026-12-29 (F50 task 1746)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`: `*.secret-source.ts`
+(the status page's `ISecretSource`, e.g. `web-crypto.secret-source.ts`, which makes every secret of the admin; `IRandom`
+never does). The placement checker has the row.
+
+## Amendment, 2026-12-29 (F50 task 1755)
+
+A line of the status page's log is a `LogLine`, which only the tag `logLine` of `@stainlex/status` makes, and which takes
+every address out of its values. ESLint also refuses a value named like an address (`email`, `clientAddress`, `to`) in
+`logLine` and `reportFailure`, in the three status packages, specs and their support excepted. Name a person by their id.
+
+## Amendment, 2026-12-29 (F50 task 1750)
+
+`packages/status-server/src/browser/` holds the script of the admin, under the same rules as the public page's (task 1737).
+One tool makes both constants: after a change to either run `pnpm --filter @stainlex/status page-script`.
+
+## Amendment, 2026-12-29 (F50 task 1751)
+
+The script of the admin may also import `@stainlex/status/preview`, and nothing else from another package: the public page's own
+Markdown function and rule for marks, so that a preview cannot differ from the page. That entry imports nothing a browser
+lacks. The public page's script may not import it, because every reader would load it.
+
+## Amendment, 2026-12-29 (F50 task 1774)
+
+This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`: `*.host-disk.ts` (the
+`IHostDisk` of `status doctor`, `node.host-disk.ts`). The placement checker has the row.
+
 ## Amendment, 2026-12-29 (the CLI loads what a command needs)
 
 This amends the M16 amendment above. **Every package under `packages/` declares `"sideEffects": false`** and keeps its

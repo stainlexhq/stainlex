@@ -26,9 +26,9 @@ import {
 import {
   createScriptedServer,
   FakeClock,
-  FakeTimer,
   type IScriptedServerHandle,
   LoopbackOnlyHttpRequester,
+  RetryOnlyTimer,
   ScriptedAction,
   SecretSentinelScanner,
 } from '@stainlex/monitor/test-support';
@@ -108,7 +108,7 @@ async function startCore(): Promise<ICoreHarness> {
     monitorPartOverrides: {
       clock,
       monotonicClock: new FakeClock(),
-      timer: new FakeTimer(clock),
+      timer: new RetryOnlyTimer(clock),
       httpRequester: new LoopbackOnlyHttpRequester(new NodeHttpRequester(new FakeClock())),
       generatorVersion: stainlexVersion,
       stateStore: new RoutingMonitorStateStore(
@@ -498,6 +498,9 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
         consecutiveFailures: 1,
         failingSince: now.toISOString(),
         scheduleIntervalMs: 60_000,
+        outages: [
+          { startedAt: now.toISOString(), endedAt: null, failedRuns: 1, isSlowOnly: false },
+        ],
       },
     ]);
     expect(recoveredRun.status).toBe(200);
@@ -516,6 +519,14 @@ describe('stainlex monitor serve, Cloud Run acceptance (F48, M16 task 1043)', ()
         consecutiveFailures: 0,
         failingSince: null,
         scheduleIntervalMs: 60_000,
+        outages: [
+          {
+            startedAt: now.toISOString(),
+            endedAt: new Date(now.getTime() + 60_000).toISOString(),
+            failedRuns: 1,
+            isSlowOnly: false,
+          },
+        ],
       },
     ]);
     const posts = slack.listRecordedRequests();

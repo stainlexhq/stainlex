@@ -21,11 +21,11 @@ parts [1](f50-status-page-design-v1.md), [2](f50-status-page-design-2-v1.md) and
 
 | Release | Rows | Better in |
 |---|---:|---:|
-| Preview | 61 | 35 |
+| Preview | 63 | 35 |
 | Core | 29 | 16 |
 | R2 | 28 | 12 |
 | R3 | 26 | 11 |
-| R4 | 15 | 6 |
+| R4 | 13 | 6 |
 | R5 | 12 | 6 |
 | Not applicable | 3 | 0 |
 | **Total** | **174** | **86** |
@@ -208,7 +208,7 @@ to build.
 | SP-129 | Role: manage incidents | R4 | A role of its own; until then it is part of editor |  |
 | SP-130 | Role: manage maintenances | R4 | A role of its own; until then it is part of editor | Works without the incident role, unlike STATUS-567 |
 | SP-131 | Role: configure page | R4 | A role of its own; until then it is owner |  |
-| SP-132 | Read-only member | Preview | The reader role, also the first role of a new person |  |
+| SP-132 | Read-only member | Preview | The viewer role, also the first role of a new person |  |
 | SP-133 | Team SSO | Preview | Google, GitHub, Microsoft, Okta and any OpenID Connect provider, and an email link. R5 adds SAML | No Guard subscription |
 | SP-134 | Two-step verification for the team | R4 | Passkeys and codes for the email link. With a provider, its own second step works from Preview |  |
 | SP-135 | Activity log | Preview | Every change, kept 400 days | Can be exported |
@@ -239,8 +239,8 @@ to build.
 | SP-150 | Logo, cover image and favicon | Preview | Same; no SVG files |  |
 | SP-151 | Page headline and description | Preview | Same |  |
 | SP-152 | Colours | Core | The same twelve; imported. Preview has a light and a dark look of its own | A pair that is hard to read is refused |
-| SP-153 | Custom CSS | R4 | Same | No domain or plan needed |
-| SP-154 | Custom HTML header and footer | R4 | Same, on the public host only |  |
+| SP-153 | Custom CSS | Preview | Same | No domain or plan needed |
+| SP-154 | Custom HTML header and footer | Preview | Same, on the public host only, without scripts |  |
 | SP-155 | Custom JavaScript | R4 | Same, owners only, never run in the admin |  |
 | SP-156 | Web fonts | R4 | Through the CSS, or a font file kept in the store | Need not call Google |
 | SP-157 | Hiding the "Powered by" line | Core | A switch, for page and mail | A setting, not a trick |
@@ -249,7 +249,7 @@ to build.
 | SP-160 | Time zone | Preview | Same | The reader's own zone beside it |
 | SP-161 | Support and website links | Preview | Same |  |
 | SP-162 | Hide from search engines | Preview | Same |  |
-| SP-163 | Google Analytics code | R4 | Through custom HTML |  |
+| SP-163 | Google Analytics code | R4 | Through custom JavaScript |  |
 | SP-164 | Page analytics | R4 | Subscriber counts from the database; views from an optional counter without cookies, off by default | No personal data |
 
 ## Embedding and APIs

@@ -1,0 +1,152 @@
+import { LeaseName, StatusConfigPart } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
+import type { ITickPart } from '../interfaces/i-tick-part.js';
+import { AdminAccess } from '../test-support/admin-access.spec-support.js';
+import { FakeHttpRequester, until } from '../test-support/tick-world.spec-support.js';
+import { AdminHealthService } from './admin-health.service.js';
+import { HeartbeatService } from './heartbeat.service.js';
+import { PublishingPartService } from './publishing-part.service.js';
+import { TickService } from './tick.service.js';
+
+const heartbeatUrl = 'https://heartbeat.example.com/ping';
+
+let access: AdminAccess;
+let httpRequester: FakeHttpRequester;
+let logLines: string[];
+let ranParts: string[];
+
+/** @returns a part that does as the test says, and remembers its end. */
+function createPart(
+  leaseName: LeaseName,
+  configPart: StatusConfigPart,
+  work: () => Promise<void> = () => Promise.resolve(),
+): ITickPart {
+  return {
+    leaseName,
+    configPart,
+    run: async (): Promise<void> => {
+      await work();
+      ranParts.push(leaseName);
+    },
+    noteFailure: () => Promise.resolve(),
+  };
+}
+
+/** @returns a tick over the parts, on a server of its own. */
+async function buildTick(parts: readonly ITickPart[]): Promise<TickService> {
+  const { store } = await access.openServer();
+  const reportFailure = (line: string): void => void logLines.push(line);
+  const alerts = access
+    .buildServerModule()
+    .createTeamAlertService({ store, config: {}, httpRequester, mailer: null, reportFailure });
+  return new TickService(parts, {
+    leases: store.leases,
+    alerts,
+    health: new AdminHealthService(access.clock),
+    heartbeat: new HeartbeatService(heartbeatUrl, httpRequester, alerts, reportFailure),
+    reportFailure,
+  });
+}
+
+beforeEach(async () => {
+  access = await AdminAccess.open([]);
+  httpRequester = new FakeHttpRequester();
+  logLines = [];
+  ranParts = [];
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+});
+
+afterEach(async () => {
+  vi.useRealTimers();
+  await access.close();
+});
+
+const { signal } = new AbortController();
+
+describe('TickService (F50, task 1748)', () => {
+  it('goes on with the other parts when one fails', async () => {
+    const tick = await buildTick([
+      createPart(LeaseName.publish, StatusConfigPart.publishing, () =>
+        Promise.reject(new Error('sentinel-secret')),
+      ),
+      createPart(LeaseName.feed, StatusConfigPart.monitorHistory),
+      createPart(LeaseName.mail, StatusConfigPart.email),
+    ]);
+    await tick.runTick(signal);
+
+    expect(ranParts.sort()).toEqual([LeaseName.feed, LeaseName.mail]);
+    expect(logLines).toEqual([
+      expect.stringMatching(
+        /^internalFault: the part publishing failed\. An internal fault: Error at .*\(?tick\.service\.spec\.ts:\d+\)?\.$/,
+      ),
+    ]);
+    expect(httpRequester.count(heartbeatUrl)).toBe(0);
+
+    await (
+      await buildTick([createPart(LeaseName.publish, StatusConfigPart.publishing)])
+    ).runTick(signal);
+    expect(ranParts).toContain(LeaseName.publish);
+    expect(httpRequester.count(heartbeatUrl)).toBe(1);
+  });
+
+  it('has nothing to publish, and is well, before there is a page', async () => {
+    const { store } = await access.openServer();
+    const createPass = vi.fn();
+    const publishing = new PublishingPartService(
+      store,
+      { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
+      access.parts,
+      { conflicts: { list: vi.fn() }, alerts: { tellTroubles: vi.fn() } },
+    );
+    await (await buildTick([publishing])).runTick(signal);
+
+    expect(createPass).not.toHaveBeenCalled();
+    expect(httpRequester.count(heartbeatUrl)).toBe(1);
+  });
+
+  it('does not wait for ever for a part that hangs, nor lets another begin beside it at once', async () => {
+    const hanging = createPart(
+      LeaseName.publish,
+      StatusConfigPart.publishing,
+      () => new Promise(() => undefined),
+    );
+    const tick = await buildTick([hanging, createPart(LeaseName.mail, StatusConfigPart.email)]);
+    let isFinished = false;
+    const ticked = tick.runTick(signal).then(() => (isFinished = true));
+    await until(() => ranParts.includes(LeaseName.mail));
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(isFinished).toBe(false);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await ticked;
+
+    expect(logLines[0]).toContain('tickPartTimedOut: the part publishing failed.');
+    const next = await buildTick([]);
+    const working = createPart(LeaseName.publish, StatusConfigPart.publishing);
+    await expect(next.runPart(working)).resolves.toBe(TickPartOutcome.heldElsewhere);
+    access.clock.advance(120_000);
+    await expect(next.runPart(working)).resolves.toBe(TickPartOutcome.done);
+  });
+
+  it('keeps the lease of a part that takes longer than a lease lasts', async () => {
+    let finish: () => void = () => undefined;
+    const long = createPart(
+      LeaseName.publish,
+      StatusConfigPart.publishing,
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const [first, second] = [await buildTick([]), await buildTick([])];
+    const running = first.runPart(long);
+    for (let step = 0; step < 3; step += 1) {
+      access.clock.advance(50_000);
+      await vi.advanceTimersByTimeAsync(30_000);
+    }
+
+    const other = createPart(LeaseName.publish, StatusConfigPart.publishing);
+    await expect(second.runPart(other)).resolves.toBe(TickPartOutcome.heldElsewhere);
+    finish();
+    await expect(running).resolves.toBe(TickPartOutcome.done);
+    await expect(second.runPart(other)).resolves.toBe(TickPartOutcome.done);
+  });
+});

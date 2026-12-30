@@ -318,6 +318,14 @@ const noDashboard: Pick<IMonitorRunRequest, 'dashboard' | 'includesDashboardExce
   includesDashboardExcerpts: true,
 };
 
+/** A build source with no override. */
+const plainBuildSource = {
+  configOverride: null,
+  specOverrides: [],
+  isVerbose: false,
+  allowRemoteRefs: false,
+};
+
 describe('stainlex monitor run (F48, task 941)', () => {
   it('runs the valid checks and reports the invalid file', async () => {
     const target = await startTarget();
@@ -368,20 +376,16 @@ describe('stainlex monitor run (F48, task 941)', () => {
           ...noDashboard,
           reportPath: null,
           overlapSkippedByName: new Map(),
+          hostTimeLimitMs: null,
           environmentName: null,
           label: null,
+          concurrency: 4,
           runnerIntervalMs: null,
           runnerLabel: null,
           isNotifying: false,
           repositoryRoot: workspace.directory,
           environment: {},
-          buildSource: {
-            startDirectory: workspace.directory,
-            configOverride: null,
-            specOverrides: [],
-            isVerbose: false,
-            allowRemoteRefs: false,
-          },
+          buildSource: { ...plainBuildSource, startDirectory: workspace.directory },
         },
         new AbortController().signal,
       ),

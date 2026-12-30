@@ -31,8 +31,9 @@ signed webhook to the admin, was rejected: the monitor's webhook is not queued, 
 open for ever (survey §4), and it needs the admin to be reachable from the monitor. A file read again each minute heals
 by itself. Cost: up to a minute of delay.
 
-A feed that is older than three intervals (at least five minutes) is **quiet**: its checks count as unknown, the team is
-told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
+A feed says by when its next run is due (`nextRunBy`: the schedule's next time, with room for a missed run, at least five
+minutes), so a check that rests at night wakes nobody. After that time it is **quiet**; one that does not say is quiet after
+three intervals. Its checks count as unknown, the team is told, and nothing public changes. The feed usually lives with another provider, so a monitor whose own network is broken
 cannot write it, and goes quiet instead of reporting every service down.
 
 ### 6.3 From checks to a component
@@ -96,6 +97,22 @@ be told, and presses **Publish**.
 | Someone dismisses it | Nothing more for this outage. A later one starts fresh |
 | It recovers after publishing | The incident shows "all checks pass since 03:40" to the team, with a one-click "resolved" text. A person decides |
 
+**As built (task 1764, 2026-12-29).**
+
+- **"Within 10 minutes" is counted between the first failures,** not between the moments they were confirmed. A minute that
+  the server missed then changes nothing.
+- **Downtime covers a component from its start to its end,** or to its planned end when nobody has ended it. So downtime that
+  goes on because checks fail (§8.2) still gets its draft, five minutes after the planned end. A window that has begun counts
+  even when nobody pressed "Start now".
+- **A draft says how bad it was at its worst,** and says of a component that has recovered that it works. It is withdrawn when
+  none is left. The end is then the first pass after the failure, which a past incident needs.
+- **Dismissing lasts until the checks are clear,** also over a silence of the monitor. Publishing after all, or opening the
+  incident again, takes it back. Resolving counts as dismissing only while a check fails in that minute.
+- **A new draft never begins before the incident ended that came before it.**
+- **The monitor leaves a draft alone that a person has changed,** and so does not withdraw it.
+- **The suggestion to resolve** goes only to incidents of components whose checks failed while the incident was open. That
+  other checks pass says nothing about a problem they never saw.
+
 ### 6.6 Automatic, per component
 
 One switch: "Publish without asking". A second one, off by default: "and email subscribers". Telling 10,000 people on a
@@ -106,17 +123,35 @@ machine's word should be a choice of its own.
 - **A brake.** After three automatic incidents on a component in 24 hours, it goes back to drafts until midnight, and
   the team is told why.
 
+**As built (task 1765, 2026-12-29).**
+
+- **An automatic failure never joins a draft, and a draft never joins a published incident.** So a component that asks first
+  is never on the page because of one that does not. Failures of automatic components that are found in the same minute and
+  began within ten minutes are one incident; a later one is an incident of its own, since the monitor adds nothing to a
+  public incident but its end (appendix 2 §I).
+- **Before the catch-up** (part 1 §5.4) it is a draft, and the team hears why. After it, the draft is published by itself,
+  unless a person has changed it, its components are no longer on automatic, or its checks do not fail in that minute.
+- **A draft that waits already is not published** when somebody turns the switch on, nor at midnight after the brake.
+- **"In 24 hours" is the day in the page's time zone,** which is what `automaticDay` and `automaticCount` keep. Opening the
+  same incident again within 30 minutes does not count, and does not happen while the brake is on.
+- **Turning the switch off** also stops the automatic end of an incident that is open: the team is asked to resolve it. The
+  brake does not stop that end.
+- **The end is the minute in which it is resolved,** as with a person's one press; the text says since when the checks pass.
+- **An editor may turn the switch,** as everything else on the component's screen (§9.3).
+
 ## 7. Incidents
 
 States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points that are choices:
 
 - **Four public states,** as Statuspage: investigating, identified, monitoring, resolved. Any order is allowed, since
   real incidents go backwards. A resolved incident can be reopened.
-- **Impact** follows Statuspage's documented rules, and can be overridden.
+- **Impact** follows Statuspage's documented rules, and can be overridden. While it is open, an incident has the impact of
+  what it says now. Once it is over, or all its components work again, it has the worst it had, so that the history does not call an
+  outage harmless; what Statuspage does then is UNCONFIRMED.
 - **Backfill** never notifies, and may name components, which changes uptime for those hours.
 - **Editing a past update** is allowed. The page marks it "edited"; the old text stays in the change log.
 - **Deleting** asks for the incident's name, removes its files in the same pass (§5.1), and keeps the text in the change
-  log.
+  log. What the page showed still counts in uptime. Only a backfilled incident takes its hours back out (ruled 2026-12-29).
 - **What the team was told is kept on the incident,** in `teamRemindersJson`: the repeats of a draft's alert, the
   reminders below, the one suggestion to resolve. So a restart repeats nothing.
 - **Reminders to the team** about an open incident: after 3, 6, 12 and 24 hours, then **every 24 hours**. Statuspage
@@ -152,7 +187,7 @@ Home has two buttons: **Report a problem** and **Add downtime**. On a phone:
 ```
 
 1. **Three things.** The date starts at the next full hour, the length at one hour. With one component it is ticked.
-2. **The message writes itself:** "We are doing planned work on Payments API. It may be unavailable during this time."
+2. **The message writes itself:** "We are doing planned work on Payments API, which may be unavailable during this time."
    It can be changed under "Message and other options", with the switches of §8.2.
 3. **One button.** The sentence above it says exactly what will happen, so no confirm step is needed.
 4. **It checks for you.** A start in the past asks "Is it running now?". An overlap with other downtime on the same
@@ -185,6 +220,11 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **The server was down at the start time.** On return the admin first catches up (§5.4). Then each missed step is
   recorded with its planned time. Notices more than 15 minutes late are not sent: "starts in one hour" after the start
   is worse than nothing.
+- **As built (task 1754, 2026-12-29).** Only the state `failing` holds the end back. An end that waited for the checks has the
+  time at which it came, and no other step does. A step more than 15 minutes late, and the end of downtime that nobody
+  started, says on the page only that the planned time has passed. Downtime that somebody starts by hand after its planned
+  end goes on until it is given a new end or finished. The team's reminders are not public, so they do not wait for the
+  catch-up of §5.4. In each minute the monitor is read first, so that a server that was off ends nothing over old states.
 - **Meanwhile the page is still right,** because it prints the window, and its script marks a window that has begun as
   "planned window now".
 
@@ -236,9 +276,11 @@ never from the request's `Host` header. Any mix can be on at once.
 
 ### 9.3 Who may do what
 
-- **Three roles.** *Reader*: sees everything but subscriber addresses. *Editor*: incidents, downtime, components,
-  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further.
-- **A person who passes a method's rule but is not yet known comes in as a reader.** A whole company domain should not
+- **Three roles.** *Viewer*: sees everything but subscriber addresses. *Editor*: incidents, downtime, components,
+  templates. *Owner*: also people, subscribers, keys, look, settings. R4 splits these further. An API key never does
+  more than the role that its maker has now; with a lower role, the keys that can do more are ended, unless the owner
+  takes the tick away.
+- **A person who passes a method's rule but is not yet known comes in as a viewer.** A whole company domain should not
   be able to post to customers. Owners add on-call people by email before they are needed, with a role. The provider's
   setting `newMembers: editor` changes this, and suits a GitHub team or an Okta app that already means "on call".
 - **An added person is matched once,** by an email the provider marks as verified, and only while that person has no
@@ -246,7 +288,7 @@ never from the request's `Host` header. Any mix can be on at once.
 - **A second method is added by the person, signed in,** under "Ways to sign in". Someone who arrives by GitHub with an
   email we already know from Google is told exactly that. No second person is made, and nobody gets into an existing
   account through a weaker provider.
-- **Microsoft does not vouch for its email claim.** So a person arriving that way is a new reader with no email stored,
+- **Microsoft does not vouch for its email claim.** So a person arriving that way is a new viewer with no email stored,
   unless they added Microsoft from inside. An owner raises them.
 - **Sessions** last 7 days, not longer. A leaver loses access at the provider, and within a week here; an owner can end
   a session at once. Seven days is a trade: people must not have to sign in again at 3 a.m. when the provider may be

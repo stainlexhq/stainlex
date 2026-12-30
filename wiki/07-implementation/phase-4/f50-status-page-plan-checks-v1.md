@@ -19,17 +19,17 @@ several tasks is built in steps; the first task is in the row's release. The num
 
 | Release | Rows | Row: task |
 |---|---:|---|
-| Preview | 61 | 1: 1733; 5: 1731; 8: 1724; 9: 1724; 10: 1724; 11: 1724; 12: 1724; 13: 1750; 14: 1724; 18: 1766; 20: 1724; 21: 1733; 22: 1734; 23: 1728; 24: 1724; 26: 1728; 27: 1733; 29: 1725; 30: 1725; 31: 1725; 32: 1725; 33: 1725; 34: 1725; 35: 1734; 36: 1725; 37: 1725; 44: 1725; 48: 1754; 50: 1734; 51: 1734; 52: 1726; 53: 1726; 56: 1754; 57: 1754; 58: 1754; 59: 1726; 60: 1726; 65: 1728; 71: 1767; 72: 1767; 109: 1755; 116: 1755; 126: 1759; 127: 1746; 132: 1746; 133: 1756, 1757, 1758; 135: 1723; 148: 1732; 149: 1773; 150: 1753; 151: 1753; 159: 1733; 160: 1753; 161: 1753; 162: 1753; 169: 1766; 170: 1766; 171: 1766; 172: 1766; 173: 1760, 1761, 1795, 1824, 1825; 174: 1759 |
+| Preview | 63 | 1: 1733; 5: 1731; 8: 1724; 9: 1724; 10: 1724; 11: 1724; 12: 1724; 13: 1750; 14: 1724; 18: 1766; 20: 1724; 21: 1733; 22: 1734; 23: 1728; 24: 1724; 26: 1728; 27: 1733; 29: 1725; 30: 1725; 31: 1725; 32: 1725; 33: 1725; 34: 1725; 35: 1734; 36: 1725; 37: 1725; 44: 1725; 48: 1754; 50: 1734; 51: 1734; 52: 1726; 53: 1726; 56: 1754; 57: 1754; 58: 1754; 59: 1726; 60: 1726; 65: 1728; 71: 1767; 72: 1767; 109: 1755; 116: 1755; 126: 1759; 127: 1746; 132: 1746; 133: 1756; 135: 1723; 148: 1732; 149: 1773; 150: 1753; 151: 1753; 153: 1781; 154: 1782; 159: 1733; 160: 1753; 161: 1753; 162: 1753; 169: 1766; 170: 1766; 171: 1766; 172: 1766; 173: 1760; 174: 1759 |
 | Core | 29 | 38: 1796; 39: 1796; 40: 1797; 45: 1804; 54: 1796; 55: 1796; 61: 1796; 62: 1796; 64: 1797; 66: 1786; 75: 1786; 76: 1786; 78: 1789; 79: 1786; 82: 1787; 83: 1787; 84: 1787; 85: 1788; 87: 1806; 88: 1794; 89: 1794; 90: 1794; 91: 1791; 94: 1792; 95: 1792; 96: 1793; 98: 1793; 152: 1798; 157: 1798 |
 | R2 | 28 | 15: 1826; 19: 1826; 25: 1823; 28: 1824; 41: 1827; 42: 1827; 46: 1828; 47: 1828; 49: 1824; 67: 1837; 68: 1834; 69: 1835; 70: 1836; 73: 1822; 74: 1834; 77: 1831; 80: 1837; 81: 1832; 86: 1832; 92: 1832; 93: 1834; 97: 1833; 99: 1838; 110: 1836; 165: 1820; 166: 1820; 167: 1820; 168: 1821 |
 | R3 | 26 | 16: 1866; 17: 1866; 43: 1861; 63: 1871; 100: 1871; 101: 1865; 102: 1862; 103: 1861; 104: 1863; 105: 1863; 106: 1864; 107: 1864; 108: 1864; 111: 1870; 112: 1870; 113: 1870; 114: 1870; 115: 1870; 117: 1868; 118: 1867; 119: 1867; 120: 1869; 121: 1869; 122: 1869; 124: 1868; 125: 1868 |
-| R4 | 15 | 4: 1880; 7: 1881; 128: 1882; 129: 1882; 130: 1882; 131: 1882; 134: 1883; 136: 1884; 153: 1885; 154: 1886; 155: 1886; 156: 1885; 158: 1887; 163: 1886; 164: 1888 |
+| R4 | 13 | 4: 1880; 7: 1881; 128: 1882; 129: 1882; 130: 1882; 131: 1882; 134: 1883; 136: 1884; 155: 1886; 156: 1885; 158: 1887; 163: 1886; 164: 1888 |
 | R5 | 12 | 2: 1895; 3: 1896; 6: 1903; 138: 1897; 139: 1897; 140: 1901; 141: 1898; 142: 1899; 143: 1896; 144: 1900; 145: 1899; 146: 1899 |
 | Not applicable | 3 | 123, 137, 147 |
 
 ## 2. What the script found
 
-- 163 tasks, no unknown dependency and no circle.
+- 165 tasks, no unknown dependency and no circle.
 - 32 tables, each created by one task: 31 of the status page and one of the monitor's D1 history.
 - 35 diagnostic codes, each created by one task.
 - 29 commands, each created by one task.
@@ -48,7 +48,9 @@ Each name has one task that creates it. Others may use or extend it.
 | Task | Tables |
 |---|---|
 | 1722 | `schemaStep`, `lease`, `page`, `publication`, `change`, `componentGroup`, `component`, `componentCheck`, `componentStatusSpan`, `componentDay`, `incident`, `incidentComponent`, `incidentUpdate`, `signal`, `feedSource`, `emergencyEntry`, `member`, `memberIdentity`, `session`, `signInAttempt`, `apiToken`, `rateCount` |
+| 1725 | `componentClaim` |
 | 1785 | `template`, `subscriber`, `subscriberComponent`, `suppression`, `notice`, `delivery`, `mailPause` |
+| 1755 | `stoppedPart` |
 | 1801 | `importItem`, `importedRow` |
 | 1708 | `_stainlex_monitor_day`, in the monitor's D1 schema |
 
@@ -82,6 +84,9 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 | Task | Codes |
 |---|---|
 | 1721 | `Status/ConfigInvalid` (1739), `Status/LiteralSecret` (1739), `Status/SecretMissing` (1739), `Status/HostsNotSeparate` (1739), `Status/SharedProvider` (1774), `Status/NodeTooOld` (1722), `Status/DatabaseUnusable` (1722), `Status/SchemaStepFailed` (1722), `Status/StoreWithoutConditions` (1731), `Status/StoreOnlyFromGoogle` (1771), `Status/PublishFailed` (1735), `Status/PublishContended` (1736), `Status/PublicAddressWrong` (1771), `Status/ForeignFile` (1736), `Status/EmergencyTakenIn` (1742), `Status/EmergencyConflict` (1742), `Status/EmergencyFieldRefused` (1738), `Status/NotCaughtUp` (1754), `Status/DatabaseBehind` (1742), `Status/OldPagesMissing` (1740), `Status/ModelTooNew` (1738), `Status/AdminUnreachable` (1762), `Status/FeedQuiet` (1763), `Status/CheckUnknown` (1763), `Status/ProxyNotTrusted` (1774), `Status/AlwaysOnline` (1774), `Status/AlertFailed` (1755), `Status/SignInMethodInvalid` (1756), `Status/BackupMissing` (1769), `Status/DrillDue` (1774) |
+| 1723 | `Status/EditedMeanwhile` (1723), `Status/ChangeIdReused` (1723) |
+| 1724 | `Status/TargetMissing` (1724), `Status/ChangeRefused` (1724) |
+| 1774 | `Status/DiskNearlyFull` (1774), `Status/ClockWrong` (1774), `Status/CheckNotMade` (1774) |
 | 1785 | `Status/MailPaused` (1791), `Status/MailLimitLow` (1793), `Status/SenderNotVerified` (1793), `Status/ImportIncomplete` (1802), `Status/NotYetHonoured` (1802) |
 
 ### Commands
@@ -154,7 +159,7 @@ from the design; the script checked that each test is in the brief it names.
 | A double click | 1751 | `makes one update from a double click` |
 | A retried request | 1723 | `gives the first result when the same change id comes twice` |
 | A rush of sign-ups | 1786 | `posts an incident at the first try during 1,000 sign-ups a minute` |
-| A rush of readers: page size | 1733 | `stays under 500 KB with 1,100 components` |
+| A rush of readers: page size | 1733 | `stays under 100 KB compressed and 1 MB raw with 1,100 components` |
 | A setting or secret is missing | 1739 | `switches off only the part whose secret is missing` |
 | An upgrade goes wrong | 1770 | `leaves the page alone when a step fails` |
 | A pass stops halfway | 1735 | `ends with the same files after a stop at every write` |
@@ -207,7 +212,8 @@ from the design; the script checked that each test is in the brief it names.
 | Threat: the disk or a backup is taken | 1739 | `refuses a backup inside the public store` |
 | Threat: a bad dependency | 1773 | `pins the base image by digest` |
 
-The team's own HTML and JavaScript is a threat of R4 and gets its tests in the brief of 1886.
+The team's own HTML is a threat of Preview, with its tests in 1782. Its JavaScript is one of R4 and gets its tests in the
+brief of 1886.
 
 ## 5. Acceptance
 

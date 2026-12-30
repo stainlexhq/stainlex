@@ -6,7 +6,7 @@ order: 1
 
 # stainlex CLI reference
 
-The stainlex CLI is an open-source, Stainless-compatible SDK generator. It reads a `stainlex.yml` and an OpenAPI spec, and writes SDKs. The config uses Stainless's format, and [`stainlex init`](commands/init.md) turns an existing `stainless.yml` into it once ([upgrading from 0.3](upgrade-to-0.4.md)). It can also adopt an SDK repository that Stainless generated, with its custom code intact.
+The stainlex CLI is a set of open-source tools for your API. It reads a `stainlex.yml` and an OpenAPI spec, and writes SDKs, an MCP server, a CLI and a docs site. It also checks your live API (`stainlex monitor`) and runs your status page (`stainlex status`). The config uses Stainless's format, and [`stainlex init`](commands/init.md) turns an existing `stainless.yml` into it once ([upgrading from 0.3](upgrade-to-0.4.md)). It can also adopt an SDK repository that Stainless generated, with its custom code intact.
 
 ## Install
 
@@ -95,6 +95,41 @@ The CLI needs Node 24.18 or later.
 | [`stainlex postman setup`](commands/postman-setup.md) | Install the pinned Postman converter into the stainlex cache, so postman generate works offline. |
 | [`stainlex postman generate`](commands/postman-generate.md) | Write the Postman collection and its environment files from your SDK and spec, offline. |
 | [`stainlex postman push`](commands/postman-push.md) | Upload the collection postman generate wrote into your Postman collection, keeping your team's edits. |
+
+### Status
+
+| Command | What it does |
+|---|---|
+| [`stainlex status`](commands/status.md) | Run a status page on your own host. |
+| [`stainlex status init`](commands/status-init.md) | Set up a status page in this folder, never over a file. |
+| [`stainlex status schema`](commands/status-schema.md) | Print the JSON schema of status.yml. |
+| [`stainlex status serve`](commands/status-serve.md) | Run the admin and publish the page, until stopped. |
+| [`stainlex status incident`](commands/status-incident.md) | Put an incident on the page, update it and resolve it. |
+| [`stainlex status incident open`](commands/status-incident-open.md) | Put a new incident on the page. |
+| [`stainlex status incident update`](commands/status-incident-update.md) | Add an update to an incident. |
+| [`stainlex status incident resolve`](commands/status-incident-resolve.md) | Resolve an incident. |
+| [`stainlex status incident list`](commands/status-incident-list.md) | List the incidents that are open or recent. |
+| [`stainlex status incident show`](commands/status-incident-show.md) | Show an incident with its updates. |
+| [`stainlex status draft`](commands/status-draft.md) | List the drafts of incidents, and publish or dismiss them. |
+| [`stainlex status draft list`](commands/status-draft-list.md) | List the drafts that wait for a decision. |
+| [`stainlex status draft publish`](commands/status-draft-publish.md) | Publish a draft as an incident. |
+| [`stainlex status draft dismiss`](commands/status-draft-dismiss.md) | Dismiss a draft, which readers never see. |
+| [`stainlex status downtime`](commands/status-downtime.md) | Plan downtime, move it, start it and end it. |
+| [`stainlex status downtime add`](commands/status-downtime-add.md) | Plan downtime. |
+| [`stainlex status downtime change`](commands/status-downtime-change.md) | Move a downtime, or make it longer or shorter. |
+| [`stainlex status downtime start`](commands/status-downtime-start.md) | Start a planned downtime now. |
+| [`stainlex status downtime finish`](commands/status-downtime-finish.md) | Finish a downtime that is running. |
+| [`stainlex status downtime cancel`](commands/status-downtime-cancel.md) | Call a downtime off. |
+| [`stainlex status component`](commands/status-component.md) | List the components of the page, and set the status of one. |
+| [`stainlex status component list`](commands/status-component-list.md) | List the components with what they show. |
+| [`stainlex status component set`](commands/status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status doctor`](commands/status-doctor.md) | Say what is wrong with your page, and what to do. |
+| [`stainlex status publish`](commands/status-publish.md) | Publish the page once, also to another store. |
+| [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |
+| [`stainlex status backup`](commands/status-backup.md) | Copy the database to the store of the backups, now. |
+| [`stainlex status restore`](commands/status-restore.md) | Put a backup in the place of the database. |
+| [`stainlex status export`](commands/status-export.md) | Print everything as JSON, without secrets. |
+| [`stainlex status sign-in-link`](commands/status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 
 ### Agents
 

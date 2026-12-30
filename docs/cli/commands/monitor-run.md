@@ -58,6 +58,10 @@ stainlex monitor run [names...] [flags]
 
   leave response excerpts out of the dashboard that --dashboard rebuilds
 
+- `--concurrency <n>`
+
+  the most checks one run executes at once, a whole number from 1; each check holds a socket, so lower it on a small runner (default: `16`)
+
 - `--runner-interval <duration>`
 
   the CI runner's interval, a whole number and one of s, m, h or d, such as 15m
@@ -86,6 +90,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Takes check names as `[names...]`. With none, it runs every check. An unknown name is a usage error: `error: No check named nosuch (known: health, orders).`
 - Requires `--dir` to name an existing directory. Otherwise it is a usage error.
 - Requires `--runner-interval` to be a whole number and one of `s`, `m`, `h` or `d`, for example `15m`.
+- `--concurrency` is the most checks one run executes at once, a whole number from 1, and 16 when not given. A value below 1 or not a whole number is a usage error (exit 2) and nothing runs. Each running check holds a socket and its response in memory, so on a small runner, such as a 1 vCPU CI job, lower it: `--concurrency 4` is the old limit. The limit is per run, so it is also the most sockets one daemon pass or one `POST /run` call opens at once. A run takes about the number of checks divided by `--concurrency`, rounded up, times the slowest check: 100 checks that each hang for 30 s take 3.5 minutes at 16 and 12.5 minutes at 4.
 - `--due` runs only the checks whose schedule is due. A check with no `schedule` is never due, so it runs none.
 - `--environment` overrides each check's own environment. A name that is not in `environments.yml` or the SDK model skips the check with a `Monitor/EnvironmentUnknown` error.
 - `--no-notify` sends nothing on any alert channel: Slack, email, PagerDuty or webhook.
@@ -98,7 +103,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - Writes the state file named by `--state`; the default is `.stainlex/monitor-state.json`.
 - Posts to Slack when a check has a `slack.webhook` that is exactly one `{{env.NAME}}` reference. A check can also route to the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook) with `alerts:`, or by a channel's `default: true`. See [Send API monitor alerts](../guides/monitor-alert-channels.md).
 - The only command that accepts `--format junit`. `--format jsonl` is refused.
-- The first SIGINT or SIGTERM sends nothing and writes no file.
+- The first SIGINT or SIGTERM sends nothing and writes no file. A run longer than 15 seconds has stored its finished checks by then, and the next run sends the alerts they call for.
 
 ## The HTML report
 

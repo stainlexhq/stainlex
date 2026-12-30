@@ -59,7 +59,12 @@ describe('GcsMonitorStateStore (F48, M16 task 1040)', () => {
   it('creates the object only if absent', async () => {
     const outcome = await store.write(statePath, stateOf('a', 0), null);
 
-    expect(outcome).toEqual({ isWritten: true, problem: null, isConflict: false });
+    expect(outcome).toEqual({
+      isWritten: true,
+      problem: null,
+      isConflict: false,
+      revision: (await store.read(statePath)).revision,
+    });
     const upload = server.requests.find((request) => request.method === 'POST');
     expect(upload?.query.get('ifGenerationMatch')).toBe('0');
     expect(upload?.authorization).toBe('Bearer fixed-token');

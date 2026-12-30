@@ -1,7 +1,9 @@
 import { gcsAbsentGeneration } from '../constants/gcp-endpoint.constant.js';
 import type { IGcsLocation } from '../interfaces/i-gcs-location.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
+import type { IGcsWriteResult } from '../interfaces/i-gcs-write-result.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import { parseGcsPath } from './gcs-path.function.js';
 import { ObjectRunHistoryStore } from './object.run-history-store.js';
 
@@ -47,13 +49,25 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
   }
 
   /** @inheritdoc */
-  protected createObject(key: string, text: string): Promise<boolean> {
-    return this.write(key, text, gcsAbsentGeneration);
+  protected async createObject(key: string, text: string): Promise<boolean> {
+    return (await this.write(key, text, gcsAbsentGeneration)).isWritten;
   }
 
   /** @inheritdoc */
-  protected replaceObject(key: string, text: string, revision: string | null): Promise<boolean> {
-    return this.write(key, text, revision ?? gcsAbsentGeneration);
+  protected async replaceObject(
+    key: string,
+    text: string,
+    revision: string | null,
+  ): Promise<IObjectReplacement> {
+    const result = await this.send(key, text, revision ?? gcsAbsentGeneration);
+    return result.isThrottled === true
+      ? { isWritten: false, revision: null, isThrottled: true }
+      : this.requireAnswer(result);
+  }
+
+  /** @inheritdoc */
+  protected async overwriteObject(key: string, text: string): Promise<void> {
+    await this.write(key, text, null);
   }
 
   /** @inheritdoc */
@@ -82,20 +96,34 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
     }
   }
 
-  /** Writes an object under a generation precondition; `false` when the precondition failed. */
-  private async write(key: string, text: string, ifGenerationMatch: string): Promise<boolean> {
-    const result = await this.client.write({
+  /** Writes an object under a generation precondition, `null` for none; not written when the precondition failed. */
+  private async write(
+    key: string,
+    text: string,
+    ifGenerationMatch: string | null,
+  ): Promise<IObjectReplacement> {
+    return this.requireAnswer(await this.send(key, text, ifGenerationMatch));
+  }
+
+  /** Sends the write of an object under a generation precondition, `null` for none. */
+  private send(
+    key: string,
+    text: string,
+    ifGenerationMatch: string | null,
+  ): Promise<IGcsWriteResult> {
+    return this.client.write({
       bucket: this.requireBucket(),
       name: key,
       body: text,
       contentType: jsonContentType,
       ifGenerationMatch,
     });
-    if (result.isWritten) {
-      return true;
-    }
-    if (result.isPreconditionFailed) {
-      return false;
+  }
+
+  /** What a write came to: written, or its precondition failed; throws the problem of any other. */
+  private requireAnswer(result: IGcsWriteResult): IObjectReplacement {
+    if (result.isWritten || result.isPreconditionFailed) {
+      return { isWritten: result.isWritten, revision: result.generation };
     }
     throw new Error(result.problem ?? 'Cloud Storage did not write the object');
   }
