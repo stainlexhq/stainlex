@@ -1,5 +1,6 @@
 import type { IClock } from '@stainlex/writer-kit';
 
+import { newsOrderSql } from '../constants/news-order.constant.js';
 import { noticeTimes } from '../constants/notice-times.constant.js';
 import type { INotice } from '../interfaces/i-notice.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
@@ -70,14 +71,15 @@ export class NoticeReleaseService {
     return isOnPage === 1 || nowMs - createdAt >= noticeTimes.pageFirstMs;
   }
 
-  /** Reads what waits. The order of the rows is that in which they were written, whatever the clocks of the servers say. */
+  /** Reads what waits, the newest news first. */
   private readWaiting(pageId: string): Promise<IWaitingNoticeRow[]> {
     return this.store.reader.readAll<IWaitingNoticeRow>({
-      sql: `SELECT notice.id, subjectKind, createdAt, isByPerson,
+      sql: `SELECT notice.id, subjectKind, notice.createdAt, isByPerson,
     COALESCE(publishedRevision, 0) >= COALESCE(json_extract(detailJson, '$.revision'), 0) AS isOnPage
   FROM notice LEFT JOIN publication ON publication.pageId = notice.pageId
+    LEFT JOIN incidentUpdate AS ownUpdate ON ownUpdate.id = notice.occasion
   WHERE notice.pageId = ?1 AND finishedAt IS NULL AND fannedOutAt IS NULL AND restoredAt IS NULL AND behindSince IS NULL
-  ORDER BY notice.rowid DESC`,
+  ORDER BY ${newsOrderSql.map((place) => `${place} DESC`).join(', ')}, notice.rowid DESC`,
       values: [pageId],
     });
   }

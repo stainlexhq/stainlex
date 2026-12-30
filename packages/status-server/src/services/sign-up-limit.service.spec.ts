@@ -83,8 +83,10 @@ describe('SignUpLimitService (F50, task 1788)', () => {
   });
 
   it('counts an address over leaving, and the links to change by themselves', async () => {
-    const token = await world.subscribe(readerAddress);
+    await world.signUp(readerAddress);
     expect(await countMails()).toBe(1);
+    const { linkToken: token } = await world.readSubscriber();
+    await world.confirm(token);
     await signUpFromElsewhere(readerAddress, 1);
     await signUpFromElsewhere(readerAddress, 2);
     expect(await countMails()).toBe(2);

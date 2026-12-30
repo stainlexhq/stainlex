@@ -9,6 +9,7 @@ export { SubscriberChannel } from './enums/subscriber-channel.enum.js';
 export { SubscriberState } from './enums/subscriber-state.enum.js';
 export { countedDeliveriesSql } from './constants/counted-deliveries.constant.js';
 export { isFromBeforeEndSql } from './constants/ended-incident.constant.js';
+export { newsOrderSql } from './constants/news-order.constant.js';
 export { mailRules } from './constants/mail-rules.constant.js';
 export { SuppressionReason } from './enums/suppression-reason.enum.js';
 export { signUpStyle } from './constants/sign-up-style.constant.js';

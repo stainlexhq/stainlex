@@ -3,6 +3,7 @@ import {
   type IStatusStatement,
   type IStatusStore,
   isFromBeforeEndSql,
+  newsOrderSql,
   NoticeKind,
   NoticeSubjectKind,
   SubscriberState,
@@ -26,13 +27,20 @@ const joinedSql = `delivery JOIN notice ON notice.id = delivery.noticeId
 /**
  * SQL for whether this person gets a newer update of the same incident, which holds the earlier ones. It goes by the person and
  * not by the incident: the newer one may be for others only.
+ *
+ * @param isOver - whether that one is over for them, or still to be sent.
  */
-const isReplacedSql = `(notice.subjectKind = '${NoticeSubjectKind.incident}'
+function toNewerSql(isOver: boolean): string {
+  return `(notice.subjectKind = '${NoticeSubjectKind.incident}'
     AND notice.kind IN ('${NoticeKind.update}', '${NoticeKind.reminder}') AND EXISTS (
-      SELECT 1 FROM notice AS newer JOIN delivery AS next ON next.noticeId = newer.id
+      SELECT 1 FROM notice AS newer JOIN incidentUpdate AS newerUpdate ON newerUpdate.id = newer.occasion
+        JOIN delivery AS next ON next.noticeId = newer.id AND next.subscriberId = delivery.subscriberId
+        LEFT JOIN incidentUpdate AS ownUpdate ON ownUpdate.id = notice.occasion
       WHERE newer.subjectKind = notice.subjectKind AND newer.subjectId = notice.subjectId
-        AND newer.kind = '${NoticeKind.update}' AND newer.rowid > notice.rowid
-        AND next.subscriberId = delivery.subscriberId))`;
+        AND newer.kind = '${NoticeKind.update}'
+        AND (newerUpdate.displayAt, newerUpdate.rowid) > (${newsOrderSql.join(', ')})
+        AND next.state ${isOver ? 'NOT IN' : 'IN'} ('${waiting}', '${sending}')))`;
+}
 
 /**
  * SQL for whether the person still gets this. Whoever has left hears of no incident, but does get what somebody with their
@@ -44,8 +52,11 @@ const isForPersonSql = `CASE notice.kind
   AND (notice.subjectKind = '${NoticeSubjectKind.subscriber}'
     OR NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = subscriber.addressHash))`;
 
-/** SQL for what becomes of a delivery instead of being sent; `NULL` when it is to be sent. */
-const endingSql = `CASE WHEN ${isReplacedSql} THEN '${replaced}'
+/**
+ * SQL for what becomes of a delivery instead of being sent; `NULL` when it is to be sent. It is replaced only once the newer
+ * one is over: until then that may be taken back, and this one is news again.
+ */
+const endingSql = `CASE WHEN ${toNewerSql(true)} THEN '${replaced}'
     WHEN (notice.kind = '${NoticeKind.update}' AND ${isFromBeforeEndSql}) OR NOT (${isForPersonSql}) THEN '${dropped}' END`;
 
 /**
@@ -55,10 +66,13 @@ const endingSql = `CASE WHEN ${isReplacedSql} THEN '${replaced}'
 const isPageSendingSql = `NOT EXISTS (SELECT 1 FROM publication WHERE publication.pageId = notice.pageId
     AND (restoredAt IS NOT NULL OR behindSince IS NOT NULL))`;
 
-/** SQL for whether a delivery is there for whoever claims it, at `?1`; a claim that ends after `?2` does not count. */
+/**
+ * SQL for whether a delivery is there for whoever claims it, at `?1`; a claim that ends after `?2` does not count. One whose
+ * person is still to get a newer update stands back.
+ */
 const isDueSql = `delivery.state IN ('waiting','sending') AND dueAt <= ?1
     AND (delivery.state = '${waiting}' OR COALESCE(leaseUntil, 0) <= ?1 OR leaseUntil > ?2)
-    AND notice.kind IN ${sentKindsSql} AND ${isPageSendingSql}`;
+    AND notice.kind IN ${sentKindsSql} AND ${isPageSendingSql} AND NOT ${toNewerSql(false)}`;
 
 /**
  * Finds the messages to send, and gives each to one sender (F50, design part 2 §10.2).
@@ -148,7 +162,7 @@ export class DeliveryLeaseService {
       sql: `UPDATE delivery SET ${changeSql}
   WHERE noticeId = ?1 AND subscriberId = ?2 AND state = ?3 AND leaseUntil IS ?4 AND dueAt <= ?6 AND EXISTS (SELECT 1 FROM notice, subscriber
     WHERE notice.id = delivery.noticeId AND subscriber.id = delivery.subscriberId AND ${isPageSendingSql}
-      AND ${endingSql} IS ?5)`,
+      AND NOT ${toNewerSql(false)} AND ${endingSql} IS ?5)`,
       values: [
         noticeId,
         subscriberId,

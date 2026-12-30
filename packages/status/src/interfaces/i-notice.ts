@@ -21,7 +21,8 @@ export interface INotice {
   isByPerson: boolean;
   /**
    * What is needed besides the subject, as JSON. For an update that is `{ revision, componentIds }`: the page revision that shows
-   * it, and the incident's components with it. It never holds an address, since it outlives the subscriber.
+   * it, and the incident's components with it. `toldComponentIds` is there when it goes out once more for components that joined:
+   * those it was for before. `isOvertaken` says that a newer update took its place. It never holds an address, since it outlives the subscriber.
    */
   detailJson: string;
   /** When its cause was saved, in milliseconds since 1970. Its deliveries go 30 days later. */

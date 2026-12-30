@@ -16,6 +16,15 @@ import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 const { waiting, sending, sent, refused, dropped } = DeliveryState;
 
 /**
+ * SQL for how the deliveries of a notice ended, with those that were counted before. A notice can go out once more, for people
+ * who joined; the deliveries of the first time may be deleted by then.
+ */
+const allCountsSql = `(SELECT json_group_object(state, rowCount) FROM (
+    SELECT key AS state, SUM(value) AS rowCount FROM (
+      SELECT key, value FROM json_each(COALESCE(notice.countsJson, '{}'))
+      UNION ALL SELECT key, value FROM json_each(${countedDeliveriesSql})) GROUP BY key ORDER BY key))`;
+
+/**
  * Notes what became of a message (F50, design part 2 §10.2).
  *
  * @remarks
@@ -65,7 +74,7 @@ export class DeliveryOutcomeService {
   async finishNotices(pageId: string): Promise<void> {
     await this.store.outsideWrites.write([
       {
-        sql: `UPDATE notice SET finishedAt = ?2, countsJson = ${countedDeliveriesSql} WHERE pageId = ?1 AND ${isNoticeOverSql}`,
+        sql: `UPDATE notice SET finishedAt = ?2, countsJson = ${allCountsSql} WHERE pageId = ?1 AND ${isNoticeOverSql}`,
         values: [pageId, this.clock.now().getTime()],
       },
     ]);

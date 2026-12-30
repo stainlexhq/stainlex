@@ -388,12 +388,12 @@ visitor's data to a third party.
 |---|---|
 | Whole-page subscriber | Every update with "tell subscribers" on |
 | Component subscriber | The same, if the incident touches one of theirs |
-| Component subscriber, when an incident **spreads** to theirs | The newest update, once |
-| Nobody, by email | Status changes without an incident, backfills. Webhook, Slack and Teams subscribers hear of the first from R2 |
+| Component subscriber, when an incident **spreads** to theirs | The newest update, once; also when a component joins planned downtime without a message |
+| Nobody, by email | Status changes without an incident, backfills, and downtime moved without a message. Webhook, Slack and Teams subscribers hear of the first from R2 |
 
-**As built (task 1789).** An incident's components are those it had with that update. Of updates that wait together only the newest
-goes out, and none from before the end of an incident that is over. What the clock or the monitor started waits for the catch-up
-and the page. Nothing goes while a restored page waits for its owner, or while the page is ahead of this database. Switching the telling off
-takes a notice back while nobody was told.
+**As built (task 1789).** An incident's components are those it had with that update, and those that leave with it. Of updates that
+wait together only the newest by its time on the page goes out, and none from before the end of an incident that is over. What the clock or the
+monitor started waits for the catch-up and the page. Nothing goes while a restored page waits for its owner, or while the page is ahead of this
+database. Switching the telling off takes a notice back while nobody was told, and an earlier one that had made way for it goes out.
 
 Next: [part 3](f50-status-page-design-3-v1.md).

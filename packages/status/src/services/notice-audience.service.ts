@@ -1,16 +1,28 @@
+import { countedDeliveriesSql } from '../constants/counted-deliveries.constant.js';
 import { isFromBeforeEndSql } from '../constants/ended-incident.constant.js';
+import { newsOrderSql } from '../constants/news-order.constant.js';
 import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
 import type { INotice } from '../interfaces/i-notice.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 
+/** @returns SQL for whether a subscriber chose one of the components in a list of the notice. */
+function toChoiceSql(list: 'componentIds' | 'toldComponentIds'): string {
+  return `EXISTS (SELECT 1 FROM subscriberComponent WHERE subscriberId = subscriber.id AND componentId IN (
+      SELECT value FROM json_each((SELECT detailJson FROM notice WHERE id = ?1), '$.${list}')))`;
+}
+
+/** SQL for whether the notice goes out once more, for components that joined since. */
+const isSpreadSql =
+  "(SELECT json_extract(detailJson, '$.toldComponentIds') FROM notice WHERE id = ?1) IS NOT NULL";
+
 /**
  * Whom a notice is for, by what it is about, as a condition on a row of `subscriber`. The components of an incident are those
- * it had with this update: whoever chose one that joined later hears of the later update alone.
+ * it had with this update: whoever chose one that joined later hears of the later update alone. When it goes out once more for
+ * new components, whoever it was for before gets nothing.
  */
 const audienceSql: Readonly<Record<NoticeSubjectKind, string>> = {
-  [NoticeSubjectKind.incident]: `(subscriber.isWholePage = 1 OR EXISTS (SELECT 1 FROM subscriberComponent
-    WHERE subscriberId = subscriber.id AND componentId IN (
-      SELECT value FROM json_each((SELECT detailJson FROM notice WHERE id = ?1), '$.componentIds'))))`,
+  [NoticeSubjectKind.incident]: `(subscriber.isWholePage = 1 OR ${toChoiceSql('componentIds')})
+    AND NOT (${isSpreadSql} AND (subscriber.isWholePage = 1 OR ${toChoiceSql('toldComponentIds')}))`,
   // A status without an incident is told to nobody by email (design part 2 §10.3).
   [NoticeSubjectKind.component]: '0',
   [NoticeSubjectKind.subscriber]: 'subscriber.id = notice.subjectId',
@@ -21,9 +33,16 @@ const audienceSql: Readonly<Record<NoticeSubjectKind, string>> = {
  * earlier ones; or the incident is over, and the notice is about an update from before its end.
  */
 const isOvertakenSql = `(notice.subjectKind = 'incident' AND notice.kind IN ('update', 'reminder') AND (
-    EXISTS (SELECT 1 FROM notice AS newer WHERE newer.subjectKind = 'incident' AND newer.subjectId = notice.subjectId
-      AND newer.kind = 'update' AND newer.rowid > notice.rowid AND newer.fannedOutAt IS NOT NULL)
+    EXISTS (SELECT 1 FROM notice AS newer JOIN incidentUpdate AS newerUpdate ON newerUpdate.id = newer.occasion
+      LEFT JOIN incidentUpdate AS ownUpdate ON ownUpdate.id = notice.occasion
+      WHERE newer.subjectKind = 'incident' AND newer.subjectId = notice.subjectId AND newer.kind = 'update'
+        AND (newerUpdate.displayAt, newerUpdate.rowid) > (${newsOrderSql.join(', ')})
+        AND (newer.fannedOutAt IS NOT NULL OR json_extract(newer.detailJson, '$.toldComponentIds') IS NOT NULL))
     OR ${isFromBeforeEndSql}))`;
+
+/** SQL for whether somebody is still to get the notice. */
+const isOpenSql =
+  "EXISTS (SELECT 1 FROM delivery WHERE noticeId = ?1 AND state IN ('waiting', 'sending'))";
 
 /**
  * Says who is told what (F50, design part 2 §10.3): only people who have confirmed, whose address takes mail, and who have not
@@ -54,14 +73,16 @@ export class NoticeAudienceService {
     AND subscriber.channel = 'email'
     AND subscriber.state = CASE notice.kind WHEN 'confirm' THEN 'unconfirmed' ELSE 'active' END
     AND NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = subscriber.addressHash)
-    AND ${audienceSql[subjectKind]}`,
+    AND ${audienceSql[subjectKind]}
+  ON CONFLICT DO NOTHING`,
         values: [id, atMs],
       },
       {
-        // With nobody to tell, it is over at once.
+        // With nobody to tell, it is over at once. One whose place a newer one took can still get it back.
         sql: `UPDATE notice SET fannedOutAt = ?2,
-    finishedAt = CASE WHEN EXISTS (SELECT 1 FROM delivery WHERE noticeId = ?1) THEN NULL ELSE ?2 END,
-    countsJson = CASE WHEN EXISTS (SELECT 1 FROM delivery WHERE noticeId = ?1) THEN NULL ELSE '{}' END
+    finishedAt = CASE WHEN ${isOpenSql} THEN NULL ELSE ?2 END,
+    countsJson = CASE WHEN ${isOpenSql} THEN countsJson ELSE COALESCE(countsJson, ${countedDeliveriesSql}) END,
+    detailJson = CASE WHEN ${isOvertakenSql} THEN json_set(detailJson, '$.isOvertaken', json('true')) ELSE detailJson END
   WHERE id = ?1 AND fannedOutAt IS NULL`,
         values: [id, atMs],
       },
