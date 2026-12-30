@@ -93,9 +93,9 @@ describe('ImportTargetCompletionService names (review I6, M4)', () => {
       );
 
       expect(service[step](configFor('Acme', 'acme'), collector)).toContain('enable_v2: true');
-      expect(collector.list().map(({ message }) => message)).toContain(
-        'targets.go.options.enable_v2 is `true`, a guess: nothing in the project names it.',
-      );
+      expect(collector.list().filter(({ code }) => code === 'Init/GoVersionSet')).toMatchObject([
+        { message: expect.stringContaining('`targets.go.options.enable_v2` is `true`') as string },
+      ]);
       expect(service[step](kept, new DiagnosticCollector(diagnosticCatalogue))).toContain(
         'enable_v2: false',
       );

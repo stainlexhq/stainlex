@@ -66,7 +66,8 @@ export class ModelGuessService {
    *   `components.responses` `$ref` response is followed one level. `retrieve` wins; `create` is read only when `retrieve` gave none.
    * - A model is named by the snake_cased component name; of two components that snake to the same
    *   name in one scope, the first in component-name order keeps it and the other is left undeclared.
-   * - A name an enabled target's SDK declares itself, such as Go's `Error`, gets `_model` added.
+   * - A name an enabled target's SDK declares itself, such as Go's `Error`, gets `_model` added, and a number
+   *   when another component has that name.
    *
    * @param document - the typed spec the OpenAPI loader returned.
    * @param methods - the resource tree with its methods named.
@@ -88,6 +89,7 @@ export class ModelGuessService {
     };
     const context: IModelContext = {
       knownSchemas: new Set(componentNames),
+      componentModelNames: new Set(componentNames.map(toPropertySnakeName)),
       componentResponses: document.components?.responses ?? {},
       classNamesByFamily: this.listClassNames(methods.resources, '', new Map()),
       isModelNameFree,
@@ -217,20 +219,40 @@ export class ModelGuessService {
     return isRepeated ? ModelSelectionSource.repeatedReference : null;
   }
 
-  /** The model of a component, named after it, with `_model` added where a target takes the name. */
+  /** The model of a component, named after it (`resolveModelName`). */
   private toModel(
     componentName: string,
     source: ModelSelectionSource,
     context: IModelContext,
   ): IGuessedModel {
-    const name = toPropertySnakeName(componentName);
-    const isFree = context.isModelNameFree(this.modelNamingService.toPascalCase(name, initCasing));
     return {
-      name: isFree ? name : `${name}${takenNameSuffix}`,
+      name: this.resolveModelName(toPropertySnakeName(componentName), context),
       componentName,
       reference: `#/components/schemas/${componentName}`,
       source,
     };
+  }
+
+  /**
+   * A component's own name when every target can declare it; else the name with `_model` added, then
+   * `_model_2`, `_model_3`, until no target and no other component has it.
+   */
+  private resolveModelName(name: string, context: IModelContext): string {
+    const isFree = (candidate: string): boolean =>
+      context.isModelNameFree(this.modelNamingService.toPascalCase(candidate, initCasing));
+    if (isFree(name)) {
+      return name;
+    }
+    const base = `${name}${takenNameSuffix}`;
+    let candidate = base;
+    for (
+      let number = 2;
+      context.componentModelNames.has(candidate) || !isFree(candidate);
+      number += 1
+    ) {
+      candidate = `${base}_${String(number)}`;
+    }
+    return candidate;
   }
 
   /**

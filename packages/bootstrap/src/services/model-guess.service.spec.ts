@@ -79,6 +79,26 @@ describe('ModelGuessService', () => {
     ]);
   });
 
+  it('numbers the added _model when another component or target has that name too', () => {
+    const document = documentOf(
+      [
+        ['/errors/{id}', { get: jsonResponse(ref('Error')) }],
+        ['/reports/{id}', { get: jsonResponse(ref('ErrorModel')) }],
+      ],
+      { Error: { type: 'object' }, ErrorModel: { type: 'object' } },
+    );
+    const describeFor = (...takenNames: string[]): string[] =>
+      guessModelsOf(document, (className) => !takenNames.includes(className)).resources.flatMap(
+        (resource) => describeModels(resource),
+      );
+
+    expect(describeFor('Error')).toEqual(['errors:error_model_2', 'reports:error_model']);
+    expect(describeFor('Error', 'ErrorModel2')).toEqual([
+      'errors:error_model_3',
+      'reports:error_model',
+    ]);
+  });
+
   it('declares accounts.models.account from the retrieve response', () => {
     const guess = guessModelsOf(
       documentOf(

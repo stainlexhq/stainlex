@@ -112,10 +112,10 @@ describe('init --target in a fresh project (task 738)', () => {
     expect(config).toContain('enable_v2: true');
     expect(config).not.toContain('production_repo');
     expect(listGuesses(outcome.diagnostics).sort()).toEqual([
-      'targets.go.options.enable_v2',
       'targets.go.options.go_module_path_override',
       'targets.go.package_name',
     ]);
+    expect(outcome.diagnostics.map(({ code }) => code)).toContain('Init/GoVersionSet');
   });
 
   it('guesses the module path of the CLI, never its repository, so its first build is not stopped', async () => {

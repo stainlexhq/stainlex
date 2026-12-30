@@ -9,6 +9,7 @@ import {
 import { type DiagnosticCollector, DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 
+import { goVersionFinding } from '../constants/go-version-finding.constant.js';
 import { importDiagnosticCodes } from '../constants/import-diagnostic-codes.constant.js';
 import type { IConfigFragment } from '../interfaces/i-config-fragment.js';
 import type { ISdkNameRules } from '../interfaces/i-sdk-name-rules.js';
@@ -206,14 +207,11 @@ export class ImportTargetCompletionService {
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
     const { go } = this.readObject(config, 'targets');
-    return !isJsonObject(go) || this.readObject(go, 'options').enable_v2 !== undefined
-      ? []
-      : this.guess(
-          ['targets', 'go', 'options', 'enable_v2'],
-          true,
-          'version 2 of the Go SDK, the current one, and a later change breaks the code that uses the SDK',
-          collector,
-        );
+    if (!isJsonObject(go) || this.readObject(go, 'options').enable_v2 !== undefined) {
+      return [];
+    }
+    reportImportFinding(collector, goVersionFinding);
+    return [{ keyPath: ['targets', 'go', 'options', 'enable_v2'], value: true }];
   }
 
   /**
@@ -310,7 +308,7 @@ export class ImportTargetCompletionService {
   /** One guessed key, with its Note. */
   private guess(
     keyPath: readonly string[],
-    value: string | boolean,
+    value: string,
     meaning: string,
     collector: DiagnosticCollector,
   ): readonly IConfigFragment[] {
@@ -318,7 +316,7 @@ export class ImportTargetCompletionService {
     reportImportFinding(collector, {
       code: importDiagnosticCodes.guessed,
       severity: DiagnosticSeverity.note,
-      message: `${key} is \`${String(value)}\`, a guess: nothing in the project names it.`,
+      message: `${key} is \`${value}\`, a guess: nothing in the project names it.`,
       fix: `Check ${key} in ${stainlexConfigFileName}: it is ${meaning}.`,
       reason: completionReason,
     });
