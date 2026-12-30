@@ -76,7 +76,8 @@ Then open your domain in the dashboard:
    expression**, and paste `(http.host eq "drill-status.example.com" and http.request.uri.path eq "/")`. Under **Path** choose
    **Rewrite to, Static**, and type `/index.html`. Leave the query alone. **Deploy.**
 6. **Caching, Cache Rules, Create rule.** Name: `drill cache`. Expression: `(http.host eq "drill-status.example.com")`. Choose
-   **Eligible for cache**. Under **Edge TTL**, choose the setting that uses the cache-control header if there is one. **Deploy.**
+   **Eligible for cache**. Under **Edge TTL**, choose the setting that uses the cache-control header if there is one and bypasses the cache if not.
+   Under **Browser TTL**, choose **Respect origin**. **Deploy.**
 7. **Caching, Configuration:** if **Always Online** is on, note that it was, and switch it off. It counts for the whole domain.
 
 ### B. The server (10 minutes)
@@ -87,6 +88,9 @@ At [DigitalOcean](https://www.digitalocean.com) press **Create, Droplets**:
 - **Authentication:** an SSH key. The agent gives you the text to paste.
 - Not an ARM machine: the monitor's image has none. Any other provider will do that rents x86 servers by the hour, but not
   Cloudflare, since the page is there.
+- **The address must stay the same when the server is switched off,** or step 6 cannot succeed. At DigitalOcean it does. At Google
+  Cloud it does not by itself: before the day, open **VPC network, IP addresses** and make the address of the server
+  [static](https://docs.cloud.google.com/compute/docs/ip-addresses/configure-static-external-ip-address). In step 3 it is then **Stop**, and in step 6 **Start**.
 
 Copy the server's IP address. In Cloudflare, under **DNS, Records, Add record**: type `A`, name `drill-admin`, the IP address, and
 **the cloud must be grey ("DNS only")**. Give the address to the agent.
@@ -287,7 +291,11 @@ The agent then lets GitHub through again with `docker compose up -d --wait`.
 
 ### Step 8. The key of the store is gone
 
-**You,** in Cloudflare, where you made the tokens: open the menu beside the token of `drill-page` and press **Roll**. The old key is dead at once.
+**If one key serves all three buckets, do not revoke it,** since the backup and the spare need it too. The agent then puts a wrong secret for `drill-page` into
+`.env` and starts the admin again. The store answers 403, as it should after a revocation. **That is not the same as a real revocation:** the admin starts
+anew, and how fast Cloudflare forgets a key is not seen. Write into the result which of the two it was.
+
+**Otherwise you,** in Cloudflare, where you made the tokens: open the menu beside the token of `drill-page` and press **Roll**. The old key is dead at once.
 (No "Roll" there? Delete the token and make a new one, as in A4. Then the key ID changes too.) Write the new secret into `drill.env`; the key ID stays. **Do not tell the agent the time.** Then, in the admin on the phone, post an update to "Search is slow".
 
 **What must happen**
@@ -345,12 +353,13 @@ the [accessibility proof](f50-accessibility-proof-v1.md): a phone needs an addre
 
 - [ ] The agent has copied `drill.log`, the output of `docker compose logs` and the results out of the server
 - [ ] DigitalOcean: **Destroy** the Droplet, not "Turn off". Delete its backups or snapshots, if you made any, and the SSH key
+- [ ] A static address at Google Cloud: release it, since it costs money also without a server
 - [ ] Cloudflare, DNS: delete `drill-admin`
 - [ ] Cloudflare, R2: delete the three tokens. In `drill-page` remove the custom domain. Empty and delete the three buckets
 - [ ] Cloudflare, the domain: delete the rules `drill root` and `drill cache`. Switch Always Online on again, if it was on
 - [ ] GitHub: delete the OAuth app `Drill` of the organisation
 - [ ] Google: delete the app password `drill`
-- [ ] Laptop: delete `drill.env` and the folder with the backup, then `npm uninstall --global @stainlex/cli`
+- [ ] Laptop: delete `drill.env`, the folder with the backup and the folder `cli`
 - [ ] After a week, look at the bills of DigitalOcean and Cloudflare. Both must show nothing new
 
 ## 5. Sign
