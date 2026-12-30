@@ -34,3 +34,9 @@ export interface ISiteRows {
   /** The files of `emergency/` whose change is in these rows, or that a person has decided about. */
   heldEmergencyIds: string[];
 }
+
+/** The part of them that events are made from. */
+export type SiteEventRows = Pick<
+  ISiteRows,
+  'components' | 'events' | 'eventComponents' | 'updates'
+>;

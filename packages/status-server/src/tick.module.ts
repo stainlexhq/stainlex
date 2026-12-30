@@ -1,11 +1,10 @@
 import {
   ComponentSignalService,
+  type IStatusClockServices,
   mailRules,
-  type NoticeReleaseService,
   type PublishPassService,
   RetentionService,
 } from '@stainlex/status';
-import type { IClock } from '@stainlex/writer-kit';
 
 import { createBackupService } from './backup.module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
@@ -33,8 +32,8 @@ import { TimePartService } from './services/time-part.service.js';
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
   { publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
-  noticeRelease: NoticeReleaseService,
-  clock: IClock,
+  { noticeRelease }: Pick<IStatusClockServices, 'noticeRelease'>,
+  { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
   if (subscriberMail === null) return null;
   const { mailer, perSecond, subscriberUrl } = subscriberMail;
@@ -42,7 +41,9 @@ function createDeliverySender(
     ...{ reader: store.reader, clock, noticeRelease, mailer, reportFailure },
     leases: new DeliveryLeaseService(store, clock),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
-    mails: new DeliveryMailService(store.reader, publicUrl, subscriberUrl),
+    mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
+      ...{ publicUrl, subscriberUrl },
+    }),
     outcomes: new DeliveryOutcomeService(store, clock),
   });
 }
@@ -112,6 +113,6 @@ export function createTickLoop(
     heartbeat,
     reportFailure,
   });
-  const deliveries = createDeliverySender(options, clockServices.noticeRelease, clock);
+  const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
   return new TickLoopService(ticks, publishing, deliveries);
 }

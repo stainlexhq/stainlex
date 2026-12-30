@@ -31,8 +31,7 @@ describe('DeliverySenderService (F50, task 1790)', () => {
 
     expect(listSent().sort()).toEqual(['p1: first', 'p2: first', 'p3: first']);
     expect(world.provider.mails[0]).toMatchObject({
-      subject: 'Acme: Payments fail',
-      text: 'Payments fail\n\nInvestigating: This is first.\n\nhttps://status.example.com\n',
+      subject: 'New incident: Payments fail (Acme)',
     });
     expect(await world.read('SELECT countsJson FROM notice WHERE finishedAt IS NOT NULL')).toEqual([
       { countsJson: '{"sent":3}' },
@@ -58,7 +57,7 @@ describe('DeliverySenderService (F50, task 1790)', () => {
 
     expect(listSent().sort()).toEqual(['p1: second', 'p2: second', 'p3: second']);
     expect(world.provider.mails[0]?.text).toContain(
-      'Identified: This is second.\n\nInvestigating: This is first.',
+      'This is second.\n\nEarlier updates\n\nInvestigating, 00:00\nThis is first.',
     );
     expect(await world.readStates()).toEqual([
       ...['first to p1: sent', 'first to p2: replaced', 'first to p3: replaced'],

@@ -130,17 +130,17 @@ export class DeliveryWorld {
     parts: Partial<IDeliverySenderParts> = {},
   ): DeliverySenderService {
     const { clock } = this.access;
-    const store = createStatusModule(this.access.parts).createStore(database);
+    const statusModule = createStatusModule(this.access.parts);
+    const store = statusModule.createStore(database);
     return new DeliverySenderService({
       ...{ reader: store.reader, clock, mailer: this.provider },
       noticeRelease: this.createRelease(database),
       leases: new DeliveryLeaseService(store, clock),
       rate: { waitForTurn: () => Promise.resolve() },
-      mails: new DeliveryMailService(
-        store.reader,
-        'https://status.example.com',
-        'https://status-mail.example.net',
-      ),
+      mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
+        publicUrl: 'https://status.example.com',
+        subscriberUrl: 'https://status-mail.example.net',
+      }),
       outcomes: new DeliveryOutcomeService(store, clock),
       reportFailure: (line) => void this.logLines.push(line),
       ...parts,

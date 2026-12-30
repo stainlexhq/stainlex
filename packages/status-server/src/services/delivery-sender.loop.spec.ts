@@ -75,7 +75,7 @@ describe('the emails of a running server (F50, task 1790)', () => {
     await until(() => provider.mails.length > 0);
     expect(provider.mails).toHaveLength(1);
     expect(provider.mails[0]).toMatchObject({ to: 'ada@example.com' });
-    expect(provider.mails[0]?.text).toContain('Identified: We know more.');
+    expect(provider.mails[0]?.text).toContain('We know more.');
     expect(world.logLines).toEqual([]);
   });
 
