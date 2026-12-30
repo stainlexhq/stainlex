@@ -13,13 +13,16 @@ import { createEmergencyPublisher } from '../status-emergency.module.js';
 import { emergencyValidators } from './emergency-page.spec-support.js';
 import type { InMemoryPublishTarget } from './in-memory-publish-target.spec-support.js';
 import {
+  type IOrderCount,
+  type IOrderWorld,
+  KnownTurns,
+  type Move,
+  OrderSearch,
+} from './order-search.spec-support.js';
+import {
   type Beginning,
   copyStore,
   describeStore,
-  type IOrderCount,
-  type IOrderWorld,
-  type Move,
-  OrderSearch,
   publishBeginning,
   publishedAtMs,
   ReaderView,
@@ -35,7 +38,7 @@ import {
   SteppedPublisher,
 } from './publish-orders-world.spec-support.js';
 import { CountingRandom, SettableClock } from './status-store-fixture.spec-support.js';
-import { SteppedWriter } from './stepped-writer.spec-support.js';
+import { type IWriterStance, SteppedWriter } from './stepped-writer.spec-support.js';
 
 const minuteMs = 60_000;
 
@@ -147,79 +150,140 @@ export interface IEmergencyScene {
   isOnlyPublishing?: boolean;
 }
 
+/** One moment of a laptop and another writer on one page. */
+interface IEmergencyMoment {
+  view: ReaderView;
+  belief: IBelief | null;
+  stances: readonly [IWriterStance, IWriterStance];
+  /** The incidents whose files were written, by the ids of the files. */
+  recorded: Map<string, string>;
+}
+
 /** A laptop, and another laptop or the admin, on a copy of the beginning. */
 class EmergencyOrderWorld implements IOrderWorld {
-  private readonly clock = new SettableClock();
+  /** The code that runs; `null` in a world that only {@link fork} leads on. */
+  private writers: readonly [SteppedWriter, SteppedWriter] | null = null;
 
-  private readonly view: ReaderView;
-
-  private readonly belief: IBelief | null;
-
-  private readonly writers: readonly [SteppedWriter, SteppedWriter];
-
-  /** The incidents whose files were written, by the ids of the files. */
-  private readonly recorded = new Map<string, string>();
-
-  constructor(
-    beginning: Beginning,
+  private constructor(
     private readonly scene: IEmergencyScene,
-  ) {
+    private readonly turns: KnownTurns,
+    private readonly clock: SettableClock,
+    private readonly moment: IEmergencyMoment,
+  ) {}
+
+  /** Makes the world in which both begin. */
+  static open(
+    beginning: Beginning,
+    scene: IEmergencyScene,
+    turns: KnownTurns,
+  ): EmergencyOrderWorld {
     // Both begin within one second, so both want the same serial number, and their files have the same time.
-    this.clock.nowMs = publishedAtMs + minuteMs;
-    const store = copyStore(beginning.store, this.clock);
-    this.view = new ReaderView(store);
-    this.belief =
+    const clock = new SettableClock();
+    clock.nowMs = publishedAtMs + minuteMs;
+    const store = copyStore(beginning.store, clock);
+    const belief =
       scene.admin === null ? null : { truth: scene.admin, note: beginning.note, taken: new Map() };
-    this.writers = [
-      new SteppedLaptop(
-        ...([store, this.clock] as const),
-        ...([scene.isOnlyPublishing === true ? null : 11, this.belief !== null] as const),
-      ),
-      this.belief === null
-        ? new SteppedLaptop(store, this.clock, 22, false)
-        : new SteppedPublisher(store, this.belief, this.clock),
-    ];
+    const seed = scene.isOnlyPublishing === true ? null : 11;
+    const writers = [
+      new SteppedLaptop(store, clock, seed, belief !== null),
+      belief === null
+        ? new SteppedLaptop(store, clock, 22, false)
+        : new SteppedPublisher(store, belief, clock),
+    ] as const;
+    const world = new EmergencyOrderWorld(scene, turns, clock, {
+      ...{ view: new ReaderView(store), belief, recorded: new Map() },
+      stances: [writers[0].stance, writers[1].stance],
+    });
+    world.writers = writers;
+    return world;
   }
 
   async begin(): Promise<void> {
-    for (const writer of this.writers) await writer.begin();
-    this.view.look();
+    for (const writer of this.writers ?? []) await writer.begin();
+    this.readStances();
+    this.moment.view.look();
   }
 
   listMoves(): Move[] {
-    const [first, second] = this.writers;
+    const [first, second] = this.moment.stances;
     const moves: Array<Move | null> = [
-      first.canStep ? 'first' : null,
-      second.canStep ? 'second' : null,
+      first.outcome === null ? 'first' : null,
+      second.outcome === null ? 'second' : null,
     ];
     return moves.filter((move) => move !== null);
   }
 
   async move(move: Move): Promise<void> {
-    const [first, second] = this.writers;
-    await (move === 'first' ? first : second).step();
-    this.view.look();
-    for (const key of this.view.store.files.keys()) {
-      if (!key.startsWith('emergency/') || this.recorded.has(key)) continue;
-      this.recorded.set(key, readJson<EmergencyFile>(this.view.store, key).incidentId ?? '');
+    if (this.writers === null) throw new Error('Nobody runs in this world.');
+    const place = move === 'first' ? 0 : 1;
+    await this.turns.run(this.writers[place], this.describeSurroundings(place));
+    this.readStances();
+    this.look();
+  }
+
+  freeze(): EmergencyOrderWorld {
+    const { belief, recorded, stances, view } = this.moment;
+    return new EmergencyOrderWorld(this.scene, this.turns, this.clock, {
+      view: view.copyTo(copyStore(view.store, this.clock)),
+      belief: belief === null ? null : { ...belief, taken: new Map(belief.taken) },
+      ...{ recorded: new Map(recorded), stances },
+    });
+  }
+
+  async fork(move: Move): Promise<EmergencyOrderWorld | null> {
+    const place = move === 'first' ? 0 : 1;
+    const next = this.freeze();
+    const { stances, view } = next.moment;
+    const belief = place === 0 ? null : next.moment.belief;
+    const surroundings = next.describeSurroundings(place);
+    const stance = await this.turns.take(stances[place], surroundings, {
+      ...{ store: view.store, belief },
+    });
+    if (stance === null) return null;
+    next.moment.stances = place === 0 ? [stance, stances[1]] : [stances[0], stance];
+    if (belief !== null) takeIn(belief, stances[place].nextStep, view.store);
+    next.look();
+    return next;
+  }
+
+  /** Looks at the store after a move. */
+  private look(): void {
+    const { recorded, view } = this.moment;
+    view.look();
+    for (const key of view.store.files.keys()) {
+      if (!key.startsWith('emergency/') || recorded.has(key)) continue;
+      recorded.set(key, readJson<EmergencyFile>(view.store, key).incidentId ?? '');
     }
     this.expectNothingLost();
   }
 
+  private readStances(): void {
+    if (this.writers === null) return;
+    const [first, second] = this.writers;
+    this.moment.stances = [first.stance, second.stance];
+  }
+
   describe(): string {
-    const writers = this.writers.map(({ historyKey }) => historyKey);
+    const { belief, stances, view } = this.moment;
+    const writers = stances.map(({ historyKey }) => historyKey);
     return JSON.stringify([
-      describeStore(this.view.store, this.belief !== null),
+      describeStore(view.store, belief !== null),
       writers,
       this.describeBelief(),
     ]);
   }
 
+  /** @returns all but the store that decides what a writer does next. A laptop has no database. */
+  private describeSurroundings(place: 0 | 1): string {
+    return place === 0 ? 'first' : `second ${this.describeBelief()}`;
+  }
+
   expectGoodEnd(): void {
-    for (const { outcome } of this.writers) expect(outcome?.diagnostics).toEqual([]);
-    this.view.expectWhole([this.scene.admin ?? this.scene.published]);
-    this.expectEveryIncident(this.view);
-    const passes = [...this.view.store.files.keys()].filter((key) => key.startsWith('passes/'));
+    const { stances, view } = this.moment;
+    for (const { outcome } of stances) expect(outcome?.diagnostics).toEqual([]);
+    view.expectWhole([this.scene.admin ?? this.scene.published]);
+    this.expectEveryIncident(view);
+    const passes = [...view.store.files.keys()].filter((key) => key.startsWith('passes/'));
     expect(passes).toEqual([]);
   }
 
@@ -228,13 +292,10 @@ class EmergencyOrderWorld implements IOrderWorld {
    * later the next command line without a change of its own must put the page right, and so must the admin's next pass.
    */
   async expectMendedAfterDeath(knownDeaths: Set<string>): Promise<void> {
-    for (const isAdminNext of this.belief === null ? [false] : [false, true]) {
+    const { belief, view } = this.moment;
+    for (const isAdminNext of belief === null ? [false] : [false, true]) {
       const death = JSON.stringify([
-        ...[
-          isAdminNext,
-          describeStore(this.view.store, this.belief !== null),
-          this.view.highestSerial,
-        ],
+        ...[isAdminNext, describeStore(view.store, belief !== null), view.highestSerial],
         isAdminNext ? this.describeBelief() : null,
       ]);
       if (knownDeaths.has(death)) continue;
@@ -247,7 +308,7 @@ class EmergencyOrderWorld implements IOrderWorld {
   private async expectMendedBy(isAdminNext: boolean): Promise<void> {
     const clock = new SettableClock();
     clock.nowMs = this.clock.nowMs + 2 * minuteMs;
-    const view = this.view.copyTo(copyStore(this.view.store, clock));
+    const view = this.moment.view.copyTo(copyStore(this.moment.view.store, clock));
     const createNext = this.createNextWriter(isAdminNext, view.store, clock);
     await runToEnd(view, createNext());
     const { published } = this.scene;
@@ -266,9 +327,10 @@ class EmergencyOrderWorld implements IOrderWorld {
     store: InMemoryPublishTarget,
     clock: SettableClock,
   ): () => SteppedWriter {
-    if (!isAdminNext || this.belief === null)
-      return () => new SteppedLaptop(store, clock, null, this.belief !== null);
-    const belief = { ...this.belief, taken: new Map(this.belief.taken) };
+    const { belief: left } = this.moment;
+    if (!isAdminNext || left === null)
+      return () => new SteppedLaptop(store, clock, null, left !== null);
+    const belief = { ...left, taken: new Map(left.taken) };
     return () => new SteppedPublisher(store, belief, clock);
   }
 
@@ -276,24 +338,34 @@ class EmergencyOrderWorld implements IOrderWorld {
   private expectEveryIncident({ store }: ReaderView): void {
     const { events } = readJson<ISiteModel>(store, 'index.html');
     const shownIds = events.map(({ id }) => id);
-    expect(shownIds).toEqual(expect.arrayContaining([...this.recorded.values()]));
+    expect(shownIds).toEqual(expect.arrayContaining([...this.moment.recorded.values()]));
   }
 
   /** Expects that a file is gone only when its change is on the page that counts. */
   private expectNothingLost(): void {
-    const { files } = this.view.store;
-    const goneIds = [...this.recorded].filter(([key]) => !files.has(key)).map(([, id]) => id);
+    const { recorded, view } = this.moment;
+    const { files } = view.store;
+    const goneIds = [...recorded].filter(([key]) => !files.has(key)).map(([, id]) => id);
     if (goneIds.length === 0) return;
-    const { site } = readStoredManifest(this.view.store);
-    const { events } = readJson<ISiteModel>(this.view.store, `site/${site}.json`);
+    const { site } = readStoredManifest(view.store);
+    const { events } = readJson<ISiteModel>(view.store, `site/${site}.json`);
     expect(events.map(({ id }) => id)).toEqual(expect.arrayContaining(goneIds));
   }
 
   private describeBelief(): string {
-    if (this.belief === null) return '';
-    const { note, taken } = this.belief;
+    const { belief } = this.moment;
+    if (belief === null) return '';
+    const { note, taken } = belief;
     return JSON.stringify([note, [...taken.keys()].sort()]);
   }
+}
+
+/** Lets the admin know a file that it has just read, as its intake does before the next step. */
+function takeIn({ taken }: IBelief, step: string, store: InMemoryPublishTarget): void {
+  const key = step.slice('read '.length);
+  if (!step.startsWith('read emergency/') || !store.files.has(key)) return;
+  const file = readJson<EmergencyFile>(store, key);
+  taken.set(file.id, file);
 }
 
 /**
@@ -305,5 +377,6 @@ class EmergencyOrderWorld implements IOrderWorld {
  */
 export async function tryEveryEmergencyOrder(scene: IEmergencyScene): Promise<IOrderCount> {
   const beginning = await publishBeginning(scene.published);
-  return new OrderSearch(() => new EmergencyOrderWorld(beginning, scene)).run();
+  const turns = new KnownTurns();
+  return new OrderSearch(() => EmergencyOrderWorld.open(beginning, scene, turns)).run();
 }
