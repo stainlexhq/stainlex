@@ -391,4 +391,9 @@ visitor's data to a third party.
 | Component subscriber, when an incident **spreads** to theirs | The newest update, once |
 | Nobody, by email | Status changes without an incident, backfills. Webhook, Slack and Teams subscribers hear of the first from R2 |
 
+**As built (task 1789).** An incident's components are those it had with that update. Of updates that wait together only the newest
+goes out, and none from before the end of an incident that is over. What the clock or the monitor started waits for the catch-up
+and the page. Nothing goes while a restored page waits for its owner, or while the page is ahead of this database. Switching the telling off
+takes a notice back while nobody was told.
+
 Next: [part 3](f50-status-page-design-3-v1.md).

@@ -128,6 +128,12 @@ async function useDrafts(
   expect(notices).toHaveLength(1);
 }
 
+/** Notes that readers see all of the page, so that no notice waits for it. */
+const showRevision: IStatusStatement = {
+  sql: "INSERT INTO publication (pageId, publisherId, publishedRevision) VALUES ('page', 'test', 1000000)",
+  values: [],
+};
+
 /** Uses every method of the clock's services, on downtime whose start is due. */
 async function useClock(
   store: IStatusStore,
@@ -146,13 +152,15 @@ async function useClock(
     componentIds: [componentId],
   };
   await content.downtimes.open(describeRequest('t1'), opening);
-  const { downtimeNotices, incidentReminders, timeSteps, waitingSteps } = clockwork;
+  const { downtimeNotices, incidentReminders, noticeRelease, timeSteps, waitingSteps } = clockwork;
   await timeSteps.takeDueSteps('page');
   await waitingSteps.listNotices('page');
   await downtimeNotices.listSoon('page');
   await downtimeNotices.listHeld('page');
   await downtimeNotices.listMissed('page');
   await incidentReminders.listNotices('page');
+  await store.outsideWrites.write([showRevision]);
+  await noticeRelease.releaseDue('page');
 }
 
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
@@ -195,7 +203,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
       scans.push(...costly.map((detail) => `${detail} in ${sql}`));
     }
 
-    expect(texts.size).toBeGreaterThan(30);
+    expect([...texts].filter((sql) => sql.startsWith('INSERT INTO delivery'))).toHaveLength(1);
     expect(scans).toEqual([]);
   });
 }

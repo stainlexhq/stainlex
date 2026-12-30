@@ -10,4 +10,6 @@ export { SubscriberState } from './enums/subscriber-state.enum.js';
 export type { IDelivery } from './interfaces/i-delivery.js';
 export type { INotice, NoticeCounts } from './interfaces/i-notice.js';
 export type { ISubscriber, ISubscriberConsent } from './interfaces/i-subscriber.js';
+export type { NoticeReleaseService } from './services/notice-release.service.js';
+export { toNoticeClosing } from './services/notice-closing.function.js';
 export { toSubscriberDeletion } from './services/subscriber-deletion.function.js';
