@@ -33,6 +33,9 @@ class SteppedSender {
 
   isDead = false;
 
+  /** Whether it has read the queue in this run. */
+  private hasLooked = false;
+
   isDone = false;
 
   constructor(
@@ -47,7 +50,10 @@ class SteppedSender {
     // A run ends when its time is over, as a sleep makes it. A server then begins the next one.
     void sender
       .run()
-      .then(() => (clock.now().getTime() === startMs ? undefined : sender.run()))
+      .then(() => {
+        this.hasLooked = false;
+        return clock.now().getTime() === startMs ? undefined : sender.run();
+      })
       .then(() => (this.isDone = true));
   }
 
@@ -78,9 +84,12 @@ class SteppedSender {
       readAll: async <TRow>(statement: IStatusStatement): Promise<TRow[]> => {
         const { sql, values } = statement;
         // The queue is read, and the text behind a claim: there the sender may sleep. Everything else stands still.
-        if (!/AS ending|linkToken/.test(sql)) return connection.readAll<TRow>(statement);
-        const label = `read ${String(values.at(-1))}`;
-        await this.wait(label);
+        if (!/AS isOutdated|linkToken/.test(sql)) return connection.readAll<TRow>(statement);
+        const label = sql.includes('linkToken') ? `read ${String(values.at(-1))}` : 'read queue';
+        // Whatever a later look at the queue finds, a claim asks again. One look for each run is enough to be an old one.
+        const isLaterLook = label === 'read queue' && this.hasLooked;
+        if (!isLaterLook) await this.wait(label);
+        this.hasLooked ||= label === 'read queue';
         const rows = await connection.readAll<TRow>(statement);
         this.known.push(`${label}: ${JSON.stringify(rows)}`);
         return rows;
@@ -89,7 +98,7 @@ class SteppedSender {
         const { sql = '', values = [] } = statements[0] ?? {};
         // That a notice is finished changes nothing for anybody.
         if (!sql.startsWith('UPDATE delivery')) return connection.writeBatch(statements);
-        const label = `write ${sql.includes('leaseUntil IS') ? 'claim' : 'outcome'} ${String(values[1])}`;
+        const label = `write ${sql.includes('leaseUntil IS') ? 'claim' : 'outcome'} ${String(values.find((value) => /^p\d+$/.test(String(value))))}`;
         await this.wait(label);
         const counts = await connection.writeBatch(statements);
         this.known.push(`${label}: ${counts.join()}`);

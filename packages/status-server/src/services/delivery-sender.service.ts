@@ -12,7 +12,7 @@ import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { readPage } from './read-page.function.js';
 
-/** What the connections of one run know together. */
+/** What the messages of one run know together. */
 interface ISenderRun {
   /** After this it claims nothing more. */
   readonly endsAtMs: number;
@@ -30,6 +30,8 @@ interface ISenderRun {
  *   `mailRules.connectionCount` were on their way when a sender died. They keep their `Message-ID`.
  * - **The newest text wins.** It is read when the message is claimed, and whoever still waits for an older update of the same
  *   incident gets only the newest.
+ * - **Nobody holds up the others.** A message on which the provider hangs keeps one connection busy. The others go on, and so
+ *   does the next run.
  */
 export class DeliverySenderService implements ITickPart {
   readonly leaseName = LeaseName.mail;
@@ -37,6 +39,12 @@ export class DeliverySenderService implements ITickPart {
   readonly configPart = StatusConfigPart.email;
 
   private isStopping = false;
+
+  /** The messages on their way, by notice and person: at most `mailRules.connectionCount`, over all runs. */
+  private readonly onTheirWay = new Map<string, Promise<void>>();
+
+  /** What went wrong with messages, until a run tells of it. */
+  private readonly failures: Error[] = [];
 
   /** @param parts - what it works with. */
   constructor(private readonly parts: IDeliverySenderParts) {}
@@ -47,37 +55,37 @@ export class DeliverySenderService implements ITickPart {
    * @returns whether a run would do something.
    */
   async hasWork(): Promise<boolean> {
-    const { leases, noticeRelease, reader } = this.parts;
+    const { holds, leases, noticeRelease, reader, sweeps } = this.parts;
     const page = await readPage(reader);
     if (page === null) return false;
+    const heldUpTo = await holds.readHeldUpTo(page.id);
     await noticeRelease.releaseDue(page.id);
-    return leases.hasWork(page.id);
+    return (await sweeps.hasWork(page.id)) || leases.hasWork(page.id, heldUpTo);
   }
 
-  /** Claims nothing more. A run that is under way ends once the messages on their way are noted, so that none goes twice. */
-  stop(): void {
+  /**
+   * Claims nothing more, so that nothing goes twice after the server has stopped.
+   *
+   * @returns once the messages on their way are noted.
+   */
+  async stop(): Promise<void> {
     this.isStopping = true;
+    await this.waitForAll();
   }
 
   /** Sends what is due, until nothing is, its time is over, or a message could not be sent: the provider may be what fails. */
   async run(): Promise<void> {
-    const { clock, leases, noticeRelease, outcomes, reader } = this.parts;
+    const { clock, reader } = this.parts;
     const page = await readPage(reader);
     if (page === null) return;
-    const run = { endsAtMs: clock.now().getTime() + deliveryRules.runMs, isHalted: false };
+    const endsAtMs = clock.now().getTime() + deliveryRules.runMs;
+    const run: ISenderRun = { endsAtMs, isHalted: false };
     let isMoreLeft = true;
-    while (isMoreLeft && this.mayGoOn(run)) {
-      // Before each batch, so that an update made meanwhile takes the place of the one that is going out.
-      await noticeRelease.releaseDue(page.id);
-      const due = await leases.listDue(page.id);
-      await leases.end(due.filter(({ ending }) => ending !== null));
-      await this.sendBatch(
-        due.filter(({ ending }) => ending === null),
-        run,
-      );
-      await outcomes.finishNotices(page.id);
-      isMoreLeft = due.length > 0;
-    }
+    while (isMoreLeft && this.mayGoOn(run)) isMoreLeft = await this.sendBatch(page.id, run);
+    // Only when its time is over does a run leave messages to the next one.
+    if (run.isHalted || this.isStopping) await this.waitForAll();
+    const failure = this.failures.shift();
+    if (failure !== undefined) throw failure;
   }
 
   /** Keeps nothing: the log and the team have it, and the next run looks at everything again. */
@@ -85,28 +93,77 @@ export class DeliverySenderService implements ITickPart {
     return Promise.resolve();
   }
 
-  /** Sends a batch over all connections. When one fails, the others still note what they have sent. */
-  private async sendBatch(batch: readonly IDueDelivery[], run: ISenderRun): Promise<void> {
-    const rest = batch.values();
-    const connections = Array.from({ length: mailRules.connectionCount }, () =>
-      this.sendRest(rest, run).catch((error: unknown) => {
-        run.isHalted = true;
-        throw error;
-      }),
-    );
-    const ends = await Promise.allSettled(connections);
-    const failed = ends.find((end) => end.status === 'rejected');
-    if (failed !== undefined) throw failed.reason;
+  /**
+   * Sends one batch. The next one is read as soon as this one is on its way, and not when the last of it has arrived.
+   *
+   * @returns whether there may be more to do.
+   */
+  private async sendBatch(pageId: string, run: ISenderRun): Promise<boolean> {
+    const { noticeRelease, outcomes } = this.parts;
+    await outcomes.finishNotices(pageId);
+    const heldUpTo = await this.parts.holds.readHeldUpTo(pageId);
+    // Before each batch, so that an update made meanwhile takes the place of the one that is going out.
+    await noticeRelease.releaseDue(pageId);
+    const hasSwept = await this.sweep(pageId, run);
+    const due = await this.readBatch(pageId, heldUpTo);
+    await this.beginAll(due, run);
+    // A batch that is not full was all there is. The next look is worth it once a message is over, or some time has passed.
+    const isWaiting = due.length < deliveryRules.batchSize && this.onTheirWay.size > 0;
+    if (isWaiting) await Promise.race([this.waitForOne(), this.parts.pause()]);
+    return isWaiting || hasSwept || due.length > 0;
   }
 
-  /** Sends one message after the other from what is left of the batch. */
-  private async sendRest(rest: IterableIterator<IDueDelivery>, run: ISenderRun): Promise<void> {
-    for (const due of rest) {
+  /** Begins to send the messages of a batch, each as soon as a connection is free and the rate allows it. */
+  private async beginAll(due: readonly IDueDelivery[], run: ISenderRun): Promise<void> {
+    const toSend = due.filter(({ isOutdated, isOvertaken }) => isOutdated + isOvertaken === 0);
+    for (const delivery of toSend) {
+      const key = `${delivery.noticeId} ${delivery.subscriberId}`;
+      if (this.onTheirWay.has(key)) continue;
+      while (this.onTheirWay.size >= mailRules.connectionCount) await this.waitForOne();
       // The wait comes before the claim, so that a message is claimed for no longer than it takes to send.
       await this.parts.rate.waitForTurn();
       if (!this.mayGoOn(run)) return;
-      await this.sendOne(due, run);
+      this.begin(key, delivery, run);
     }
+  }
+
+  /** Keeps out of the way what is not to be sent, and lets the server answer requests in between. Gives whether there was any. */
+  private async sweep(pageId: string, run: ISenderRun): Promise<boolean> {
+    let hasSwept = false;
+    while (this.mayGoOn(run) && (await this.parts.sweeps.sweepPiece(pageId))) {
+      hasSwept = true;
+      await letOthersGoOn();
+    }
+    return hasSwept;
+  }
+
+  /** Reads what is due, and ends what turns out to be outdated. */
+  private async readBatch(pageId: string, heldUpTo: number): Promise<IDueDelivery[]> {
+    const { leases, sweeps } = this.parts;
+    const due = await leases.listDue(pageId, heldUpTo);
+    await leases.end(due.filter(({ isOutdated }) => isOutdated === 1));
+    const overtaken = due.filter(({ isOvertaken }) => isOvertaken === 1);
+    overtaken.forEach(({ noticeId }) => sweeps.compareAgain(noticeId));
+    return due;
+  }
+
+  /** Begins to send a message, and does not wait for it. */
+  private begin(key: string, delivery: IDueDelivery, run: ISenderRun): void {
+    const sending = this.sendOne(delivery, run)
+      .catch((error: unknown) => {
+        run.isHalted = true;
+        this.failures.push(error instanceof Error ? error : new Error(String(error)));
+      })
+      .finally(() => this.onTheirWay.delete(key));
+    this.onTheirWay.set(key, sending);
+  }
+
+  private async waitForOne(): Promise<void> {
+    await Promise.race(this.onTheirWay.values());
+  }
+
+  private async waitForAll(): Promise<void> {
+    await Promise.all(this.onTheirWay.values());
   }
 
   /** Sends one message if nobody else has it. */
@@ -130,4 +187,9 @@ export class DeliverySenderService implements ITickPart {
   private mayGoOn({ endsAtMs, isHalted }: ISenderRun): boolean {
     return !this.isStopping && !isHalted && this.parts.clock.now().getTime() < endsAtMs;
   }
+}
+
+/** Lets the server answer requests between two pieces of work in the database, which hold up everything else. */
+function letOthersGoOn(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }

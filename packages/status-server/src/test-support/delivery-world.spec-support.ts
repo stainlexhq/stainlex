@@ -11,10 +11,12 @@ import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
+import { DeliveryHoldService } from '../services/delivery-hold.service.js';
 import { DeliveryLeaseService } from '../services/delivery-lease.service.js';
 import { DeliveryMailService } from '../services/delivery-mail.service.js';
 import { DeliveryOutcomeService } from '../services/delivery-outcome.service.js';
 import { DeliverySenderService } from '../services/delivery-sender.service.js';
+import { DeliverySweepService } from '../services/delivery-sweep.service.js';
 import { AdminAccess } from './admin-access.spec-support.js';
 import { testPage } from './screen-browser.spec-support.js';
 
@@ -63,6 +65,9 @@ export class DeliveryWorld {
 
   /** Takes the mail. */
   readonly provider = new FakeProvider();
+
+  /** Says whether the first pass has compared the database with the public page. */
+  readonly gate = new SettableGate();
 
   /** @param access - the database, with a page. */
   constructor(readonly access: AdminAccess) {}
@@ -114,6 +119,19 @@ export class DeliveryWorld {
     );
   }
 
+  /**
+   * Writes updates one after the other, each with a delivery for everybody, none of them sent.
+   *
+   * @param ids - the updates, the oldest first.
+   */
+  async addWaiting(...ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      this.access.clock.advance(1_000);
+      await this.addUpdate(id);
+      await this.release();
+    }
+  }
+
   /** Makes the deliveries of the notices, without sending any. */
   async release(): Promise<void> {
     await this.createRelease(this.access.server.database).releaseDue('page');
@@ -136,6 +154,10 @@ export class DeliveryWorld {
       noticeRelease: this.createRelease(database),
       leases: new DeliveryLeaseService(store, clock),
       rate: { waitForTurn: () => Promise.resolve() },
+      holds: new DeliveryHoldService(store.reader, this.gate),
+      sweeps: new DeliverySweepService(store, clock),
+      // What comes next comes by itself, when a message is over.
+      pause: () => new Promise(() => undefined),
       mails: new DeliveryMailService(
         store.reader,
         'https://status.example.com',

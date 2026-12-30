@@ -8,15 +8,18 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createBackupService } from './backup.module.js';
+import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { DeliveryHoldService } from './services/delivery-hold.service.js';
 import { DeliveryLeaseService } from './services/delivery-lease.service.js';
 import { DeliveryMailService } from './services/delivery-mail.service.js';
 import { DeliveryOutcomeService } from './services/delivery-outcome.service.js';
 import { DeliveryRateService } from './services/delivery-rate.service.js';
 import { DeliverySenderService } from './services/delivery-sender.service.js';
+import { DeliverySweepService } from './services/delivery-sweep.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -32,7 +35,7 @@ import { TimePartService } from './services/time-part.service.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
-  { publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  { catchUpGate, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
   noticeRelease: NoticeReleaseService,
   clock: IClock,
 ): DeliverySenderService | null {
@@ -40,7 +43,10 @@ function createDeliverySender(
   const { mailer, perSecond, subscriberUrl } = subscriberMail;
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, reportFailure },
+    holds: new DeliveryHoldService(store.reader, catchUpGate),
+    sweeps: new DeliverySweepService(store, clock),
     leases: new DeliveryLeaseService(store, clock),
+    pause: () => new Promise((resolve) => setTimeout(resolve, tickTimes.mailPollMs)),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
     mails: new DeliveryMailService(store.reader, publicUrl, subscriberUrl),
     outcomes: new DeliveryOutcomeService(store, clock),

@@ -139,7 +139,7 @@ export class NoticeService {
     return [
       {
         sql: `DELETE FROM notice WHERE id = ?1 AND kind = 'update' AND countsJson IS NULL
-  AND NOT EXISTS (SELECT 1 FROM delivery WHERE noticeId = notice.id AND state <> 'waiting')`,
+  AND NOT EXISTS (SELECT 1 FROM delivery WHERE noticeId = notice.id AND state IN ('sending', 'sent', 'replaced'))`,
         values: [cause.updateId],
       },
       toNoticeReopening(cause.updateId),

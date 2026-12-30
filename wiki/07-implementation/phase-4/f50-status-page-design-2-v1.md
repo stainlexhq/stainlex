@@ -351,10 +351,10 @@ visitor's data to a third party.
 - **The page goes first, but email does not wait for it for long:** when the pass has finished, or **after two minutes,
   whichever is sooner**. In a store outage the email may be the only thing that still reaches people, and it holds the
   full text. Notices the clock or the monitor started wait for the catch-up instead (§5.4).
-- One SQL statement then makes one `delivery` row per matching person. With the appendix's own tables, on disk on Node
-  24, 10,000 rows took under 30 ms (measured 2026-12-28).
+- One SQL statement then makes one `delivery` row per matching person: 10,000 in under 30 ms (Node 24, 2026-12-28).
 - **The sender** claims each message right before it goes out, by one `UPDATE` whose row count decides (task 1790). It uses 5
-  kept-open connections at `perSecond` (default 10). One message per person, never a shared "To".
+  kept-open connections at `perSecond` (default 10). One message per person, never a shared "To". What waited
+  at the start is held until the first pass has compared the page, but for a person's own links.
 - **One newest update wins.** If a second update is saved while the first is still going out, people not yet reached by
   the first get only the second, whose text has the earlier ones below it. So a fast-moving incident with 10,000 people
   does not turn into 40,000 emails that arrive out of order.

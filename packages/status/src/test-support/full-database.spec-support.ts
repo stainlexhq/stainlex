@@ -268,7 +268,7 @@ const subscriberRows: readonly ITestRow[] = [
     table: 'notice',
     values: { id: noticeId, pageId, subjectKind: 'incident', subjectId: 'outage000001' },
   },
-  { table: 'delivery', values: { noticeId, subscriberId } },
+  { table: 'delivery', values: { noticeId, subscriberId, newerNoticeId: null } },
 ];
 
 /** A line of the list of other status pages, and what its reads found: the read's columns are private, the line's are not. */

@@ -16,4 +16,6 @@ export interface IDelivery {
   leaseUntil: number | null;
   /** What the provider said last, or why it was dropped, without any address; `null` for neither. */
   reason: string | null;
+  /** The notice of the newer update that this person gets in its place; `null` for none, and once that one is taken back. */
+  newerNoticeId: string | null;
 }

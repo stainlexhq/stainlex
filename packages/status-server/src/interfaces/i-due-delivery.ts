@@ -4,6 +4,8 @@ import type { DeliveryState, IDelivery } from '@stainlex/status';
 export interface IDueDelivery extends Pick<IDelivery, 'noticeId' | 'subscriberId' | 'leaseUntil'> {
   /** `waiting`, or `sending` when the sender that had it is gone. */
   state: DeliveryState;
-  /** What becomes of it instead of being sent; `null` when it is to be sent. */
-  ending: DeliveryState.replaced | DeliveryState.dropped | null;
+  /** Whether it is no news any more, or not for this person any more. */
+  isOutdated: 0 | 1;
+  /** Whether the person gets a newer update, and `DeliverySweepService` has not set this one aside yet. */
+  isOvertaken: 0 | 1;
 }
