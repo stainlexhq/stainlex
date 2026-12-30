@@ -107,7 +107,11 @@ export type { IDowntimeListEntry } from './interfaces/i-downtime-list-entry.js';
 export type { IDowntimeListQuery } from './interfaces/i-downtime-list-query.js';
 export type { IDowntimeOpening } from './interfaces/i-downtime-opening.js';
 export type { IDowntimeOverlap } from './interfaces/i-downtime-overlap.js';
-export type { IDowntimeStep, IDowntimeSteps } from './interfaces/i-downtime-steps.js';
+export type {
+  IDowntimeStep,
+  IDowntimeSteps,
+  IDowntimeTelling,
+} from './interfaces/i-downtime-steps.js';
 export type { IDowntimeUpdateFields } from './interfaces/i-downtime-update-fields.js';
 export type { IDowntimeWindow } from './interfaces/i-downtime-window.js';
 export type { IClaimedStatus } from './interfaces/i-claimed-status.js';

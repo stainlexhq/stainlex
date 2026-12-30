@@ -133,15 +133,27 @@ ${content}
  *
  * @param view - who looks, and the page.
  * @param incident - the incident.
+ * @param describeTold - says what became of telling people of an update; left out when nobody can be told.
  * @returns the panel.
  */
-export function renderOnPage(view: IIncidentScreenView, incident: IIncident): SafeHtml {
+export function renderOnPage(
+  view: IIncidentScreenView,
+  incident: IIncident,
+  describeTold?: (update: IIncidentUpdate) => string,
+): SafeHtml {
   const updates = incident.updates.filter(({ isPublic }) => isPublic).toReversed();
   return renderPanel(
     incidentWords.onPage,
     safeHtml`<ol class="timeline">
-${updates.map((update, place) => renderUpdate(view, incident, update, place === 0))}</ol>`,
+${updates.map((update, place) => renderUpdate(view, incident, update, { isLast: place === 0, told: describeTold?.(update) ?? '' }))}</ol>`,
   );
+}
+
+/** What an update is drawn with besides itself. */
+interface IShownUpdate {
+  isLast: boolean;
+  /** What became of telling people of it; empty when nobody can be told. */
+  told: string;
 }
 
 /** @returns one update, the last one of an open incident with how long ago it was, and with a link that corrects it for somebody who may. */
@@ -149,7 +161,7 @@ function renderUpdate(
   view: IIncidentScreenView,
   incident: IIncident,
   { id, state, body, displayAt, editedAt }: IIncidentUpdate,
-  isLast: boolean,
+  { isLast, told }: IShownUpdate,
 ): SafeHtml {
   const { isEditor, zone } = view;
   const ago =
@@ -162,6 +174,6 @@ function renderUpdate(
   const edit = isEditor
     ? safeHtml`<a class="timeline-edit" href="${`${toIncidentPath(incident)}?edit=${id}`}">${updateWords.edit}<span class="hidden-text">${updateWords.editOf(time)}</span></a>`
     : '';
-  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}${ago}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div></li>
+  return safeHtml`<li class="timeline-item"><p class="timeline-state">${incidentWords.states[state] ?? ''}${edited}</p><p class="timeline-meta">${edit}${ago}<time datetime="${new Date(displayAt).toISOString()}">${time}</time></p><div class="timeline-text written">${renderUpdateText(body)}</div>${told === '' ? '' : safeHtml`<p class="timeline-told">${told}</p>`}</li>
 `;
 }

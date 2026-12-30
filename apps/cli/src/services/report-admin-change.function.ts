@@ -68,8 +68,8 @@ export function toAdminChangeJsonReport(change: IAdminStatusChange): IStatusChan
 }
 
 /** @returns what a person should know after a change. */
-function listAdminNotes({ change, page }: IAdminStatusChange): string[] {
-  const { notTold, savedUnseen } = statusAdminWords;
+function listAdminNotes({ change, page, peopleTold }: IAdminStatusChange): string[] {
+  const { savedUnseen, told } = statusAdminWords;
   const seen = page === null ? [savedUnseen] : describeHiddenStatus(change, page);
-  return [...seen, notTold];
+  return [...seen, told(peopleTold)];
 }

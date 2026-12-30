@@ -95,6 +95,11 @@ export const changeLogWords = {
   invitedSubscriber: { before: 'added the subscriber', after: ', who is asked to confirm' },
   changedSubscriber: { before: 'changed what the subscriber', after: 'gets' },
   deletedSubscriber: { before: 'deleted the subscriber' },
+  /** @returns what is said of a download of everybody. */
+  exportedSubscribers: (count: string): IChangeDeed => ({
+    before: `downloaded the list of all subscribers (${count})`,
+    isAlone: true,
+  }),
   putSubscriberBack: { before: 'put the subscriber', after: 'back' },
   members: {
     join: { before: 'signed in for the first time, and is a new member', isAlone: true },

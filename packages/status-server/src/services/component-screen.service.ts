@@ -53,7 +53,8 @@ export class ComponentScreenService {
     const content = await (view.isEditor
       ? this.content.renderForms(view, component)
       : this.content.renderFacts(view, component));
-    return this.toResponse(view, component, { content, message: this.renderDone(component, done) });
+    const message = await this.renderDone(view, component, done);
+    return this.toResponse(view, component, { content, message });
   }
 
   private async change(
@@ -153,16 +154,16 @@ export class ComponentScreenService {
   ): Promise<Response> {
     const { changeForms, content, pages, setbacks, views } = this.tools;
     const { member } = view;
-    const isAutomatic = this.forms.automaticForms.readSwitch(form);
+    const switches = this.forms.automaticForms.readSwitches(form);
     const request = changeForms.readRequest(form, view.page, member);
     try {
-      await content.components.change(request, component.id, { isAutomatic });
+      await content.components.change(request, component.id, switches);
     } catch (error) {
       const { title } = await setbacks.describe(error, component.name, member);
       const viewNow = await views.readView(member);
       const componentNow = views.requireListed(viewNow.components, component.id);
       const message = renderMessage({ tone: 'ask', title, text: automaticWords.notSaved });
-      const panel = this.forms.automaticForms.renderPanel(viewNow, componentNow, isAutomatic);
+      const panel = await this.forms.automaticForms.renderPanel(viewNow, componentNow, switches);
       return this.toResponse(viewNow, componentNow, { content: panel, message, status: 409 });
     }
     return pages.toRedirect(toComponentPath(component), { done: 'automatic' });
@@ -216,7 +217,11 @@ export class ComponentScreenService {
   }
 
   /** @returns what the last action did; nothing for an address somebody made up. */
-  private renderDone(component: IComponent, done: string | null): SafeHtml | string {
+  private async renderDone(
+    view: IComponentScreenView,
+    component: IComponent,
+    done: string | null,
+  ): Promise<SafeHtml | string> {
     if (done === 'saved') {
       return renderMessage({ tone: 'done', title: doneWords.saved, text: componentWords.soon });
     }
@@ -224,7 +229,7 @@ export class ComponentScreenService {
       return renderMessage({ tone: 'done', title: checkWords.saved, text: checkWords.savedText });
     }
     if (done === 'automatic') {
-      return this.forms.automaticForms.renderSaved(component);
+      return this.forms.automaticForms.renderSaved(view, component);
     }
     return done === 'status' ? renderStatusSet(component) : '';
   }

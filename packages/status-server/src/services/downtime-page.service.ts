@@ -97,16 +97,16 @@ export class DowntimePageService {
    * @param answer - what stands under its name.
    * @returns the answer.
    */
-  toDowntimeResponse(
+  async toDowntimeResponse(
     view: IDowntimeScreenView,
     downtime: IDowntime,
     { content, message, status }: IDowntimeAnswer,
-  ): Response {
+  ): Promise<Response> {
     const screen = {
       title: downtime.name,
       back: { path: menuPath, label: downtimeWords.list.title },
       state: renderDowntimeState(downtime.state),
-      note: this.heads.renderNote(view, downtime),
+      note: await this.heads.renderNote(view, downtime),
       actions: this.heads.renderActions(view, downtime),
       content,
       ...(message === undefined ? {} : { message }),
@@ -138,12 +138,14 @@ const draftNames: ReadonlyMap<string, typeof toUpdateDraftName> = new Map([
  * @param request - the request, whose address names it.
  * @param view - who looks.
  * @param downtime - the downtime.
+ * @param told - who is told of it; empty when there is nothing to say of that.
  * @returns the message; nothing for an address somebody made up. After a form was sent, the script forgets what it kept.
  */
 export function renderDowntimeDone(
   request: Request,
   view: IDowntimeScreenView,
   downtime: IDowntime,
+  told: string,
 ): SafeHtml {
   const done = new URL(request.url).searchParams.get('done') ?? '';
   const words = new Map<string, readonly [string, string]>(Object.entries(downtimeWords.done));
@@ -154,5 +156,5 @@ export function renderDowntimeDone(
   const draftName = draftNames.get(done)?.(view, downtime);
   const sent =
     draftName === undefined ? '' : safeHtml`<template data-draft-done="${draftName}"></template>`;
-  return safeHtml`${renderMessage({ tone: 'done', title, text })}${sent}`;
+  return safeHtml`${renderMessage({ tone: 'done', title, text: `${text} ${told}`.trim() })}${sent}`;
 }

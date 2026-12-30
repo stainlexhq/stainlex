@@ -3,6 +3,7 @@ import { adminDoorStyle } from './admin-door-style.constant.js';
 import { apiScreenStyle } from './api-screen-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
 import { linkedPageStyle } from './linked-page-style.constant.js';
+import { tellStyle } from './tell-style.constant.js';
 
 /**
  * The admin's own style, loaded after `statusBaseStyle` (F50, look guide §4 and §6): the menu, page heads, rows, form
@@ -101,6 +102,7 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 
 /* The monitor's checks: what a failure means is asked once a check is ticked */
 ${checkPanelStyle}
+${tellStyle}
 
 /* Form */
 .form-fold:not([open]) > summary { border-bottom: 0; }
@@ -132,8 +134,6 @@ form:has([name='isOver']:checked) .when-open { display: none; }
 /* What the form shows depends on the state that is chosen, without a script. A browser without :has() shows both. */
 form:has([name='state'][value='resolved']:checked) .when-unresolved { display: none; }
 form:has([name='state']:not([value='resolved']):checked) .when-resolved { display: none; }
-.when-none { display: none; }
-form:has(select[data-part]):not(:has(select[data-part] option:checked:not([value='']))) .when-none { display: inline; }
 .when-open + * { margin-top: var(--status-space-4); }
 form:has([name='isOver']:checked) .when-open + * { margin-top: 0; }
 .form-more-body:has([name='isOver']:not(:checked)) > .when-over { display: none; }

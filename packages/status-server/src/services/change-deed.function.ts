@@ -8,6 +8,7 @@ import {
   restoreActions,
 } from '@stainlex/status';
 
+import { formatCount } from '../browser/format-count.js';
 import { changeLogFields } from '../constants/change-log-fields.constant.js';
 import { changeLogWords as words } from '../constants/change-log-words.constant.js';
 import { openIncidentStates } from '../constants/incident-choices.constant.js';
@@ -256,7 +257,11 @@ const subscriberDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChang
   [subscriberActions.putBack, words.putSubscriberBack],
 ]);
 
-function describeSubscriber({ action }: IChangeRecord): IChangeDeed {
+function describeSubscriber(change: IChangeRecord): IChangeDeed {
+  const { action } = change;
+  if (action === subscriberActions.export) {
+    return words.exportedSubscribers(formatCount(Number(readWritten(change, 'count'))));
+  }
   return subscriberDeeds.get(action) ?? words.savedAsItWas;
 }
 

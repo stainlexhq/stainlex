@@ -309,7 +309,7 @@ ${pairs}</details>`;
       end.wayOut === undefined
         ? button
         : safeHtml`<div class="actions">${end.wayOut}${button}</div>`;
-    return safeHtml`<div class="form-send">${question}<p>${end.consequence}</p>${buttons}</div>`;
+    return safeHtml`<div class="form-send">${question}<div class="form-send-text">${end.tellSwitch ?? ''}<p>${end.consequence}</p></div>${buttons}</div>`;
   }
 
   /** @returns the error under a field; nothing when there is none. */

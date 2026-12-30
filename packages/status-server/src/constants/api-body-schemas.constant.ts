@@ -85,7 +85,7 @@ const groupDescription = {
 };
 
 const deliverNotifications = yesOrNo(
-  'Whether people are to be told. It is kept with the update, but no mail is sent yet.',
+  'Whether subscribers are told of it by email. They are when left out.',
 );
 
 const updateText: IOpenApiSchema = {
@@ -137,6 +137,15 @@ const sharedEventFields = {
   scheduled_auto_completed: yesOrNo('Whether downtime ends by itself. It does when left out.'),
   auto_transition_to_operational_state: yesOrNo(
     'Whether its components are released at the end. They are when left out.',
+  ),
+  scheduled_remind_prior: yesOrNo(
+    'Whether subscribers are reminded one hour before planned downtime. They are when left out.',
+  ),
+  auto_transition_deliver_notifications_at_start: yesOrNo(
+    'Whether subscribers are told when it starts. They are when left out.',
+  ),
+  auto_transition_deliver_notifications_at_end: yesOrNo(
+    'Whether subscribers are told when it ends. They are when left out.',
   ),
 } satisfies Readonly<Record<string, IOpenApiSchema>>;
 

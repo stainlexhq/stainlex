@@ -15,6 +15,8 @@ export interface IDraftComponent extends ISignal {
   isDismissed: boolean;
   /** Whether somebody has switched it to automatic. */
   isAutomatic: boolean;
+  /** Whether subscribers are told of its incidents that are published by themselves. */
+  isAutomaticTold: boolean;
   /** How many of its incidents were published by themselves today, in the page's zone. */
   automaticToday: number;
   /** The incident the signal belongs to; `null` for none. */
@@ -36,6 +38,8 @@ export interface IDraftIncident extends Pick<
   isReturned: boolean;
   /** Whether it is a draft only because changes made without the admin were not taken in when it was made. */
   isWaitingForCatchUp: boolean;
+  /** Whether its last public update was to be told to subscribers; `false` for a draft. */
+  isTellingWanted: boolean;
 }
 
 /** Planned downtime of one component, from when to when it explains a failure. */

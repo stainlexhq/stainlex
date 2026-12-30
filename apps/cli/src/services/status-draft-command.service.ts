@@ -1,8 +1,8 @@
 import {
   cliResultSchemaVersion,
   CryptoRandom,
-  type IApiChangeResult,
   type IApiIncident,
+  type IApiIncidentChangeResult,
   type IStatusAdminCall,
   type StatusAdminClientService,
 } from '@stainlex/core';
@@ -140,9 +140,9 @@ export class StatusDraftCommandService {
       const body = await buildBody(client);
       const path = `/drafts/${encodeURIComponent(draft.id)}/${verb}`;
       const call: IStatusAdminCall = { method: 'POST', path, body };
-      const incident: IApiIncident & Partial<IApiChangeResult> = isDryRun
+      const incident: IApiIncident & Partial<IApiIncidentChangeResult> = isDryRun
         ? draft
-        : await client.write<IApiIncident & IApiChangeResult>(
+        : await client.write<IApiIncident & IApiIncidentChangeResult>(
             call,
             createStatusId(new CryptoRandom()),
           );

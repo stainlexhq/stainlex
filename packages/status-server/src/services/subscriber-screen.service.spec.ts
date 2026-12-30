@@ -90,6 +90,28 @@ describe('the subscribers screen (F50, task 1794)', () => {
     expect(await file.text()).toContain(ada);
   });
 
+  it('writes each download of the list into the change log: who, when and how many, and no address', async () => {
+    await screens.world.subscribe(ada);
+    await screens.world.subscribe(bob);
+    const browser = await screens.openAs(owner);
+    await browser.submit(path, { action: 'export', format: 'csv' });
+    screens.world.access.clock.advance(1_000);
+    await browser.submit(path, { action: 'export', format: 'json' });
+
+    const lines = await screens.world.read<{ actorId: string; at: number; detailJson: string }>(
+      "SELECT actorId, at, detailJson FROM change WHERE action = 'export' ORDER BY at",
+    );
+    const now = screens.world.access.clock.now().getTime();
+    expect(lines).toMatchObject([
+      { actorId: 'owner', at: now - 1_000 },
+      { actorId: 'owner', at: now },
+    ]);
+    expect(lines[0]?.detailJson).toContain('"2"');
+    expect(JSON.stringify(lines)).not.toContain('@');
+    const log = readMain(await browser.open('/log'));
+    expect(log).toContain('The owner downloaded the list of all subscribers (2)');
+  });
+
   it('writes a cell that starts with = as text in the CSV', async () => {
     const starts = ['=', '+', '-'];
     for (const start of starts) await screens.world.subscribe(`${start}1@example.com`);

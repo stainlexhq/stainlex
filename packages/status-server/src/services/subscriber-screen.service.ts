@@ -1,4 +1,9 @@
-import { SubscriberChannel, SubscriberState, toServiceName } from '@stainlex/status';
+import {
+  ChangeActorKind,
+  SubscriberChannel,
+  SubscriberState,
+  toServiceName,
+} from '@stainlex/status';
 
 import { subscriberScreenWords as words } from '../constants/subscriber-screen-words.constant.js';
 import { subscribersPath } from '../constants/subscribers-path.constant.js';
@@ -134,11 +139,12 @@ export class SubscriberScreenService {
       : this.answerList(view, list, renderZoneMarker());
   }
 
-  private async exportAll({ form }: ISubscriberFormRequest): Promise<Response> {
+  private async exportAll({ form, view }: ISubscriberFormRequest): Promise<Response> {
     const { exports } = this.parts;
+    const actor = { kind: ChangeActorKind.member, id: view.member.id };
     return requireText(form, 'format', /^(?:csv|json)$/) === 'csv'
-      ? toFile(await exports.exportCsv(), 'subscribers.csv', 'text/csv; charset=utf-8')
-      : toJsonFile(await exports.exportAll(), 'subscribers.json');
+      ? toFile(await exports.exportCsv(actor), 'subscribers.csv', 'text/csv; charset=utf-8')
+      : toJsonFile(await exports.exportAll(actor), 'subscribers.json');
   }
 
   private exportPerson(sent: ISubscriberFormRequest): Promise<Response> {

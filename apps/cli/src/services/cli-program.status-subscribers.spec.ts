@@ -101,6 +101,13 @@ describe('stainlex status subscribers (F50, task 1794)', () => {
       subscribers: [{ id: 'p1', address: 'ada@example.com' }, { id: 'p2' }, { id: 'p3' }],
     });
     expect(stdout + json.stdout).not.toMatch(/hash-of|token-of/);
+    const changes = await read<{ detailJson: string }>(
+      'SELECT actorKind, action, detailJson FROM change',
+    );
+    const line = { actorKind: 'host', action: 'export' };
+    expect(changes).toMatchObject([line, line]);
+    expect(changes[0]?.detailJson).toContain('"3"');
+    expect(JSON.stringify(changes)).not.toMatch(/@|\+44/);
   });
 
   it('deletes one by the address and keeps the hash, with the id alone in the log and the output', async () => {

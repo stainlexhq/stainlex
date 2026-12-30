@@ -22,22 +22,24 @@ import { componentsJsonSql } from './read-incident-list.function.js';
 /** A component with its signal, as a query gives it. */
 interface IComponentRow extends Omit<
   IDraftComponent,
-  'status' | 'isDismissed' | 'isAutomatic' | 'automaticToday'
+  'status' | 'isDismissed' | 'isAutomatic' | 'isAutomaticTold' | 'automaticToday'
 > {
   dismissedSince: number | null;
   isAutomatic: 0 | 1;
+  isAutomaticTold: 0 | 1;
   automaticDay: string | null;
   automaticCount: number;
 }
 
 /** The fields of an incident that SQLite holds as 0 or 1. */
-type SwitchField = 'isAutomatic' | 'isReturned' | 'isWaitingForCatchUp';
+type SwitchField = 'isAutomatic' | 'isReturned' | 'isWaitingForCatchUp' | 'isTellingWanted';
 
 /** An incident as a query gives it. */
 interface IIncidentRow extends Omit<IDraftIncident, SwitchField | 'components'> {
   isAutomatic: 0 | 1;
   isReturned: 0 | 1;
   isWaitingForCatchUp: 0 | 1;
+  isTellingWanted: 0 | 1;
   componentsJson: string;
 }
 
@@ -53,7 +55,7 @@ const { draft, withdrawn, scheduled, resolved } = IncidentState;
 /** The components of page `?1` that have a signal, in the page's order, each with the end of its signal's last incident. */
 const componentsSql = `SELECT component.id AS componentId, component.name, signal.state, signal.failingSince,
     signal.passingSince, signal.dismissedSince, signal.incidentId, incident.resolvedAt AS lastResolvedAt,
-    component.isAutomatic, signal.automaticDay, signal.automaticCount
+    component.isAutomatic, component.isAutomaticTold, signal.automaticDay, signal.automaticCount
   FROM signal
   JOIN component ON component.id = signal.componentId AND component.archivedAt IS NULL
   LEFT JOIN componentGroup ON componentGroup.id = component.groupId
@@ -68,7 +70,9 @@ const componentsSql = `SELECT component.id AS componentId, component.name, signa
 const incidentsSql = `SELECT id, state, isAutomatic, startedAt, resolvedAt, ${componentsJsonSql},
     (SELECT max(displayAt) FROM incidentUpdate WHERE incidentId = incident.id) AS lastUpdateAt,
     EXISTS (SELECT 1 FROM incidentUpdate WHERE incidentId = incident.id AND state = '${withdrawn}') AS isReturned,
-    COALESCE(teamRemindersJson ->> 'isWaitingForCatchUp', 0) AS isWaitingForCatchUp
+    COALESCE(teamRemindersJson ->> 'isWaitingForCatchUp', 0) AS isWaitingForCatchUp,
+    COALESCE((SELECT isTellingWanted FROM incidentUpdate WHERE incidentId = incident.id AND isPublic = 1
+      ORDER BY displayAt DESC, rowid DESC LIMIT 1), 0) AS isTellingWanted
   FROM incident
   WHERE pageId = ?1 AND kind = 'incident'
     AND id IN (SELECT id FROM incident
@@ -122,6 +126,7 @@ export async function readDraftFacts(
     isAutomatic: row.isAutomatic === 1,
     isReturned: row.isReturned === 1,
     isWaitingForCatchUp: row.isWaitingForCatchUp === 1,
+    isTellingWanted: row.isTellingWanted === 1,
     components: JSON.parse(componentsJson) as IClaimedStatus[],
   }));
   const downtimes = await readDowntimes(reader, pageId, components, nowMs);
@@ -129,7 +134,14 @@ export async function readDraftFacts(
 }
 
 function toComponent(
-  { dismissedSince, isAutomatic, automaticDay, automaticCount, ...row }: IComponentRow,
+  {
+    dismissedSince,
+    isAutomatic,
+    isAutomaticTold,
+    automaticDay,
+    automaticCount,
+    ...row
+  }: IComponentRow,
   today: string,
   statuses: ReadonlyMap<string, ComponentStatus | null>,
 ): IDraftComponent {
@@ -138,6 +150,7 @@ function toComponent(
     status: statuses.get(row.componentId) ?? null,
     isDismissed: dismissedSince !== null,
     isAutomatic: isAutomatic === 1,
+    isAutomaticTold: isAutomaticTold === 1,
     automaticToday: automaticDay === today ? automaticCount : 0,
   };
 }

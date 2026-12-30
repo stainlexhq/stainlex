@@ -73,8 +73,19 @@ export class IncidentScreenService {
     }
     return pages.toIncidentResponse(view, incident, {
       content: safeHtml`${renderZoneMarker()}${renderDraftNote()}${await contents.renderIncident(view, incident)}`,
-      message: safeHtml`${renderDone(request)}${renderSentForm(request, view, incident)}`,
+      message: safeHtml`${renderDone(request, await this.describeTold(request, view, incident))}${renderSentForm(request, view, incident)}`,
     });
+  }
+
+  /** @returns who is told of what was done last; nothing for a deed that tells nobody by its nature. */
+  private describeTold(
+    { url }: Request,
+    { page }: IIncidentScreenView,
+    incident: IIncident,
+  ): Promise<string> {
+    const done = new URL(url).searchParams.get('done') ?? '';
+    const isTelling = ['published', 'posted', 'resolved', 'reopened'].includes(done);
+    return isTelling ? this.tools.tells.describeTold(page.id, incident) : Promise.resolve('');
   }
 
   /** Shows one of the forms that are not on the screen at first. */
@@ -129,7 +140,7 @@ export class IncidentScreenService {
    * Answers a form whose incident is not there any more. A second press on "Delete incident" did what was asked; a text is
    * offered as a new report, so that it is not lost.
    */
-  private answerGone(form: FormData, view: IIncidentScreenView): Response {
+  private answerGone(form: FormData, view: IIncidentScreenView): Response | Promise<Response> {
     if (readText(form, 'action') === 'delete') {
       return this.tools.pages.toRedirect('/incidents', 'deleted');
     }

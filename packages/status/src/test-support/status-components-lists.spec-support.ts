@@ -58,6 +58,7 @@ function defineFieldTests(databases: IStatusStoreDatabases): void {
         ...{ id: record.target.id, groupId: null, name: 'API', description: null, position: 0 },
         ...{ startDate: null, ownStatus: 'operational', shownStatus: 'operational' },
         ...{ isUptimeShown: false, isShownOnlyWhenDegraded: false, isAutomatic: false },
+        isAutomaticTold: false,
         ...{ createdAt: startMs, updatedAt: startMs + 1000, archivedAt: null },
       },
     ]);

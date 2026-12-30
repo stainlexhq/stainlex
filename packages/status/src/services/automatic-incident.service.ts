@@ -22,7 +22,8 @@ const { draft, investigating, resolved } = IncidentState;
  *
  * @remarks
  * Pure, like the rule about drafts: the same facts always give the same steps. Whatever it does not take on is left to that
- * rule, so a failure is never without a draft.
+ * rule, so a failure is never without a draft. Subscribers hear of an incident only when each of its components may tell them; of
+ * what comes later in it, whoever heard of its beginning.
  */
 export class AutomaticIncidentService {
   private readonly pageTime = new PageTimeService();
@@ -109,6 +110,7 @@ export class AutomaticIncidentService {
         ...{ state: investigating, components: components.map(toFailingStatus) },
         ...this.texts.describe(components.map(({ name }) => name)),
         startedAt: Math.min(...group.map(({ startMs }) => startMs)),
+        isTellingWanted: components.every(({ isAutomaticTold }) => isAutomaticTold),
       },
     };
   }
@@ -129,6 +131,7 @@ export class AutomaticIncidentService {
           ...working.map(({ componentId: id }) => ({ id, status: ComponentStatus.operational })),
         ],
         message: draftWords.message(joinNames(others.map(({ name }) => name))),
+        isTellingWanted: components.every(({ isAutomaticTold }) => isAutomaticTold),
       },
     };
   }
@@ -153,6 +156,7 @@ export class AutomaticIncidentService {
       fields: {
         state: resolved,
         message: draftWords.resolved(names, components.length === 1, time),
+        isTellingWanted: incident.isTellingWanted,
       },
     };
   }
@@ -190,7 +194,10 @@ function findReturning(
   );
 }
 
-function planReturn({ id }: IDraftIncident, components: readonly IDraftComponent[]): IDraftChange {
+function planReturn(
+  { id, isTellingWanted }: IDraftIncident,
+  components: readonly IDraftComponent[],
+): IDraftChange {
   const names = joinNames(components.map(({ name }) => name));
   return {
     incidentId: id,
@@ -198,6 +205,7 @@ function planReturn({ id }: IDraftIncident, components: readonly IDraftComponent
     fields: {
       ...{ state: investigating, components: components.map(toFailingStatus) },
       message: draftWords.returned(names),
+      isTellingWanted,
     },
   };
 }

@@ -77,7 +77,7 @@ ${lines.map(({ change, deed }) => {
       case 'addUpdate':
         return describeSaid(before, after);
       case 'editUpdate':
-        return words.corrected;
+        return describeCorrection(change);
       default:
         // The API writes a change and what is said with it at once; what readers got is what counts.
         return before !== after || readWritten(change, 'message') !== undefined
@@ -95,6 +95,16 @@ function readWritten({ writtenTexts }: IChangeRecord, field: string): string | u
 /** @returns whether readers see an incident in this state. */
 function isPublicState(state: string): boolean {
   return (updateStates as readonly string[]).includes(state);
+}
+
+/** @returns what a correction did: another text or time, or only that people are told of the update after all, or not. */
+function describeCorrection(change: IChangeRecord): string {
+  const isTelling = readWritten(change, 'isTellingWanted');
+  const isCorrected = ['message', 'displayAt'].some(
+    (name) => readWritten(change, name) !== undefined,
+  );
+  if (isTelling === undefined || isCorrected) return words.corrected;
+  return isTelling === 'true' ? words.toldLate : words.notTold;
 }
 
 function describeOpening(state: string): string {

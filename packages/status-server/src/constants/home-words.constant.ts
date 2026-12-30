@@ -45,6 +45,14 @@ export const homeWords = {
     titleForReader: 'Waiting for an editor',
     nothing: 'Nothing is waiting.',
   },
+  /** After a decision about what was published without the admin. */
+  untoldDone: {
+    told: {
+      title: 'People are being told.',
+      text: 'It takes a few minutes until everybody has it.',
+    },
+    left: { title: 'Nobody is told.', text: 'The updates stay on the page.' },
+  },
   planned: {
     title: 'Planned',
     nothing: 'Nothing is planned.',

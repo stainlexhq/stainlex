@@ -3,6 +3,7 @@ import { describe } from 'vitest';
 import type { IStatusStoreDatabases } from './status-store-fixture.spec-support.js';
 import { defineTellingAudienceTests } from './status-telling-audience.spec-support.js';
 import { defineTellingCorrectionTests } from './status-telling-corrections.spec-support.js';
+import { defineTellingFlowTests } from './status-telling-flows.spec-support.js';
 import { defineTellingReleaseTests } from './status-telling-release.spec-support.js';
 import { defineTellingSequenceTests } from './status-telling-sequences.spec-support.js';
 import { defineTellingStopTests } from './status-telling-stops.spec-support.js';
@@ -23,5 +24,6 @@ export function describeStatusTellingContract(
     defineTellingReleaseTests(databases);
     defineTellingStopTests(databases);
     defineTellingSequenceTests(databases);
+    defineTellingFlowTests(databases);
   });
 }

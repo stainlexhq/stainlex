@@ -1,3 +1,4 @@
+import { usualTelling } from '../constants/usual-telling.constant.js';
 import { finalDowntimeStates } from '../constants/downtime-moves.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
@@ -62,6 +63,7 @@ export function toEventRecord(event: ISiteEvent): EventRecord {
         ({ status }) => status === ComponentStatus.underMaintenance,
       ),
       isReleasingComponents: !isEndedWithoutRelease(incident),
+      ...usualTelling,
     }),
     components,
   };

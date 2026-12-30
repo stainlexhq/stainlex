@@ -60,6 +60,7 @@ export class DowntimeNewScreenService {
                   ...suggested,
                   ...{ name: filling.title, message: filling.body },
                   parts: filling.componentIds.join(' '),
+                  isTelling: filling.isTold ? 'on' : '',
                 };
           const state = await this.startForm(view, values);
           return this.toResponse(view, { ...state, isFresh: filling === null }, picker);
@@ -131,11 +132,12 @@ export class DowntimeNewScreenService {
     sent: ISentDowntimeForm,
     check: IDowntimeCheck,
   ): Promise<Response> {
-    const { pages, content, changeForms, setbacks } = this.tools;
+    const { pages, content, changeForms, setbacks, tells } = this.tools;
     try {
+      const isTellingWanted = await tells.resolveWanted(sent.values.isTelling !== '');
       const { target } = await content.downtimes.open(
         changeForms.readRequest(form, view.page, view.member),
-        { ...toOpening(view, sent, check), id: readChangeId(form) },
+        { ...toOpening(view, sent, check), id: readChangeId(form), isTellingWanted },
       );
       return pages.toRedirect(target, sent.isRunning ? 'running' : 'scheduled');
     } catch (error) {
@@ -180,6 +182,9 @@ function toOpening(
     isStartAutomatic: isStarting !== '',
     isEndAutomatic: isEnding !== '',
     isReleasingComponents: isReleasing !== '',
+    isReminding: values.isReminding !== '',
+    isTellingStart: values.isTellingStart !== '',
+    isTellingEnd: values.isTellingEnd !== '',
     ...(isRunning ? { state: IncidentState.inProgress } : {}),
   };
 }

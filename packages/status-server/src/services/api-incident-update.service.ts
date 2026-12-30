@@ -48,8 +48,8 @@ export class ApiIncidentUpdateService {
     }
     const edit = readEdit(readApiObject(body, 'incident_update'));
     const service = 'steps' in event ? content.downtimes : content.incidents;
-    await service.editUpdate(request, event.id, updateId, edit);
-    const { incident_updates: updates } = await reader.readWritten(pageId, event.id);
+    const record = await service.editUpdate(request, event.id, updateId, edit);
+    const { incident_updates: updates } = await reader.readWritten(pageId, record);
     return Response.json(updates.find(({ id }) => id === updateId));
   }
 
@@ -82,8 +82,8 @@ export class ApiIncidentUpdateService {
         'Nothing was saved, because this is an incident, and only planned downtime can be cancelled or extended.',
       );
     }
-    await content.downtimes.change(request, event.id, change);
-    return Response.json(await reader.readWritten(pageId, event.id));
+    const record = await content.downtimes.change(request, event.id, change);
+    return Response.json(await reader.readWritten(pageId, record));
   }
 }
 

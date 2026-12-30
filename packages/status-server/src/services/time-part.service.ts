@@ -24,14 +24,18 @@ export class TimePartService implements ITickPart {
   /** @param parts - what changes the page, and what tells the team. */
   constructor(private readonly parts: ITimePartParts) {}
 
-  /** Takes the steps, then tells the team, also when a step failed. Before the set-up there is no page, and nothing to do. */
+  /** Takes the steps, reminds subscribers, then tells the team, also when a step failed. Before the set-up there is no page, and nothing to do. */
   async run(): Promise<void> {
     const page = await readPage(this.parts.reader);
     if (page === null) return;
     try {
       await this.parts.clockServices.timeSteps.takeDueSteps(page.id);
     } finally {
-      await this.tellTeam(page.id);
+      try {
+        await this.parts.clockServices.downtimeReminders.remindDue(page.id);
+      } finally {
+        await this.tellTeam(page.id);
+      }
     }
   }
 

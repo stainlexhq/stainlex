@@ -1,10 +1,8 @@
 import { DeliveryState, type IStatusReader, SubscriberChannel } from '@stainlex/status';
 
+import { formatCount } from '../browser/format-count.js';
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
-import {
-  formatCount,
-  subscriberScreenWords,
-} from '../constants/subscriber-screen-words.constant.js';
+import { subscriberScreenWords } from '../constants/subscriber-screen-words.constant.js';
 import { testEmailPath } from '../constants/test-email-path.constant.js';
 import type { IMailQueue, IMailQueuePause } from '../interfaces/i-mail-queue.js';
 import type { ISubscriberView } from '../interfaces/i-subscriber-screen.js';
@@ -42,7 +40,7 @@ export class QueueScreenService {
   ) {}
 
   /**
-   * Reads how it stands.
+   * Reads how it stands. One message that the provider refused holds up no other, so it is no pause.
    *
    * @param pageId - the page.
    * @returns it. A message whose place a newer update takes does not count, because it is never sent.
@@ -58,7 +56,7 @@ export class QueueScreenService {
         values: [pageId],
       }),
       this.reader.readAll<IMailQueuePause>({
-        sql: 'SELECT since, untilAt, reason FROM mailPause WHERE channel = ?1',
+        sql: 'SELECT since, untilAt, reason FROM mailPause WHERE channel = ?1 AND isForAll = 1',
         values: [SubscriberChannel.email],
       }),
     ]);

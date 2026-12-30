@@ -87,6 +87,9 @@ export function resolveApiSchema(schema: IOpenApiSchema): IOpenApiSchema {
 /** The field that only the answer of a change has. */
 const problemKey = 'publishing_problem';
 
+/** The fields that only the answer of a change has, each with an example of a change that went well. */
+const changeKeys: readonly string[] = [problemKey, 'people_told'];
+
 /** What a change without an answer says in place of that field. */
 const problemHeaders: IOpenApiResponse['headers'] = {
   [apiRules.problemHeader]: {
@@ -96,7 +99,7 @@ const problemHeaders: IOpenApiResponse['headers'] = {
   },
 };
 
-/** @returns one value of a schema, made of the examples of its parts. Without the field that only a change answers. */
+/** @returns one value of a schema, made of the examples of its parts. Without the fields that only a change answers. */
 function buildExample(schema: IOpenApiSchema): JsonValue {
   const { examples, properties, items } = resolveApiSchema(schema);
   if (examples !== undefined) {
@@ -105,7 +108,7 @@ function buildExample(schema: IOpenApiSchema): JsonValue {
   if (properties !== undefined) {
     return Object.fromEntries(
       Object.entries(properties)
-        .filter(([key]) => key !== problemKey)
+        .filter(([key]) => !changeKeys.includes(key))
         .map(([key, part]) => [key, buildExample(part)]),
     );
   }
@@ -160,7 +163,10 @@ function toAnswer(
 ): IOpenApiResponse {
   if (schema === undefined) return { description, headers: problemHeaders };
   const example = buildExample(schema);
-  const value = isChange ? { ...(example as IJsonObject), [problemKey]: null } : example;
+  const answered = changeKeys.filter((key) => key in (resolveApiSchema(schema).properties ?? {}));
+  const value = isChange
+    ? { ...(example as IJsonObject), ...Object.fromEntries(answered.map((key) => [key, null])) }
+    : example;
   return { description, content: { 'application/json': toMedia(schema, value) } };
 }
 

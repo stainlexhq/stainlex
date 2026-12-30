@@ -4,6 +4,7 @@ import { IncidentTimeReader } from './browser/incident-time-reader.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
 import type { IIncidentScreenTools } from './interfaces/i-incident-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
+import { DeliveryCountService } from './services/delivery-count.service.js';
 import { IncidentContentService } from './services/incident-content.service.js';
 import { IncidentCorrectionService } from './services/incident-correction.service.js';
 import { IncidentCorrectionFormService } from './services/incident-correction-form.service.js';
@@ -21,25 +22,29 @@ import { IncidentScreenService } from './services/incident-screen.service.js';
 import { IncidentSetbackService } from './services/incident-setback.service.js';
 import { IncidentTimesService } from './services/incident-times.service.js';
 import { IncidentUpdateService } from './services/incident-update.service.js';
+import { MailTroubleNoteService } from './services/mail-trouble-note.service.js';
 
 /** @returns what every screen of the incidents works with. */
 function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
-  const { pages, content, forms, changeForms, setbacks, members, clock } = parts;
+  const { pages, content, forms, changeForms, setbacks, members, clock, reader, tells } = parts;
   const fields = new IncidentFormService(forms, changeForms);
   const windows = new TypedWindowService(clock, new LocalTimeService(clock));
   const times = new IncidentTimesService(
     new IncidentTimeReader(windows, new WindowReadBackService()),
   );
-  const reports = new IncidentReportFormService(fields, times);
-  const panels = new IncidentPanelService(fields);
+  const reports = new IncidentReportFormService(fields, times, tells);
+  const panels = new IncidentPanelService(fields, tells);
   const log = new IncidentLogService(content, members);
   const deletions = new IncidentDeletionService(forms, changeForms);
   return {
-    ...{ content, changeForms, fields, times, reports, panels },
+    ...{ content, changeForms, fields, times, reports, panels, tells },
     pages: new IncidentPageService(pages, content, clock),
     contents: new IncidentContentService({
       ...{ panels, reports, log, deletions, checks: content.incidentChecks },
-      recoveries: new IncidentRecoveryService(fields),
+      tells,
+      mailTroubles: new MailTroubleNoteService(reader),
+      deliveryCounts: new DeliveryCountService(reader),
+      recoveries: new IncidentRecoveryService(fields, tells),
     }),
     setbacks: new IncidentSetbackService(members, setbacks),
   };
@@ -58,7 +63,11 @@ export function createIncidentRoutes(parts: IIncidentScreenParts): readonly Rout
   const drafts = new IncidentDraftService(tools, updates);
   const corrections = new IncidentCorrectionService(
     tools,
-    new IncidentCorrectionFormService(tools.fields),
+    new IncidentCorrectionFormService(
+      tools.fields,
+      tools.tells,
+      new DeliveryCountService(parts.reader),
+    ),
   );
   return [
     ...new IncidentListScreenService(tools).buildRoutes(),

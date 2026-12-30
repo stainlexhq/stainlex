@@ -82,7 +82,7 @@ export class IncidentNewScreenService {
    * @param sent - the form of the update.
    * @returns the screen.
    */
-  offerAgain(view: IIncidentScreenView, { values, seen }: ISentIncidentForm): Response {
+  offerAgain(view: IIncidentScreenView, { values, seen }: ISentIncidentForm): Promise<Response> {
     const isOpen = openIncidentStates.some((state) => String(state) === values.state);
     const kept = {
       ...values,
@@ -121,10 +121,10 @@ export class IncidentNewScreenService {
     const { pages, content, changeForms } = this.tools;
     const { page, member } = view;
     try {
-      const { target } = await content.incidents.open(
-        changeForms.readRequest(form, page, member),
-        toOpening(sent, reading),
-      );
+      const { target } = await content.incidents.open(changeForms.readRequest(form, page, member), {
+        ...toOpening(sent, reading),
+        isTellingWanted: await this.resolveWanted(sent),
+      });
       return pages.toRedirect(`/incidents/${target.id}`, sent.values.isOver ? 'past' : 'published');
     } catch (error) {
       const setback = await this.tools.setbacks.describe(error, member, true);
@@ -135,16 +135,21 @@ export class IncidentNewScreenService {
     }
   }
 
-  private toResponse(
+  /** @returns whether people are told: never of an incident that is over already. */
+  private async resolveWanted({ values }: ISentIncidentForm): Promise<boolean | undefined> {
+    return values.isOver ? false : this.tools.tells.resolveWanted(values.isTelling);
+  }
+
+  private async toResponse(
     view: IIncidentScreenView,
     state: IIncidentFormState,
     message: SafeHtml | string = '',
     status = 200,
-  ): Response {
+  ): Promise<Response> {
     const screen = {
       title: incidentWords.report.title,
       actions: null,
-      content: safeHtml`${message}${this.tools.reports.renderReport(view, {
+      content: safeHtml`${message}${await this.tools.reports.renderReport(view, {
         path,
         state,
         draft: renderDraftData(
@@ -158,9 +163,18 @@ export class IncidentNewScreenService {
 }
 
 /** @returns the form of a new report as a template fills it. It names its components, and says that each is degraded. */
-function toTemplateValues({ title, body, state, componentIds }: ITemplateFilling): IIncidentValues {
+function toTemplateValues({
+  title,
+  body,
+  state,
+  componentIds,
+  isTold,
+}: ITemplateFilling): IIncidentValues {
   const statuses = componentIds.map((id) => [id, ComponentStatus.degradedPerformance] as const);
-  return { ...emptyValues, name: title, message: body, state, statuses: new Map(statuses) };
+  return {
+    ...{ ...emptyValues, name: title, message: body, state },
+    ...{ statuses: new Map(statuses), isTelling: isTold },
+  };
 }
 
 /** @returns the new incident as the form describes it. */

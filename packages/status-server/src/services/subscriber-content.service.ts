@@ -1,10 +1,8 @@
 import { SubscriberState } from '@stainlex/status';
 
+import { formatCount } from '../browser/format-count.js';
 import type { AdminIconName } from '../constants/admin-icons.constant.js';
-import {
-  formatCount,
-  subscriberScreenWords as words,
-} from '../constants/subscriber-screen-words.constant.js';
+import { subscriberScreenWords as words } from '../constants/subscriber-screen-words.constant.js';
 import { subscribersPath } from '../constants/subscribers-path.constant.js';
 import type {
   IListedSubscriber,

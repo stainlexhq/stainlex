@@ -1,27 +1,31 @@
 import { buildUsualMessage, type IComponent, IncidentState } from '@stainlex/status';
 
+import { describeDowntimeTold } from '../browser/tell-text.js';
 import {
   componentsToTick,
   downtimesInList,
   runningStates,
 } from '../constants/downtime-choices.constant.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
+import { tellWords } from '../browser/tell-words.js';
 import { incidentTextLimits } from '../constants/incident-text-limits.constant.js';
 import type { IDowntimeFormParts } from '../interfaces/i-downtime-form-parts.js';
 import type { IDowntimeFormState } from '../interfaces/i-downtime-form-state.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
-import type { IDowntimeValues } from '../interfaces/i-downtime-values.js';
+import type { IDowntimeTellPlan } from '../interfaces/i-downtime-telling.js';
 import { renderIcon } from './admin-icon.function.js';
 import { isRunning, toDowntimePath, toNewDraftName } from './downtime-facts.function.js';
 import { renderDowntimeEnd } from './downtime-form-end.function.js';
 import {
   listChosenNames,
   listOfferedComponents,
+  type tellNames,
   toSeenFields,
 } from './downtime-values.function.js';
 import { renderZoneData, renderZoneMarker } from './person-zone.function.js';
 import { renderComponentFilter } from './component-filter.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderAudience, tellFields } from './tell-form.function.js';
 
 const { fields: labels } = downtimeWords;
 
@@ -39,21 +43,24 @@ export class DowntimeFormService {
    */
   async renderForm(view: IDowntimeScreenView, state: IDowntimeFormState): Promise<SafeHtml> {
     const { downtime, isFresh } = state;
-    const draft =
-      downtime === null
-        ? safeHtml` data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`
-        : '';
     const isBegun = downtime !== null && isRunning(downtime);
+    const offer = await this.parts.tells.findOffer(view.page.id, state.values.parts);
+    const told = describeDowntimeTold(offer, toTellPlan(view, state), state.values.parts !== '');
+    const isOffered = typeof offer?.count === 'number';
+    const settings = isBegun
+      ? safeHtml`<div class="form-section">${this.renderSwitches(state, isBegun, isOffered)}</div>`
+      : this.renderMore(view, state, isOffered);
+    const audience = isBegun ? null : await this.parts.tells.findAudience(view.page.id);
     return safeHtml`${isFresh ? renderZoneMarker() : ''}<div class="columns">
-<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${draft}>
-${this.renderHidden(view, state)}${await this.renderPlanned(view, state)}
+<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${renderNewData(view, state)}>
+${this.renderHidden(view, state)}${renderAudience(audience)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}
 ${this.parts.whens.renderWhen(view, state, isBegun)}
-${isBegun ? safeHtml`<div class="form-section">${this.renderSwitches(state.values, isBegun)}</div>` : this.renderMore(view, state)}
-${renderDowntimeEnd(view, state)}
+${settings}
+${renderDowntimeEnd(view, state, told)}
 </form>
-<div class="stack">${state.aside ?? this.parts.previews.renderBeside(view, state)}</div>
+<div class="stack">${state.aside ?? this.parts.previews.renderBeside(view, state, told)}</div>
 </div>`;
   }
 
@@ -80,6 +87,9 @@ ${renderDowntimeEnd(view, state)}
               startDate: values.startDate,
               startTime: values.startTime,
               isStarting: values.isStarting,
+              isTelling: values.isTelling,
+              isReminding: values.isReminding,
+              isTellingStart: values.isTellingStart,
             }
           : {}),
       },
@@ -139,8 +149,10 @@ ${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slic
   /** @returns the text for readers and what happens at the end, folded away: both have a good default. */
   private renderMore(
     view: IDowntimeScreenView,
-    { values, check, downtime }: IDowntimeFormState,
+    state: IDowntimeFormState,
+    isOffered: boolean,
   ): SafeHtml {
+    const { values, check, downtime } = state;
     const error = check.errors.get('message');
     const isNew = downtime === null;
     const usual = isNew ? buildUsualMessage(listChosenNames(view.components, values)) : '';
@@ -153,22 +165,70 @@ ${renderComponentFilter(offered.length)}<div class="part-choices">${offered.slic
     });
     return safeHtml`<details class="form-section form-more"${error === undefined ? '' : ' open'}><summary>${renderIcon('chevron')}${labels.more}</summary>
 <div class="form-more-body">${message}
-${this.renderSwitches(values, false)}</div></details>`;
+${this.renderSwitches(state, false, isOffered)}</div></details>`;
   }
 
-  /** @returns what happens by itself, each with its switch. Once it has begun, only the end is left. */
-  private renderSwitches(values: IDowntimeValues, isBegun: boolean): SafeHtml {
+  /**
+   * @returns what happens by itself, each with its switch, and what people are told, when they can be. Once it has begun, only the
+   *   end is left.
+   */
+  private renderSwitches(
+    { values, downtime }: IDowntimeFormState,
+    isBegun: boolean,
+    isOffered: boolean,
+  ): SafeHtml {
     const renderSwitch = (name: 'isStarting' | 'isEnding' | 'isReleasing'): SafeHtml =>
       this.parts.forms.renderSwitch({ name, label: labels[name], isOn: values[name] !== '' });
+    const renderTell = (name: (typeof tellNames)[number], label: string): SafeHtml | string =>
+      isOffered ? this.parts.forms.renderSwitch({ name, label, isOn: values[name] !== '' }) : '';
+    const { downtime: tellLabels } = tellWords;
+    const nowLabel = downtime === null ? tellLabels.isTelling : tellLabels.isTellingOfMessage;
+    const before =
+      isOffered && !isBegun
+        ? safeHtml`<div><p class="sub-label">${tellLabels.beforeLabel}</p>${renderTell('isTelling', nowLabel)}${renderTell('isReminding', tellLabels.isReminding)}</div>
+`
+        : '';
+    const offered = isOffered
+      ? safeHtml`<input type="hidden" name="${tellFields.offered}" value="yes">`
+      : '';
     const start = isBegun
       ? ''
-      : safeHtml`<div><p class="sub-label">${labels.atStart}</p>${renderSwitch('isStarting')}</div>
+      : safeHtml`${before}<div><p class="sub-label">${labels.atStart}</p>${renderSwitch('isStarting')}${renderTell('isTellingStart', tellLabels.isTellingStart)}</div>
 `;
-    return safeHtml`<fieldset><legend class="label">${labels.byItself}</legend>
+    return safeHtml`<fieldset><legend class="label">${labels.byItself}</legend>${offered}
 <div class="switches">
-${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}${renderSwitch('isReleasing')}<p class="hint">${labels.isReleasingHint}</p></div>
+${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}${renderSwitch('isReleasing')}<p class="hint">${labels.isReleasingHint}</p>${renderTell('isTellingEnd', tellLabels.isTellingEnd)}</div>
 </div></fieldset>`;
   }
+}
+
+/** @returns what tells the script that the downtime is new, and by which name it keeps what is typed. */
+function renderNewData(
+  view: IDowntimeScreenView,
+  { downtime, isFresh }: IDowntimeFormState,
+): SafeHtml | string {
+  return downtime === null
+    ? safeHtml` data-new data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`
+    : '';
+}
+
+/** @returns what the form says of telling people. */
+function toTellPlan(
+  { nowMs }: IDowntimeScreenView,
+  { check, downtime, values }: IDowntimeFormState,
+): IDowntimeTellPlan {
+  const { window } = check.reading;
+  // Once it runs, a new time is all that can be said, and nobody is told of that alone.
+  const isBegun = downtime !== null && isRunning(downtime);
+  return {
+    ...{ startMs: window === null ? null : Date.parse(window.start.moment), nowMs },
+    ...{ isNew: downtime === null, isTelling: values.isTelling !== '' && !isBegun },
+    telling: {
+      isReminding: values.isReminding !== '' && !isBegun,
+      isTellingStart: values.isTellingStart !== '' && !isBegun,
+      isTellingEnd: values.isTellingEnd !== '',
+    },
+  };
 }
 
 /** @returns the box that ticks all components. */

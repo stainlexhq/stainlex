@@ -1,5 +1,5 @@
 import { type IStatusStore, SuppressionService } from '@stainlex/status';
-import type { IClock } from '@stainlex/writer-kit';
+import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
@@ -16,18 +16,27 @@ import { SubscriberPersonService } from './services/subscriber-person.service.js
 import { SubscriberRecordService } from './services/subscriber-record.service.js';
 import { SubscriberScreenService } from './services/subscriber-screen.service.js';
 
+/** What the services take the time and new ids from. */
+interface ISubscriberToolSources {
+  readonly clock: IClock;
+  readonly random: IRandom;
+}
+
 /**
  * Builds what finds, exports and changes subscribers, for the screen and for the commands on the host.
  *
  * @param store - the store of the open status database.
- * @param clock - the only source of now.
+ * @param parts - the only sources of now and of ids.
  * @returns the services.
  */
-export function createSubscriberTools(store: IStatusStore, clock: IClock): ISubscriberHostTools {
+export function createSubscriberTools(
+  store: IStatusStore,
+  { clock, random }: ISubscriberToolSources,
+): ISubscriberHostTools {
   return {
     lists: new SubscriberListService(store.reader),
     changes: new SubscriberChangeService(store, new SuppressionService(store, clock)),
-    exports: new SubscriberExportService(store.reader),
+    exports: new SubscriberExportService(store, random),
   };
 }
 
@@ -37,18 +46,20 @@ export function createSubscriberTools(store: IStatusStore, clock: IClock): ISubs
  * @param options - what the host sets.
  * @param sendSwitch - knows whether mail to subscribers goes out.
  * @param tools - what every screen is drawn with.
+ * @param random - for the ids of what is logged.
  * @returns its lines for the route table.
  */
 export function createSubscriberScreenRoutes(
   { publicUrl, store }: IAdminHandlerOptions,
   sendSwitch: SendSwitchService | null,
   { changeForms, clock, forms, pages }: IComponentScreenTools,
+  random: IRandom,
 ): readonly Route[] {
   const { reader } = store;
   const choices = new SubscriberChoiceService(reader);
   return new SubscriberScreenService({
     ...{ pages, changeForms, clock },
-    ...createSubscriberTools(store, clock),
+    ...createSubscriberTools(store, { clock, random }),
     // The admin only reads with it, so the address of the page, which a changed choice notes, is not used.
     records: new SubscriberRecordService(store, clock, publicUrl ?? '', choices),
     queue: new QueueScreenService(reader, sendSwitch),

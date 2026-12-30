@@ -15,6 +15,7 @@ const builtLaterScreens: readonly string[] = [
   'Subscribers, the queue',
   'Subscribers',
   'Templates',
+  'Telling people of updates made without the admin',
   'Status hub: the list, pasting addresses, the order, the title',
   'Status hub: one page of the list, its logo, its removal',
 ];

@@ -34,6 +34,10 @@ const incidentFields: Record<string, IChangeField> = {
     'Its components go back to working at the end',
     answer,
   ),
+  isReminding: toField('whether subscribers are reminded', 'Subscribers are reminded', answer),
+  isTellingStart: toField('whether the start is told', 'Subscribers are told of the start', answer),
+  isTellingEnd: toField('whether the end is told', 'Subscribers are told of the end', answer),
+  isTellingWanted: toField('whether subscribers are told', 'Subscribers are told', answer),
   message: toField('the text', 'Text'),
   displayAt: toField('the time', 'Time', time),
 };
@@ -50,6 +54,11 @@ const componentFields: Record<string, IChangeField> = {
     answer,
   ),
   isAutomatic: toField('whether it publishes without asking', 'Publishes without asking', answer),
+  isAutomaticTold: toField(
+    'whether subscribers are told of what it publishes',
+    'Subscribers are told of what it publishes',
+    answer,
+  ),
 };
 
 const pageFields: Record<string, IChangeField> = {

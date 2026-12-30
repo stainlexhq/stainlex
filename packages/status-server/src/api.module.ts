@@ -32,7 +32,7 @@ function createSubscriberCalls(
   lists: ApiListService,
 ): readonly IApiCallLine[] {
   const { reportFailure, store } = options;
-  const tools = createSubscriberTools(store, clock);
+  const tools = createSubscriberTools(store, { clock, random });
   const limits = new AddressMailLimitService(new RateLimitService(store, clock));
   const invites = new SubscriberInviteService({
     ...{ store, clock, random, secretSource, sendSwitch: createSendSwitch(options) },
@@ -52,7 +52,7 @@ function createSubscriberCalls(
 export function createApiRoutes(
   parts: IStatusServerModuleParts,
   options: IAdminHandlerOptions,
-  { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
+  { content, pages, tells }: Pick<IComponentScreenTools, 'content' | 'pages' | 'tells'>,
 ): readonly IApiRoute[] {
   const { clock, random, statusModule } = parts;
   const { generator, publicUrl, publishTarget, store } = options;
@@ -62,7 +62,7 @@ export function createApiRoutes(
   const mapper = new ApiEventMapperService(content, publicUrl);
   const incidentTools: IApiIncidentTools = {
     ...{ content, lists, mapper, pages, clock },
-    reader: new ApiEventReaderService(content, mapper),
+    reader: new ApiEventReaderService(content, mapper, tells),
   };
   return [
     ...new ApiComponentService(content, lists).listCalls(),

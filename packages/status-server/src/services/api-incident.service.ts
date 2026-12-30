@@ -35,9 +35,8 @@ import { describeDraft, renderPreview } from './incident-preview.function.js';
  *
  * @remarks
  * What may follow what is for `IncidentService` and `DowntimeService` to say. Three things differ from Statuspage: a state
- * that is sent without a text gets a fixed sentence, and new downtime the usual message of the screen, because readers never see an empty update; a past incident may name components, which then count in uptime; and **no mail is sent yet**,
- * so `deliver_notifications` is only stored with the update, for the release that sends some. The keys that are taken and
- * not kept, such as those for tweets, are in `IApiIncident`.
+ * that is sent without a text gets a fixed sentence, and new downtime the usual message of the screen, because readers never see an empty update; a past incident may name components, which then count in uptime; and the
+ * answer of a change says in `people_told` how many people are told of it. The keys that are taken and not kept, such as those for tweets, are in `IApiIncident`.
  */
 export class ApiIncidentService {
   /**
@@ -101,10 +100,10 @@ export class ApiIncidentService {
   private async create({ pageId, body, request }: IApiCall): Promise<Response> {
     const { content, reader } = this.tools;
     const part = readApiObject(body, 'incident');
-    const { target } = isApiDowntime(part)
+    const record = isApiDowntime(part)
       ? await content.downtimes.open(request, await this.readPlan(pageId, part))
       : await content.incidents.open(request, await this.readOpening(part));
-    return Response.json(await reader.readWritten(pageId, target.id), { status: 201 });
+    return Response.json(await reader.readWritten(pageId, record), { status: 201 });
   }
 
   /** Changes what is sent, in one write: a name, a state and a text come on the page together or not at all. */
@@ -112,10 +111,10 @@ export class ApiIncidentService {
     const { content, reader } = this.tools;
     const event = await reader.requirePublic(pageId, parameters.get('id') ?? '');
     const part = readApiObject(body, 'incident');
-    await ('steps' in event
+    const record = await ('steps' in event
       ? content.downtimes.change(request, event.id, readDowntimeChange(part))
       : content.incidents.change(request, event.id, readIncidentChange(part)));
-    return Response.json(await reader.readWritten(pageId, event.id));
+    return Response.json(await reader.readWritten(pageId, record));
   }
 
   /** Deletes one and answers with what it was. */

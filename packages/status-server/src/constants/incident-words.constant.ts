@@ -129,6 +129,7 @@ export const incidentWords = {
   recovery: {
     title: (time: string): string => `All checks have passed since ${time}.`,
     text: 'If it is over, resolve it with this text, or write your own below.',
+    resolve: 'Resolve',
   },
   conflict: {
     postedByOthers: (names: string): string => `${names} posted an update while you were writing.`,
@@ -190,6 +191,8 @@ export const incidentWords = {
     resolved: 'resolved it.',
     reopened: 'reopened it.',
     corrected: 'corrected an update.',
+    toldLate: 'had subscribers told of an update.',
+    notTold: 'decided that subscribers are not told of an update.',
     changed: (what: string): string => `changed ${what}.`,
     fields: { name: 'the title', startedAt: 'the start', impactOverride: 'the impact' },
     returned: 'opened the draft again, because the checks fail again.',

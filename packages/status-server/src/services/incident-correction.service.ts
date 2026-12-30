@@ -130,10 +130,13 @@ export class IncidentCorrectionService {
       }
       return;
     }
-    const { message } = sent.values;
+    const { message, isTelling } = sent.values;
     const edit: Partial<IIncidentUpdateEdit> = {
       ...(message === update.body ? {} : { message }),
       ...(startedAt === undefined ? {} : { displayAt: startedAt }),
+      ...((isTelling ?? update.isTellingWanted) === update.isTellingWanted
+        ? {}
+        : { isTellingWanted: isTelling }),
     };
     if (Object.keys(edit).length > 0) {
       await incidents.editUpdate(request, incident.id, update.id, edit);
@@ -171,7 +174,7 @@ export class IncidentCorrectionService {
     status = 200,
   ): Promise<Response> {
     const { view, incident } = correction;
-    const panel = this.correctionForms.renderForm(correction, state);
+    const panel = await this.correctionForms.renderForm(correction, state);
     const content = await this.tools.contents.renderBeside(view, incident, panel);
     return this.tools.pages.toIncidentResponse(view, incident, {
       content: safeHtml`${message}${content}`,
@@ -186,7 +189,10 @@ function toPresentValues({ view, incident, update }: IIncidentCorrection): IInci
   const values = toIncidentValues(incident, zoneId);
   return update === null
     ? values
-    : { ...values, message: update.body, start: toTypedTime(update.displayAt, zoneId) };
+    : {
+        ...{ ...values, message: update.body, isTelling: update.isTellingWanted },
+        start: toTypedTime(update.displayAt, zoneId),
+      };
 }
 
 /** @returns the fields of the incident itself that the person changed. */

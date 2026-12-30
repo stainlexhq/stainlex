@@ -11,4 +11,6 @@ export const subscriberActions = {
   delete: 'delete',
   /** An owner had status updates sent again to an address that refused one. */
   putBack: 'putBack',
+  /** An owner or a command on the server downloaded everybody. */
+  export: 'export',
 } as const;

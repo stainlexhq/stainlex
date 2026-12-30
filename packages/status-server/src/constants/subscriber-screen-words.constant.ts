@@ -1,5 +1,7 @@
 import { SubscriberChannel, SubscriberState } from '@stainlex/status';
 
+import { formatCount } from '../browser/format-count.js';
+
 /** Where a subscription stands, as the team reads it. */
 const states: Readonly<Record<SubscriberState, string>> = {
   [SubscriberState.active]: 'Active',
@@ -16,11 +18,6 @@ const channels: Readonly<Record<SubscriberChannel, string>> = {
   [SubscriberChannel.slack]: 'Slack',
   [SubscriberChannel.teams]: 'Microsoft Teams',
 };
-
-/** @returns a number as people read it, such as `12,000`. */
-export function formatCount(count: number): string {
-  return count.toLocaleString('en-US');
-}
 
 /** Every fixed word of the screen of the subscribers (F50, design appendix §D, screen 10; look guide §9). */
 export const subscriberScreenWords = {

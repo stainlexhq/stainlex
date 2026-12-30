@@ -1,4 +1,9 @@
-import type { IStatusReader, RestoreCatchUpService, StatusConfigPart } from '@stainlex/status';
+import type {
+  IStatusReader,
+  IStatusStore,
+  RestoreCatchUpService,
+  StatusConfigPart,
+} from '@stainlex/status';
 
 import type { ApiKeyService } from '../services/api-key.service.js';
 import type { DowntimeDueService } from '../services/downtime-due.service.js';
@@ -11,10 +16,12 @@ import type { IIncidentScreenParts } from './i-incident-screen-parts.js';
 /** What Home and the change log are built from (F50, design appendix §D, screens 1 and 9). */
 export interface IHomeScreenParts extends Pick<
   IIncidentScreenParts,
-  'pages' | 'content' | 'forms' | 'changeForms' | 'members' | 'clock'
+  'pages' | 'content' | 'forms' | 'changeForms' | 'members' | 'clock' | 'tells'
 > {
   /** Reads what the tick and the change log keep. */
   reader: IStatusReader;
+  /** Notes what was decided about telling people. */
+  store: Pick<IStatusStore, 'reader' | 'outsideWrites'>;
   /** Reads the monitor's checks. */
   monitorViews: MonitorViewService;
   /** Says what follows from a planned time of downtime that has passed. */

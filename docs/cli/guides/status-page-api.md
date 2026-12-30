@@ -458,7 +458,7 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -468,6 +468,9 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' \
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
   - `backfilled` (boolean): Whether it is a past incident, for the record. It is then `resolved`.
   - `backfill_date` (string): When a past incident began, if `started_at` does not say: a time with its offset, or a day such as `2025-06-01`, which begins at midnight on the page.
   - `resolved_at` (string, date-time): When a past incident ended. With it, its components count in uptime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -617,7 +620,7 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCID
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -627,6 +630,9 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCID
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -684,7 +690,7 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -694,6 +700,9 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -746,7 +755,7 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/previe
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -756,6 +765,9 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/previe
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
   - `backfilled` (boolean): Whether it is a past incident, for the record. It is then `resolved`.
   - `backfill_date` (string): When a past incident began, if `started_at` does not say: a time with its offset, or a day such as `2025-06-01`, which begins at midnight on the page.
   - `resolved_at` (string, date-time): When a past incident ended. With it, its components count in uptime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -790,7 +802,7 @@ curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCID
 - `incident_update` (object, needed)
   - `body` (string, 25,000 characters at most): The corrected text, in Markdown.
   - `display_at` (string, date-time): The time the page shows for it. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
 
@@ -822,7 +834,7 @@ curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDEN
 - `incident_update` (object, needed)
   - `body` (string, 25,000 characters at most): The corrected text, in Markdown.
   - `display_at` (string, date-time): The time the page shows for it. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
 
@@ -854,7 +866,7 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDE
 - `incident` (object, needed)
   - `scheduled_until` (string, date-time, needed): The new end. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `body` (string, 25,000 characters at most): What readers are told of it, in Markdown.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -891,7 +903,7 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDE
 
 - `incident` (object, needed)
   - `body` (string, 25,000 characters at most): Why it is cancelled, for readers, in Markdown.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -957,7 +969,7 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -967,6 +979,9 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident. It is one [Incident](#incident).
 
@@ -1259,9 +1274,9 @@ An incident, planned downtime or a draft.
 - `scheduled_auto_completed` (boolean): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time): Not used here: always `null`.
 - `postmortem_body` (string or null): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time): Not used here: always `null`.
@@ -1272,6 +1287,7 @@ An incident, planned downtime or a draft.
 - `incident_impacts` (list of object): Not used here: always empty.
 - `reminder_intervals` (string or null): Not used here: always `null`.
 - `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+- `people_told` (integer or null, not always there): Only in the answer of a call that changes an incident: how many people get an email about the change, 0 for nobody. It is `null` while no status update goes out by email.
 
 ### IncidentUpdate
 
@@ -1283,7 +1299,7 @@ One update of an incident or of planned downtime.
 - `body` (string): Its text, in Markdown.
 - `created_at` (string, date-time): When it was written.
 - `custom_tweet` (string or null): Not used here: always `null`.
-- `deliver_notifications` (boolean): Whether people are to be told of it, as the call said. It is kept, but no mail is sent yet.
+- `deliver_notifications` (boolean): Whether people are to be told of it, as the call said.
 - `display_at` (string, date-time): The time the page shows for it.
 - `status` (string): The state it was in with this update. One of `investigating`, `identified`, `monitoring`, `resolved`, `scheduled`, `in_progress`, `verifying`, `completed`, `draft`, `dismissed`, `withdrawn`.
 - `tweet_id` (string or null): Not used here: always `null`.
@@ -1326,9 +1342,9 @@ An incident as it was. For a repeated `Idempotency-Key` only the keys that are a
 - `scheduled_auto_completed` (boolean, not always there): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean, not always there): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean, not always there): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean, not always there): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean, not always there): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean, not always there): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean, not always there): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean, not always there): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean, not always there): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time, not always there): Not used here: always `null`.
 - `postmortem_body` (string or null, not always there): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time, not always there): Not used here: always `null`.
@@ -1355,7 +1371,7 @@ An incident as it would be. Nothing was written.
   - `body` (string): Its text, in Markdown.
   - `created_at` (string, date-time): When it was written.
   - `custom_tweet` (string or null): Not used here: always `null`.
-  - `deliver_notifications` (boolean): Whether people are to be told of it, as the call said. It is kept, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether people are to be told of it, as the call said.
   - `display_at` (string, date-time): The time the page shows for it.
   - `status` (string): The state it was in with this update. One of `investigating`, `identified`, `monitoring`, `resolved`, `scheduled`, `in_progress`, `verifying`, `completed`, `draft`, `dismissed`, `withdrawn`.
   - `tweet_id` (string or null): Not used here: always `null`.
@@ -1376,9 +1392,9 @@ An incident as it would be. Nothing was written.
 - `scheduled_auto_completed` (boolean): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time): Not used here: always `null`.
 - `postmortem_body` (string or null): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time): Not used here: always `null`.

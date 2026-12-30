@@ -61,19 +61,19 @@ export class ApiDraftService {
     }
     const change = readIncidentChange(readOptionalIncident(body));
     const { state = IncidentState.investigating } = change;
-    await content.incidents.change({ ...request, seenRevision }, draft.id, {
+    const record = await content.incidents.change({ ...request, seenRevision }, draft.id, {
       ...change,
       ...{ state, usualMessage: findUsualMessage(state) },
     });
-    return Response.json(await reader.readWritten(pageId, draft.id));
+    return Response.json(await reader.readWritten(pageId, record));
   }
 
   /** Keeps a draft off the page. No new one comes for the same failure. */
   private async dismiss({ pageId, parameters, request }: IApiCall): Promise<Response> {
     const { content, reader } = this.tools;
     const { id } = await this.requireIncident(pageId, parameters.get('id') ?? '');
-    await content.incidents.update(request, id, { state: IncidentState.dismissed });
-    return Response.json(await reader.readWritten(pageId, id));
+    const record = await content.incidents.update(request, id, { state: IncidentState.dismissed });
+    return Response.json(await reader.readWritten(pageId, record));
   }
 
   private async requireIncident(pageId: string, id: string): Promise<IIncident> {

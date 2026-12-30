@@ -5,6 +5,7 @@ import type { ICatchUpGate } from './ports/catch-up-gate.port.js';
 import { AutomaticIncidentService } from './services/automatic-incident.service.js';
 import { AutomaticNoticeService } from './services/automatic-notice.service.js';
 import { DowntimeNoticeService } from './services/downtime-notice.service.js';
+import { DowntimeReminderService } from './services/downtime-reminder.service.js';
 import { DowntimeStepPlanService } from './services/downtime-step-plan.service.js';
 import { DraftCoverService } from './services/draft-cover.service.js';
 import { DraftNoticeService } from './services/draft-notice.service.js';
@@ -45,6 +46,7 @@ export function createStatusClockServices(
     timeSteps: new TimeStepsService(reader, { downtimes, plans, reminders, gate, clock }),
     waitingSteps: new WaitingStepsService(reader, plans, gate, clock),
     downtimeNotices: new DowntimeNoticeService(reader, plans, clock),
+    downtimeReminders: new DowntimeReminderService(store, gate, clock),
     incidentReminders: new IncidentReminderService(reader, clock),
     drafts: new DraftWriteService(store, { ...parts, incidents, covers, rules, gate }),
     draftNotices: new DraftNoticeService(

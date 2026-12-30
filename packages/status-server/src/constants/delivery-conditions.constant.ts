@@ -5,6 +5,7 @@ import {
   NoticeKind,
   NoticeSubjectKind,
   SubscriberState,
+  toReminderPastSql,
 } from '@stainlex/status';
 
 import { deliveryRules } from './delivery-rules.constant.js';
@@ -18,7 +19,7 @@ import { deliveryRules } from './delivery-rules.constant.js';
 const { waiting, sending } = DeliveryState;
 
 /** The kinds that `DeliveryMailService` has a text for. Any other waits, unsent, for the release that has one. */
-export const sentKindsSql = `('${NoticeKind.confirm}', '${NoticeKind.manage}', '${NoticeKind.update}')`;
+export const sentKindsSql = `('${NoticeKind.confirm}', '${NoticeKind.manage}', '${NoticeKind.update}', '${NoticeKind.reminder}')`;
 
 /** The kinds of which a newer update takes the place. */
 export const newsKindsSql = `('${NoticeKind.update}', '${NoticeKind.reminder}')`;
@@ -79,4 +80,4 @@ const isForPersonSql = `CASE notice.kind
 export const isOldNewsSql = `(notice.kind = '${NoticeKind.update}' AND ${isFromBeforeEndSql})`;
 
 /** Whether a message is no news any more, or not for this person any more. */
-export const isOutdatedSql = `(${isOldNewsSql} OR NOT (${isForPersonSql}))`;
+export const isOutdatedSql = `(${isOldNewsSql} OR (notice.kind = '${NoticeKind.reminder}' AND ${toReminderPastSql('?1')}) OR NOT (${isForPersonSql}))`;

@@ -10,6 +10,7 @@ import { tellZone } from './person-zone.js';
 import { enableResolvedText } from './resolved-text.js';
 import { enableDragging } from './row-dragging.js';
 import { helpSettingsFields } from './settings-fields.js';
+import { enableIncidentTelling } from './tell-people.js';
 import { helpTimeZoneField } from './time-zone-field.js';
 
 /**
@@ -86,6 +87,7 @@ document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enable
 // Before the preview, which reads the message once this has filled it.
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableResolvedText);
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
+document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentTelling);
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
 document.querySelectorAll<HTMLElement>('[data-copy]').forEach(enableCopying);

@@ -1,4 +1,6 @@
 import {
+  type ISiteEvent,
+  type ISiteEventUpdate,
   type IStatusMail,
   type IStatusReader,
   type ISubscriberMailRequest,
@@ -88,12 +90,22 @@ export class DeliveryMailService {
     if (kind === NoticeKind.confirm || kind === NoticeKind.manage) {
       return { address, kind, linkToken, page };
     }
-    if (kind !== NoticeKind.update) return null;
+    if (kind !== NoticeKind.update && kind !== NoticeKind.reminder) return null;
     const [event] = this.events.mapEvents(await this.rows.readEvent(pageId, subjectId));
-    const update = event?.updates.find(({ id }) => id === occasion);
+    const update = findUpdate(event, kind, occasion);
     if (event === undefined || update === undefined) return null;
     const componentNames =
       row.isWholePage === 1 ? null : await this.choices.listChosenNames(subscriberId);
     return { event, kind, page, subscriber: { address, componentNames, linkToken }, update };
   }
+}
+
+/** @returns the update to tell; of a reminder, which has none of its own, what was said last. */
+function findUpdate(
+  event: ISiteEvent | undefined,
+  kind: NoticeKind,
+  occasion: string,
+): ISiteEventUpdate | undefined {
+  const updates = event?.updates ?? [];
+  return kind === NoticeKind.reminder ? updates[0] : updates.find(({ id }) => id === occasion);
 }

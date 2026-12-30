@@ -70,12 +70,13 @@ export class IncidentUpdateService {
     const state = requireStateOf(updateStates, sent.values.state);
     // What an incident says of its components ends with it, and the form hides them then.
     const components = state === IncidentState.resolved ? [] : listChangedParts(sent);
-    const { changeForms, content, pages } = this.tools;
+    const { changeForms, content, pages, tells } = this.tools;
     try {
+      const isTellingWanted = await tells.resolveWanted(sent.values.isTelling);
       await content.incidents.update(
         changeForms.readRequest(form, view.page, view.member),
         incident.id,
-        { state, message, components },
+        { state, message, components, isTellingWanted },
       );
     } catch (error) {
       return this.showUnsaved(error, request, sent);

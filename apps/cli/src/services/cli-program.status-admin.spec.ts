@@ -61,7 +61,7 @@ describe('the everyday commands through the admin (F50, task 1762)', () => {
   Payments API: Major outage
   Impact: Critical
   The whole page: Partial System Outage
-Nobody was emailed: this version of stainlex does not email subscribers yet.
+Nobody was emailed: the admin sends no status updates by email yet.
 Next:
   stainlex status incident update ${id} --message "What readers should know now"
   stainlex status incident resolve ${id}

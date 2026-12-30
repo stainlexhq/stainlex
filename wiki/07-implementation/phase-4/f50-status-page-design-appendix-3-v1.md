@@ -12,9 +12,14 @@ Sections E and F of [appendix 1](f50-status-page-design-appendix-v1.md), moved h
 
 As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 
-- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
-  switches about telling people are taken, not kept, and come back as `false`. So are
-  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
+- **Telling people** (task 1796): `deliver_notifications` decides about an update, `scheduled_remind_prior` and the two
+  `auto_transition_deliver_notifications_at_…` about downtime. The answer of a change has `people_told`, `null` while no mail goes out.
+  `reminder_intervals` (`null`) and the keys for tweets are taken, not kept.
+- **On the screens** (task 1796): while no test email has passed, they say that nobody is told, and nothing written then is told later
+  by itself. Home asks about updates made without the admin for 7 days. Each download of the subscribers' list is in the change log.
+- **The clock** (task 1796): a reminder is skipped when people heard anything in the hour before it, and dropped when it is 15 minutes
+  late or the downtime was moved. An automatic incident is told only when each of its components may tell, and its end to whoever
+  heard of the beginning. More time and a cancellation are told when people have heard of the downtime; more time then adds a sentence.
 - **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
   (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
   update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs

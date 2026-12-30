@@ -1,15 +1,21 @@
 import {
-  type IStatusReader,
+  ChangeTargetKind,
+  createStatusId,
+  type IChangeActor,
+  type IStatusStore,
   type ISubscriberConsent,
   labelComponents,
   SubscriberChannel,
 } from '@stainlex/status';
+import type { IRandom } from '@stainlex/writer-kit';
 
+import { subscriberActions } from '../constants/subscriber-actions.constant.js';
 import type {
   IExportedSubscriber,
   ISubscriberListExport,
 } from '../interfaces/i-subscriber-list-export.js';
 import { writeCsv } from './csv.function.js';
+import { readPage } from './read-page.function.js';
 
 /** A subscriber as the database has them. */
 interface IExportedRow extends Pick<IExportedSubscriber, 'address' | 'channel' | 'id' | 'state'> {
@@ -47,26 +53,44 @@ function toIsoTime(atMs: number | null): string | null {
   return atMs === null ? null : new Date(atMs).toISOString();
 }
 
-/** Writes the files with every subscriber (F50, SP-88): for an owner on the screen, and for `status subscribers export`. */
+/**
+ * Writes the files with every subscriber (F50, SP-88): for an owner on the screen, and for `status subscribers export`.
+ *
+ * @remarks
+ * Each time is in the change log before anybody gets the file: who, when and how many, and nobody's address.
+ */
 export class SubscriberExportService {
-  /** @param reader - reads the database. */
-  constructor(private readonly reader: IStatusReader) {}
+  /**
+   * @param store - reads the subscribers, and keeps the change log.
+   * @param random - for the id of the line in the log: each download is one of its own, also from one form.
+   */
+  constructor(
+    private readonly store: IStatusStore,
+    private readonly random: IRandom,
+  ) {}
 
   /**
    * Writes everybody into a CSV file.
    *
+   * @param actor - who gets it.
    * @returns the file. `components` is empty for the whole page, and has the names with `; ` between them otherwise. An
    *   address that is not for email stands in `other_address`.
    */
-  async exportCsv(): Promise<string> {
-    const { subscribers } = await this.exportAll();
+  async exportCsv(actor: IChangeActor): Promise<string> {
+    const { subscribers } = await this.exportAll(actor);
     return writeCsv(csvColumns, subscribers.map(toCells));
   }
 
-  /** @returns everybody, with all that is kept but the token of their links and the hash of their address. */
-  async exportAll(): Promise<ISubscriberListExport> {
+  /**
+   * Collects everybody.
+   *
+   * @param actor - who gets it.
+   * @returns everybody, with all that is kept but the token of their links and the hash of their address.
+   */
+  async exportAll(actor: IChangeActor): Promise<ISubscriberListExport> {
+    const { reader } = this.store;
     const [rows, components, groups] = await Promise.all([
-      this.reader.readAll<IExportedRow>({
+      reader.readAll<IExportedRow>({
         sql: `SELECT id, channel, address, state, isWholePage, createdAt, confirmedAt, quarantinedAt, consentJson,
             (SELECT json_group_array(componentId) FROM (SELECT componentId FROM subscriberComponent
               JOIN component ON component.id = componentId WHERE subscriberId = subscriber.id
@@ -74,14 +98,32 @@ export class SubscriberExportService {
           FROM subscriber ORDER BY createdAt, id`,
         values: [],
       }),
-      this.reader.readAll<IComponentNameRow>({
+      reader.readAll<IComponentNameRow>({
         sql: 'SELECT id, name, groupId FROM component ORDER BY position, id',
         values: [],
       }),
-      this.reader.readAll<INamedRow>({ sql: 'SELECT id, name FROM componentGroup', values: [] }),
+      reader.readAll<INamedRow>({ sql: 'SELECT id, name FROM componentGroup', values: [] }),
     ]);
     const labels = labelComponents(components, groups);
+    await this.note(actor, rows.length);
     return { subscribers: rows.map((row) => toExported(row, labels)) };
+  }
+
+  /** Writes into the change log that somebody gets the list. Before the set-up there is no page, and nobody in the list. */
+  private async note(actor: IChangeActor, count: number): Promise<void> {
+    const page = await readPage(this.store.reader);
+    if (page === null) return;
+    await this.store.outsideWrites.writeLogged(
+      {
+        ...{ id: createStatusId(this.random), pageId: page.id, actor },
+        ...{
+          action: subscriberActions.export,
+          writtenTexts: [{ name: 'count', text: String(count) }],
+        },
+        target: { kind: ChangeTargetKind.subscriber, id: page.id },
+      },
+      [],
+    );
   }
 }
 

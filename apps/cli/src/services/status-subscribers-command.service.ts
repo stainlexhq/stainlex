@@ -25,6 +25,9 @@ import type {
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { runStatusAction } from './run-status-action.function.js';
 
+/** Who acts, for the change log: whoever can run a command on the server. */
+const hostActor = { kind: ChangeActorKind.host, id: null };
+
 /**
  * Adds `stainlex status subscribers` to the `status` group (F50, design appendix §C): whoever gets status updates, as a file, and
  * the way to delete one of them.
@@ -64,7 +67,9 @@ export class StatusSubscribersCommandService {
       .action(async (options: IStatusSubscribersExportCommandOptions, command: Command) => {
         await runStatusAction(command, commandRun, this.reporter, async () => {
           const text = await this.use(options.state, commandRun, async ({ exports }) =>
-            isJson(command) ? toExportReport(await exports.exportAll()) : exports.exportCsv(),
+            isJson(command)
+              ? toExportReport(await exports.exportAll(hostActor))
+              : exports.exportCsv(hostActor),
           );
           this.reporter.writeOut(text);
         });
@@ -109,7 +114,7 @@ export class StatusSubscribersCommandService {
       for (const { id, pageId } of dryRun ? [] : subscribers) {
         const change = {
           ...{ id: createStatusId(new CryptoRandom()), pageId },
-          actor: { kind: ChangeActorKind.host, id: null },
+          actor: hostActor,
         };
         await changes.delete({ change }, id);
       }

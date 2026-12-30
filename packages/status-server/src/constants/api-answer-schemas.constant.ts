@@ -5,6 +5,7 @@ import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { describeText as text, describeWhole } from '../services/describe-api-shape.function.js';
 import { apiEventStates } from './api-incident-states.constant.js';
 import { apiPreviewSchemas } from './api-preview-schemas.constant.js';
+import { withPeopleTold, withProblem } from '../services/describe-change-answer.function.js';
 import {
   apiSubscriberCountSchema,
   apiSubscriberSchema,
@@ -115,10 +116,7 @@ const incidentUpdate = describeWhole('One update of an incident or of planned do
   body: text('Its text, in Markdown.', 'We are looking into it.'),
   created_at: time('When it was written.'),
   custom_tweet: optionalText(missingText, null),
-  deliver_notifications: yesOrNo(
-    'Whether people are to be told of it, as the call said. It is kept, but no mail is sent yet.',
-    true,
-  ),
+  deliver_notifications: yesOrNo('Whether people are to be told of it, as the call said.', true),
   display_at: time('The time the page shows for it.'),
   status: { ...eventStatus, description: 'The state it was in with this update.' },
   tweet_id: optionalText(missingText, null),
@@ -138,9 +136,15 @@ const downtimeProperties = {
     false,
   ),
   auto_transition_to_operational_state: yesOrNo('Whether they are released when it ends.', false),
-  auto_transition_deliver_notifications_at_start: yesOrNo(missingSwitch, false),
-  auto_transition_deliver_notifications_at_end: yesOrNo(missingSwitch, false),
-  scheduled_remind_prior: yesOrNo(missingSwitch, false),
+  auto_transition_deliver_notifications_at_start: yesOrNo(
+    'Whether subscribers are told when it starts.',
+    false,
+  ),
+  auto_transition_deliver_notifications_at_end: yesOrNo(
+    'Whether subscribers are told when it ends.',
+    false,
+  ),
+  scheduled_remind_prior: yesOrNo('Whether subscribers are reminded one hour before it.', false),
   scheduled_reminded_at: optionalTime(missingText),
 };
 
@@ -272,16 +276,6 @@ const doctorReport = describeWhole('What the server found out about itself.', {
   },
 });
 
-/** @returns the shape of a thing, with what only the answer of a call that changed it has. */
-function withProblem(schema: IOpenApiSchema): IOpenApiSchema {
-  const { properties } = schema;
-  const publishing_problem = optionalText(
-    'Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.',
-    null,
-  );
-  return { ...schema, properties: { ...properties, publishing_problem } };
-}
-
 /** The shapes of what the API answers, by name (F50, D264): those of `IApiComponent`, `IApiIncident` and their neighbours. */
 export const apiAnswerSchemas = {
   Component: withProblem(component),
@@ -292,7 +286,7 @@ export const apiAnswerSchemas = {
       'A group as it was. For a repeated `Idempotency-Key` only the keys that are always there come back.',
     required: ['id', 'page_id', 'name', 'description', 'components'],
   },
-  Incident: withProblem(incident),
+  Incident: withPeopleTold(withProblem(incident)),
   IncidentUpdate: withProblem(incidentUpdate),
   AffectedComponent: affectedComponent,
   DeletedIncident: {

@@ -59,6 +59,7 @@ import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
 import { TeamImageService } from './services/team-image.service.js';
+import { TellChoiceService } from './services/tell-choice.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
@@ -94,9 +95,10 @@ function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): Team
 /** @returns what the screens of the components work with. */
 function createComponentTools(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl, monitorHistory }: IAdminHandlerOptions,
+  options: IAdminHandlerOptions,
   shell: AdminShellService,
 ): IComponentScreenTools {
+  const { store, publicUrl, monitorHistory } = options;
   const content = statusModule.createContentServices(store);
   const pages = new AdminPageService(store.reader, shell, publicUrl);
   return {
@@ -112,6 +114,7 @@ function createComponentTools(
     forms: new AdminFormService(),
     changeForms: new ChangeFormService(random),
     setbacks: new ChangeSetbackService(store.reader),
+    tells: new TellChoiceService(store.reader, createSendSwitch(options)),
     clock,
   };
 }
@@ -159,7 +162,7 @@ function createContentRoutes(
   return [
     ...createHomeRoutes({
       ...tools,
-      ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups, sendSwitch },
+      ...{ reader: store.reader, store, dues, offParts, hasTeamAlerts, hasBackups, sendSwitch },
       keys: new ApiKeyService(store, { clock, random, secretSource }),
       restoreMarks: new RestoreMarkService(store, clock, random),
       restoreCatchUp: host.restoreCatchUp ?? null,
@@ -185,7 +188,7 @@ function createContentRoutes(
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),
-    ...createSubscriberScreenRoutes(options, sendSwitch, tools),
+    ...createSubscriberScreenRoutes(options, sendSwitch, tools, random),
     ...createTestEmailRoutes(options, sendSwitch, tools, parts),
   ];
 }
@@ -205,7 +208,7 @@ function createHostServices(
   return {
     createDoctor: (options) => createDoctor(options, parts),
     createExportService: ({ reader }) => new ExportService(reader),
-    createSubscriberTools: (store) => createSubscriberTools(store, clock),
+    createSubscriberTools: (store) => createSubscriberTools(store, { clock, random }),
     createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
   };
@@ -264,7 +267,9 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
+        ...createContentRoutes(parts, options, {
+          ...{ ...tools, members, shell, lastBackup, reader: store.reader },
+        }),
         ...createApiRoutes(parts, options, tools),
         ...createApiScreenRoutes(tools.pages, adminUrl),
         ...createDoctorRoutes(store, options.doctor, parts),

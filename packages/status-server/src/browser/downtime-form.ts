@@ -13,6 +13,9 @@ import {
   WindowReadBackService,
 } from '@stainlex/status/preview';
 
+import { tellWords } from './tell-words.js';
+import { readAudience, showSentence } from './tell-people.js';
+import { countPeople, describeDowntimeTold } from './tell-text.js';
 import { toWillName } from './will-name.js';
 
 /** The browser's own clock: the form is about the person's now. The server decides with its own. */
@@ -193,6 +196,40 @@ function showBeside(form: HTMLFormElement, window: IReadWindow | null): void {
   show(form, '#part-error', names.length === 0);
   showSwitches(form);
   showWindow(form, window);
+  showTold(form, window);
+}
+
+/** Says who is told and when, under the form and beside it. */
+function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
+  const audience = readAudience(form);
+  if (audience === null) {
+    return;
+  }
+  const ids = listBoxes(form)
+    .filter(({ checked }) => checked)
+    .map(({ value }) => value);
+  const count = countPeople(audience, ids);
+  const isOn = (name: string): boolean => readField(form, name) !== '';
+  const told = describeDowntimeTold(
+    { count: count ?? 0 },
+    {
+      startMs: window === null ? null : Date.parse(window.start.moment),
+      nowMs: Date.now(),
+      isNew: form.dataset.new !== undefined,
+      isTelling: isOn('isTelling'),
+      telling: {
+        isReminding: isOn('isReminding'),
+        isTellingStart: isOn('isTellingStart'),
+        isTellingEnd: isOn('isTellingEnd'),
+      },
+    },
+    ids.length > 0,
+  );
+  showSentence(form, count === null ? tellWords.uncounted : told.sentence);
+  for (const name of ['now', 'before', 'start', 'end'] as const) {
+    setText(document, `[data-told="${name}"]`, told[name]);
+    show(document, `[data-told-row="${name}"]`, told[name] !== '');
+  }
 }
 
 /** Says what happens by itself and what a person does, by the switches. */
@@ -224,6 +261,11 @@ function showWindow(form: HTMLFormElement, window: IReadWindow | null): void {
   setText(document, '[data-window]', time.formatWindow(startMs, endMs, pageZone));
   setText(document, '[data-time="start"]', time.formatClock(startMs, zone));
   setText(document, '[data-time="end"]', time.formatClock(endMs, zone));
+  setText(
+    document,
+    '[data-time="before"]',
+    time.formatClock(startMs - clockTimes.remindBeforeMs, zone),
+  );
   const teamMs = startMs - clockTimes.tellTeamBeforeMs;
   setText(document, '[data-time="team"]', time.formatClock(teamMs, zone));
   show(document, '[data-team]', teamMs > Date.now());

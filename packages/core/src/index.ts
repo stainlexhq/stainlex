@@ -133,6 +133,7 @@ export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
 export type {
   IApiChangeResult,
+  IApiIncidentChangeResult,
   IApiComponent,
   IApiIncident,
   IApiPreview,

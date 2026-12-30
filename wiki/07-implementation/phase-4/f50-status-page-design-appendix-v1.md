@@ -208,7 +208,8 @@ Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2
 reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
-no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
+no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`. The
+second is set in one logged change with `isAutomatic` (task 1796). `incident.stepsJson` has `telling` since then; without it, all is told.
 
 ## B. `status.yml`
 
@@ -311,6 +312,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
 | 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | viewer; owner to post | Preview |
+| 1 | Telling people of updates made without the admin | `POST /untold` | editor | Core |
 | 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
 | 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | viewer; editor to post | Preview |
 | 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |

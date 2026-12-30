@@ -2,6 +2,8 @@ import type { SafeHtml } from '../services/safe-html.function.js';
 
 /** The end of a form about an incident: what will happen, and the buttons. */
 export interface IFormEnd {
+  /** The switch that decides whether people are told; nothing when nobody can be. */
+  tellSwitch?: SafeHtml | string;
   /** What will happen, in one sentence. */
   consequence: SafeHtml | string;
   /** What the button does. */

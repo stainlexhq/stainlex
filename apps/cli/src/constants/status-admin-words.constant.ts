@@ -23,7 +23,15 @@ export const statusAdminWords = {
     `Saved, but readers do not see it yet. Do not make the change again. ${problem.replace(/\p{Cc}+/gu, ' ')}`,
   savedUnseen:
     'The change is saved, but the admin did not answer when it was asked how the page looks now. Do not make the change again.',
-  notTold: 'Nobody was emailed: this version of stainlex does not email subscribers yet.',
+  /** @returns whom the change is told; `null` while the admin sends no status updates. */
+  told: (count: number | null | undefined): string => {
+    if (count === null)
+      return 'Nobody was emailed: the admin sends no status updates by email yet.';
+    if (count === undefined || count === 0) return 'Nobody was emailed.';
+    return count === 1
+      ? '1 person is being told by email.'
+      : `${count.toLocaleString('en-US')} people are being told by email.`;
+  },
   dismissed:
     'Dismissed. Readers see nothing of it, and no new draft comes while the same failure goes on.',
   wouldPublish: 'Nothing was written. This draft would be published:',

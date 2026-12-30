@@ -104,7 +104,7 @@ Saved. The admin publishes it now, and readers see it at https://status.example.
   Payments API: Major outage
   Impact: Critical
   The whole page: Partial System Outage
-Nobody was emailed: this version of stainlex does not email subscribers yet.
+1,204 people are being told by email.
 Next:
   stainlex status incident update k3v9x2m7q1ab --message "What readers should know now"
   stainlex status incident resolve k3v9x2m7q1ab

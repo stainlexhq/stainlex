@@ -1,4 +1,5 @@
 import type { DowntimeNoticeService } from '../services/downtime-notice.service.js';
+import type { DowntimeReminderService } from '../services/downtime-reminder.service.js';
 import type { DraftNoticeService } from '../services/draft-notice.service.js';
 import type { DraftWriteService } from '../services/draft-write.service.js';
 import type { IncidentReminderService } from '../services/incident-reminder.service.js';
@@ -15,6 +16,8 @@ export interface IStatusClockServices {
   readonly waitingSteps: WaitingStepsService;
   /** Finds what the team should hear of downtime. */
   readonly downtimeNotices: DowntimeNoticeService;
+  /** Reminds subscribers of downtime before it starts. */
+  readonly downtimeReminders: DowntimeReminderService;
   /** Finds the incidents that are open for long. */
   readonly incidentReminders: IncidentReminderService;
   /** Prepares and withdraws the monitor's drafts. */
