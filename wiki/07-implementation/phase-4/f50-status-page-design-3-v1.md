@@ -191,6 +191,9 @@ whether a test email has passed. A missing record is an Error and does not hold 
   and to run `status restore` on the file in place. This does not end by itself.
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also
   written at once to `backupTo` as a keyed hash, and a restore applies those first.
+  *As built (task 1809, 2026-12-30):* the note is the key `leaves/<page id>/<hash>-<time>-<reason>`, kept for ever; the store's
+  outage delays it and never the leaving. Every start of a server reads the notes once; after `status restore` no email goes until
+  they are read. Whoever confirmed again after the time in a note stays. Without `backupTo` nobody can know, and Home says so.
 - A nightly CI job restores a backup on an empty host.
 
 ### 16.3 Upgrades

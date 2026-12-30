@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createBackupService } from '../backup.module.js';
 import { backupRules } from '../constants/backup-rules.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
+import { LeaveRecordFailedException } from '../exceptions/leave-record-failed.exception.js';
 import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { ITestServer } from '../test-support/admin-access.spec-support.js';
 import { TickWorld, until } from '../test-support/tick-world.spec-support.js';
@@ -23,6 +24,7 @@ let world: TickWorld;
 let files: InMemoryPublishTarget;
 let copyCount: number;
 let isCopyDamaged: boolean;
+let leavesFailure: Error | null;
 
 /** One server that does nothing but make backups. */
 interface IBackupServer {
@@ -51,6 +53,10 @@ async function buildServer(): Promise<IBackupServer> {
   const part = new BackupPartService({
     ...{ reader: store.reader, lastBackup, clock: access.clock, reportFailure },
     backups: createBackupService({ files: target, useCopy }, access.clock),
+    leaves: {
+      run: (): Promise<void> =>
+        leavesFailure === null ? Promise.resolve() : Promise.reject(leavesFailure),
+    },
   });
   const alerts = access
     .buildServerModule()
@@ -88,6 +94,7 @@ beforeEach(async () => {
   files = new InMemoryPublishTarget(world.access.clock);
   copyCount = 0;
   isCopyDamaged = false;
+  leavesFailure = null;
 });
 
 afterEach(async () => {
@@ -280,6 +287,7 @@ describe('BackupPartService (F50, task 1769)', () => {
         },
         world.access.clock,
       ),
+      leaves: { run: (): Promise<void> => Promise.resolve() },
       reportFailure: (): void => undefined,
     });
     // What the tick does after it has stopped waiting: it calls the part again.
@@ -291,6 +299,19 @@ describe('BackupPartService (F50, task 1769)', () => {
 
     expect(copyCount).toBe(1);
     expect(listNames()).toHaveLength(1);
+  });
+
+  it('makes the backup and says so when only the notes about who left do not work', async () => {
+    const server = await buildServer();
+    leavesFailure = new LeaveRecordFailedException('The note was not taken.', 'HTTP 403.');
+    await expect(server.tick()).resolves.toBe(TickPartOutcome.failed);
+
+    expect(listNames()).toHaveLength(1);
+    expect(world.logLines).toEqual([
+      'leaveRecordFailed: the part backup failed. The note was not taken. HTTP 403.',
+    ]);
+    leavesFailure = null;
+    await expect(server.tick()).resolves.toBe(TickPartOutcome.done);
   });
 
   it('waits for the set-up', async () => {

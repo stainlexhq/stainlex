@@ -1,4 +1,9 @@
-import type { IPublishTarget, IStatusEmailConfig, IStatusStore } from '@stainlex/status';
+import type {
+  IBackupStore,
+  IPublishTarget,
+  IStatusEmailConfig,
+  IStatusStore,
+} from '@stainlex/status';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
@@ -11,6 +16,8 @@ export interface ISubscriberHandlerOptions
   store: IStatusStore;
   /** The store the page is published to, which also holds the team's logos and icon. */
   publishTarget: IPublishTarget;
+  /** The private store of the backups, which gets a note of everybody who leaves; `null` while `backupTo` is empty. */
+  backupFiles: IBackupStore | null;
   /** `publicUrl` of `status.yml`: the only page whose form signs anybody up. */
   publicUrl: string;
   /** `subscriberUrl` of `status.yml`: where this port is reached. */

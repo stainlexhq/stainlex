@@ -1,8 +1,9 @@
 name: Nightly
 
-# Proves every night that a lost disk costs nothing that was public (F50, design part 3 ง16.2): on a runner that has never
+# Proves every night that a lost disk costs nothing that was public (F50, design part 3 ยง16.2): on a runner that has never
 # held a status page, a server backs its page up, its folder is deleted, and `stainlex status restore` brings it back from
-# the backup and the public page. The specs run on every PR too; here they run with the day's runner image and date.
+# the backup and the public page, without anybody who left its emails after the backup. The specs run on every PR too; here
+# they run with the day's runner image and date.
 #
 # By hand: `gh workflow run nightly.yml --ref <branch>`.
 on:

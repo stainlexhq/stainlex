@@ -28,6 +28,7 @@ import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
+import { LeaveRecordService } from './services/leave-record.service.js';
 import { LinkedPagePartService } from './services/linked-page-part.service.js';
 import { LinkedPageReaderService } from './services/linked-page-reader.service.js';
 import { LinkedPageTroubleService } from './services/linked-page-trouble.service.js';
@@ -147,6 +148,7 @@ export function createTickLoop(
   const backups = new BackupPartService({
     ...{ reader: store.reader, lastBackup, clock, reportFailure },
     backups: options.backups === null ? null : createBackupService(options.backups, clock),
+    leaves: new LeaveRecordService(store, options.backups?.files ?? null, clock),
   });
   const retention = new RetentionPartService(
     store.reader,

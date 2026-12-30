@@ -37,6 +37,7 @@ const secretColumns = [
   ...['signInAttempt.returnTo', 'signInAttempt.tokenHash', 'signInAttempt.usedAt'],
   ...['subscriber.addressHash', 'subscriber.linkToken'],
   ...['suppression.addressHash', 'suppression.at', 'suppression.reason'],
+  'suppression.recordedAt',
 ];
 
 let folder: string;

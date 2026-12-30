@@ -1,5 +1,6 @@
 import {
   hashSubscriberAddress,
+  type IBackupStore,
   type IStatusMail,
   type IStatusMailer,
   type IStatusMailOutcome,
@@ -90,9 +91,13 @@ export class SubscriberWorld {
 
   /**
    * @param isMailOn - whether the server can send mail.
+   * @param backupFiles - the private store of the backups; none when left out.
    * @returns the port of a page that is set up.
    */
-  static async open(isMailOn = true): Promise<SubscriberWorld> {
+  static async open(
+    isMailOn = true,
+    backupFiles: IBackupStore | null = null,
+  ): Promise<SubscriberWorld> {
     const access = await AdminAccess.open([]);
     const component = (id: string, name: string, archivedAt: number | null): typeof testPage => ({
       sql: `INSERT INTO component (id, pageId, name, position, createdAt, updatedAt, archivedAt)
@@ -114,6 +119,7 @@ export class SubscriberWorld {
     handler = await access.buildServerModule().createSubscriberHandler({
       store: access.server.store,
       publishTarget: access.publishTarget,
+      backupFiles,
       publicUrl: pageOrigin,
       subscriberUrl: subscriberOrigin,
       trustedProxies: 1,

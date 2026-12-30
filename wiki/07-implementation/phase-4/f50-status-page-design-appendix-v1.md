@@ -158,7 +158,12 @@ CREATE TABLE subscriberComponent (
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE, componentId TEXT NOT NULL REFERENCES component(id),
   PRIMARY KEY (subscriberId, componentId)
 );
-CREATE TABLE suppression (addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE suppression (
+  addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL,
+  recordedAt INTEGER                     -- when backupTo got its note of it; empty until then
+);
+CREATE INDEX unrecordedSuppression ON suppression (at) WHERE recordedAt IS NULL;
+ALTER TABLE publication ADD COLUMN leavesMissingSince INTEGER; -- since a restore, until who left after the backup is out: no mail
 CREATE TABLE notice (                    -- one thing to tell people. The subject has no key, so deleting it deletes its notices by hand
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL,
   subjectKind TEXT NOT NULL CHECK (subjectKind IN ('incident','component','subscriber')), subjectId TEXT NOT NULL,
