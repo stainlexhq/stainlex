@@ -28,4 +28,6 @@ export enum ImportItemKind {
   subscriberCounts = 'subscriberCounts',
   /** The downtime of a component over some days. */
   uptime = 'uptime',
+  /** What a person answered to the one question of the preview. */
+  choice = 'choice',
 }

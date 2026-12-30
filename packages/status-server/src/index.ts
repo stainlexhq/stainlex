@@ -56,6 +56,14 @@ export type {
   IStatuspageImportParts,
 } from './interfaces/i-statuspage-import.js';
 export type { IImportReading, IImportRequest } from './interfaces/i-import-reading.js';
+export type {
+  IImportObstacle,
+  IImportQuestion,
+  IImportReport,
+  IImportReportLine,
+} from './interfaces/i-import-report.js';
+export { ImportOutcome } from './enums/import-outcome.enum.js';
+export { OldSubscriberChoice } from './enums/old-subscriber-choice.enum.js';
 export type { ISignInMethod } from './ports/sign-in-method.port.js';
 export type { ISignInAttempt } from './interfaces/i-sign-in-attempt.js';
 export type { ISignInIdentity } from './interfaces/i-sign-in-identity.js';

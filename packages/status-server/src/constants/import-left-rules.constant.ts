@@ -1,0 +1,124 @@
+import { ImportSubject } from '../enums/import-subject.enum.js';
+import type { IImportReportRule } from '../interfaces/i-import-report.js';
+import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import { countLostPeople } from '../services/import-facts.function.js';
+import { countThings, importListNames } from './import-report-words.constant.js';
+
+/** The colours that have no place here, in Statuspage's order. */
+const otherColours = [
+  ...['background', 'text', 'light text', 'green', 'yellow', 'orange', 'blue', 'red'],
+  ...['borders', 'charts', 'days without data'],
+];
+
+/** @returns the images that have no place here. */
+function listOtherImages({ hero_cover, twitter_logo }: IStatuspagePage): string[] {
+  return [
+    ...((hero_cover.original_url ?? '') === '' ? [] : ['Cover image']),
+    ...((twitter_logo.url ?? '') === '' ? [] : ['Picture for X']),
+  ];
+}
+
+/** What does not come over, first what this account has, then what no account can bring (F50, the move from Statuspage). */
+export const importLeftRules: readonly IImportReportRule[] = [
+  {
+    subject: ImportSubject.refusedLists,
+    count: ({ refusedLists }) => refusedLists.length,
+    title: () => 'What Statuspage refused to give',
+    text: () => 'Your key or your plan there does not allow it.',
+    names: ({ refusedLists }) => refusedLists.map((kind) => importListNames.get(kind) ?? kind),
+  },
+  {
+    subject: ImportSubject.unreadSubscribers,
+    count: ({ unreadCount }) => unreadCount,
+    title: (count) => `${countThings(count, 'subscriber')} more than Statuspage listed`,
+    text: () =>
+      'Statuspage counts more people than it gave. Some may have signed up while it was read. Import again before you switch.',
+  },
+  {
+    subject: ImportSubject.timeZone,
+    count: ({ zoneId }) => (zoneId === null ? 1 : 0),
+    title: () => 'Time zone',
+    text: () =>
+      'Nobody here knows this name, so your page keeps its own. Look at it in the settings.',
+    names: ({ page }) => [page.time_zone],
+  },
+  {
+    subject: ImportSubject.postmortemDrafts,
+    count: ({ drafts }) => drafts.count,
+    title: (count) =>
+      countThings(count, 'postmortem nobody published', 'postmortems nobody published'),
+    text: () => 'Drafts stay behind. Copy the text from Statuspage if you still want it.',
+    names: ({ drafts }) => drafts.names,
+  },
+  {
+    subject: ImportSubject.subscribeAgain,
+    count: countLostPeople,
+    title: (count) => `${countThings(count, 'subscriber')} in Slack or Teams`,
+    text: () => 'Statuspage does not give their address, so they must subscribe again.',
+  },
+  {
+    subject: ImportSubject.unconfirmedSubscribers,
+    count: ({ unconfirmedCount }) => unconfirmedCount,
+    title: (count) =>
+      countThings(count, 'person who never confirmed', 'people who never confirmed'),
+    text: () => 'They never said yes, so they are not read.',
+  },
+  {
+    subject: ImportSubject.hiddenUptime,
+    count: ({ components }) => components.uptimeHidden.count,
+    title: (count) => `Uptime of ${countThings(count, 'component')}`,
+    text: () => 'Statuspage gives it only for components whose uptime is shown.',
+    names: ({ components }) => components.uptimeHidden.names,
+  },
+  {
+    subject: ImportSubject.otherImages,
+    count: ({ page }) => listOtherImages(page).length,
+    title: () => 'Other images',
+    text: () => 'There is no place for them here.',
+    names: ({ page }) => listOtherImages(page),
+  },
+  {
+    subject: ImportSubject.otherColours,
+    count: () => otherColours.length,
+    title: (count) => countThings(count, 'other colour'),
+    text: () =>
+      `For ${otherColours.slice(0, -1).join(', ')} and ${otherColours.at(-1) ?? ''}. Your page has its own; change them with your own CSS in the settings.`,
+  },
+  {
+    subject: ImportSubject.senderAddress,
+    count: ({ page }) => ((page.notifications_from_email ?? '') === '' ? 0 : 1),
+    title: () => 'Address your emails come from',
+    text: () => 'It is set up on your server, with your own email provider.',
+  },
+  {
+    subject: ImportSubject.teamMembers,
+    title: () => 'Your team',
+    text: () => 'Add the people who work on your page under People and keys.',
+  },
+  {
+    subject: ImportSubject.customCode,
+    title: () => 'Your own CSS and HTML, sign-in, domain and integrations',
+    text: () =>
+      'Statuspage does not give them. Copy your CSS and HTML into the settings, and set up the rest anew.',
+  },
+  {
+    subject: ImportSubject.statusChanges,
+    title: () => 'Status changes without an incident',
+    text: () => 'Statuspage does not list them. They count in the uptime of their day.',
+  },
+  {
+    subject: ImportSubject.updateAuthors,
+    title: () => 'Who wrote an update',
+    text: () => 'Statuspage does not say.',
+  },
+  {
+    subject: ImportSubject.logs,
+    title: () => 'Activity log and page views',
+    text: () => 'Statuspage has no way to take them out.',
+  },
+  {
+    subject: ImportSubject.shortLinks,
+    title: () => 'Short links (stspg.io)',
+    text: () => 'They belong to Atlassian and end with your page there.',
+  },
+];

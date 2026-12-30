@@ -87,11 +87,11 @@ Numbers in brackets are people's time, not waiting time.
 
 | From Statuspage | Carried | Notes |
 |---|---|---|
-| Page name, headline, description, links, time zone, twelve colours, logo and favicon, mail footer | yes | Images are fetched once and stored. A colour pair that is hard to read is reported and adjusted |
+| Page name, headline, description, links, time zone, twelve colours, logo and favicon, mail footer | yes, but for eleven colours and the footer | Images are fetched once and stored; the cover image has no place here. The link colour becomes the one colour of the page. The footer comes with R2 |
 | Components and groups: names, order, dates, switches | yes | Ids are kept |
 | Automation address of a component | no | Reported; R3 has a new one |
 | Third-party components | as ordinary components | Their link cannot be read; R3 makes a new one |
-| Incidents, updates, impact, metadata, postmortems | yes, all | Ids are kept, so `/incidents/<id>` on your own domain still opens. HTML tags become Markdown |
+| Incidents, updates, impact, metadata, postmortems | yes, all but unpublished drafts of postmortems | Ids are kept, so `/incidents/<id>` on your own domain still opens. HTML tags become Markdown |
 | Maintenance and its switches | yes | Future ones run in the new page |
 | Who wrote each update | no | Not in their API |
 | Uptime | yes, as totals per day | Which days were corrected by hand is not known |
@@ -100,7 +100,7 @@ Numbers in brackets are people's time, not waiting time.
 | Email subscribers and their components | yes | Next section |
 | SMS, webhook, Slack, Teams subscribers | SMS and webhook are kept waiting until R2 | Slack must subscribe again: only a masked channel name can be read. Teams: UNCONFIRMED whether the address can be read |
 | Team members | no | Add your on-call people by email, once, or let them sign in and raise their role |
-| Custom CSS and HTML, SAML and DNS settings, integration rules | no | Not in their API. Copy CSS and HTML by hand in R4 |
+| Custom CSS and HTML, SAML and DNS settings, integration rules | no | Not in their API. Copy CSS and HTML into the settings by hand |
 | Metric definitions; metric points | definitions in R3; **points never** | Their API cannot read points |
 | Audience users and groups | in R5 | Passwords are not used any more |
 | Activity log, page analytics | no | They have no export |

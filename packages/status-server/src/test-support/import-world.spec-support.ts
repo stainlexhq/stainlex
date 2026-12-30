@@ -3,6 +3,10 @@ import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
+import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
+import { ImportChoiceService } from '../services/import-choice.service.js';
+import { ImportFactsService } from '../services/import-facts.service.js';
+import { ImportPreviewService } from '../services/import-preview.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
 import { ImportStagingService } from '../services/import-staging.service.js';
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
@@ -17,6 +21,20 @@ import {
 /** The day after the trial page was recorded, so that its days are over. */
 const startMs = Date.parse('2026-12-31T09:00:00Z');
 
+/** @returns people of one channel, each with an address of their own. */
+export function createPeople(
+  count: number,
+  fields: Partial<IStatuspageSubscriber> = {},
+): IStatuspageSubscriber[] {
+  const { created_at = '2025-05-01T10:00:00Z', mode = 'email' } = fields;
+  return Array.from({ length: count }, (_value, place) => ({
+    ...{ id: `${mode}${created_at}${String(place)}`, mode, created_at },
+    ...{ skip_confirmation_notification: false, email: `sentinel${String(place)}@example.com` },
+    ...{ quarantined_at: null, purge_at: null },
+    ...fields,
+  }));
+}
+
 /** Importers over one database file and one stand-in for Statuspage. Waiting moves the clock and takes no time. */
 export class ImportWorld {
   /** When each request came, by the clock. */
@@ -25,12 +43,21 @@ export class ImportWorld {
   /** The staging table. */
   readonly staging: ImportStagingService;
 
+  /** Says what the import will do. */
+  readonly previews: ImportPreviewService;
+
+  /** Keeps the answer to its question. */
+  readonly choices: ImportChoiceService;
+
   private constructor(
     readonly access: AdminAccess,
     readonly statuspage: StatuspageStandIn,
   ) {
     const { clock, server } = access;
     this.staging = new ImportStagingService(server.store, clock, new CountingRandom());
+    const facts = new ImportFactsService(server.store.reader, this.staging);
+    this.previews = new ImportPreviewService(facts);
+    this.choices = new ImportChoiceService(this.staging);
     statuspage.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
       this.onRequest(path);

@@ -100,6 +100,12 @@ is not over is read by itself, since the list leaves out four of its switches. P
 the followers of one incident, audience users and groups, the embed's settings. A list that answers 403 is marked refused. All shapes:
 [raw 18](../../99-method/raw/18-statuspage-import-answers.md).
 
+The preview as built (task 1802, 2026-12-30): one report for the screen and the command, with one line for each subject: it comes over, it
+waits for a named release (`Status/NotYetHonoured`), or it stays (`Status/ImportIncomplete`). The screen leaves out what the account has none
+of. It names things, never people. The one question, about email subscribers from before 2024-02-29, is there only when there are any; the
+answer is kept with the staging rows. **A page that only some people may read is not imported** before R5, since everybody could read it here.
+Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one the page keeps its own.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

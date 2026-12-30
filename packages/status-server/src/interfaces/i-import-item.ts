@@ -1,5 +1,6 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
+import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import type { IStatuspageComponent, IStatuspageComponentGroup } from './i-statuspage-component.js';
 import type { IStatuspageIncident } from './i-statuspage-incident.js';
 import type { IStatuspageMetric } from './i-statuspage-metric.js';
@@ -37,6 +38,11 @@ export interface IImportUptime {
   partialSeconds: number | null;
 }
 
+/** What a person answered to the question of the preview. */
+export interface IImportChoice {
+  oldSubscribers: OldSubscriberChoice;
+}
+
 /** What a row of each kind holds. */
 export interface IImportDocuments {
   [ImportItemKind.import]: IImportStart;
@@ -54,6 +60,7 @@ export interface IImportDocuments {
   [ImportItemKind.unsubscribed]: IStatuspageSubscriber;
   [ImportItemKind.subscriberCounts]: StatuspageSubscriberCounts;
   [ImportItemKind.uptime]: IImportUptime;
+  [ImportItemKind.choice]: IImportChoice;
 }
 
 /** One row of the staging table. */

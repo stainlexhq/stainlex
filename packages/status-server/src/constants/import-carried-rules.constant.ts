@@ -1,0 +1,140 @@
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
+import type { IImportFacts } from '../interfaces/i-import-facts.js';
+import type { IImportReportRule } from '../interfaces/i-import-report.js';
+import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import { formatDay } from '../services/format-day.function.js';
+import { countMailPeople, countPeopleWhoLeft } from '../services/import-facts.function.js';
+import { countThings, joinWords } from './import-report-words.constant.js';
+
+/** @returns whether somebody has filled in a text at Statuspage. */
+function isFilled(text: string | null): boolean {
+  return text !== null && text.trim() !== '';
+}
+
+/** @returns which settings of the page come over: only those that somebody has set. */
+function describeSettings({ page, zoneId }: IImportFacts): string {
+  const settings: ReadonlyArray<readonly [boolean, string]> = [
+    [true, 'name'],
+    [isFilled(page.headline), 'headline'],
+    [isFilled(page.page_description), 'description'],
+    [isFilled(page.url), 'link to your website'],
+    [isFilled(page.support_url), 'link to your support'],
+    [zoneId !== null, `time zone (${zoneId ?? ''})`],
+    [page.hidden_from_search, 'that search engines leave it out'],
+  ];
+  const words = joinWords(settings.flatMap(([isSet, word]) => (isSet ? [word] : [])));
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
+}
+
+/**
+ * @returns the images that have a place here.
+ * @remarks UNCONFIRMED: that `transactional_logo` is the logo of the page; the trial page had no image (raw 18).
+ */
+function listImages({ favicon_logo, transactional_logo }: IStatuspagePage): string[] {
+  return [
+    ...(isFilled(transactional_logo.original_url ?? null) ? ['Logo'] : []),
+    ...(isFilled(favicon_logo.url ?? null) ? ['Browser icon'] : []),
+  ];
+}
+
+/** @returns a day of the page's zone, such as `5 Feb 2024`. */
+function describeOldest({ events, zoneId }: IImportFacts): string {
+  const { oldestAt } = events;
+  return oldestAt === null
+    ? ''
+    : ` The history goes back to ${formatDay(Date.parse(oldestAt), zoneId ?? 'UTC')}.`;
+}
+
+/** @returns `1 is` or `3 are`, and the rest; nothing for none. */
+function describeSome(count: number, rest: string): string {
+  return count === 0 ? '' : ` ${countThings(count, 'is', 'are')} ${rest}.`;
+}
+
+/** @returns a day that is written as `YYYY-MM-DD`. */
+function describeDay(day: string | null): string {
+  return day === null ? '' : formatDay(Date.parse(day), 'UTC');
+}
+
+/** What comes over (F50, the move from Statuspage, "What is carried"). */
+export const importCarriedRules: readonly IImportReportRule[] = [
+  {
+    subject: ImportSubject.pageSettings,
+    title: () => 'Name and settings',
+    text: describeSettings,
+  },
+  {
+    subject: ImportSubject.linkColour,
+    title: () => 'Link colour',
+    text: ({ page }) =>
+      `#${page.css_link_color} becomes the one colour of your page: links, buttons and emails follow it.`,
+  },
+  {
+    subject: ImportSubject.images,
+    count: ({ page }) => listImages(page).length,
+    title: () => 'Images',
+    text: () => 'They are fetched once and kept with your page.',
+    names: ({ page }) => listImages(page),
+  },
+  {
+    subject: ImportSubject.components,
+    count: ({ components }) => components.count,
+    title: (count) => countThings(count, 'component'),
+    text: ({ components }) =>
+      components.groupCount === 0
+        ? 'With their order, descriptions and start dates.'
+        : `With their order, descriptions and start dates, and ${countThings(components.groupCount, 'group')}.`,
+  },
+  {
+    subject: ImportSubject.uptime,
+    count: ({ uptime }) => uptime.componentCount,
+    title: (count) => `Uptime of ${countThings(count, 'component')}`,
+    text: ({ uptime }) =>
+      `One total for each day, ${describeDay(uptime.firstDay)} to ${describeDay(uptime.lastDay)}. Later days are worked out here.`,
+  },
+  {
+    subject: ImportSubject.incidents,
+    count: ({ events }) => events.incidentCount,
+    title: (count) => countThings(count, 'incident'),
+    text: (facts) =>
+      `With all updates, at the same addresses.${describeOldest(facts)}${describeSome(facts.events.openIncidentCount, 'still open, and will be open here')}`,
+  },
+  {
+    subject: ImportSubject.maintenances,
+    count: ({ events }) => events.maintenanceCount,
+    title: (count) => countThings(count, 'maintenance'),
+    text: ({ events }) =>
+      `Here they are called planned downtime.${describeSome(events.runningCount, 'going on')}${describeSome(events.plannedCount, 'still to come, and will run here')}`,
+  },
+  {
+    subject: ImportSubject.postmortems,
+    count: ({ events }) => events.postmortemCount,
+    title: (count) => countThings(count, 'postmortem'),
+    text: () => 'Shown with the incident, as at Statuspage.',
+  },
+  {
+    subject: ImportSubject.templates,
+    count: ({ templates }) => templates.count,
+    title: (count) => countThings(count, 'template'),
+    text: () => 'With their texts and components.',
+  },
+  {
+    subject: ImportSubject.emailSubscribers,
+    count: (facts) => countMailPeople(facts, ImportItemKind.activeSubscriber),
+    title: (count) => countThings(count, 'email subscriber'),
+    text: () => 'With the components they chose.',
+  },
+  {
+    subject: ImportSubject.refusedAddresses,
+    count: (facts) => countMailPeople(facts, ImportItemKind.quarantinedSubscriber),
+    title: (count) =>
+      countThings(count, 'address that refuses email', 'addresses that refuse email'),
+    text: () => 'Set aside here too: nothing is sent there.',
+  },
+  {
+    subject: ImportSubject.peopleWhoLeft,
+    count: countPeopleWhoLeft,
+    title: (count) => countThings(count, 'person who left', 'people who left'),
+    text: () => 'Only a code made from each address is kept, so that nobody writes to them again.',
+  },
+];

@@ -43,7 +43,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 ### Task 1802: the preview (M)
 - **Goal.** People see what will come over before anything does.
 - **Files.** Create `V/services/import-preview.service.ts`, `import-choice.service.ts`,
-  `V/interfaces/i-import-report.ts`.
+  `V/interfaces/i-import-report.ts`. Added 2026-12-30: `import-preview-content.service.ts` draws it; 1808 adds the route.
 - **Depends on.** 1801.
 - **Build.** The third point of [part 3 §13][d3]; the tables of [the move][mv].
 - **Failing tests first.** `it('writes nothing')`; `it('lists what cannot be carried')`, with `ImportIncomplete`;
