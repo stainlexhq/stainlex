@@ -45,7 +45,7 @@ describe('DeliverySenderService (F50, task 1790)', () => {
     const sender = world.buildSender();
     world.provider.answer = async ({ to }): Promise<IStatusMailOutcome> => {
       // While the first message is on its way, the team says more. The provider takes nobody else for now.
-      if (to !== 'p1@example.com') return { verdict: StatusMailVerdict.tryLater, reason: null };
+      if (to !== 'p1@example.com') return { verdict: StatusMailVerdict.pause, reason: null };
       await world.addUpdate('second', 'identified');
       return accepted;
     };

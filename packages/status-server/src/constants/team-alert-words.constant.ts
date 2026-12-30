@@ -18,6 +18,12 @@ export const teamAlertWords = {
   troubled: 'Look at this',
   /** Before the name of such a part, when some of that is over. */
   untroubled: 'Over',
+  /** That nothing goes to subscribers for now. */
+  mailPaused: {
+    subject: 'emails to subscribers',
+    text: (reason: string): string =>
+      `They wait, and are tried again by themselves. The provider says: ${reason}`,
+  },
   /** The last line of a message with many lines. */
   andMore: (count: number): string => `And ${count} more.`,
   /** The text of the link in Slack. */
