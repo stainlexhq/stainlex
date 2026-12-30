@@ -2,9 +2,12 @@ import type { IHttpRequester } from '@stainlex/monitor';
 import type { IStatusModule } from '@stainlex/status';
 import {
   createStatusRunnersModule,
+  NodeDnsLookup,
   RoutingPublishTarget,
   StoreCredentialsService,
 } from '@stainlex/status-runners';
+// Not from the entry point: it loads the server, which writing without the admin must do without.
+import { NodeGuardedFetchService } from '@stainlex/status-runners/guarded-fetch';
 import type { IStatusServerModule } from '@stainlex/status-server';
 
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
@@ -49,6 +52,7 @@ export function createStatusServeService(
     openBackupStore: createBackupStoreOpener(options, storeVariables, httpRequester),
     isSiteModel: compileSiteModelSchema(),
     createDoctorSources: createDoctorSourcesFactory(options, httpRequester),
+    guardedFetch: new NodeGuardedFetchService(new NodeDnsLookup(), stainlexVersion),
     httpRequester,
     clock: options.clock,
     generator: stainlexVersion,

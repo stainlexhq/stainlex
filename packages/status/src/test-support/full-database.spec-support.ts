@@ -270,7 +270,7 @@ const subscriberRows: readonly ITestRow[] = [
     table: 'notice',
     values: { id: noticeId, pageId, subjectKind: 'incident', subjectId: 'outage000001' },
   },
-  { table: 'delivery', values: { noticeId, subscriberId } },
+  { table: 'delivery', values: { noticeId, subscriberId, newerNoticeId: null } },
 ];
 
 /** A line of the list of other status pages. Of its reads the page says the state and since when, and nothing else. */

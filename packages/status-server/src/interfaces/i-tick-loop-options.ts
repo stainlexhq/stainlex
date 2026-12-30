@@ -13,6 +13,7 @@ import type {
 import type { IBackupOptions } from './i-backup-options.js';
 import type { IFeedStore } from './i-feed-store.js';
 import type { ISubscriberMailOptions } from './i-subscriber-mail-options.js';
+import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 
 /** What the host gives to have the work of the server done (F50, design part 1 §1). */
@@ -28,6 +29,8 @@ export interface ITickLoopOptions
   catchUpGate: ICatchUpGate;
   /** The stores of the monitor's history: `monitorHistory` of `status.yml`; none when it is off. */
   feedStores: readonly IFeedStore[];
+  /** Calls the listed status pages, and never an address in the server's own network. */
+  guardedFetch: IGuardedFetch;
   /** What backups are made from, and the private store; `null` while `backupTo` is empty. */
   backups: IBackupOptions | null;
   /** What the emails to subscribers go out with; without it nobody can sign up, and nothing is sent. */

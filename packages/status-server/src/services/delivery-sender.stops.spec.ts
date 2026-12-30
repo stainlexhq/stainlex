@@ -46,6 +46,8 @@ describe('a sender that is killed (F50, task 1790)', () => {
     const world = await openWorld(peopleCount);
     await world.addUpdate('large');
     const { database } = world.access.server;
+    // The kill is of a process and not of the machine, so nothing here is about the disk.
+    await database.readAll({ sql: 'PRAGMA synchronous = OFF', values: [] });
     const { provider } = world;
     let isDead = false;
     const assertAlive = (): void => {
@@ -66,7 +68,9 @@ describe('a sender that is killed (F50, task 1790)', () => {
     expect(provider.mails.length).toBeLessThan(peopleCount / 2 + mailRules.connectionCount);
 
     provider.answerWith(accepted);
-    const next = world.buildSender((await world.access.openServer()).database);
+    const { database: nextDatabase } = await world.access.openServer();
+    await nextDatabase.readAll({ sql: 'PRAGMA synchronous = OFF', values: [] });
+    const next = world.buildSender(nextDatabase);
     await next.run();
     world.passLease();
     await next.run();
@@ -114,8 +118,8 @@ describe('a sender that is killed (F50, task 1790)', () => {
   it('keeps the Message-ID of a repeated message', async () => {
     const world = await openWorld(1);
     await world.addUpdate('first');
-    // Its third write notes that the message was sent.
-    expect(await sendAndDie(world, { atWrite: 3, isWritten: false })).toBe(true);
+    // Its fourth write notes that the message was sent.
+    expect(await sendAndDie(world, { atWrite: 4, isWritten: false })).toBe(true);
     await world.buildSender().run();
     expect(world.provider.mails).toHaveLength(1);
     world.passLease();

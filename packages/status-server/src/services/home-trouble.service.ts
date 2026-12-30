@@ -9,6 +9,7 @@ import type { IHomeView } from '../interfaces/i-home-view.js';
 import type { IPublicationRow } from '../interfaces/i-publication-row.js';
 import { toComponentPath } from './component-facts.function.js';
 import type { HomeCheckTroubleService } from './home-check-trouble.service.js';
+import type { HomeLinkedPageTroubleService } from './home-linked-page-trouble.service.js';
 import { renderTroubleRow } from './home-trouble-row.function.js';
 import { renderIncidentRow, renderOpenTime } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
@@ -30,10 +31,12 @@ export class HomeTroubleService {
   /**
    * @param parts - what Home is built from.
    * @param checks - finds the components whose checks fail while the page does not say so.
+   * @param linkedPages - finds the listed status pages that are in trouble or silent.
    */
   constructor(
     private readonly parts: Pick<IHomeScreenParts, 'content' | 'reader' | 'offParts'>,
     private readonly checks: HomeCheckTroubleService,
+    private readonly linkedPages: HomeLinkedPageTroubleService,
   ) {}
 
   /**
@@ -45,9 +48,10 @@ export class HomeTroubleService {
    * @returns the rows; none when nothing is wrong.
    */
   async listTroubles(view: IHomeView, publication: IPublicationRow): Promise<SafeHtml[]> {
-    const [incidents, failingChecks, failedParts] = await Promise.all([
+    const [incidents, failingChecks, linkedPages, failedParts] = await Promise.all([
       this.listIncidents(view),
       this.checks.listTroubles(view),
+      this.linkedPages.listTroubles(view),
       this.listFailedParts(view),
     ]);
     return [
@@ -55,6 +59,7 @@ export class HomeTroubleService {
       ...incidents,
       ...failingChecks,
       ...listSetByHand(view),
+      ...linkedPages,
       ...failedParts,
       ...this.listOffParts(view),
       ...listStrayFiles(publication),

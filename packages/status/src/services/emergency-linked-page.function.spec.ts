@@ -16,6 +16,7 @@ import {
   readManifest,
   toBody,
 } from '../test-support/publish-pass-fixture.spec-support.js';
+import { ProcessSwitch } from '../test-support/process-switch.spec-support.js';
 import { createLinkedPage } from '../test-support/site-model-parts.spec-support.js';
 import { resolvePublishHeaders } from './publish-headers.function.js';
 
@@ -106,6 +107,20 @@ describe('the list of other status pages without the admin (F50, task 1855)', ()
     expect((await store.createPublisher().readPage()).linkedPages).toEqual(expected);
     const { page } = await store.createPublisher().rehearse(updateRequest);
     expect(page.linkedPages).toEqual(expected);
+  });
+
+  it('writes the change when live.json cannot be read', async () => {
+    const store = await openWithList();
+    const target = {
+      ...new ProcessSwitch().wrapTarget(store.target),
+      read: (key: string): ReturnType<typeof store.target.read> =>
+        key === 'live.json' ? Promise.reject(new Error('Access denied.')) : store.target.read(key),
+    };
+    await store.createPublisher(1, target).write(updateRequest);
+
+    const model = await store.readModel();
+    expect(model.emergencyIds).toHaveLength(1);
+    expect(model.linkedPages).toEqual(toUnknown(adminMs));
   });
 
   it('keeps the time of the first command when a second one publishes', async () => {

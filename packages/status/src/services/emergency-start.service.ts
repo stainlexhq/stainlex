@@ -85,11 +85,12 @@ export class EmergencyStartService {
 
   /**
    * Takes the states of other status pages off the model. They are unknown since the admin last confirmed the page, or since it
-   * published it when `live.json` does not tell: it had read them shortly before.
+   * published it when `live.json` does not tell or cannot be read: it had read them shortly before.
    */
   private async forgetStates(model: ISiteModel, { manifest }: ILiveState): Promise<ISiteModel> {
     if (!model.linkedPages.some(isStateKnown)) return model;
-    const checkedAtMs = await this.reads.manifests.readAdminCheck();
+    // Only a time hangs on this file, and no change may fail for that.
+    const checkedAtMs = await this.reads.manifests.readAdminCheck().catch(() => null);
     const lastReadMs = Math.max(checkedAtMs ?? 0, Date.parse(manifest.writtenAt));
     const nowMs = this.clock.now().getTime();
     return forgetLinkedStates(

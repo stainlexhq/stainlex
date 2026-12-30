@@ -49,7 +49,7 @@ describe('DeliveryMailService (F50, tasks 1790 and 1792)', () => {
       expect(body).toContain('https://status.example.com/incidents/outage');
       expect(body).toContain('https://status-mail.example.net/manage/t1');
     }
-    expect(text).toContain('about the whole page.');
+    expect(text).toContain('is signed up for status updates about Acme.');
     expect(headers?.['List-Unsubscribe']).toBe('<https://status-mail.example.net/leave/t1>');
     expect(html).not.toContain('<img');
   });
@@ -67,7 +67,7 @@ describe('DeliveryMailService (F50, tasks 1790 and 1792)', () => {
     );
     const { html, text } = await sendOne();
 
-    expect(text).toContain('about these components: Payments API, Webhooks.');
+    expect(text).toContain('status updates about Acme: Payments API, Webhooks.');
     expect(html).toContain('<img src="https://status.example.com/assets/logo.png"');
   });
 

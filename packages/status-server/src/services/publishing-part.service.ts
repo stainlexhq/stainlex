@@ -36,6 +36,9 @@ export class PublishingPartService implements ITickPart {
 
   readonly configPart = StatusConfigPart.publishing;
 
+  /** So that a server that starts does not first publish every listed status page as unknown. */
+  readonly runsAfter = LeaseName.linkedPages;
+
   private pass: Pick<PublishPassService, 'publish'> | null = null;
 
   /**
