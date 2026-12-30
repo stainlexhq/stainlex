@@ -106,6 +106,11 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     const resolved = await changeAsJson('incident', 'resolve', opened.publicAddress);
     expect(resolved.event?.state).toBe('resolved');
     expect(resolved.event?.resolvedAtMs).toBe(page.clock.now().getTime());
+    // Without a text it says the usual sentence, with the components the incident names.
+    const incident = (await page.readModel()).events.find(({ id }) => id === opened.event?.id);
+    expect(incident?.updates[0]?.text).toBe(
+      'This is resolved. Payments API and Webhooks have worked normally.',
+    );
     expect(listShown(await page.readModel())).toEqual([
       'operational',
       'operational',

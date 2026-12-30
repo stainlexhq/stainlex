@@ -163,6 +163,7 @@ export { downtimeLengths } from './constants/downtime-lengths.constant.js';
 export { DowntimeWindowService } from './services/downtime-window.service.js';
 export {
   buildUsualMessage,
+  buildUsualResolvedMessage,
   describeOverlap,
   describePassedStart,
   formatWindow,

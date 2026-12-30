@@ -133,6 +133,71 @@ describe('the screen of an incident (F50, task 1751)', () => {
     expect(component?.shownStatus).toBe('operational');
   });
 
+  describe('the ready text of Resolved', () => {
+    const sentence = 'This is resolved. Payments API has worked normally.';
+    let api = '';
+    let path = '';
+    beforeEach(async () => {
+      api = await screens.findPart('Payments API');
+      path = await screens.openIncident({
+        components: [{ id: api.slice(5), status: ComponentStatus.partialOutage }],
+      });
+    });
+
+    it('is on the form for the script, which puts it in the field', async () => {
+      const html = await screens.open(path);
+
+      expect(html).toContain(`data-resolved-text="${sentence}"`);
+    });
+
+    it('is filled in by the server when Resolved is sent with no text', async () => {
+      await screens.submit(await screens.open(path), forms.update, {
+        state: 'resolved',
+        message: '',
+      });
+
+      const { updates } = await screens.read(path);
+      expect(updates.map(({ body }) => body)).toEqual(['We are looking into it.', sentence]);
+    });
+
+    it('is in the preview, as real text in the field', async () => {
+      const { form } = fillForm(await screens.open(path), forms.update, {
+        state: 'resolved',
+        message: '',
+        isPreview: 'yes',
+      });
+
+      const html = await (await screens.send(path, form)).text();
+
+      expect(html).toMatch(
+        /<textarea[^>]*name="message"[^>]*>\nThis is resolved\. Payments API has/,
+      );
+      expect(readWords(html.slice(html.indexOf('data-preview>')))).toContain(sentence);
+      expect((await screens.read(path)).updates).toHaveLength(1);
+    });
+
+    it('never replaces a text that was typed', async () => {
+      await screens.submit(await screens.open(path), forms.update, {
+        state: 'resolved',
+        message: 'Fixed by a restart.',
+      });
+
+      const { updates } = await screens.read(path);
+      expect(updates.map(({ body }) => body)).toEqual([
+        ...['We are looking into it.', 'Fixed by a restart.'],
+      ]);
+    });
+
+    it('still asks for a text when the state is not Resolved', async () => {
+      const answer = await screens.submit(await screens.open(path), forms.update, {
+        state: 'monitoring',
+        message: '',
+      });
+
+      expect(answer.status).toBe(422);
+    });
+  });
+
   it('opens a resolved incident again with a text', async () => {
     const path = await screens.openIncident();
     const { id } = await screens.read(path);
