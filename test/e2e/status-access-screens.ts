@@ -28,6 +28,8 @@ export interface IAdminContent {
   readonly plannedId: string;
   /** Downtime that is running. */
   readonly runningId: string;
+  /** A status page on the list. */
+  readonly linkedPageId: string;
 }
 
 const hourMs = 3_600_000;
@@ -79,10 +81,16 @@ export async function fillAdmin({ screens }: StatusAdminStage): Promise<IAdminCo
       componentIds: [componentId],
     }),
   ];
+  const added = await screens.content.linkedPages.add(screens.asMember('owner'), [
+    { name: 'Checkout', url: 'checkout.example.com', groupName: 'Take payments' },
+    { name: 'Terminal', url: 'terminal.example.com', groupName: 'Take payments' },
+    { name: 'Cloud', url: 'cloud.example.com', isRead: false },
+  ]);
   return {
     ...{ componentId, incidentId, updateId: incident?.updates[0]?.id ?? '' },
     ...{ groupId: await screens.findGroupId('Payments'), draftId: draft.target.id },
     ...{ plannedId: planned.target.id, runningId: running.target.id },
+    linkedPageId: added?.target.id ?? '',
   };
 }
 
@@ -125,8 +133,11 @@ function listPlainScreens(content: IAdminContent): IAdminState[] {
     asked('Running downtime', `/downtime/${runningId}`),
     plain('Components', '/components'),
     plain('Order of components', '/components?view=order'),
+    plain('Status hub', '/status-hub'),
+    plain('Order of the status hub', '/status-hub?view=order'),
     asked('Component', `/components/${componentId}`),
     asked('Group', `/components/groups/${groupId}`),
+    asked('Status hub, one page', `/status-hub/${content.linkedPageId}`),
     plain('People and keys', '/people'),
     plain('Person', '/people?person=editor'),
     plain('Your account', '/me'),
@@ -192,6 +203,9 @@ function listFaultyForms({ incidentId, plannedId, componentId }: IAdminContent):
     fail('Components, adding one', '/components', 'form:has([value="addComponent"]) .button', {
       name: ' ',
     }),
+    fail('Status hub, no address', '/status-hub', 'form:has([value="lookUp"]) .button', {
+      addresses: ' ',
+    }),
     fail('People, adding one', '/people', 'form:has([value="add"]) .button', {
       ...{ name: ' ', email: 'ines' },
     }),
@@ -251,6 +265,16 @@ function listOtherStates(
         await visitor.submit(`button[value="${componentId}"]`, {
           [`status-${componentId}`]: 'degraded_performance',
         });
+      },
+    },
+    {
+      name: 'Status hub, what was found',
+      visit: async (visitor): Promise<void> => {
+        await visitor.open('/status-hub');
+        await visitor.submit('form:has([value="lookUp"]) .button', {
+          addresses: 'wallets.example.com\nadmin.example.com',
+        });
+        await visitor.requireSight('.found-row');
       },
     },
     {

@@ -7,6 +7,7 @@ import type { ILinkedPageTroubleParts } from '../interfaces/i-linked-page-troubl
 import type { IListedPage } from '../interfaces/i-linked-page-turn.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { formatMoment } from './format-moment.function.js';
+import { linkedPageListPath } from './linked-page-facts.function.js';
 import { listReadPages } from './list-read-pages.function.js';
 import { readPage } from './read-page.function.js';
 
@@ -58,7 +59,7 @@ export class LinkedPageTroubleService implements ITickPart {
     const alert = {
       title: linkedPageWords.silentTitle,
       text: describeAll(silent).join('\n'),
-      link: adminUrl,
+      link: adminUrl === null ? null : new URL(linkedPageListPath, adminUrl).href,
     };
     if (alerts.hasChannels && !(await alerts.tell(alert))) return;
     await store.outsideWrites.write([

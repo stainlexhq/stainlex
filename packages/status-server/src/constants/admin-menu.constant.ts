@@ -15,6 +15,7 @@ export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
     { path: '/incidents', label: 'Incidents', icon: 'incidents', role: MemberRole.viewer },
     { path: '/downtime', label: 'Downtime', icon: 'scheduled', role: MemberRole.viewer },
     { path: '/components', label: 'Components', icon: 'components', role: MemberRole.viewer },
+    { path: '/status-hub', label: 'Status hub', icon: 'linked', role: MemberRole.viewer },
     { path: '/log', label: 'Change log', icon: 'log', role: MemberRole.viewer },
     { path: '/api', label: 'API', icon: 'api', role: MemberRole.viewer },
   ],

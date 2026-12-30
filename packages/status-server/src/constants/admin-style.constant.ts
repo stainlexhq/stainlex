@@ -2,6 +2,7 @@ import { customTextStyle } from './custom-text-style.constant.js';
 import { adminDoorStyle } from './admin-door-style.constant.js';
 import { apiScreenStyle } from './api-screen-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
+import { linkedPageStyle } from './linked-page-style.constant.js';
 
 /**
  * The admin's own style, loaded after `statusBaseStyle` (F50, look guide §4 and §6): the menu, page heads, rows, form
@@ -256,7 +257,7 @@ figure { min-width: 0; margin: 0; }
 
 ${customTextStyle}
 
-${apiScreenStyle}
+${apiScreenStyle}${linkedPageStyle}
 
 /* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {
