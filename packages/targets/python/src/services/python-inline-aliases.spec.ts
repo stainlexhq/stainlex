@@ -432,18 +432,19 @@ describe('task 480: inline-object aliases, union list params, and objects with p
       );
     });
 
-    it('keeps an object with no properties and no map refused, as no pinned SDK shows one', () => {
+    it('reads an object with no properties and no map as an unknown value, and refuses one marked as empty, which no pinned SDK shows', () => {
       const tool = requireModel(anthropic, 'Tool');
       const inputSchema = requireObjectProperty(tool, 'input_schema');
-      const empty = withPropertyType(tool, 'input_schema', {
-        ...inputSchema,
-        properties: [],
-        additionalProperties: null,
-      });
+      const bare = { ...inputSchema, properties: [], additionalProperties: null };
+      const findBareRefusal = (isEmptyObject: boolean): string | null =>
+        findRefusal(
+          anthropic,
+          withPropertyType(tool, 'input_schema', { ...bare, isEmptyObject }),
+          PythonTypeSide.params,
+        );
 
-      expect(findRefusal(anthropic, empty, PythonTypeSide.params)).toContain(
-        'an object with no properties and no map',
-      );
+      expect(findBareRefusal(false)).toBeNull();
+      expect(findBareRefusal(true)).toContain('an object with no properties and no map');
     });
   });
 });

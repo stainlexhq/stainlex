@@ -6,12 +6,15 @@ import {
   toRunHistoryText,
   type IAlertClaim,
   type IAlertClaimStore,
+  type ICheckDay,
+  type ICheckDayRead,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
@@ -20,7 +23,12 @@ import type { ID1DocumentRow } from '../interfaces/i-d1-document-row.js';
 import type { ID1RunResult } from '../interfaces/i-d1-run-result.js';
 import type { ID1SummaryChunkRow } from '../interfaces/i-d1-summary-chunk-row.js';
 import type { ID1SummaryHeaderRow } from '../interfaces/i-d1-summary-header-row.js';
+import { D1CheckDayTableService } from './d1-check-day-table.service.js';
 import { splitSummaryText } from './d1-summary-chunk.function.js';
+
+/** Why a history in D1 has no status feed, and what to do about it (F50, part 3 §20). */
+const noStatusFeedProblem =
+  'history in D1 has no status feed, so a status page cannot follow this monitor; keep the history in an R2 store for one';
 
 /** The error's message: D1's errors name the constraint or the cause, never a bound value. */
 function describeError(error: unknown): string {
@@ -42,10 +50,19 @@ function describeError(error: unknown): string {
  *
  * A quorum claim (design 2 §7.5, appendix §C.2) is one create-only row of `_stainlex_monitor_claim`, keyed by
  * `(checkName, seq)`: `INSERT OR IGNORE`'s zero changes mean another location claimed that `seq` first.
+ *
+ * The daily files (F50, appendix 2 §G) are rows of `_stainlex_monitor_day`, see `D1CheckDayTableService`.
+ *
+ * It keeps no status feed (F50, part 3 §20): a status page reads the feed from an object store, with a key that may only
+ * read.
  */
 export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
+  private readonly dayTable: D1CheckDayTableService;
+
   /** @param database - the Worker's D1 binding. */
-  constructor(private readonly database: ID1Database) {}
+  constructor(private readonly database: ID1Database) {
+    this.dayTable = new D1CheckDayTableService(database);
+  }
 
   /** {@inheritDoc IRunHistoryStore.writeRecord} */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
@@ -55,6 +72,21 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       record.startedAt,
       toRunHistoryText(record),
     ]);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.replaceRecord} */
+  async replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    try {
+      const updated = await this.database
+        .prepare(d1HistoryStatements.updateRun)
+        .bind(record.runId, toRunHistoryText(record))
+        .run();
+      return updated.meta.changes === 0
+        ? await this.writeRecord(record)
+        : { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeError(error), isConflict: false };
+    }
   }
 
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
@@ -101,11 +133,15 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
         this.database.prepare(d1HistoryStatements.listSummaryHeaders).all<ID1SummaryHeaderRow>(),
         this.database.prepare(d1HistoryStatements.listSummaryChunks).all<ID1SummaryChunkRow>(),
       ]);
-      return headers.results.map((header) =>
-        this.assembleSummary(
-          header,
-          chunks.results.filter((chunk) => chunk.location === header.location),
-        ),
+      return await Promise.all(
+        headers.results.map(async (header) => {
+          const own = chunks.results.filter((chunk) => chunk.location === header.location);
+          // Another location committed between the two reads, which a long run does every 15 s: its summary is read again,
+          // as a summary that cannot be read makes the quorum alert alone.
+          return own.length === header.chunkCount
+            ? this.assembleSummary(header, own)
+            : this.readSummary(header.location);
+        }),
       );
     } catch (error) {
       const problem = `the summaries cannot be listed: ${describeError(error)}`;
@@ -154,7 +190,42 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
       return { isWritten: false, problem: describeError(error), isConflict: false };
     }
     await this.deleteOlderChunks(summary.location, read + 1);
-    return { isWritten: true, problem: null, isConflict: false };
+    return { isWritten: true, problem: null, isConflict: false, revision: String(read + 1) };
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readDay} */
+  readDay(location: string, date: string): Promise<ICheckDayRead> {
+    return this.dayTable.readDay(location, date);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readDays} */
+  readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    return this.dayTable.readDays(location, firstDate, lastDate);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeDay} */
+  writeDay(
+    location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.dayTable.writeDay(location, date, day, revision);
+  }
+
+  /** Answers `isUnsupported` with no query: D1 keeps no status feed. */
+  readFeed(_location: string): Promise<IStatusFeedRead> {
+    return Promise.resolve({
+      feed: null,
+      problem: noStatusFeedProblem,
+      isAccessFailure: false,
+      isUnsupported: true,
+    });
+  }
+
+  /** Writes nothing: D1 keeps no status feed. */
+  writeFeed(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve({ isWritten: false, problem: noStatusFeedProblem, isConflict: false });
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
@@ -177,13 +248,19 @@ export class D1RunHistoryStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   /** {@inheritDoc IRunHistoryStore.prune} */
-  async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
+  async prune(
+    location: string,
+    before: string,
+    failureDetailKept: number,
+    daysBefore: string,
+  ): Promise<void> {
     await this.database.prepare(d1HistoryStatements.deleteRunsBefore).bind(location, before).run();
     await this.database
       .prepare(d1HistoryStatements.deleteFailuresBeyond)
       .bind(location, failureDetailKept)
       .run();
     await this.database.prepare(d1HistoryStatements.deleteSummaryChunksStale).bind(location).run();
+    await this.dayTable.deleteDaysBefore(location, daysBefore);
   }
 
   /** {@inheritDoc IAlertClaimStore.latestClaim} */

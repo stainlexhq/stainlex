@@ -10,7 +10,7 @@ import {
 import type { IPythonAnnotation } from '../interfaces/i-python-annotation.js';
 import type { IPythonCodeBlock } from '../interfaces/i-python-code-block.js';
 import type { IPythonHeaderArgument } from '../interfaces/i-python-header-argument.js';
-import { isWritablePythonName } from './python-identifier.constant.js';
+import { isWritablePythonName, toPythonName } from './python-identifier.constant.js';
 import { pythonImports } from './python-imports.constant.js';
 
 /**
@@ -59,7 +59,7 @@ function isStringItem(
 /**
  * Says whether the writer sends a header parameter itself (M5a task 478): the one shape a pinned
  * Python SDK shows, A's `betas` (`A resources/models.py:48,77-80@40155da`). That is an optional list
- * of string items, renamed by `x-stainless-param` (its Python name differs from the header's),
+ * of string items, renamed by `x-stainless-param` (its name differs from the header's),
  * joined with commas. Any other list (a required one, one not renamed, a list of other items) stays
  * refused as `a header parameter`, re-owned on F22 (task 436); a plain string is `isScalarHeader`'s.
  *
@@ -84,12 +84,12 @@ function isJoinedHeaderList(
 
 /**
  * Says whether the writer sends a plain header parameter itself (M18 task 1432): an optional string
- * of no format, or a string enum, that is not nullable, its argument named as the header, which is a
- * Python identifier (Petstore's `api_key`). No pinned Python SDK sends a scalar header
- * (`python-output-observed-v1-5.md` §2), so it is written by analogy with A's list merge, the value
- * itself in place of the join (UNCONFIRMED, U-51). A required, nullable, renamed or non-string scalar
- * (such as `x-trace-id`, which no pin shows renamed to an argument) stays refused as
- * `a header parameter`.
+ * of no format, or a string enum, that is not nullable, its argument named as the header is cased
+ * (`toPythonName`: Petstore's `api_key`, and `idempotency_key` for `Idempotency-Key`, sent under its
+ * wire name). No pinned Python SDK sends a scalar header (`python-output-observed-v1-5.md` §2), so it
+ * is written by analogy with A's list merge, the value itself in place of the join, and named as O
+ * names a query parameter whose wire name is no identifier (UNCONFIRMED, U-51). A required, nullable
+ * or non-string scalar, and one `x-stainless-param` renames, stays refused as `a header parameter`.
  *
  * @param parameter - the parameter, named as written.
  * @returns `true` for such a header parameter.
@@ -98,12 +98,25 @@ function isScalarHeader({ location, isRequired, name, wireName, type }: IParamet
   return (
     location === ParameterLocation.header &&
     !isRequired &&
-    name === wireName &&
-    isWritablePythonName(wireName) &&
+    name === toPythonName(wireName) &&
+    isWritablePythonName(name) &&
     !type.isNullable &&
     isStringScalar(type)
   );
 }
+
+/**
+ * Says whether a header's argument is named by casing the header: one that no `x-stainless-param` renames
+ * and that is no list. A list keeps its name as it came, which says whether it was renamed
+ * (`isJoinedHeaderList`), though the new name be the header's own in snake_case (`X-Tags`, `x_tags`).
+ *
+ * @param parameter - the parameter, named as in the SDK model.
+ * @returns `true` for such a header parameter.
+ */
+export const isPlainHeader = ({ location, name, wireName, type }: IParameterModel): boolean =>
+  location === ParameterLocation.header &&
+  name === wireName &&
+  type.kind !== TypeReferenceKind.array;
 
 /**
  * Says whether the writer sends a header parameter itself: a list joined as A writes `betas`

@@ -24,7 +24,7 @@ Worker "stainlex-monitor" (index.mjs + monitor-data.mjs: your checks, bundled)
         │ runs the checks that are due
         ├── your API: the requests in monitors/*.monitor.yml
         ├── Slack: one message when a check fails
-        ├── D1 "stainlex-monitor": the state document and the lease (3 row writes a run)
+        ├── D1 "stainlex-monitor": the state document and the lease (3 row writes a run, 1 more every 15 s of a longer one)
         └── R2 "stainlex-monitor-reports": reports/<time>.html, the newest 20 kept
 ```
 
@@ -142,7 +142,7 @@ STAINLEX_MONITOR_REPORT_BUCKET_NAME = "stainlex-monitor-reports"
 - **`[[r2_buckets]]` and `STAINLEX_MONITOR_REPORT_BUCKET_NAME`.** Where reports go, and the bucket name the Slack message shows.
 - **The secret names in the header.** One `wrangler secret put` per `{{env.NAME}}` in your checks: `BOOKER_PASSWORD`, `BOOKER_USERNAME` and `SLACK_WEBHOOK_URL` here. No value is written in the file.
 
-`dist/monitor-cloudflare-workers/monitor-d1-schema.sql`, without its 11-line header comment. The header says the file is safe to apply again, and that each run writes 3 rows: the lease taken, the state replaced, the lease given back:
+`dist/monitor-cloudflare-workers/monitor-d1-schema.sql`, without its 12-line header comment. The header says the file is safe to apply again, and that each run writes 3 rows: the lease taken, the state replaced, the lease given back. A run longer than 15 seconds replaces the state again, at most every 15 seconds:
 
 ```sql
 CREATE TABLE IF NOT EXISTS _stainlex_monitor_state (
@@ -308,9 +308,11 @@ The failure below was produced locally: `BOOKER_PASSWORD` set to a wrong value i
 
 ## Limits and cost of Workers cron monitoring
 
+- **Four checks at once.** A Worker may have six requests waiting for an answer ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/)), so the runner starts four checks at a time and the rest wait for their turn.
+- **Fifteen minutes a run.** Cloudflare stops a cron run after 15 minutes ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/)). A run stops its checks after 13 minutes and 5 seconds, so it has time to alert and to write. The checks it did not reach are `notRun`: no failure, no alert, and due again on the next run, which starts with the checks that have waited longest.
 - **Workers Paid only.** The CPU limit for a cron run is 10 ms on Free. Paid gives 30 seconds by default for intervals under an hour ([Cloudflare: Workers limits](https://developers.cloudflare.com/workers/platform/limits/), 2026-12-15).
 - **No scripts.** Move checks with scripts to [AWS Lambda](aws-lambda.md) or [Google Cloud Run](gcp-cloud-run.md), or rewrite them with assertions and variables as above.
-- **Cost.** One run a minute is at most 44,640 runs in a 31-day month and 3 D1 row writes a run. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) sets that against the Workers Paid price and the D1 and R2 free allowances, with sources. Read Cloudflare's pricing pages before you rely on a figure.
+- **Cost.** One run a minute is at most 44,640 runs in a 31-day month and 3 D1 row writes a run. A run longer than 15 seconds also stores its finished checks every 15 seconds, one row each time, or six with a small history in D1. The costs section of the [off-production guide](../../agents/monitor-off-production-cloud.md) sets that against the Workers Paid price and the D1 and R2 free allowances, with sources. Read Cloudflare's pricing pages before you rely on a figure.
 - **Silence alerts nobody.** If the Cron Trigger or the account stops, nothing runs and nothing is sent. Add a daily heartbeat check.
 
 ## Tear down

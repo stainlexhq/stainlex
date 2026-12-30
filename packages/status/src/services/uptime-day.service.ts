@@ -1,0 +1,83 @@
+import { ComponentStatus } from '../enums/component-status.enum.js';
+import type { ILocalDay } from '../interfaces/i-local-day.js';
+import type { IUptimeDay } from '../interfaces/i-uptime-day.js';
+import type { IUptimeHistory } from '../interfaces/i-uptime-history.js';
+import type { IUptimeSpan } from '../interfaces/i-uptime-span.js';
+import type { IUptimeStoredDay } from '../interfaces/i-uptime-stored-day.js';
+
+const MS_PER_SECOND = 1_000;
+
+/**
+ * Works out what each day of a component was like (F50, design part 2 §8.4).
+ *
+ * @remarks
+ * Pure: the days are cut once by `LocalTimeService` and shared by every component of a page. A day is known or it is
+ * not, as in Statuspage, whose start date and stored totals are whole days too (raw 15 §2.3). So a day that any span
+ * touches counts in full. Otherwise a short incident filled in on a day without other spans would make that day 0%.
+ */
+export class UptimeDayService {
+  /**
+   * @param history - the component's start date, spans and stored days.
+   * @param days - the days to work out, from `LocalTimeService`.
+   * @returns one entry a day, in the order given.
+   */
+  workOutDays(history: IUptimeHistory, days: readonly ILocalDay[]): IUptimeDay[] {
+    const storedDays = new Map(history.storedDays.map((stored) => [stored.day, stored]));
+    return days.map((day) => {
+      if (history.startDate !== null && day.date < history.startDate) return this.toUnknownDay(day);
+      const stored = storedDays.get(day.date);
+      return stored === undefined
+        ? this.toSpanDay(day, history.spans)
+        : this.toStoredDay(day, stored);
+    });
+  }
+
+  /** @returns a day nothing is known about. */
+  private toUnknownDay(day: ILocalDay): IUptimeDay {
+    return { date: day.date, state: null, countedMs: 0, majorMs: 0, partialMs: 0 };
+  }
+
+  /** @returns the day a stored row describes; its outages are never longer than the day, which may have 23 hours. */
+  private toStoredDay(day: ILocalDay, stored: IUptimeStoredDay): IUptimeDay {
+    const countedMs = day.endsAt - day.startsAt;
+    const majorMs = Math.min(stored.majorSeconds * MS_PER_SECOND, countedMs);
+    const partialMs = Math.min(stored.partialSeconds * MS_PER_SECOND, countedMs - majorMs);
+    const outage = partialMs > 0 ? ComponentStatus.partialOutage : ComponentStatus.operational;
+    const state = majorMs > 0 ? ComponentStatus.majorOutage : outage;
+    return { date: day.date, state, countedMs, majorMs, partialMs };
+  }
+
+  /** @returns the day the spans describe, or an unknown one when none touches it. */
+  private toSpanDay(day: ILocalDay, spans: readonly IUptimeSpan[]): IUptimeDay {
+    const shownMs = this.sumShownMs(day, spans);
+    if (shownMs.size === 0) return this.toUnknownDay(day);
+    const worst = (
+      [
+        ComponentStatus.majorOutage,
+        ComponentStatus.partialOutage,
+        ComponentStatus.degradedPerformance,
+      ] as const
+    ).find((status) => shownMs.has(status));
+    return {
+      date: day.date,
+      state: worst ?? ComponentStatus.operational,
+      countedMs: day.endsAt - day.startsAt,
+      majorMs: shownMs.get(ComponentStatus.majorOutage) ?? 0,
+      partialMs: shownMs.get(ComponentStatus.partialOutage) ?? 0,
+    };
+  }
+
+  /** @returns how long each status was shown on the day; a status that was not has no entry. */
+  private sumShownMs(
+    day: ILocalDay,
+    spans: readonly IUptimeSpan[],
+  ): ReadonlyMap<ComponentStatus, number> {
+    const shownMs = new Map<ComponentStatus, number>();
+    for (const span of spans) {
+      const endedAt = Math.min(span.endedAt ?? day.endsAt, day.endsAt);
+      const overlapMs = endedAt - Math.max(span.startedAt, day.startsAt);
+      if (overlapMs > 0) shownMs.set(span.status, (shownMs.get(span.status) ?? 0) + overlapMs);
+    }
+    return shownMs;
+  }
+}

@@ -23,4 +23,10 @@ export interface IMonitorRunRequest extends IMonitorDaemonRequest {
    * again as missed runs. Empty under `monitor run`.
    */
   overlapSkippedByName: ReadonlyMap<string, number>;
+  /**
+   * How long the host lets the run take before it kills it, in milliseconds, or `null` when it sets no limit, as on a
+   * person's machine, in CI and in the daemon. Under a limit the run stops its checks in time to alert and to write,
+   * and a check it did not reach is `notRun` (F50, appendix 2 §G).
+   */
+  hostTimeLimitMs: number | null;
 }

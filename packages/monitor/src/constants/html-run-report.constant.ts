@@ -94,6 +94,7 @@ export const htmlCheckStatusMarkClasses: Readonly<Record<MonitorCheckStatus, str
   [MonitorCheckStatus.passed]: 'pass',
   [MonitorCheckStatus.failed]: 'fail',
   [MonitorCheckStatus.skipped]: 'muted',
+  [MonitorCheckStatus.notRun]: 'muted',
 };
 
 /** What stands in a table cell that has no value. */

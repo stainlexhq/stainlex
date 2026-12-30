@@ -1,4 +1,4 @@
-import { toFailureLocationPrefix, toRunDayPrefix } from '@stainlex/monitor';
+import { toCheckDayPrefix, toFailureLocationPrefix, toRunDayPrefix } from '@stainlex/monitor';
 
 import type { IRunHistoryPrunePolicy } from '../interfaces/i-run-history-prune-policy.js';
 
@@ -32,6 +32,23 @@ export function selectStaleHistoryKeys(
     policy.failureDetailKept,
   );
   return [...oldRuns, ...oldDetails];
+}
+
+/**
+ * Picks the daily files of one location that `prune` deletes (F50, appendix 2 §G).
+ *
+ * @param dayKeys - every key under `toCheckDayPrefix(location)`, each file named by its UTC day.
+ * @param location - the location.
+ * @param daysBefore - the oldest UTC day kept, `yyyy-mm-dd`.
+ * @returns the keys of the days before it.
+ */
+export function selectStaleDayKeys(
+  dayKeys: string[],
+  location: string,
+  daysBefore: string,
+): string[] {
+  const prefix = toCheckDayPrefix(location);
+  return dayKeys.filter((key) => key.slice(prefix.length) < daysBefore);
 }
 
 /**

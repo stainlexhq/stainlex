@@ -1,0 +1,37 @@
+{
+  "name": "@stainlex/status-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./security-headers": {
+      "source": "./src/constants/security-headers.constant.ts",
+      "types": "./dist/constants/security-headers.constant.d.ts",
+      "default": "./dist/constants/security-headers.constant.js"
+    },
+    "./test-support/*": {
+      "source": "./src/test-support/*.spec-support.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/browser/tsconfig.json",
+    "test": "vitest run --root ../.. --project unit --project unit-process packages/status-server/"
+  },
+  "dependencies": {
+    "@stainlex/diagnostics": "workspace:*",
+    "@stainlex/monitor": "workspace:*",
+    "@stainlex/status": "workspace:*",
+    "@stainlex/writer-kit": "workspace:*",
+    "openid-client": "6.9.1"
+  },
+  "devDependencies": {
+    "jose": "6.3.1"
+  }
+}

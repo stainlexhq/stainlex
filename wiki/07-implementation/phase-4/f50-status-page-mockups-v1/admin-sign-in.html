@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in | Larkmoor status admin</title>
+<link rel="stylesheet" href="status.css">
+<link rel="stylesheet" href="admin.css">
+<script src="mockup.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+<symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+</svg>
+<main class="door"><div class="views">
+<div class="view" id="start">
+<p class="status-brand"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</p>
+<h1>Sign in</h1>
+<p class="lead">For the team that writes the status page.</p>
+<form action="admin-home.html">
+<button class="button button-secondary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>Continue with Google</button>
+<button class="button button-secondary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>Continue with GitHub</button>
+<button class="button button-secondary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1 1h10.4v10.4H1zM12.6 1H23v10.4H12.6zM1 12.6h10.4V23H1zM12.6 12.6H23V23H12.6z"/></svg>Continue with Microsoft</button>
+<button class="button button-secondary"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.389 0 0 5.35 0 12s5.35 12 12 12 12-5.35 12-12S18.611 0 12 0zm0 18c-3.325 0-6-2.675-6-6s2.675-6 6-6 6 2.675 6 6-2.675 6-6 6z"/></svg>Continue with Okta</button>
+</form>
+<form action="#sent"><label class="label" for="sign-in-email">Or get a link by email</label><input class="input" id="sign-in-email" type="email" autocomplete="email" required><button class="button">Send me a link</button></form>
+<details><summary><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg>None of these works</summary><p>Someone who can open a terminal on the server can make you a link:</p><pre tabindex="0">docker compose exec status stainlex status sign-in-link --email &lt;your address&gt;</pre></details>
+</div>
+<div class="view" id="sent">
+<p class="status-brand"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</p>
+<h1>Check your mail</h1>
+<p class="lead">If an owner has added that address, a link is on its way.</p>
+<ul class="door-notes"><li>It works once, for 15 minutes.</li><li>Open it in this browser. It does not work in another one.</li></ul>
+<a class="button button-secondary" href="#start">Back to sign in</a>
+</div>
+<div class="view" id="other-method">
+<p class="status-brand"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</p>
+<h1>You already have an account</h1>
+<p class="lead">You came in with GitHub. The email of that account is already used here, with Google.</p>
+<p class="lead">Sign in with Google first. Then add GitHub under "Ways to sign in".</p>
+<form action="admin-home.html"><button class="button"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></svg>Continue with Google</button><a class="button button-quiet" href="#start">Other ways</a></form>
+</div>
+</div></main>
+</body>
+</html>

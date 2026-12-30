@@ -1,26 +1,90 @@
+import type { ISdkModel } from '@stainlex/sdk-model';
+import { type IUnwritableShape, toRowShape } from '@stainlex/writer-kit';
+
+import { goClientRefusalRows as clientRows } from './go-client-refusal-rows.constant.js';
 import { goRootPackageScope, goSharedPackageScope } from './go-target.constant.js';
 import type { IGoDeclaredName } from '../interfaces/i-go-declared-name.js';
+import type { IGoNameCollision } from '../interfaces/i-go-name-collision.js';
 
 /**
  * Describes each name declared twice in one scope, in first-declaration order (`NameCollisionService`;
- * moved here in task 636 B2, unchanged).
+ * moved here in task 636 B2). Two inline types of one name also share every member; those clashes add
+ * nothing to the types' own, so they are left out.
  *
  * @param declaredNames - every name an SDK declares, with its scope and source.
- * @returns one description per clashing name.
+ * @returns one collision per clashing name.
  */
-export function describeNameCollisions(declaredNames: readonly IGoDeclaredName[]): string[] {
+export function describeNameCollisions(
+  declaredNames: readonly IGoDeclaredName[],
+): IGoNameCollision[] {
   const declarations = new Map<string, IGoDeclaredName[]>();
   for (const declared of declaredNames) {
     const key = `${declared.scope}\u0000${declared.name}`;
     declarations.set(key, [...(declarations.get(key) ?? []), declared]);
   }
-  return [...declarations.values()].flatMap(([first, ...rest]) =>
-    first === undefined || rest.length === 0
-      ? []
-      : [
-          `the name ${first.name} in ${first.scope}, declared by ${[first, ...rest].map(({ source }) => source).join(' and ')}`,
-        ],
+  const clashingTypes = new Set(
+    [...declarations.values()]
+      .filter(([first, ...rest]) => first?.scope === goRootPackageScope && rest.length > 0)
+      .map(([first]) => `type ${first?.name ?? ''}`),
   );
+  return [...declarations.values()].flatMap((clashing) => {
+    const [first] = clashing;
+    if (first === undefined || clashing.length === 1) {
+      return [];
+    }
+    const owner = clashing.find(({ ownerModelName }) => ownerModelName !== undefined);
+    if (owner !== undefined && clashingTypes.has(first.scope)) {
+      return [];
+    }
+    const sources = clashing.map(({ source }) => source);
+    return [
+      {
+        description: `the name ${first.name} in ${first.scope}, declared by ${sources.join(' and ')}`,
+        userDetail: [first.name, ...sources].join('`, `'),
+        ownerModelName: owner?.ownerModelName ?? null,
+      },
+    ];
+  });
+}
+
+/**
+ * Marks the inline types of a declared model's params form, and their members, as the model's own
+ * (`IGoDeclaredName.ownerModelName`).
+ *
+ * @param formNames - the names of the form (`ParamStructService.listParamsStructNames`), its own type first.
+ * @param modelName - the model.
+ * @returns the names, the form's own type and members unmarked.
+ */
+export function markInlineTypeNames(
+  formNames: readonly IGoDeclaredName[],
+  modelName: string,
+): IGoDeclaredName[] {
+  const formName = formNames[0]?.name ?? '';
+  return formNames.map((declared) =>
+    declared.scope === `type ${formName}` || declared.name === formName
+      ? declared
+      : { ...declared, ownerModelName: modelName },
+  );
+}
+
+/**
+ * Builds the shape of a clash of two names: the model's that it leaves out, or the whole SDK's.
+ *
+ * @param collision - the clash.
+ * @param model - the SDK model.
+ * @returns the shape.
+ */
+export function toCollisionShape(
+  { description, userDetail, ownerModelName }: IGoNameCollision,
+  { models }: ISdkModel,
+): IUnwritableShape {
+  const owner = models.find(({ name }) => name === ownerModelName);
+  return toRowShape(clientRows.nameCollision, {
+    description,
+    specPointer: owner?.specPointer ?? null,
+    configKeyPath: null,
+    ...(owner === undefined ? {} : { subject: owner.name, userDetail }),
+  });
 }
 
 /**

@@ -13,8 +13,7 @@ retrieved: 2026-10-28
 
 # OpenAPI extensions — the `x-stainless-*` catalogue
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. Stainless also read vendor extensions placed directly in the OpenAPI spec.
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Stainless also read vendor extensions placed directly in the OpenAPI spec.
 This page lists every one that was documented: where it goes, the shape of its value, what it does, and which
 stainlex feature honours it.
 

@@ -15,4 +15,9 @@ export interface IGoMethodResponse {
    * or `null` for a struct.
    */
   mapType: string | null;
+  /**
+   * The declared model the object's `allOf` composes, which the struct embeds last, as the file spells
+   * its Go type (`shared.ResponseWrapper`, O:agency.go:49-53@f279718), or `null`.
+   */
+  embeddedTypeName: string | null;
 }

@@ -21,6 +21,7 @@ import {
   type IScriptedServerHandle,
 } from '../test-support/monitor.spec-support.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
+import { CheckTransitionService } from './check-transition.service.js';
 import { NodeHttpRequester } from './node.http-requester.js';
 import { NotificationService } from './notification.service.js';
 import { SlackMessageService } from './slack-message.service.js';
@@ -121,12 +122,14 @@ function scopeOf(
     isDueOnly: false,
     environmentName: null,
     label: null,
+    concurrency: 4,
     runnerIntervalMs: null,
     runnerLabel: null,
     isNotifying,
     repositoryRoot: directory,
     reportPath: null,
     overlapSkippedByName: new Map(),
+    hostTimeLimitMs: null,
     location: 'default',
     history: null,
     dashboard: null,
@@ -143,6 +146,8 @@ function scopeOf(
   return {
     request,
     selected: load.checks,
+    loadedCheckNames: load.checks.map(({ file }) => file.name),
+    schedulesByCheck: new Map(),
     previous: { schemaVersion: 1, checks: [] },
     previousRevision: null,
     isStateUnreadable: false,
@@ -160,7 +165,15 @@ function deliverRun(
   isNotifying = true,
 ): Promise<IRunDeliveries> {
   const scope = scopeOf(files, environment, isNotifying);
-  return service.deliver(draftOf(scope.selected.map(({ file }) => file.name)), [], scope, signal);
+  const draft = draftOf(scope.selected.map(({ file }) => file.name));
+  const transitions = new CheckTransitionService().computeTransitions({
+    previous: scope.previous,
+    results: draft.checks,
+    now: new Date(draft.startedAt),
+    runnerIntervalMs: null,
+    intervals: [],
+  });
+  return service.deliver(draft, transitions, scope, signal);
 }
 
 describe('NotificationService (F48, task 940)', () => {

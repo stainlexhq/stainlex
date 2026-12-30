@@ -12,8 +12,7 @@ stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_forma
 
 **Area: target · Phase 3 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
 the [Go SDK](f23-go.md), with one command per method, JSON or YAML input, several output formats, an
 interactive explorer, shell completion and man pages. It is distinct from the generator's own CLI,
 [F42](f42-stainlex-cli.md).

@@ -131,7 +131,11 @@ describe('IConfigImporter', () => {
       ),
       undoShell: new PosixUndoShell(),
       isClientOptionNameFree: () => true,
-      sdkNameRules: { isClientNameWritable: () => true, isPackageNameWritable: () => true },
+      sdkNameRules: {
+        isClientNameWritable: () => true,
+        isPackageNameWritable: () => true,
+        isModelNameFree: () => true,
+      },
     });
 
     expect(configImporters.map(({ source }) => source)).toEqual([

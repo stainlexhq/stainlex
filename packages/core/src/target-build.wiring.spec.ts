@@ -4,6 +4,7 @@ import { ModelNamingService } from '@stainlex/sdk-model';
 import { isSdkTargetWriter, TargetReleaseState } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
+import { shippedTargetTypeNames } from './constants/shipped-target-type-names.constant.js';
 import { buildAcmeSdkModel, buildAcmeTargetInputs } from './services/acme-model.spec-support.js';
 import { createTargetModules } from './target-build.wiring.js';
 
@@ -58,6 +59,15 @@ describe('createTargetModules', () => {
     expect(openApiWriter?.resolveCheckCommands(model)).toEqual([]);
     expect(openApiWriter !== undefined && isSdkTargetWriter(openApiWriter)).toBe(false);
     expect(shippedWriters.map(({ target }) => target)).toContain('openapi');
+  });
+
+  it('names each shipped target and its reserved type names without loading its writer', () => {
+    expect([...shippedTargetTypeNames]).toEqual(
+      shippedWriters.map((writer) => [
+        writer.target,
+        isSdkTargetWriter(writer) ? writer.reservedTypeNames : [],
+      ]),
+    );
   });
 
   it.each(drivers.map((driver) => [driver.target, driver] as const))(

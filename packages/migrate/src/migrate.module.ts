@@ -1,4 +1,4 @@
-import { type IConfigModule, KeyPathService, StainlessFileScanService } from '@stainlex/config';
+import { type IConfigModule, StainlessFileScanService } from '@stainlex/config';
 import {
   DiagnosticCollector,
   diagnosticCatalogue,
@@ -11,7 +11,6 @@ import {
   ReleaseJsonService,
   ReleaseManifestService,
 } from '@stainlex/release';
-import { extensionCatalogue, honouredExtensions } from '@stainlex/sdk-model';
 import { YamlEditService, YamlSourceService } from '@stainlex/source-positions';
 import {
   BaselineCompileCheckService,
@@ -24,12 +23,11 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createAdoptionSteps } from './adoption.wiring.js';
-import { honouredLocalKeys } from './constants/honoured-local-keys.constant.js';
-import { migrationRenames } from './constants/migration-renames.constant.js';
 import { paritySuites } from './constants/parity-runner.constant.js';
 import type { IExportCheckParts } from './interfaces/i-export-check-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
 import type { IParityModuleParts } from './interfaces/i-parity-module-parts.js';
+import { createMigrationClassificationService } from './migration-classification.wiring.js';
 import { AdoptionDatePairingService } from './services/adoption-date-pairing.service.js';
 import { AdoptionInputPinningService } from './services/adoption-input-pinning.service.js';
 import { AdoptionLayoutService } from './services/adoption-layout.service.js';
@@ -39,7 +37,6 @@ import { AdoptionReleasePathService } from './services/adoption-release-path.ser
 import { AdoptionWorkflowScanService } from './services/adoption-workflow-scan.service.js';
 import { AdoptionWorkspaceService } from './services/adoption-workspace.service.js';
 import { ExportCheckService } from './services/export-check.service.js';
-import { MigrationClassificationService } from './services/migration-classification.service.js';
 import { MigrationReportService } from './services/migration-report.service.js';
 import { MigrationRewriteService } from './services/migration-rewrite.service.js';
 import { PreMigrationConfigService } from './services/pre-migration-config.service.js';
@@ -109,15 +106,7 @@ export function createMigrateModule(
       migrationReportService,
     ),
     exportCheckService: new ExportCheckService(exportCheckParts),
-    migrationClassificationService: new MigrationClassificationService(
-      {
-        keyOwnershipRegistryService: configModule.keyOwnershipRegistryService,
-        unhonouredKeyReportService: configModule.unhonouredKeyReportService,
-        editionService: configModule.editionService,
-      },
-      new KeyPathService(),
-      { honouredLocalKeys, renames: migrationRenames, extensionCatalogue, honouredExtensions },
-    ),
+    migrationClassificationService: createMigrationClassificationService(configModule),
     migrationReportService,
     parityRunnerService,
   };

@@ -19,8 +19,7 @@ open_in_later_phase:
 
 **Area: runtime · Phase 1 · Stainless parity: full · OAuth2 client credentials free in stainlex (P10)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature attaches credentials to requests. It covers:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature attaches credentials to requests. It covers:
 - bearer tokens, API keys and HTTP Basic;
 - OAuth2 client credentials, where the SDK fetches and refreshes its own token;
 - per-endpoint security, which sends only the credentials an operation declares.

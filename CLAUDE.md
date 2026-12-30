@@ -14,7 +14,7 @@ agents (the maintainer's preferences, process, decisions, pitfalls). Start with 
 | 1 | [`wiki/README.md`](wiki/README.md) | Map of everything |
 | 2 | [`wiki/00-orientation/what-we-are-building.md`](wiki/00-orientation/what-we-are-building.md) | The product in three minutes |
 | 3 | [`wiki/01-principles/principles.md`](wiki/01-principles/principles.md) | **P1–P12: the constraints on every feature** |
-| 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 49 features. The index doubles as the build tracker |
+| 4 | [`wiki/02-spec/index.md`](wiki/02-spec/index.md) | The 50 features. The index doubles as the build tracker |
 | 5 | [`wiki/07-implementation/conventions/code-conventions-v1.md`](wiki/07-implementation/conventions/code-conventions-v1.md) | **Where a file goes, how big it may get, what fails if you get it wrong.** Adopted from Amethyst |
 | 6 | [`wiki/07-implementation/conventions/naming-conventions-v1.md`](wiki/07-implementation/conventions/naming-conventions-v1.md) | Plain words (SDK model, target writer), verbs, exempt abbreviations |
 | 7 | [`wiki/07-implementation/phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md) | Phase 2's plan; §7 of [phase 1's](wiki/07-implementation/phase-1-plan-v1.md) engineering standards still applies |
@@ -22,13 +22,13 @@ agents (the maintainer's preferences, process, decisions, pitfalls). Start with 
 
 **Status: phase 3 shipped in 0.4.0 (2026-12-28): the CLI target, the MCP server, the docs site, code samples,
 `stainlex mcp`, the imports, Postman and the monitor.** Still open: the security review of the MCP server's `execute` tool
-(F31). Phase 4, the Studio (F43) and the language server (F44), is next. Phase 2 closed with D127 (2026-12-09).
+(F31, tasks 749 and 779), so F31 and the monitor (F48) are `in-progress`. Phase 4, the Studio (F43) and the language server (F44), is next. Phase 2 closed with D127 (2026-12-09).
 Phase 1 closed with D96 (2026-11-10). Decisions D1–D96 are in the [decision log](wiki/06-decisions/decision-log.md),
 its [phase 1 continuation](wiki/06-decisions/decision-log-phase-1.md) and
 [phase 1, M2](wiki/06-decisions/decision-log-phase-1-m2.md). Phase 2's are in the
 [phase 2 decision log](wiki/06-decisions/decision-log-phase-2.md) (D97–D113) and
-[phase 2, close](wiki/06-decisions/decision-log-phase-2-close.md) (D114–D127). Phase 2 builds the Python (F22) and
-Go (F23) targets and the repo workflow (F37–F41, F46, F9); its plan is
+[phase 2, close](wiki/06-decisions/decision-log-phase-2-close.md) (D114–D127). Phase 2 built the Python (F22) and
+Go (F23) targets and part of the repo workflow (F37–F41, F46, F9); its plan is
 [`phase-2-plan-v1.md`](wiki/07-implementation/phase-2-plan-v1.md), and the items it re-owned are listed per F-page
 for phase 3.
 

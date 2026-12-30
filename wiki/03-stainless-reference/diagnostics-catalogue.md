@@ -11,8 +11,7 @@ retrieved: 2026-10-28
 
 # Diagnostics catalogue
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page catalogues every diagnostic code Stainless documented, explains
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page catalogues every diagnostic code Stainless documented, explains
 the severity scale, and describes how codes are suppressed. Stainlex keeps these codes verbatim so that
 existing `diagnostics.ignored` entries keep working ([F4](../02-spec/f04-diagnostics.md),
 [P6](../01-principles/principles.md)).

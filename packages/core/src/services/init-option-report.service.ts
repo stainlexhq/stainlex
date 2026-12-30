@@ -40,6 +40,9 @@ export class InitOptionReportService {
     if (options.length === 0) {
       return [];
     }
+    const goVersionText = options.includes('--target go')
+      ? ' A new Go SDK also needs its version chosen: `targets.go.options.enable_v2: true` writes version 2, the current one, and without it you get version 1. It cannot be changed later without breaking the code that uses the SDK.'
+      : '';
     const collector = this.diagnosticsModule.createCollector();
     collector.add({
       code: 'Init/OptionNotApplied',
@@ -47,7 +50,7 @@ export class InitOptionReportService {
       message: `${options.join(', ')} not applied: ${existingConfigPath} is already the config, and init never changes one.`,
       location: { spec: null, config: null, surface: null },
       target: null,
-      fix: `Make the change in ${existingConfigPath} by hand. A new target also needs an \`output_path\` in \`.stainlex/workspace.json\`.`,
+      fix: `Make the change in ${existingConfigPath} by hand. A new target also needs an \`output_path\` in \`.stainlex/workspace.json\`.${goVersionText}`,
     });
     return collector.list();
   }

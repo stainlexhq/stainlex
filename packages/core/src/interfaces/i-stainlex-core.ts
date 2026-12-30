@@ -23,6 +23,7 @@ import type { IMigrateRequest } from './i-migrate-request.js';
 import type { IReleaseStatusOutcome } from './i-release-status-outcome.js';
 import type { IRelativeWorkspace } from './i-relative-workspace.js';
 import type { ISpecOutcome } from './i-spec-outcome.js';
+import type { IStatusCore } from './i-status-core.js';
 import type { IWorkspaceStatus } from './i-workspace-status.js';
 
 /**
@@ -43,6 +44,14 @@ export interface IStainlexCore {
 
   /** The Postman collection generator (F49, design §2.4): `postman setup` so far. */
   readonly postman: IPostmanModule;
+
+  /**
+   * Loads the status page (F50, design part 1 §3): its rules, and the ways to its admin and its stores. The rules are
+   * large and only the `status` commands need them, so they are imported by the first call.
+   *
+   * @returns the status page's part of the pipeline, the same one on every call.
+   */
+  loadStatus(): Promise<IStatusCore>;
 
   /**
    * Runs every stage and writes each enabled, shipped target to its output path.

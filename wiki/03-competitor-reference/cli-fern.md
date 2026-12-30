@@ -12,8 +12,7 @@ retrieved: 2026-12-24
 
 # CLI generation, Fern
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records Fern's **CLI generator**, which turns an OpenAPI
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records Fern's **CLI generator**, which turns an OpenAPI
 document into a CLI for an API owner's users. Fern does have one, in early access. Research per principles
 [P11 and P12](../01-principles/principles.md). Matrix: [cli-comparison](cli-comparison.md).
 

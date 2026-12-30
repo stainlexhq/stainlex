@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -32,6 +33,9 @@
     "@stainlex/sdk-json": "workspace:*",
     "@stainlex/sdk-model": "workspace:*",
     "@stainlex/source-positions": "workspace:*",
+    "@stainlex/status": "workspace:*",
+    "@stainlex/status-runners": "workspace:*",
+    "@stainlex/status-server": "workspace:*",
     "@stainlex/surface": "workspace:*",
     "@stainlex/target-cli": "workspace:*",
     "@stainlex/target-docs": "workspace:*",

@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "source": "./src/index.ts",
@@ -27,10 +28,10 @@
     "@stainlex/writer-kit": "workspace:*",
     "ajv": "^8.20.0",
     "fast-deep-equal": "3.1.3",
-    "nodemailer": "10.6.6"
+    "nodemailer": "10.6.10"
   },
   "devDependencies": {
-    "acorn": "8.19.0",
+    "acorn": "8.19.2",
     "esbuild": "0.28.2"
   }
 }

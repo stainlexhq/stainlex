@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: runtime · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. Every generated SDK raises errors from one fixed hierarchy:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Every generated SDK raises errors from one fixed hierarchy:
 - a connection error, with a timeout subclass;
 - a status error per common HTTP status;
 - a catch-all for everything else.

@@ -103,6 +103,7 @@ export const fernImporterParts: IFernConfigImporterParts = {
     specLoaderService,
     bootstrapModule,
     isClientOptionNameFree: () => true,
+    isModelNameFree: () => true,
     guessOrganizationName: (title) => title,
   }),
   importedConfigMergeService: new ImportedConfigMergeService(

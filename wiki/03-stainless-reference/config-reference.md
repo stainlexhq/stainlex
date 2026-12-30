@@ -10,8 +10,7 @@ retrieved: 2026-10-28
 
 # Config reference — every `stainless.yml` key
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page and its four sub-pages list every key Stainless documented, at
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page and its four sub-pages list every key Stainless documented, at
 every nesting level. For each key they give the type, the default, what it does, and the stainlex feature
 that owns it.
 

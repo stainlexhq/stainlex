@@ -12,8 +12,7 @@ retrieved: 2026-10-28
 
 # CLI target — `targets.cli`
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively; this page records what the Stainless **CLI target** generated: a
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on; this page records what the Stainless **CLI target** generated: a
 command line tool for the customer's API. It is not the Stainless `stl` CLI, which is covered in
 [platform workflow](../platform-workflow.md). The owning stainlex feature is
 [F30](../../02-spec/f30-cli-target.md).

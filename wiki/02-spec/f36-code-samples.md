@@ -12,8 +12,7 @@ stainless_keys: [openapi.code_samples, openapi.code_samples.readme, openapi.code
 
 **Area: artefact · Phase 3 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates a **usage snippet for every endpoint in every SDK language** and writes
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates a **usage snippet for every endpoint in every SDK language** and writes
 the snippets back into the OpenAPI spec in the format a third-party docs tool expects. API owners who
 publish their reference with ReadMe, Mintlify, Redocly, bump.sh or GitBook get SDK examples on every
 endpoint page without writing them.

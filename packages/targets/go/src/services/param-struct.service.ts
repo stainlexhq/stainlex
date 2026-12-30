@@ -36,6 +36,7 @@ import {
   orderParamsFields,
   toConstantValue,
   toDocumentedEnumType,
+  toEnumNullNote,
   toParamsFieldTag,
   toParamsStructFields,
   toRequiredFieldsLine,
@@ -287,15 +288,14 @@ export class ParamStructService {
     context: IGoTypeContext,
   ): IGoParamsField[] {
     const { paramTypeService } = this.parts;
-    return struct.isDeclaringInlineEnums
-      ? fields.filter((field) =>
-          field.type.kind === TypeReferenceKind.enum
-            ? !struct.isInlineObject &&
-              paramTypeService.toParamsFieldType(field, struct, context) !== null
-            : paramTypeService.paramInlineObjectService.findInlineObject(field, struct, context) !==
-              null,
-        )
-      : [];
+    return fields.filter((field) =>
+      field.type.kind === TypeReferenceKind.enum
+        ? struct.isDeclaringInlineEnums &&
+          !struct.isInlineObject &&
+          paramTypeService.toParamsFieldType(field, struct, context) !== null
+        : paramTypeService.paramInlineObjectService.findInlineObject(field, struct, context) !==
+          null,
+    );
   }
 
   /**
@@ -321,7 +321,7 @@ export class ParamStructService {
     const target = {
       ...struct,
       typeName: inlineObject.name,
-      inlineEnumOwner: inlineObject.name,
+      inlineEnumOwner: inlineObject.ownerName,
       isInlineObject: true,
       isBesideRawBody: false,
       wholeBodyFieldName: null,
@@ -353,7 +353,7 @@ export class ParamStructService {
     const enumLine =
       enumValues.length === 0
         ? null
-        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
+        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.${toEnumNullNote(field)}`;
     return {
       description: joinGoDoc([field.description, valueLine ?? enumLine], field.deprecation),
       cells: [

@@ -1,9 +1,10 @@
-import { runnerLabels } from '@stainlex/monitor';
-import { type Command, InvalidArgumentError, Option } from 'commander';
+import { defaultMonitorConcurrency, runnerLabels } from '@stainlex/monitor';
+import { type Command, Option } from 'commander';
 
-import type { EnvService } from '@stainlex/core';
+import { type EnvService, loadForLongRun } from '@stainlex/core';
 
 import {
+  monitorConcurrencyHelp,
   monitorDefaultCheckDirectory,
   monitorDashboardHelp,
   monitorNoExcerptsHelp,
@@ -15,8 +16,10 @@ import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorServeCommandOptions } from '../interfaces/i-monitor-serve-command-options.js';
+import { parseMonitorConcurrency } from './monitor-concurrency.function.js';
 import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 import { MonitorServeService } from './monitor-serve.service.js';
+import { parsePort } from './parse-port.function.js';
 
 /**
  * Adds `stainlex monitor serve` to the `monitor` group (F48, M16 design §8): the Cloud Run entry.
@@ -36,7 +39,7 @@ export class MonitorServeCommandService {
   ) {}
 
   /**
-   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location`, `--history` and `--dashboard`: answers `POST /run` by running
+   * Adds `serve` with `--dir`, `--state`, `--report-prefix`, `--port`, `--label`, `--location`, `--history`, `--dashboard` and `--concurrency`: answers `POST /run` by running
    * the due checks once, until the first SIGINT or SIGTERM.
    *
    * @param monitor - the `monitor` command.
@@ -62,7 +65,7 @@ export class MonitorServeCommandService {
       )
       .addOption(
         new Option('--port <n>', 'the port to listen on (default: PORT, else 8080)').argParser(
-          (text: string) => this.parsePort(text),
+          parsePort,
         ),
       )
       .option('--label <text>', 'the label the report and the Slack header carry')
@@ -70,46 +73,50 @@ export class MonitorServeCommandService {
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
       .option('--no-excerpts', monitorNoExcerptsHelp)
+      .addOption(
+        new Option('--concurrency <n>', monitorConcurrencyHelp)
+          .default(defaultMonitorConcurrency)
+          .argParser(parseMonitorConcurrency),
+      )
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        const history = inputs.resolveHistory(options.history);
-        await new MonitorServeService(
-          commandRun.stainlexCore.monitor,
-          {
-            checkDirectory: options.dir,
-            statePath: options.state,
-            reportDirectory: options.reportPrefix ?? null,
-            environment: inputs.resolveEnvironment(),
-            runnerLabel: runnerLabels.gcpCloudRun,
-            environmentName: this.envService.resolveMonitorEnvironmentName(),
-            location: inputs.resolveLocation(options.location),
-            history,
-            dashboard: inputs.resolveDashboard(options.dashboard, history),
-            includesDashboardExcerpts: options.excerpts,
-            label: options.label ?? null,
-            buildSource: inputs.toBuildSource(globals),
-          },
-          (line) => this.monitorRunReporterService.reportPassFailure(line),
-          (report) => {
-            this.monitorRunReporterService.reportFailedDeliveries(report);
-            this.monitorRunReporterService.reportHeartbeatFailure(report.heartbeat);
-          },
-        ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
+        await this.serve(options, command.optsWithGlobals<ICliOptions>(), commandRun, inputs);
       });
   }
 
-  /**
-   * Reads one `--port`.
-   *
-   * @param text - the flag's value.
-   * @returns the port.
-   * @throws InvalidArgumentError, a usage error (exit `2`), when it is not a whole number from 0 to 65535.
-   */
-  private parsePort(text: string): number {
-    const port = Number(text);
-    if (text === '' || !Number.isInteger(port) || port < 0 || port > 65_535) {
-      throw new InvalidArgumentError('Expected a whole number from 0 to 65535.');
-    }
-    return port;
+  /** Loads all that the server can need, and serves until the first signal. */
+  private async serve(
+    options: IMonitorServeCommandOptions,
+    globals: ICliOptions,
+    commandRun: ICommandRun,
+    inputs: IMonitorCommandInputs,
+  ): Promise<void> {
+    const history = inputs.resolveHistory(options.history);
+    const dashboard = inputs.resolveDashboard(options.dashboard, history);
+    const reportDirectory = options.reportPrefix ?? null;
+    const locations = [history, dashboard, options.state, reportDirectory];
+    await loadForLongRun(locations);
+    await new MonitorServeService(
+      commandRun.stainlexCore.monitor,
+      {
+        checkDirectory: options.dir,
+        statePath: options.state,
+        reportDirectory,
+        environment: inputs.resolveEnvironment(),
+        runnerLabel: runnerLabels.gcpCloudRun,
+        environmentName: this.envService.resolveMonitorEnvironmentName(),
+        location: inputs.resolveLocation(options.location),
+        history,
+        dashboard,
+        includesDashboardExcerpts: options.excerpts,
+        concurrency: options.concurrency,
+        label: options.label ?? null,
+        buildSource: inputs.toBuildSource(globals),
+      },
+      (line) => this.monitorRunReporterService.reportPassFailure(line),
+      (report) => {
+        this.monitorRunReporterService.reportFailedDeliveries(report);
+        this.monitorRunReporterService.reportHeartbeatFailure(report.heartbeat);
+      },
+    ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
   }
 }

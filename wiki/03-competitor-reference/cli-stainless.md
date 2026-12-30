@@ -14,8 +14,7 @@ retrieved: 2026-12-24
 
 # CLI generation, Stainless
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page covers how Stainless generates the **CLI an API owner ships
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page covers how Stainless generates the **CLI an API owner ships
 to its users** (`targets.cli`), seen through real generated repositories. It does not repeat the config
 reference. For the keys, the diagnostics and the secrets list, read
 [the CLI target page](../03-stainless-reference/targets/cli.md) first; this page adds only what is new or

@@ -13,8 +13,7 @@ retrieved: 2026-10-28
 
 # Ruby target
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records what the Stainless `ruby` target did, so stainlex's
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records what the Stainless `ruby` target did, so stainlex's
 [F26](../../02-spec/f26-ruby.md) can match it.
 
 **Sources** (all retrieved 2026-10-28):

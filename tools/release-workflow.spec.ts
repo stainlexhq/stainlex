@@ -182,11 +182,21 @@ const versionCheckRun = releaseSteps.find((step) => step.name === versionCheckSt
 const imageJob = releaseJobs.find((job) => job.id === 'image');
 const imageSteps = imageJob?.steps ?? [];
 
-/** The public image the release pushes and signs (R-4). */
-const imageRepository = 'ghcr.io/stainlexhq/stainlex-monitor';
-
-/** The separate repository a rehearsal pushes to, never the public one. */
-const rehearsalRepository = 'ghcr.io/stainlexhq/stainlex-monitor-rehearsal';
+/** The images the job makes, one matrix line each: the platforms, the public repository (R-4) and the rehearsal's. */
+const releasedImages = [
+  {
+    image: 'monitor',
+    platforms: 'linux/amd64',
+    imageRepository: 'ghcr.io/stainlexhq/stainlex-monitor',
+    rehearsalRepository: 'ghcr.io/stainlexhq/stainlex-monitor-rehearsal',
+  },
+  {
+    image: 'status',
+    platforms: 'linux/amd64,linux/arm64',
+    imageRepository: 'ghcr.io/stainlexhq/stainlex-status',
+    rehearsalRepository: 'ghcr.io/stainlexhq/stainlex-status-rehearsal',
+  },
+];
 
 /**
  * The condition every publishing step of the image job carries: it runs in a real release or a rehearsal, and a real
@@ -216,29 +226,30 @@ function findImageStepIndex(text: string): number {
 }
 
 /**
- * Resolves the image job's `IMAGE_REPOSITORY` the way GitHub evaluates its `inputs.rehearse && … || …` expression.
+ * Resolves the image job's `IMAGE_REPOSITORY` the way GitHub evaluates its two expressions.
  *
+ * @param image - the image's name in the matrix.
  * @param rehearse - the `rehearse` input.
- * @returns the repository the job pushes to; empty when the expression is not in that form.
+ * @returns the repository the job pushes to; with an expression left in it when it is not in that form.
  */
-function resolveImageRepository(rehearse: boolean): string {
-  const choice = /^\$\{\{ inputs\.rehearse && '([^']+)' \|\| '([^']+)' \}\}$/u.exec(
-    imageJob?.env.IMAGE_REPOSITORY ?? '',
-  );
-  return (rehearse ? choice?.[1] : choice?.[2]) ?? '';
+function resolveImageRepository(image: string, rehearse: boolean): string {
+  return (imageJob?.env.IMAGE_REPOSITORY ?? '')
+    .replace(/\$\{\{ matrix\.image \}\}/u, image)
+    .replace(/\$\{\{ inputs\.rehearse && '([^']+)' \|\| '' \}\}/u, rehearse ? '$1' : '');
 }
 
 /**
  * Runs the image job's push script with bash, its `docker` and `jq` replaced by shell functions: the fake `docker`
  * prints its arguments and pushes nothing, and the fake `jq` answers a well-formed digest.
  *
+ * @param repository - the repository it pushes to.
  * @param rehearse - the `rehearse` input.
  * @returns the tags the script asked `docker buildx build` to push; empty when the script failed.
  */
-function runPushScript(rehearse: boolean): string[] {
+function runPushScript(repository: string, rehearse: boolean): string[] {
   const pushRun = imageSteps[findImageStepIndex('--push')]?.run ?? '';
   const fakes = `docker() { printf '%s\\n' "$@"; }\njq() { echo 'sha256:${'0'.repeat(64)}'; }`;
-  const variables = `export VERSION='0.1.0' REVISION='0123abc' REHEARSE='${String(rehearse)}' IMAGE_REPOSITORY='${resolveImageRepository(rehearse)}' SBOM_GENERATOR='${imageJob?.env.SBOM_GENERATOR ?? ''}' GITHUB_RUN_ID='${fakeRunId}' RUNNER_TEMP='/tmp' GITHUB_OUTPUT='/dev/null'`;
+  const variables = `export VERSION='0.1.0' REVISION='0123abc' REHEARSE='${String(rehearse)}' IMAGE_REPOSITORY='${repository}' IMAGE_FOLDER='docker/image' PLATFORMS='linux/amd64' SBOM_GENERATOR='${imageJob?.env.SBOM_GENERATOR ?? ''}' GITHUB_RUN_ID='${fakeRunId}' RUNNER_TEMP='/tmp' GITHUB_OUTPUT='/dev/null'`;
   const result = spawnSync('bash', ['-c', `${fakes}\n${variables}\n${pushRun}`], {
     encoding: 'utf8',
   });
@@ -437,13 +448,42 @@ ${resolve?.run ?? ''}`;
 });
 
 describe('the image job', () => {
+  it('runs once for each image, and a fault in one does not stop the other', () => {
+    const matrix = findNode(releaseWorkflow.contents, [
+      'jobs',
+      'image',
+      'strategy',
+      'matrix',
+      'include',
+    ]);
+    expect(isSeq(matrix) && matrix.items.map(readValues)).toEqual(
+      releasedImages.map(({ image, platforms }) => ({ image, platforms })),
+    );
+    const failFast = findNode(releaseWorkflow.contents, ['jobs', 'image', 'strategy', 'fail-fast']);
+    expect(readScalar(failFast)).toBe('false');
+    expect(imageJob?.env.IMAGE_FOLDER).toMatch(/^docker\/\$\{\{ matrix\.image \}\}$/u);
+    expect(imageJob?.env.PLATFORMS).toMatch(/^\$\{\{ matrix\.platforms \}\}$/u);
+  });
+
+  it('runs a command of an arm64 image before the push, with a pinned emulator', () => {
+    const emulator = imageSteps[findImageStepIndex('docker/setup-qemu-action@')];
+    expect(emulator?.if).toMatch(/^\$\{\{ contains\(matrix\.platforms, 'arm64'\) \}\}$/u);
+    expect(emulator?.with.image).toMatch(
+      /^tonistiigi\/binfmt:qemu-v\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/u,
+    );
+    const runIndex = findImageStepIndex('docker run --rm --platform linux/arm64');
+    expect(imageSteps[runIndex]?.if).toBe(emulator?.if);
+    expect(runIndex).toBeGreaterThan(findImageStepIndex('--load'));
+    expect(runIndex).toBeLessThan(findImageStepIndex('--push'));
+  });
+
   it('loads, smoke-tests and scans before pushing', () => {
     const order = [
       'sha256sum --check',
-      'docker/monitor/stainlex-cli.tgz',
+      '/stainlex-cli.tgz"',
       'docker/setup-buildx-action@',
       '--load',
-      'docker/monitor/smoke-test.sh',
+      '/smoke-test.sh"',
       'aquasecurity/trivy-action@',
       '--push',
       'RootFS.Layers',
@@ -456,16 +496,18 @@ describe('the image job', () => {
     expect([...order].sort((left, right) => left - right)).toEqual(order);
     expect(imageJob?.needs).toEqual(['version', 'build']);
     const load = imageSteps[findImageStepIndex('--load')];
-    expect(load?.run).toContain('--platform linux/amd64');
+    expect(load?.run).toMatch(/--platform "\$\{platform\}"/u);
     expect(load?.run).toMatch(/--build-arg "VERSION=\$\{VERSION\}"/u);
     expect(load?.run).toMatch(/--build-arg "REVISION=\$\{REVISION\}"/u);
     expect(load?.env.VERSION).toMatch(/^\$\{\{ needs\.version\.outputs\.version \}\}$/u);
     expect(load?.env.REVISION).toMatch(/^\$\{\{ github\.sha \}\}$/u);
-    expect(load?.run).toMatch(/--tag "\$\{LOCAL_IMAGE\}"/u);
-    const smoke = imageSteps[findImageStepIndex('docker/monitor/smoke-test.sh')];
-    expect(smoke?.run).toMatch(/bash docker\/monitor\/smoke-test\.sh "\$\{LOCAL_IMAGE\}"/u);
+    expect(load?.run).toMatch(/--tag "\$\{LOCAL_IMAGE\}-\$\{platform#linux\/\}"/u);
+    const smoke = imageSteps[findImageStepIndex('/smoke-test.sh"')];
+    expect(smoke?.run).toMatch(
+      /bash "\$\{IMAGE_FOLDER\}\/smoke-test\.sh" "\$\{LOCAL_IMAGE\}-amd64"/u,
+    );
     const scan = imageSteps[findImageStepIndex('aquasecurity/trivy-action@')];
-    expect(scan?.with['image-ref']).toMatch(/^\$\{\{ env\.LOCAL_IMAGE \}\}$/u);
+    expect(scan?.with['image-ref']).toMatch(/^\$\{\{ env\.LOCAL_IMAGE \}\}-amd64$/u);
     expect(scan?.with['exit-code']).toBe('1');
     expect(scan?.with.severity).toBe('CRITICAL');
     expect(scan?.with.version).toMatch(/^v\d+\.\d+\.\d+$/u);
@@ -488,7 +530,7 @@ describe('the image job', () => {
       /^docker\/buildkit-syft-scanner:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/u,
     );
     expect(push?.run).not.toContain('--load');
-    expect(push?.run).toContain('--platform linux/amd64');
+    expect(push?.run).toMatch(/--platform "\$\{PLATFORMS\}"/u);
     expect(push?.env).toMatchObject(load?.env ?? {});
     const builder = imageSteps.find(
       (step) => step.uses?.startsWith('docker/setup-buildx-action@') === true,
@@ -499,14 +541,18 @@ describe('the image job', () => {
     );
   });
 
-  it('pushes three tags: version, minor and latest', () => {
-    expect(resolveImageRepository(false)).toBe(imageRepository);
-    expect(runPushScript(false)).toEqual([
-      `${imageRepository}:0.1.0`,
-      `${imageRepository}:0.1`,
-      `${imageRepository}:latest`,
-    ]);
-  });
+  it.each(releasedImages)(
+    'pushes three tags of the $image image: version, minor and latest',
+    (released) => {
+      const { image, imageRepository } = released;
+      expect(resolveImageRepository(image, false)).toBe(imageRepository);
+      expect(runPushScript(imageRepository, false)).toEqual([
+        `${imageRepository}:0.1.0`,
+        `${imageRepository}:0.1`,
+        `${imageRepository}:latest`,
+      ]);
+    },
+  );
 
   it('signs the pushed digest with keyless cosign', () => {
     const push = imageSteps[findImageStepIndex('--push')];
@@ -547,12 +593,20 @@ describe('the image job', () => {
     expect(rehearse.default).toBe('false');
   });
 
-  it('a rehearsal pushes only to the rehearsal repository', () => {
-    expect(resolveImageRepository(true)).toBe(rehearsalRepository);
-    expect(runPushScript(true)).toEqual([`${rehearsalRepository}:rehearsal-${fakeRunId}`]);
-    // Every script names the repository only through IMAGE_REPOSITORY, so the choice above is the only one.
-    expect(imageSteps.filter((step) => step.run?.includes('ghcr.io') === true)).toEqual([]);
-  });
+  it.each(releasedImages)(
+    'a rehearsal pushes only to the rehearsal repository of the $image image',
+    (released) => {
+      const { image, rehearsalRepository } = released;
+      expect(resolveImageRepository(image, true)).toBe(rehearsalRepository);
+      expect(runPushScript(rehearsalRepository, true)).toEqual([
+        `${rehearsalRepository}:rehearsal-${fakeRunId}`,
+      ]);
+      // Every script names the repository only through IMAGE_REPOSITORY, so the choice above is the only one.
+      const [registry = ''] = rehearsalRepository.split('/');
+      expect(registry).toBe('ghcr.io');
+      expect(imageSteps.filter((step) => step.run?.includes(registry) === true)).toEqual([]);
+    },
+  );
 
   it('a rehearsal runs npm and github-release on their dry-run path', () => {
     const dryRunJobs = releaseJobs.filter((job) => jobsDryRunInRehearsal.includes(job.id));
@@ -598,7 +652,7 @@ describe('the image job', () => {
     expect([...order].sort((left, right) => left - right)).toEqual(order);
     const check = imageSteps[findImageStepIndex('RootFS.Layers')];
     expect(check?.env.DIGEST).toMatch(/^\$\{\{ steps\.push\.outputs\.digest \}\}$/u);
-    expect(check?.run).toMatch(/docker image inspect "\$\{LOCAL_IMAGE\}"/u);
+    expect(check?.run).toMatch(/docker image inspect "\$\{LOCAL_IMAGE\}-\$\{platform#linux\/\}"/u);
     expect(check?.run).toMatch(
       /docker buildx imagetools inspect "\$\{IMAGE_REPOSITORY\}@\$\{DIGEST\}"/u,
     );

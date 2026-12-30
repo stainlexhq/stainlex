@@ -10,6 +10,8 @@ import {
   type SpecPointerService,
 } from '@stainlex/openapi';
 
+import type { IWalkedSchema } from '../interfaces/i-walked-schema.js';
+
 /** The pointer segments of a component reference: `components`, the section, the name. */
 const componentSegmentCount = 3;
 
@@ -112,6 +114,31 @@ export class SchemaReferenceService {
    */
   public listSchemaReferences(schema: OpenApiSchemaNode | undefined): string[] {
     return this.walkSchema(schema, new Set());
+  }
+
+  /**
+   * Lists the component schemas some components use, directly or through other components.
+   *
+   * @param componentNames - the components to start from.
+   * @param schemas - the document's component schemas.
+   * @returns every component used, a start component only when one of them uses it. A cycle ends at the
+   *   first component met twice.
+   */
+  public listUsedComponents(
+    componentNames: readonly string[],
+    schemas: readonly IWalkedSchema[],
+  ): Set<string> {
+    const schemaByName = new Map(schemas.map(({ name, schema }) => [name, schema]));
+    const used = new Set<string>();
+    const pending = [...componentNames];
+    for (let name = pending.shift(); name !== undefined; name = pending.shift()) {
+      const unseen = this.listSchemaReferences(schemaByName.get(name)).filter(
+        (reference) => !used.has(reference),
+      );
+      unseen.forEach((reference) => used.add(reference));
+      pending.push(...unseen);
+    }
+    return used;
   }
 
   /** The pointer segments of a local `$ref`; empty when it is not local or does not decode. */

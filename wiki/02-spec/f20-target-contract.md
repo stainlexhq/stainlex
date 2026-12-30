@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: target · Phase 1 · Stainless parity: full, with a declared divergence policy**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature defines the **target contract**: the runtime behaviours that every SDK target writer
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature defines the **target contract**: the runtime behaviours that every SDK target writer
 must implement identically, whatever the language ([P7](../01-principles/principles.md)). It also
 defines the **conformance suite**, a set of shared, language-neutral scenarios that every SDK target
 runs to prove it meets the contract. No SDK target ships until it passes the suite. The suite also

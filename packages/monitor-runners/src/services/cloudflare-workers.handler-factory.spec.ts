@@ -16,13 +16,23 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ajvRuntimeHelpers } from '../constants/ajv-runtime-helpers.constant.js';
+import { d1HistoryStatements } from '../constants/d1-statements.constant.js';
 import type { IMonitorWorkerEnv } from '../interfaces/i-monitor-worker-env.js';
 import type { IWorkersScheduledModule } from '../interfaces/i-workers-scheduled-module.js';
 import { createWorkersModule } from './cloudflare-workers.handler-factory.js';
+import { d1Schema, readOldD1Schema } from './history-stores.spec-support.js';
 import { InMemoryD1Database } from './in-memory-d1.spec-support.js';
+import { InMemoryD1HistoryDatabase } from './in-memory-d1-history.spec-support.js';
 import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { buildSpecCheckFile } from './spec-check-file.spec-support.js';
+import { SqliteD1Database } from './sqlite-d1.spec-support.js';
 import type { ISpecWorkerRig } from './spec-worker-rig.spec-support.js';
+
+/** The addresses a spec's runs called, in order, and which runs' reports hold the upgrade Note. */
+interface ISpecRunCalls {
+  calls: string[];
+  isNoted: boolean[];
+}
 
 const slackHook = 'https://hooks.slack.test/services/T000/B000/secret-token';
 const controller = { cron: '* * * * *', type: 'scheduled', scheduledTime: 0 };
@@ -62,14 +72,14 @@ function createRig(variables: Record<string, string> = {}): ISpecWorkerRig {
 }
 
 /** An HTTP requester that records each request into the rig and answers it. */
-function createRequester(rig: ISpecWorkerRig, status = 200): IHttpRequester {
+function createRequester(rig: ISpecWorkerRig, status = 200, body = ''): IHttpRequester {
   return {
     send: (request): Promise<IMonitorHttpExchange> => {
       rig.sent.push(request);
       return Promise.resolve({
         status: request.url === slackHook ? 200 : status,
         headers: {},
-        body: new Uint8Array(),
+        body: new TextEncoder().encode(request.url === slackHook ? '' : body),
         timeMs: 1,
         failure: null,
       });
@@ -99,7 +109,8 @@ beforeAll(async () => {
       cliVersion: '1.2.3',
       files: [],
       apiModel: null,
-      validatorFactorySource: new PrecompiledValidatorBuilderService().build([]).factorySource,
+      validatorFactorySource: new PrecompiledValidatorBuilderService().build([], true)
+        .factorySource,
       hasScripts: false,
     }),
   );
@@ -373,9 +384,91 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: historyBucket });
 
     const keys = [...historyBucket.objects.keys()].sort();
-    expect(keys).toHaveLength(2);
-    expect(keys[0]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
-    expect(keys[1]).toBe('history/summary/default.json');
+    expect(keys).toHaveLength(4);
+    expect(keys[0]).toMatch(/^history\/days\/default\/\d{4}-\d{2}-\d{2}\.json$/u);
+    expect(keys[1]).toBe('history/feed/default.json');
+    expect(keys[2]).toMatch(/^history\/runs\/default\/\d{4}-\d{2}-\d{2}\/.+\.json$/u);
+    expect(keys[3]).toBe('history/summary/default.json');
+  });
+
+  it('says once that history in D1 has no status feed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T10:00:00.000Z') });
+    const rig = createRig({ STAINLEX_MONITOR_HISTORY: 'd1://STAINLEX_MONITOR_DB' });
+    const history = new InMemoryD1HistoryDatabase();
+    const env: IMonitorWorkerEnv = {
+      ...rig.env,
+      STAINLEX_MONITOR_DB: {
+        prepare: (sql) =>
+          (Object.values<string>(d1HistoryStatements).includes(sql)
+            ? history
+            : rig.database
+          ).prepare(sql),
+        batch: (statements) => history.batch(statements),
+      },
+    };
+    const module = createWorkersModule(
+      bundleData([buildSpecCheckFile({ name: 'a' })]),
+      createRequester(rig),
+    );
+    for (const time of ['29T10:00', '29T10:10', '29T23:50', '30T00:10']) {
+      vi.setSystemTime(new Date(`2026-12-${time}:00.000Z`));
+      await invoke(module, env);
+    }
+
+    // Once on the first run of each UTC day, and on no other run of it.
+    const pages = [...rig.bucket.objects].sort(([left], [right]) => (left < right ? -1 : 1));
+    const isSaid = pages.map(([, page]) => page.includes('history in D1 has no status feed'));
+    expect(isSaid).toEqual([true, false, false, true]);
+    expect(history.runs).toHaveLength(4);
+  });
+
+  it('sends the same heartbeats after the upgrade as before, whatever the D1 history lacks (F50 tasks 1707 and 1709)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T10:00:00.000Z') });
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const heartbeat = {
+      path: 'monitors/config.yml',
+      text: 'heartbeat: { url: "{{env.HEARTBEAT_URL}}", failUrl: "{{env.HEARTBEAT_FAIL_URL}}" }',
+    };
+    /** Four runs over two UTC days: the calls they made, and which of their reports hold the Note's code. */
+    const runFourTimes = async (
+      schema: string,
+      variables: Record<string, string>,
+    ): Promise<ISpecRunCalls> => {
+      const rig = createRig({
+        HEARTBEAT_URL: 'https://heartbeat.test/ok',
+        HEARTBEAT_FAIL_URL: 'https://heartbeat.test/fail',
+        ...variables,
+      });
+      const env = { ...rig.env, STAINLEX_MONITOR_DB: new SqliteD1Database(schema) };
+      const module = createWorkersModule(
+        bundleData([buildSpecCheckFile({ name: 'a' })], [heartbeat]),
+        createRequester(rig),
+      );
+      for (const time of ['29T10:00', '29T10:10', '30T00:10', '30T00:20']) {
+        vi.setSystemTime(new Date(`2026-12-${time}:00.000Z`));
+        await invoke(module, env);
+      }
+      const pages = [...rig.bucket.objects].sort(([left], [right]) => (left < right ? -1 : 1));
+      return {
+        calls: rig.sent.map(({ url }) => url),
+        isNoted: pages.map(
+          ([, page]) =>
+            page.includes('Monitor/UpgradeStepNeeded') &&
+            page.includes('history in D1 has no status feed'),
+        ),
+      };
+    };
+    const history = { STAINLEX_MONITOR_HISTORY: 'd1://STAINLEX_MONITOR_DB' };
+    // With no history nothing new is said, so these are the calls stainlex 0.4 made.
+    const before = await runFourTimes(readOldD1Schema(), {});
+    expect(before.calls.filter((url) => url === 'https://heartbeat.test/ok')).toHaveLength(4);
+    expect(before.isNoted).toEqual([false, false, false, false]);
+    for (const schema of [readOldD1Schema(), d1Schema]) {
+      const after = await runFourTimes(schema, history);
+      expect(after.calls).toEqual(before.calls);
+      expect(after.isNoted).toEqual([true, false, true, false]);
+    }
+    expect(errorLog).not.toHaveBeenCalled();
   });
 
   it('writes no history when neither STAINLEX_MONITOR_HISTORY nor its bucket is set', async () => {
@@ -388,6 +481,54 @@ describe('createWorkersModule (F48, M16 task 1031)', () => {
     await invoke(module, rig.env);
 
     expect([...rig.bucket.objects.keys()].filter((key) => key.startsWith('history/'))).toEqual([]);
+  });
+
+  it('leaves excerpts out on Workers when switched off', async () => {
+    const dashboardPages = async (switchedOff: string): Promise<string> => {
+      const rig = createRig({
+        STAINLEX_MONITOR_DASHBOARD: 'r2://STAINLEX_MONITOR_REPORT_BUCKET/site',
+        STAINLEX_MONITOR_NO_EXCERPTS: switchedOff,
+      });
+      const module = createWorkersModule(
+        bundleData([buildSpecCheckFile({ name: 'a' })]),
+        createRequester(rig, 500, 'excerpt-marker-body'),
+      );
+      await invoke(module, { ...rig.env, STAINLEX_MONITOR_HISTORY_BUCKET: new InMemoryR2Bucket() });
+      return [...rig.bucket.objects]
+        .filter(([key]) => key.startsWith('site/'))
+        .map(([, text]) => text)
+        .join('');
+    };
+
+    expect(await dashboardPages('')).toContain('excerpt-marker-body');
+    expect(await dashboardPages('true')).not.toContain('excerpt-marker-body');
+  });
+
+  it('has at most four checks waiting for an answer at once, below the six a Worker may have', async () => {
+    const rig = createRig();
+    const requester = createRequester(rig);
+    let waiting = 0;
+    let mostWaiting = 0;
+    const counting: IHttpRequester = {
+      send: async (request, options): Promise<IMonitorHttpExchange> => {
+        waiting += 1;
+        mostWaiting = Math.max(mostWaiting, waiting);
+        await new Promise<void>((resolve) => {
+          setImmediate(resolve);
+        });
+        waiting -= 1;
+        return requester.send(request, options);
+      },
+    };
+    const names = Array.from({ length: 12 }, (_, index) => `check-${index}`);
+    const module = createWorkersModule(
+      bundleData(names.map((name) => buildSpecCheckFile({ name }))),
+      counting,
+    );
+
+    await invoke(module, rig.env);
+
+    expect(mostWaiting).toBe(4);
   });
 
   it('refuses a reports bucket name that holds a slash, without echoing it', async () => {

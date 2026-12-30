@@ -41,6 +41,8 @@ import type { ResponseTypeService } from './response-type.service.js';
  *   H:instance.go:1632, 1644-1648@8dd4897; `ServiceTier string`, A:messagebatch.go:678, 801-805;
  *   two fields, `service_tier` then `speed`, A:betamessagebatch.go:844-851@80df704). Both pins
  *   are optional string enums; a required one has no pin and is refused.
+ * - **In a declared model's params form** the struct is `<Model><Field>Param` (`ToolInputSchemaParam`,
+ *   A:message.go@80df704), a list's item or a map's value by the same rule, UNCONFIRMED.
  * - A nullable inline object, one outside a JSON body, and a map or list of nullable ones are
  *   refused.
  */
@@ -65,17 +67,16 @@ export class ParamInlineObjectService {
    * @param field - the field.
    * @param scope - its struct's scope.
    * @param context - the SDK model and its naming.
+   * @param seen - the params forms already on the path, so a model that holds itself here ends.
    * @returns the inline object, or `null` when the field holds none or v2 does not write it.
    */
   findInlineObject(
     field: IGoParamsField,
     scope: IGoParamsScope,
     context: IGoTypeContext,
+    seen: readonly string[] = [],
   ): IGoInlineObject | null {
-    const isDeclared =
-      scope.encoding === GoParamsEncoding.json &&
-      scope.inlineEnumOwner !== null &&
-      scope.isDeclaringInlineEnums;
+    const isDeclared = scope.encoding === GoParamsEncoding.json && scope.inlineEnumOwner !== null;
     const held = isDeclared ? this.findHeldObject(field.type) : null;
     if (held === null) {
       return null;
@@ -84,17 +85,19 @@ export class ParamInlineObjectService {
       held.typePrefix === ''
         ? this.responseTypeService.toFieldName(field.name, context)
         : this.goNamingService.toListItemName(field.name, context.namingContext);
-    const name = `${scope.inlineEnumOwner ?? ''}${fieldName}`;
-    const nestedScope = { ...scope, inlineEnumOwner: name, isInlineObject: true };
+    const ownerName = `${scope.inlineEnumOwner ?? ''}${fieldName}`;
+    const name = `${ownerName}${scope.inlineObjectSuffix}`;
+    const nestedScope = { ...scope, inlineEnumOwner: ownerName, isInlineObject: true };
     const isWritten = listRequestProperties(held.type.properties).every(
       (property) =>
         this.paramTypeService.toParamsFieldType(
           { ...property, name: property.wireName, location: ParameterLocation.body },
           nestedScope,
           context,
+          seen,
         ) !== null,
     );
-    return isWritten ? { ...held, name } : null;
+    return isWritten ? { ...held, name, ownerName } : null;
   }
 
   /**
@@ -141,7 +144,7 @@ export class ParamInlineObjectService {
   }
 
   /** The plain inline object a type holds itself, as a list's items or as a map's values. */
-  private findHeldObject(type: TypeReference): Omit<IGoInlineObject, 'name'> | null {
+  private findHeldObject(type: TypeReference): Omit<IGoInlineObject, 'name' | 'ownerName'> | null {
     if (this.goTypeService.isPlainInlineObject(type)) {
       return { type, typePrefix: '' };
     }
@@ -156,7 +159,7 @@ export class ParamInlineObjectService {
   private toHeldObject(
     type: TypeReference,
     typePrefix: string,
-  ): Omit<IGoInlineObject, 'name'> | null {
+  ): Omit<IGoInlineObject, 'name' | 'ownerName'> | null {
     return this.goTypeService.isPlainInlineObject(type) ? { type, typePrefix } : null;
   }
 }

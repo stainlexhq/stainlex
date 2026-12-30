@@ -20,6 +20,7 @@
     "@stainlex/monitor": "workspace:*",
     "@stainlex/monitor-runners": "workspace:*",
     "@stainlex/postman": "workspace:*",
+    "@stainlex/status": "workspace:*",
     "ajv": "^8.20.0",
     "commander": "15.1.0",
     "yaml": "^2.9.1"

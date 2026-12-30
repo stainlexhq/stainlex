@@ -3,6 +3,7 @@ import { bundledReportsPrefix } from '../constants/bundled-runner.constant.js';
 import { lambdaStateKey } from '../constants/lambda-runner.constant.js';
 import type { ILambdaRunnerConfig } from '../interfaces/i-lambda-runner-config.js';
 import { readDashboardPrefix } from './dashboard-prefix.function.js';
+import { readIncludesDashboardExcerpts } from './dashboard-excerpts.function.js';
 import { readEnvironmentName } from './environment-name.function.js';
 import { isS3HistoryLocation } from './run-history-location.function.js';
 import { parseS3Location } from './s3-location.function.js';
@@ -53,10 +54,11 @@ function readHistory(variables: Readonly<Record<string, string>>): string | null
  *
  * @param variables - the function's environment variables, from `IRunnerEnvironment`.
  * @param hasScripts - whether the bundle has scripts, which need Deno.
- * @returns the state path, the report directory, the named environment, the history, the dashboard prefix and the Deno binary.
+ * @returns the state path, the report directory, the named environment, the history, the dashboard prefix, whether it holds excerpts and the Deno binary.
  * @throws Error naming the variable, never its value, when `STAINLEX_MONITOR_BUCKET` is unset or empty or does not
  *   make an `s3://<bucket>/<key>` path, when `STAINLEX_MONITOR_HISTORY` is set and not an `s3://<bucket>/<prefix>`
- *   path, or when the bundle has scripts and `STAINLEX_TOOLCHAIN_DENO` is unset or empty.
+ *   path, when `STAINLEX_MONITOR_NO_EXCERPTS` is not `true` or `false`, or when the bundle has scripts and
+ *   `STAINLEX_TOOLCHAIN_DENO` is unset or empty.
  */
 export function readLambdaRunnerConfig(
   variables: Readonly<Record<string, string>>,
@@ -85,6 +87,7 @@ export function readLambdaRunnerConfig(
     environmentName: readEnvironmentName(variables),
     history: readHistory(variables),
     dashboard: readDashboardPrefix(variables),
+    includesDashboardExcerpts: readIncludesDashboardExcerpts(variables),
     denoPath,
   };
 }

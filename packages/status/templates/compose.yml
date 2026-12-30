@@ -1,0 +1,50 @@
+# Your status page: the admin, the monitor, and the proxy that gets the certificates. Written by `stainlex status init`;
+# edit it freely, `init` never overwrites it. It needs Docker Compose 2.23.1 or newer.
+#
+# Start:   docker compose up -d --wait
+# Upgrade: docker compose pull && docker compose up -d
+services:
+  status:
+    image: ghcr.io/stainlexhq/stainlex-status:__STAINLEX_IMAGE_VERSION__
+    command: ['serve']
+    restart: unless-stopped
+    # __STAINLEX_STATUS_USER__
+    # The keys of your stores. No other container gets them.
+    env_file:
+      - .env
+    volumes:
+      - ./status.yml:/work/status.yml:ro
+      - status-state:/state
+      # __STAINLEX_STATUS_PAGE_FOLDER__
+
+  monitor:
+    image: ghcr.io/stainlexhq/stainlex-monitor:__STAINLEX_IMAGE_VERSION__
+    platform: linux/amd64
+    restart: unless-stopped
+    # __STAINLEX_MONITOR_NETWORK__
+    # If a check uses {{env.NAME}}, add `environment:` here with that name. Leave the keys of the page's store out.
+    volumes:
+      - ./monitors:/work/monitors:ro
+      - monitor-state:/state
+
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      # __STAINLEX_PROXY_PORTS__
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - proxy-data:/data
+      # __STAINLEX_PROXY_PAGE_FOLDER__
+
+configs:
+  caddyfile:
+    content: |
+      # __STAINLEX_PROXY_SITES__
+
+volumes:
+  status-state:
+  monitor-state:
+  proxy-data:

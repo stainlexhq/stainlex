@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: runtime · Phase 1 · Stainless parity: full (`fake_page` UNCONFIRMED)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. A **pagination scheme** is a named page shape. It maps request and response fields to
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. A **pagination scheme** is a named page shape. It maps request and response fields to
 **purposes** so that the SDK knows how to fetch the next page. List methods then return a typed page that
 the user can iterate item by item across every page, or step through by hand.
 

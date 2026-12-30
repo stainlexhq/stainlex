@@ -11,13 +11,11 @@ import {
 } from '@stainlex/core';
 import {
   DiagnosticSeverity,
-  DomainException,
   noteGroupPhrases,
   type DiagnosticJsonService,
   type IConfigLocation,
   type IDiagnostic,
   type ISpecLocation,
-  stripUrlCredentials,
 } from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 import { CommanderError } from 'commander';
@@ -31,6 +29,7 @@ import type { IOutputStreams } from '../interfaces/i-output-streams.js';
 import type { IWorkspaceStatusReport } from '../interfaces/i-workspace-status-report.js';
 import { renderBuildOutcomeLines } from './build-outcome-lines.function.js';
 import { ignoreStreamErrors } from './ignore-stream-errors.function.js';
+import { describeThrownError } from './describe-thrown-error.function.js';
 import { renderInitText, renderNextStepText } from './import-summary-lines.function.js';
 
 /**
@@ -306,22 +305,14 @@ export class DiagnosticsReporterService {
    * @param debug - `--debug`: print the stack trace of an internal fault.
    * @remarks
    * Commander has already printed its own usage errors through {@link writeErr}, so they are not
-   * printed twice.
+   * printed twice. A chunk of stainlex's own that is gone is an upgrade under a running process, which a restart
+   * mends; it exits `3` like any fault that is not the user's, and `--debug` adds Node's error.
    */
   reportError(error: unknown, debug: boolean): void {
     if (error instanceof CommanderError) {
       return;
     }
-    if (error instanceof DomainException) {
-      this.writeErr(`error: ${error.message}\n`);
-      return;
-    }
-    const message = error instanceof Error ? error.message : String(error);
-    const detail =
-      debug && error instanceof Error
-        ? (error.stack ?? message)
-        : 'Run again with --debug for the stack trace.';
-    this.writeErr(stripUrlCredentials(`internal error: ${message}\n${detail}\n`));
+    this.writeErr(describeThrownError(error, debug));
   }
 
   /**

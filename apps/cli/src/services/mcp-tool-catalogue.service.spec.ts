@@ -31,8 +31,8 @@ interface IParsedCommandLine {
 const defaultToolsets = ['get-started', 'build-and-release', 'migrate'];
 const catalogue = new McpToolCatalogueService();
 const program = createCliProgramServiceOverUncalledCore(new CapturingReporter());
-const commands = program.describeCommands();
-const globalOptions = program.describeGlobalOptions();
+const commands = await program.describeCommands();
+const globalOptions = await program.describeGlobalOptions();
 
 /** Option texts whose parser refuses anything else; every other option takes a text that starts with a dash. */
 const validTexts: Readonly<Record<string, readonly string[]>> = {

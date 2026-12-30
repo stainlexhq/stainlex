@@ -27,6 +27,9 @@ const repeatedReferenceThreshold = 3;
 /** The casing `init` names resource classes with: no `custom_casings` exist before the config does. */
 const initCasing: ICasingModel = { initialisms: defaultInitialisms, overrides: [] };
 
+/** What a model's name gets added when an enabled target's SDK already uses it (stainlex choice). */
+const takenNameSuffix = '_model';
+
 /** The dotted path of the `$shared` pseudo-resource, whose class family is the top level's. */
 const sharedPath = '$shared';
 
@@ -44,9 +47,11 @@ export class ModelGuessService {
   /**
    * Declares a model for the component schema each resource's `retrieve` (else `create`) response
    * `$ref`s, and for every component schema referenced from three or more JSON-pointer locations. A
-   * model two or more resources use, or no resource uses directly, goes to `$shared`. A component schema
-   * nothing declares is left to `Model/Recommended`, which F7's pass raises, so `init` raises nothing
-   * itself and an inline schema gets no model.
+   * model two or more resources use, or no resource uses directly, goes to `$shared`, and so does every
+   * model a `$shared` model uses, directly or through other components: `Model/SharedUsesUnshared`
+   * refuses a `$shared` model that uses a model of a resource. A component schema nothing declares is
+   * left to `Model/Recommended`, which F7's pass raises, so `init` raises nothing itself and an inline
+   * schema gets no model.
    *
    * Everything beyond F9's text is stainlex's own choice, not Stainless behaviour (F9 note,
    * 2026-11-11):
@@ -61,33 +66,49 @@ export class ModelGuessService {
    *   `components.responses` `$ref` response is followed one level. `retrieve` wins; `create` is read only when `retrieve` gave none.
    * - A model is named by the snake_cased component name; of two components that snake to the same
    *   name in one scope, the first in component-name order keeps it and the other is left undeclared.
+   * - A name an enabled target's SDK declares itself, such as Go's `Error`, gets `_model` added, and a number
+   *   when another component has that name.
    *
    * @param document - the typed spec the OpenAPI loader returned.
    * @param methods - the resource tree with its methods named.
+   * @param isModelNameFree - whether every enabled target can declare a model of a class name (the
+   *   writers' `ILanguageProfile.isModelNameFree`, combined by the caller); by default each can.
    * @returns the models per resource and the shared models. Two runs over the same spec give the same
    *   result: components are visited in code-point order.
    */
-  public guessModels(document: IOpenApiDocument, methods: IMethodGuess): IModelGuess {
-    const componentNames = this.specWalkService.listSchemas(document).map(({ name }) => name);
+  public guessModels(
+    document: IOpenApiDocument,
+    methods: IMethodGuess,
+    isModelNameFree: (className: string) => boolean = () => true,
+  ): IModelGuess {
+    const schemas = this.specWalkService.listSchemas(document);
+    const componentNames = schemas.map(({ name }) => name);
     const usage: IModelUsage = {
       resourcePathsByComponent: new Map(),
       selectionByComponent: new Map(),
     };
     const context: IModelContext = {
       knownSchemas: new Set(componentNames),
+      componentModelNames: new Set(componentNames.map(toPropertySnakeName)),
       componentResponses: document.components?.responses ?? {},
       classNamesByFamily: this.listClassNames(methods.resources, '', new Map()),
+      isModelNameFree,
     };
     this.collectUsage(methods.resources, '', context, usage);
     const referenceCounts = this.countReferences(document);
-    const placement: IModelPlacement = { modelsByResourcePath: new Map(), shared: [] };
-    for (const componentName of componentNames) {
+    const models = componentNames.flatMap((componentName) => {
       const source = this.resolveSource(componentName, referenceCounts, usage);
-      const resourcePaths = [...(usage.resourcePathsByComponent.get(componentName) ?? [])];
-      if (source !== null) {
-        this.placeModel(placement, resourcePaths, this.toModel(componentName, source), context);
-      }
-    }
+      return source === null ? [] : [this.toModel(componentName, source, context)];
+    });
+    const { shared } = this.placeModels(models, usage.resourcePathsByComponent, context);
+    const usedByShared = this.schemaReferenceService.listUsedComponents(
+      shared.map(({ componentName }) => componentName),
+      schemas,
+    );
+    const ownedPaths = new Map(
+      [...usage.resourcePathsByComponent].filter(([name]) => !usedByShared.has(name)),
+    );
+    const placement = this.placeModels(models, ownedPaths, context);
     return {
       resources: methods.resources.map((resource) =>
         this.toModelResource(resource, '', placement.modelsByResourcePath),
@@ -198,13 +219,57 @@ export class ModelGuessService {
     return isRepeated ? ModelSelectionSource.repeatedReference : null;
   }
 
-  private toModel(componentName: string, source: ModelSelectionSource): IGuessedModel {
+  /** The model of a component, named after it (`resolveModelName`). */
+  private toModel(
+    componentName: string,
+    source: ModelSelectionSource,
+    context: IModelContext,
+  ): IGuessedModel {
     return {
-      name: toPropertySnakeName(componentName),
+      name: this.resolveModelName(toPropertySnakeName(componentName), context),
       componentName,
       reference: `#/components/schemas/${componentName}`,
       source,
     };
+  }
+
+  /**
+   * A component's own name when every target can declare it; else the name with `_model` added, then
+   * `_model_2`, `_model_3`, until no target and no other component has it.
+   */
+  private resolveModelName(name: string, context: IModelContext): string {
+    const isFree = (candidate: string): boolean =>
+      context.isModelNameFree(this.modelNamingService.toPascalCase(candidate, initCasing));
+    if (isFree(name)) {
+      return name;
+    }
+    const base = `${name}${takenNameSuffix}`;
+    let candidate = base;
+    for (
+      let number = 2;
+      context.componentModelNames.has(candidate) || !isFree(candidate);
+      number += 1
+    ) {
+      candidate = `${base}_${String(number)}`;
+    }
+    return candidate;
+  }
+
+  /**
+   * Places every model, in the order given. `guessModels` places them twice: only the first placement
+   * says which models are shared, and so which others must be shared because those use them.
+   */
+  private placeModels(
+    models: readonly IGuessedModel[],
+    resourcePathsByComponent: ReadonlyMap<string, ReadonlySet<string>>,
+    context: IModelContext,
+  ): IModelPlacement {
+    const placement: IModelPlacement = { modelsByResourcePath: new Map(), shared: [] };
+    for (const model of models) {
+      const resourcePaths = [...(resourcePathsByComponent.get(model.componentName) ?? [])];
+      this.placeModel(placement, resourcePaths, model, context);
+    }
+    return placement;
   }
 
   /**

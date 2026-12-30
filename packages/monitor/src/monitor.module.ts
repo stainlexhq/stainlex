@@ -1,11 +1,11 @@
 import type { IMonitorCore } from './interfaces/i-monitor-core.js';
 import type { IMonitorModuleParts } from './interfaces/i-monitor-module-parts.js';
 import type { IMonitorRunnerParts } from './interfaces/i-monitor-runner-parts.js';
+import type { IRunscopeImportOutcome } from './interfaces/i-runscope-import-outcome.js';
 import { createCheckFileLoader } from './check-file-loader.wiring.js';
 import { createMonitorBundleService } from './monitor-bundle.wiring.js';
 import { createMonitorInitService } from './monitor-init.wiring.js';
 import { createMonitorRunner } from './monitor-run.wiring.js';
-import { createRunscopeImportService } from './runscope-import.wiring.js';
 import { runMonitorOnce } from './run-monitor-once.function.js';
 import { monitorCheckFileSchema } from './schemas/monitor-check-file.schema.js';
 import { monitorRunReportSchema } from './schemas/monitor-run-report.schema.js';
@@ -28,11 +28,11 @@ import { NoRunLease } from './services/no.run-lease.js';
  * @remarks
  * The two schemas, `run` (with its state store, transitions and Slack notification, task 941), `daemon` (task 944),
  * `init`, `import runscope`, `generate`, `bundle` (M16), `setUpDeno` (R2), `explain` and `dashboard` (M17) are all
- * served (pre-flight C3).
+ * served (pre-flight C3). `import runscope` is wired when it is called: it alone needs the TypeScript compiler, 17 MB
+ * of memory a daemon would hold for nothing.
  */
 export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
   const initService = createMonitorInitService(parts);
-  const runscopeImportService = createRunscopeImportService(parts);
   const monitorGenerateService = new MonitorGenerateService(
     parts.loadApiModel,
     new GenerateStepBuilderService(new GenerateChainService()),
@@ -69,7 +69,10 @@ export function createMonitorModule(parts: IMonitorModuleParts): IMonitorCore {
     runOnce: (request, signal) => runMonitorOnce(request, runnerParts, signal),
     daemon: (request, onRun, signal) => monitorDaemonService.run(request, onRun, signal),
     init: (request) => initService.init(request),
-    importRunscope: (request) => runscopeImportService.importRunscope(request),
+    importRunscope: async (request): Promise<IRunscopeImportOutcome> => {
+      const { createRunscopeImportService } = await import('./runscope-import.wiring.js');
+      return createRunscopeImportService(parts).importRunscope(request);
+    },
     generate: (request) => monitorGenerateService.generate(request),
     bundle: (request) => monitorBundleService.bundle(request),
     setUpDeno: (request, listener, signal) => denoSetupService.setUp(request, listener, signal),

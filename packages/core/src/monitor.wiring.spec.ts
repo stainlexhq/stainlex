@@ -16,7 +16,11 @@ import {
   monitorRunReportSchema,
 } from '@stainlex/monitor';
 import { SecretSentinelScanner } from '@stainlex/monitor/test-support';
-import { RoutingMonitorStateStore, RoutingRunReportStore } from '@stainlex/monitor-runners';
+import {
+  RoutingMonitorStateStore,
+  RoutingRunReportStore,
+  S3RunReportStore,
+} from '@stainlex/monitor-runners';
 import { Ajv } from 'ajv';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -59,7 +63,8 @@ const fixedOptions: ICoreOptions = {
  * @returns the parts `monitor.wiring.ts` passed to `createMonitorModule`.
  */
 function buildMonitorParts(options: ICoreOptions): IMonitorModuleParts {
-  createStainlexCore(options);
+  // The monitor is made when it is first read.
+  expect(createStainlexCore(options).monitor).toBeDefined();
   const parts = capturedParts.at(-1);
   if (parts === undefined) {
     throw new Error('createStainlexCore did not build the monitor');
@@ -197,6 +202,17 @@ describe('createMonitorMethods (F48, task 912)', () => {
     send.mockClear();
     await parts.stateStore.read(join(temporaryRoot, 'absent-state.json'));
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('writes an s3 dashboard to the bucket and nothing to disk', async () => {
+    const root = mkdtempSync(join(temporaryRoot, 's3-dashboard-'));
+    const putToBucket = vi.spyOn(S3RunReportStore.prototype, 'write').mockResolvedValue();
+    const parts = buildMonitorParts({ ...fixedOptions, startDirectory: root });
+
+    await parts.reportStore.write('s3://bucket/dashboard/index.html', ['<html></html>']);
+
+    expect(putToBucket).toHaveBeenCalledWith('s3://bucket/dashboard/index.html', ['<html></html>']);
+    expect(readdirSync(root)).toEqual([]);
   });
 
   it('bundles with no secret value in any file: the sentinel scan of the output (M16 task 1011)', async () => {

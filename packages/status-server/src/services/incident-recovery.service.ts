@@ -1,0 +1,59 @@
+import {
+  draftWords,
+  type IIncident,
+  type IIncidentChecks,
+  IncidentState,
+  joinNames,
+} from '@stainlex/status';
+
+import { incidentWords } from '../constants/incident-words.constant.js';
+import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
+import { renderIcon } from './admin-icon.function.js';
+import { toIncidentPath } from './incident-facts.function.js';
+import type { IncidentFormService } from './incident-form.service.js';
+import { startForm } from './incident-form-state.function.js';
+import { formatClockBeside } from './incident-time.function.js';
+import { toIncidentValues } from './incident-values.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderUpdateText } from './update-text.function.js';
+
+const { recovery: words } = incidentWords;
+
+/** Offers to resolve an incident whose checks all pass again, with one press (F50, design part 2 §6.5). A person decides. */
+export class IncidentRecoveryService {
+  /** @param fields - draws what every form about an incident sends. */
+  constructor(private readonly fields: IncidentFormService) {}
+
+  /**
+   * Draws the offer, with the very text that readers get.
+   *
+   * @param view - who looks, and the page.
+   * @param incident - the incident, which readers see and which is not over.
+   * @param checks - what the checks say of its components.
+   * @returns the message with the button; nothing while a check fails, or when the checks never saw this trouble.
+   */
+  renderOffer(
+    view: IIncidentScreenView,
+    incident: IIncident,
+    { isOver, passingSince, watchedNames }: IIncidentChecks,
+  ): SafeHtml | string {
+    if (!isOver || passingSince === null) {
+      return '';
+    }
+    const { nowMs, page, zone } = view;
+    const message = draftWords.resolved(
+      joinNames(watchedNames),
+      formatClockBeside(passingSince, nowMs, page.timeZone),
+    );
+    const hidden = this.fields.renderHidden(
+      view,
+      startForm(view, toIncidentValues(incident, zone.zoneId)),
+      { action: 'update', state: IncidentState.resolved, message },
+    );
+    const since = formatClockBeside(passingSince, nowMs, zone.zoneId);
+    return safeHtml`<div class="message" role="status">${renderIcon('ok')}<div class="message-body"><p><b>${words.title(since)}</b> ${words.text}</p>
+<div class="preview"><p class="sub-label">${incidentWords.readersSee}</p><div class="written">${renderUpdateText(message)}</div></div>
+<form class="actions" method="post" action="${toIncidentPath(incident)}" autocomplete="off">${hidden}<button class="button">${incidentWords.update.resolve}</button></form></div></div>
+`;
+  }
+}

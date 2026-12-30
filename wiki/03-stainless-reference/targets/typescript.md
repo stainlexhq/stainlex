@@ -16,8 +16,7 @@ retrieved: 2026-10-28
 
 # TypeScript target
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records what the Stainless `typescript` target (and the
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records what the Stainless `typescript` target (and the
 deprecated `node` target it replaced) did, so stainlex's [F21](../../02-spec/f21-typescript.md) can match it.
 
 **Sources** (all retrieved 2026-10-28):

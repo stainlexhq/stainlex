@@ -241,6 +241,7 @@ const transitions: ICheckTransition[] = [
   {
     checkName: 'orders',
     isRecovered: true,
+    isNewlyFailing: false,
     failedRuns: 3,
     failingSince: null,
     missedRuns: 0,
