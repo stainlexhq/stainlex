@@ -177,6 +177,8 @@ Two specs, on 2026-12-29: `test/e2e/f50-accessibility.e2e.spec.ts` looks at ever
 | Downtime: the list, a new one, one that is planned, one that runs | Errors; no component; a date with two readings; the confirm open; its details; somebody else was faster; everything unfolded |
 | Components: the list, their order, one, a group | Errors; the confirm open; after a status was set; somebody else was faster |
 | People and keys, one person, your account, look and settings, change log | Errors; a new key; the confirm before a key ends; the preview with the team's own CSS |
+| API: the page, a search, one call | Nothing found; the answer to a call |
+| Looking after the page | Conflicts, open and settled; a page restored from a backup; a component that publishes without asking; every kind of screen as a viewer |
 | Sign-in, the mail page, a sign-in link, the set-up | Every way to sign in; a used link; errors; done; done before |
 | Pages that say no | Nothing here; for owners only; signed out while writing |
 | The menu of a phone | Open |

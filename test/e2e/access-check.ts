@@ -21,6 +21,9 @@ const rules = {
 /** The checker's own script, which runs in the page (axe-core, MPL-2.0; stack decision S29). */
 const checkerPath = fileURLToPath(import.meta.resolve('axe-core/axe.min.js'));
 
+/** How long the focus may take into a frame of another process. */
+const focusLimitMs = 3000;
+
 /** How many presses of the Tab key a page may take. */
 const pressLimit = 400;
 
@@ -152,7 +155,7 @@ export class AccessCheck {
       top.focus();
     })()`);
     const wanted = await this.browser.evaluate<ITabStop[]>(listTabStops);
-    const stops = await this.walk();
+    const stops = await this.walk(wanted.at(-1)?.place ?? 0);
     const reached = new Set(stops.map(({ place }) => place));
     return [
       ...wanted
@@ -169,16 +172,34 @@ export class AccessCheck {
   }
 
   /**
+   * Reads where the Tab key has stopped.
+   *
+   * @param isMoreToCome - whether a control should still follow. A sandboxed frame is a process of its own, and nothing
+   *   has the focus on the way there; so an empty answer counts only when it stays empty.
+   * @returns the element with the focus; `null` when it has left the page.
+   */
+  private async readStop(isMoreToCome: boolean): Promise<IFocusStop | null> {
+    const deadline = Date.now() + (isMoreToCome ? focusLimitMs : 0);
+    let stop = await this.browser.evaluate<IFocusStop | null>(readFocusStop);
+    while (stop === null && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      stop = await this.browser.evaluate<IFocusStop | null>(readFocusStop);
+    }
+    return stop;
+  }
+
+  /**
    * Presses the Tab key until it leaves the page.
    *
+   * @param lastPlace - the place of the last control it should stop at.
    * @returns every element it stopped at, in this order.
    * @throws {Error} when it never leaves the page: then it is caught somewhere.
    */
-  private async walk(): Promise<IFocusStop[]> {
+  private async walk(lastPlace: number): Promise<IFocusStop[]> {
     const stops: IFocusStop[] = [];
     for (let count = 0; count < pressLimit; count += 1) {
       await this.press('Tab');
-      const stop = await this.browser.evaluate<IFocusStop | null>(readFocusStop);
+      const stop = await this.readStop((stops.at(-1)?.place ?? 0) < lastPlace);
       if (stop === null || stop.place === stops[0]?.place) {
         return stops;
       }

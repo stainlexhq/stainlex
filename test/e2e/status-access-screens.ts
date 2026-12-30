@@ -87,7 +87,7 @@ export async function fillAdmin({ screens }: StatusAdminStage): Promise<IAdminCo
 }
 
 /** @returns a state that is a screen as it opens. */
-function plain(name: string, path: string): IAdminState {
+export function plain(name: string, path: string): IAdminState {
   return { name, visit: (visitor): Promise<void> => visitor.open(path) };
 }
 

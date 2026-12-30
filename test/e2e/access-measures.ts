@@ -7,7 +7,7 @@ const controls =
 /** How an element is called in a fault. */
 const describeElement = `(element) => {
   const id = element.id === '' ? '' : '#' + element.id;
-  const words = (element.ariaLabel ?? element.innerText ?? '').trim().replace(/\\s+/g, ' ').slice(0, 40);
+  const words = (element.ariaLabel ?? (element.innerText || element.title)).trim().replace(/\\s+/g, ' ').slice(0, 40);
   return element.localName + id + (element.name ? '[' + element.name + ']' : '') + ' "' + words + '"';
 }`;
 
@@ -16,7 +16,8 @@ export const listSmallTargets = `(() => {
   const describe = ${describeElement};
   const isInSentence = (element) =>
     getComputedStyle(element).display === 'inline' &&
-    element.parentElement.innerText.trim().length > element.innerText.trim().length;
+    [...element.parentElement.childNodes].some((node) => node !== element && node.textContent.trim() !== '' &&
+      (node.nodeType === Node.TEXT_NODE || getComputedStyle(node).display === 'inline'));
   return [...document.querySelectorAll(${JSON.stringify(controls)})]
     .filter((element) => element.checkVisibility() && !element.disabled && !isInSentence(element))
     .map((element) => [element, (element.closest('label') ?? element).getBoundingClientRect()])
