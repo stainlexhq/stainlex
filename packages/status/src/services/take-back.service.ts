@@ -4,6 +4,7 @@ import { restoreActions } from '../constants/restore-actions.constant.js';
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWrite } from '../interfaces/i-content-write.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
@@ -218,12 +219,18 @@ function toPublicStatements({ event, present }: IKnownEvent): IStatusStatement[]
   return [
     {
       // Without this, the page would say that it was changed just now.
-      sql: 'UPDATE incident SET updatedAt = ?2, postmortemText = ?3, postmortemPublishedAt = ?4 WHERE id = ?1',
-      values: [
-        ...[event.id, event.updatedAtMs],
-        ...[postmortem?.text ?? null, postmortem?.publishedAtMs ?? null],
-      ],
+      sql: 'UPDATE incident SET updatedAt = ?2 WHERE id = ?1',
+      values: [event.id, event.updatedAtMs],
     },
+    // The page has none of an incident that is open again; the text of the backup waits for its next end.
+    ...(event.state === PublicEventState.resolved
+      ? [
+          {
+            sql: 'UPDATE incident SET postmortemText = ?2, postmortemPublishedAt = ?3 WHERE id = ?1',
+            values: [event.id, postmortem?.text ?? null, postmortem?.publishedAtMs ?? null],
+          },
+        ]
+      : []),
     {
       // The lost server has told whoever was to be told.
       sql: 'UPDATE incidentUpdate SET isTold = 1 WHERE incidentId = ?1 AND id IN (SELECT value FROM json_each(?2))',

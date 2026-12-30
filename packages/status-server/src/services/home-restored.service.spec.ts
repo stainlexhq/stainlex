@@ -213,6 +213,21 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain('restored before that');
   });
 
+  it('says what is known of the people who left after the backup', async () => {
+    await marks.markRestored('page');
+    expect(readWords((await openHome(MemberRole.owner))[0])).toContain(
+      'nobody can tell who left the emails after the backup',
+    );
+    send = await screens.access.openAdmin({ adminUrl: adminOrigin, hasBackups: true });
+    expect(readWords((await openHome(MemberRole.owner))[0])).toContain(
+      'No email goes out until it is, whatever you press here.',
+    );
+    await screens.access.server.store.outsideWrites.write([
+      { sql: 'UPDATE publication SET leavesMissingSince = NULL', values: [] },
+    ]);
+    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain('left the emails');
+  });
+
   it('says nothing about a page that was not restored', async () => {
     expect((await openHome(MemberRole.owner))[0]).not.toContain('restored from a backup');
   });

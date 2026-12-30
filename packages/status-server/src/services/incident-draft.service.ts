@@ -44,7 +44,7 @@ export class IncidentDraftService {
    * @returns the screen.
    * @throws {RequestRefusedException} 404 for an incident that is no draft any more.
    */
-  showText(request: Omit<IIncidentRequest, 'form'>): Response {
+  async showText(request: Omit<IIncidentRequest, 'form'>): Promise<Response> {
     const { view, incident } = request;
     if (isPublicIncident(incident)) {
       throw new RequestRefusedException(404);
@@ -173,7 +173,7 @@ export class IncidentDraftService {
     state: IIncidentFormState,
     message: SafeHtml | string = '',
     status = 200,
-  ): Response {
+  ): Promise<Response> {
     const path = toIncidentPath(incident);
     const wayOut = safeHtml`<a class="button button-quiet" href="${path}">${incidentWords.update.keepAsItIs}</a>`;
     const report = { path, state, action: 'publishText', wayOut };

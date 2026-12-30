@@ -162,6 +162,10 @@ function describeIncident(change: IChangeRecord, thing: IChangedThing | undefine
       return isDowntime
         ? describeDowntimeUpdate(change, state)
         : describeIncidentUpdate(change, thing, state);
+    case 'publishPostmortem':
+      return change.replacedTexts.length === 0
+        ? incidentDeeds.postmortemPublished
+        : incidentDeeds.postmortemCorrected;
     default:
       return incidentActionDeeds.get(change.action) ?? describeIncidentChange(change, state);
   }

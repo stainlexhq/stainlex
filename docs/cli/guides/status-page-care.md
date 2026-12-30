@@ -75,6 +75,8 @@ From then on the admin makes one in every hour in which something changed, and o
 
 **Whoever can read a backup can read everything in the admin:** names, email addresses, those of your subscribers too, and unpublished drafts. So give few people access to that bucket.
 
+**Who left your emails is written there at once,** and not only with the next backup: a small file in the folder `leaves`, with no address in it, only a hash that nobody can read without your database. It keeps a restored backup from writing to somebody who has left. So keep that folder for good. If your store deletes old files by a rule, leave `leaves/` out of the rule.
+
 A backup does not hold `status.yml`, `compose.yml` and `.env`. Keep a copy of these three where you keep other secrets.
 
 ## Bring a backup back
@@ -108,6 +110,7 @@ Do this when the database is damaged or the server is lost. Try it once on anoth
 
    - **People and keys.** Home lists them as the backup has them. Somebody whom you removed after the backup is back, and so is a key that you ended. Switch off and end them again before you press.
    - **Downtime.** It may have been cancelled since.
+   - **Subscribers.** Whoever left after the backup is taken out by itself, before any email goes out. For that, `backupTo` must name the store that the backup is from.
    - **Incidents that the page no longer shows,** if Home lists any. Somebody may have deleted them after the backup. Delete what should be gone. Until you press the button, nothing is published.
 
 Readers do not see the page go back in time. What was public and is not in the backup is taken back from the page's store. Drafts, notes, people and keys from after the backup are lost.
@@ -190,7 +193,7 @@ It holds the names and email addresses of your team and of your subscribers, so 
 | Incidents, downtime, their updates, and uptime | For good, until you delete them |
 | The change log: who changed what | 400 days. For longer, run `status export` now and then |
 | Sessions | 7 days from the sign-in |
-| Subscribers | Until they leave, or you delete them. Of somebody who is gone, only a keyed hash stays, so that an old import cannot bring them back |
+| Subscribers | Until they leave, or you delete them. Of somebody who is gone, only a keyed hash stays, so that neither an old import nor an old backup can bring them back |
 | Sign-ups that nobody confirmed | 7 days |
 | Addresses that refuse mail for good | 90 days |
 | What was sent to whom | 30 days, and then only how many |

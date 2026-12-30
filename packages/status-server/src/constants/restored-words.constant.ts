@@ -5,6 +5,10 @@ export const restoredWords = {
   off: 'Until an owner has confirmed it here, no API key works, and only owners can sign in. Planned downtime neither starts nor ends by itself, and no email goes out to subscribers. Writing without the admin works all the same.',
   look: 'Look at the planned downtime, and at the people and the keys below: somebody who was removed after the backup is back, and so is a key that was ended. Switch off and end first what should be gone.',
   waiting: 'The public page has not been read yet. This panel has the button once it was.',
+  leaversUnknown:
+    'There is no backupTo in status.yml, so nobody can tell who left the emails after the backup. They get emails again after your press. If the backup came from a store, name it in status.yml and start the server again first.',
+  leaversUnread:
+    'Who left the emails after the backup is not read from the store of the backups yet. No email goes out until it is, whatever you press here.',
   vanished:
     'The public page does not show these. Somebody may have deleted them after the backup, or wrote them here while the page went on without this database. Nothing is published until you decide: open and delete what should be gone, and readers see the rest after your press.',
   ownChanges: (count: number): string =>
