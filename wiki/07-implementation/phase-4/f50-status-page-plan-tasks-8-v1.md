@@ -35,7 +35,7 @@ means the row is already done in part.
 | 1831 | Follow a single incident | 1814 | [2 §10.3][d2] | SP-77 | S |
 | 1832 | Add one person by hand; send a confirmation again; put back or remove in bulk | 1814 | [2 §10.1][d2] | SP-81, SP-86, SP-92 | M |
 | 1833 | The look of mail: logo, colours, a Markdown footer | 1814 | [2 §10.2][d2] | SP-97 | S |
-| 1834 | A switch for each channel; webhook subscribers, signed, with the guarded fetch of 1803 (no redirect at all) and the failure mail | 1814 | [3 §14][d3] | SP-68, SP-74, SP-93 | M |
+| 1834 | A switch for each channel; webhook subscribers, signed, with the guarded fetch of 1852 (no redirect at all) and the failure mail | 1814 | [3 §14][d3] | SP-68, SP-74, SP-93 | M |
 | 1835 | Slack subscribers, through an app the team creates from our file | 1834 | [3 §14][d3] | SP-69 | M |
 | 1836 | Teams: subscribers, and the team's own alerts | 1834 | [3 §14][d3] | SP-70, SP-110 | S |
 | 1837 | SMS through the team's provider, Twilio first; a typed code; STOP | 1834 | [coverage][cv] | SP-67, SP-80 | M |
@@ -64,7 +64,7 @@ means the row is already done in part.
 | 1863 | VictorOps and xMatters | 1860 | [3 §14][d3] | SP-104, SP-105 | S |
 | 1864 | Pingdom and New Relic alerts; a recipe for Pingometer | 1860 | [3 §14][d3] | SP-106, SP-107, SP-108 | S |
 | 1865 | Email automation: a mailbox in front of the door | 1860 | [3 §14][d3] | SP-101 | M |
-| 1866 | Third-party components from any `/api/v2` page, with a list of vendors and an override | 1850 | [coverage][cv] | SP-16, SP-17 | M |
+| 1866 | Third-party components: a component that follows one component of any `/api/v2` page, by the reader of 1854, with a list of vendors and an override | 1850 | [coverage][cv] | SP-16, SP-17 | M |
 | 1867 | Metrics: their tables, the `metrics` API, back-fill, definitions from the import | 1850 | [A §D][a1] | SP-118, SP-119 | M |
 | 1868 | Metric charts on the page, display settings, transforms, the monitor's response times | 1867 | [coverage][cv] | SP-117, SP-124, SP-125 | M |
 | 1869 | Metrics read from Pingdom, New Relic and Datadog | 1867 | [coverage][cv] | SP-120, SP-121, SP-122 | M |
