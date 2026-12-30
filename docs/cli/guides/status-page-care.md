@@ -161,8 +161,20 @@ Do this when you change the provider, or when the store stays down.
    $ export STAINLEX_STATUS_S3_ENDPOINT=https://the-new-endpoint.example.com
    $ export STAINLEX_STATUS_S3_ACCESS_KEY_ID=AKIDEXAMPLE
    $ export STAINLEX_STATUS_S3_SECRET_ACCESS_KEY=the-secret-you-got
-   $ docker compose exec -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID \
-       -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY status stainlex status publish --to s3://acme-status-2
+   ```
+
+   In PowerShell:
+
+   ```powershell
+   $env:STAINLEX_STATUS_S3_ENDPOINT = "https://the-new-endpoint.example.com"
+   $env:STAINLEX_STATUS_S3_ACCESS_KEY_ID = "AKIDEXAMPLE"
+   $env:STAINLEX_STATUS_S3_SECRET_ACCESS_KEY = "the-secret-you-got"
+   ```
+
+   Then, in either of them:
+
+   ```sh
+   $ docker compose exec -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY status stainlex status publish --to s3://acme-status-2
    ```
 
    Your logo and very old pages are copied from the page's present address. If that does not answer, the page is published without them, and the command says how many are missing. Run it again later.
@@ -179,6 +191,12 @@ Do this when you change the provider, or when the store stays down.
 
 ```sh
 $ docker compose exec -T status stainlex status export > status-export.json
+```
+
+In PowerShell, where `>` can change the letters of names:
+
+```powershell
+cmd /c "docker compose exec -T status stainlex status export > status-export.json"
 ```
 
 It holds the names and email addresses of your team, so keep it as you keep other personal data. It is not a backup: no command reads it back.

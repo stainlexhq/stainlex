@@ -216,7 +216,8 @@ export class StatusStage {
     await until('the server has caught up', async () => {
       const [page] = this.readRows(
         `SELECT 1 FROM publication JOIN page ON page.id = pageId
-  WHERE takenInAt IS NOT NULL AND publishedRevision = revision AND passStartedAt IS NULL AND behindSince IS NULL`,
+  WHERE takenInAt IS NOT NULL AND publishedRevision = revision AND passStartedAt IS NULL AND behindSince IS NULL
+    AND NOT EXISTS (SELECT 1 FROM lease)`,
       );
       const entries = this.readRows<{ id: string; state: string }>(
         'SELECT id, state FROM emergencyEntry',

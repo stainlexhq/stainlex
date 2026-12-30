@@ -256,7 +256,7 @@ jobs:
           - name: release-tarball
             files: release-tarball
           - name: status-page
-            files: status-page-script status-admin-components status-admin-incidents status-custom-html status-api-trial f50-emergency
+            files: status-page-script status-admin-components status-admin-incidents status-custom-html status-api-trial f50-emergency f50-security
           - name: status-accessibility
             files: f50-accessibility
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}

@@ -39,8 +39,7 @@ All in `test/e2e/f50-emergency.e2e.spec.ts`, but for the guide, which is in `tes
 | A laptop and a server that is back may publish at the same time | `does the same with a laptop and the server that is back, whoever is first` | S3 |
 | A server killed among its writes, one of which lands after the laptop has published, does no lasting harm | `loses nothing when the server is killed in the middle of publishing` | S3 |
 | A page does not move to a store that ignores the conditions of a write | `refuses a store that ignores the conditions of a write` | S3 |
-| Every command of [the outage runbook](../../../docs/cli/guides/status-page-outage.md) works as it is written. The test reads the commands from the page, and fails when one is left over | `works in bash as it is written, with every command it has` | S3 |
-| Its PowerShell block sets the key, and the commands work after it | `works in Windows PowerShell` | S3, on Windows |
+| Every command of [the outage runbook](../../../docs/cli/guides/status-page-outage.md) works as it is written. The test reads the commands from the page, and fails when one is left over | `works in bash as it is written, with every command it has`; `works in PowerShell as it is written, with every command it has` | S3; PowerShell on Windows |
 
 The orders of two command lines:
 
@@ -64,7 +63,7 @@ groups that is 40 days old, one incident of last month and one planned downtime.
 |---|---|---|
 | Writes for an update of an incident | about 20 | 20 by the server: 18 files of the page, `publish.json` and `live.json`; also one file in `passes/` that is written and deleted. By a laptop, which opened a second incident with a component: 22, its record in `emergency/` and the file in `passes/` |
 | A minute in which nothing happens | 1 write, 1 list | 1 write, 1 list and 2 reads |
-| Front page, 1,100 components | 385 KB; budget 500 KB; under 60 KB compressed | **539 KB**; 16 KB with gzip |
+| Front page, 1,100 components | budget 100 KB compressed and 1 MB raw | 539 KB; 16 KB with gzip |
 | `site.json` | — | 499 KB; 12 KB with gzip |
 | `publish.json`, 1,127 files | — | 161 KB; 50 KB with gzip |
 | `api/v2/summary.json` | — | 351 KB; 11 KB with gzip |
@@ -76,23 +75,22 @@ groups that is 40 days old, one incident of last month and one planned downtime.
 Rows in SQLite, as the bytes of their content on average: incident 187, update 84, line of the change log 309, component 91,
 span of a status 46, claim 39. The estimate of 150 bytes in §18 is for the deliveries of email, whose table comes with M25.
 
-**The front page is over its budget** when no component has 90 days of history: each row then has one more bar, for the days
-without information. The unit test that holds the budget draws a page whose components are older. What a reader downloads is far
-under the limit all the same.
+The front page is within its budget. It is larger than the estimate of 385 KB before compression, since each row has one more bar while
+a component has less than 90 days of history. The budget was 500 KB raw until the ruling of 2026-12-30 that what travels counts.
 
 ## 4. How long it takes, and where it runs
 
 | Shard of `ci.yml` | Specs | Time here |
 |---|---|---|
-| `status-page` | the page's script, the admin's screens, the team's own HTML, the trial of the API, this proof | 12 min, of which this proof 10 min 40 s |
+| `status-page` | the page's script, the admin's screens, the team's own HTML, the trial of the API, the security of the admin, this proof | 12 min, of which this proof 10 min 40 s |
 | `status-accessibility` | every screen against WCAG 2.2 AA | 7 min 40 s |
 
-The new specs passed three times in a row. The times are of the tests, on a shared machine where the command line needs 6 s to start. Each spec file adds the time to load it.
+The first form of the new specs passed three times in a row; after the merge and the guides in PowerShell they passed once. The times are of the tests, on a shared machine where the command line needs 6 s to start. Each spec file adds the time to load it.
 No time on a runner of GitHub is known yet. The specs were in the shard `rest` before, but for the trial of the API, which was in none.
 `tools/ci-e2e-shards.spec.ts` fails when a spec file is in no shard or in two.
 
 A pull request runs the shards on Linux. **Windows runs them every Monday, on release branches and by hand** (`windows.yml`), and
-so the PowerShell block too.
+so the guide in PowerShell too.
 
 ## 5. What is not proved
 
@@ -107,13 +105,12 @@ so the PowerShell block too.
 6. The version in `npx @stainlex/cli` is the one of the branch; nothing is downloaded.
 7. Emails to subscribers do not exist yet, so nothing shows that none is sent for a change that is taken in.
 
-## 6. Faults found on the way, not mended here
+## 6. Faults found on the way
 
 1. **`publish --without-admin` can say "unchanged" and end with 0 while readers have an old front page.** It happens for a minute after
    a publisher was killed whose last write landed late: the command takes the dead one for one at work. The same command
    mends the page a minute later, and so does any change made without the admin, or the server when it is back.
-2. **The runbook's commands with a line break do not run in PowerShell,** where a `\` does not continue a line. Such a command is
-   refused as a whole, with "Missing expression after unary operator". The block of step 1 works, and so does every command typed on one line.
+2. **Mended here: the runbook's commands with a line break did not run in PowerShell,** where a `\` does not continue a line. Every
+   command of the guides is on one line now, and `tools/status-guides.spec.ts` refuses such a break.
 3. **A backup made while the server publishes holds its lease.** `publish --to … --state backup.sqlite` then refuses for up to two
    minutes after the backup was made, and says that another process publishes the page.
-4. The front page is over its budget, see §3.

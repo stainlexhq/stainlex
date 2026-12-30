@@ -40,7 +40,7 @@ function createRequests(): () => IContentRequest {
       change: {
         id: `MarkedPrivateChange${String(count)}`,
         pageId: seededPageId,
-        actor: { kind: ChangeActorKind.member, id: 'MarkedPrivateMember' },
+        actor: { kind: ChangeActorKind.member, id: 'MarkedPrivateMemberId' },
       },
       seenRevision: null,
     };
@@ -89,7 +89,7 @@ async function addPrivateContent(
   );
   await components.archive(nextRequest(), archived ?? '');
   await database.writeBatch([
-    // Without an owner the admin answers nobody.
+    // Without an owner the admin answers nobody, and a key works no longer than the person who made it.
     { sql: 'UPDATE member SET disabledAt = NULL', values: [] },
     {
       sql: "INSERT INTO componentCheck (componentId, checkName) VALUES (?1, 'MarkedPrivateCheck')",
@@ -97,7 +97,7 @@ async function addPrivateContent(
     },
     {
       sql: `INSERT INTO apiToken (id, name, tokenHash, scope, createdBy, createdAt, expiresAt)
-  VALUES ('MarkedPrivateKeyId', 'MarkedPrivateKeyName', ?1, 'write', 'MarkedPrivateMember', ?2, ?3)`,
+  VALUES ('MarkedPrivateKeyId', 'MarkedPrivateKeyName', ?1, 'write', 'MarkedPrivateMemberId', ?2, ?3)`,
       values: [await hashText(apiKey), Date.now(), Date.now() + dayMs],
     },
   ]);
@@ -122,7 +122,7 @@ async function readComponentId(database: IStatusDatabase, name: string): Promise
  */
 export async function makePageDatabase(filePath: string): Promise<void> {
   const clock = new SystemClock();
-  const { status } = createStainlexCore({ clock, random: new CryptoRandom() });
+  const status = await createStainlexCore({ clock, random: new CryptoRandom() }).loadStatus();
   await writeFile(filePath, '');
   const database = await status.openDatabase(filePath);
   try {
