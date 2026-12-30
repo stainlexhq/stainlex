@@ -12,8 +12,7 @@ stainless_keys: [targets.cli, targets.cli.binary_name, targets.cli.default_forma
 
 **Area: target · Phase 3 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates an **end-user command-line tool** for the API: a Go binary that wraps
 the [Go SDK](f23-go.md), with one command per method, JSON or YAML input, several output formats, an
 interactive explorer, shell completion and man pages. It is distinct from the generator's own CLI,
 [F42](f42-stainlex-cli.md).
@@ -108,6 +107,10 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 - **An upgrade from 0.3 (R92)**, which ignored `targets.cli` with a Warning: an import gives the target the output path
   `sdks/cli`, or sets `skip: true` when it has no Go SDK or no repository for its module. A plain `build` still refuses a
   target with no output path (D36), and names both ways out.
+- **A new project (hotfix 0.4.4).** `init --target cli` guesses `options.go_module_path_override`, as it does for Go, and
+  names it in an `Import/Guessed` Note. It never guesses `production_repo`, which a release and `build --integrate` act on.
+- **An Error of the target as a whole**, such as `CLI/GoModuleUnresolved`, is the only finding for its problem: no
+  `Unsupported/NotYetWritten` repeats it (hotfix 0.4.4).
 - **The Go SDK's `package_name`** is required: without it `CLI/GoModuleUnresolved` stops the target. `--target cli` checks
   the CLI against the Go SDK of an earlier build; when that fails, the finding says to build both.
 - **The Go SDK a CLI is checked against (R82)** under `build --integrate` is the integrated branch of the customer's

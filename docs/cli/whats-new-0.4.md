@@ -50,7 +50,7 @@ paging, and output as JSON, YAML or plain text.
 npx @stainlex/cli init --org Bookshop --target go --target cli
 ```
 
-Name the CLI's repository in `stainlex.yml`, then run `npx @stainlex/cli build`. The release files for macOS, Linux and
+Then run `npx @stainlex/cli build`. The release files for macOS, Linux and
 Windows are written too.
 
 Guides: [Generate a CLI for your API](../targets/cli.md) and [Release a CLI](guides/release-a-cli.md).

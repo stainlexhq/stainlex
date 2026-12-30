@@ -19,8 +19,7 @@ retrieved: 2026-10-28
 
 # SDK runtime features
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page describes the behaviour that every Stainless-generated SDK
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page describes the behaviour that every Stainless-generated SDK
 shared, whatever its language. Stainlex treats that behaviour as the **target contract**
 ([F20](../02-spec/f20-target-contract.md), [P7](../01-principles/principles.md)).
 

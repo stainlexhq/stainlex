@@ -164,9 +164,9 @@ export class TargetBuildService {
 
   /**
    * Reports one target's inspection: an `Unsupported/Skipped` Warning per member left out, an
-   * `Unsupported/NotYetWritten` Error per shape, each with the member it belongs to in the model the
-   * writer inspected, then the writer's own findings and, for a target that is written, its
-   * unemitted constants.
+   * `Unsupported/NotYetWritten` Error per shape the writer does not report itself, each with the member
+   * it belongs to in the model the writer inspected, then the writer's own findings and, for a target
+   * that is written, its unemitted constants.
    *
    * @param writer - the target's writer.
    * @param outcome - the last inspection, the model it read and the members left out.
@@ -192,14 +192,16 @@ export class TargetBuildService {
         targetFindingMapperService.toMcpOmissionDiagnostic(writer.target, refusal, sources),
       ),
       ...targetFindingMapperService.toReadmeFallbackDiagnostics(outcome.readmeFallbacks, sources),
-      ...shapes.map((shape) =>
-        targetFindingMapperService.toUnwritableShapeDiagnostic(
-          writer,
-          shape,
-          sources,
-          shapeMemberService.resolveRefusedMember(shape, outcome.writtenModel, writer.target),
+      ...shapes
+        .filter(({ isReportedByWriter = false }) => !isReportedByWriter)
+        .map((shape) =>
+          targetFindingMapperService.toUnwritableShapeDiagnostic(
+            writer,
+            shape,
+            sources,
+            shapeMemberService.resolveRefusedMember(shape, outcome.writtenModel, writer.target),
+          ),
         ),
-      ),
       ...warnings
         .filter(
           ({ severity = DiagnosticSeverity.warning }) =>
@@ -376,7 +378,9 @@ export class TargetBuildService {
     const { writer, outputPath, artefactsModule, registryPublishers } = selectedTarget;
     // A writer with no language profile has no artefacts module, so no mock spec and no artefacts.
     const mockSpecFile =
-      artefactsModule === null ? null : artefactsModule.mockSpecFileService.build(inputs.spec);
+      artefactsModule === null
+        ? null
+        : artefactsModule.mockSpecFileService.build(inputs.spec, inputs.unusedBrokenReferences);
     const artefactFiles = buildArtefactFiles(selectedTarget, inputs, mockSpecFile, collector);
     const publishFiles = this.listPublishFiles(inputs.model, registryPublishers);
     const prepared = await this.parts.outputFileWriterService.prepare(

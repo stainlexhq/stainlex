@@ -8,6 +8,7 @@ import type { IS3ObjectClient } from '../interfaces/i-s3-object-client.js';
 import type { IS3PutOptions } from '../interfaces/i-s3-put-options.js';
 import type { IS3StoreVariables } from '../interfaces/i-s3-store-variables.js';
 import type { IRunnerEnvironment } from '../ports/runner-environment.port.js';
+import type * as s3Adapter from './aws-sdk.s3-object-client.js';
 import { readS3ClientConfig } from './s3-client-config.function.js';
 
 /**
@@ -31,6 +32,19 @@ function toLimitConfig(limits: IS3CallLimits | undefined): S3ClientConfig {
       throwOnRequestTimeout: true,
     },
   };
+}
+
+/**
+ * Imports the adapter over the AWS SDK's S3 client, and the SDK with it. Node keeps them, so an early call spares a
+ * later one the files.
+ *
+ * @returns the adapter's module.
+ * @remarks
+ * The SDK is imported by the adapter, never here: it is CommonJS, and in the CLI's split bundle an `import()` of a
+ * CommonJS package has no named exports.
+ */
+export function loadAwsS3Adapter(): Promise<typeof s3Adapter> {
+  return import('./aws-sdk.s3-object-client.js');
 }
 
 /**
@@ -130,16 +144,15 @@ export class LazyAwsSdkS3ObjectClient implements IS3ObjectClient {
    * @returns the SDK-backed client; the same promise on every call.
    */
   private load(): Promise<IS3ObjectClient> {
-    this.loaded ??= Promise.all([
-      import('@aws-sdk/client-s3'),
-      import('./aws-sdk.s3-object-client.js'),
-    ]).then(([sdk, adapter]) => {
-      const config = readS3ClientConfig(this.environment.read(), this.storeVariables);
-      return new adapter.AwsSdkS3ObjectClient(
-        new sdk.S3Client({ ...config, ...toLimitConfig(this.limits) }),
+    this.loaded ??= loadAwsS3Adapter().then(({ createAwsSdkS3ObjectClient }) =>
+      createAwsSdkS3ObjectClient(
+        {
+          ...readS3ClientConfig(this.environment.read(), this.storeVariables),
+          ...toLimitConfig(this.limits),
+        },
         this.limits,
-      );
-    });
+      ),
+    );
     return this.loaded;
   }
 }

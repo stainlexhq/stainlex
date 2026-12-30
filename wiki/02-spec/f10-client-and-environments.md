@@ -12,8 +12,7 @@ stainless_keys: [environments, client_settings, client_settings.opts, "client_se
 
 **Area: runtime · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature defines the generated client's constructor and three things it controls:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature defines the generated client's constructor and three things it controls:
 - **client options** (`client_settings.opts`), named constructor arguments that can read environment
   variables and are sent on requests;
 - **environments**, the named base URLs;

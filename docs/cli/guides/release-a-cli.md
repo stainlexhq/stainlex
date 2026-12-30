@@ -37,7 +37,7 @@ targets:
     production_repo: acme/acme-cli
 ```
 
-A release needs `production_repo`, even though a build works without it. Two more keys are optional:
+A release needs `production_repo`, even though a build works without it. It also gives the CLI's Go module path, so remove `options.go_module_path_override` from `targets.cli` when `stainlex init` guessed one. Two more keys are optional:
 
 - `publish.homebrew` pushes a cask to your tap. It needs the secret `HOMEBREW_TAP_GITHUB_TOKEN`.
 - `publish.macos` signs and notarises the macOS programs. It needs the secrets `MACOS_SIGN_P12`, `MACOS_SIGN_PASSWORD`, `MACOS_NOTARY_KEY`, `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER_ID`. Set it when you set `publish.homebrew`: macOS blocks a downloaded program that is not signed.

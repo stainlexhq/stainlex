@@ -1,8 +1,4 @@
-import {
-  type DiagnosticCollector,
-  DomainException,
-  PipelineStoppedException,
-} from '@stainlex/diagnostics';
+import { DomainException, PipelineStoppedException } from '@stainlex/diagnostics';
 import type { ISdkModel, ISdkModelSource } from '@stainlex/sdk-model';
 
 import { noTargetsOutcome } from '../constants/no-targets-outcome.constant.js';
@@ -251,6 +247,7 @@ export class BuildService {
       areInputPathsComplete: false,
       model: null,
       skippedMembers: [],
+      unusedBrokenReferences: [],
     };
   }
 
@@ -297,7 +294,7 @@ export class BuildService {
       return lastStage === BuildStage.writeTargets ? { ...outcome, isFailing: true } : outcome;
     }
     const sources = buildSourceService.selectTargets(loadedSources, request.selectedTargets);
-    const model = this.buildSdkModel(sources.modelSource, collector);
+    const model = this.buildSdkModel(sources.modelSource, run);
     const { blockedTargets, targetModels, skippedMembers } =
       targetBuildService.reportUnwritableShapes(
         model,
@@ -314,6 +311,7 @@ export class BuildService {
       model,
       config: sources.modelSource.config,
       spec: sources.modelSource.spec,
+      unusedBrokenReferences: run.unusedBrokenReferences,
       enabledTargets: sources.enabledTargets,
       configuredTargets: this.parts.buildSourceService.listEnabledTargets(
         sources.modelSource.config,
@@ -335,13 +333,18 @@ export class BuildService {
 
   /**
    * Builds the SDK model, then reports the broken references of the spec that the model did not
-   * read (F1, D240), also when the build of the model stops.
+   * read (F1, D240), also when the build of the model stops, and keeps them in the run for the mock
+   * spec.
    */
-  private buildSdkModel(source: ISdkModelSource, collector: DiagnosticCollector): ISdkModel {
+  private buildSdkModel(source: ISdkModelSource, run: IBuildRun): ISdkModel {
+    const { referenceResolverService, sdkModelBuilderService } = this.parts;
     try {
-      return this.parts.sdkModelBuilderService.build(source, collector);
+      return sdkModelBuilderService.build(source, run.collector);
     } finally {
-      this.parts.referenceResolverService.reportUnusedBrokenReferences(source.spec, collector);
+      run.unusedBrokenReferences = referenceResolverService.reportUnusedBrokenReferences(
+        source.spec,
+        run.collector,
+      );
     }
   }
 

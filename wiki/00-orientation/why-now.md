@@ -74,7 +74,7 @@ No open-source tool found on 2026-10-28 offers all three of the following:
 
 1. **Every Stainless target**: the TypeScript, Python, Go, Java, Kotlin, Ruby, PHP and C# SDKs, plus
    Terraform, the CLI, the MCP server, the OpenAPI target and SQL.
-2. **Native `stainless.yml`**: an unchanged config is a valid stainlex config
+2. **Native `stainless.yml`**: `stainlex init` imports the config once, keeps every key and writes `stainlex.yml`
    ([D5](../06-decisions/decision-log.md), [compatibility mode](../04-migration/compatibility-mode.md)).
 3. **Repo adoption**: stainlex takes over an existing Stainless-generated production repository, rebuilds
    its `generated` baseline, and keeps every line of custom code ([repo adoption](../04-migration/repo-adoption.md)).

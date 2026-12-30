@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: platform · Phase 1 · Stainless parity: full (local equivalents of every `stl` workflow command)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is the **generator's own command-line tool**, the primary way to run stainlex
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is the **generator's own command-line tool**, the primary way to run stainlex
 on a laptop or in CI. Every capability is reachable from it, and it needs no account, no network
 service and no API key ([P8](../01-principles/principles.md)). The CI action
 ([F40](f40-preview-builds-and-ci.md)), the Studio ([F43](f43-studio.md)) and the language server

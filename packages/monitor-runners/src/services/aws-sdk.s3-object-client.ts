@@ -9,8 +9,9 @@ import {
   NoSuchKey,
   PutObjectCommand,
   type PutObjectCommandOutput,
+  S3Client,
+  type S3ClientConfig,
   S3ServiceException,
-  type S3Client,
   type _Object as S3Object,
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
@@ -320,4 +321,18 @@ export class AwsSdkS3ObjectClient implements IS3ObjectClient {
     } while (continuationToken !== undefined);
     return contents;
   }
+}
+
+/**
+ * Builds the SDK's client and the adapter over it.
+ *
+ * @param config - the client's settings, from `readS3ClientConfig`.
+ * @param limits - how long a call may take, where somebody waits for it.
+ * @returns the adapter.
+ */
+export function createAwsSdkS3ObjectClient(
+  config: S3ClientConfig,
+  limits?: Pick<IS3CallLimits, 'requestTimeoutMs'>,
+): AwsSdkS3ObjectClient {
+  return new AwsSdkS3ObjectClient(new S3Client(config), limits);
 }

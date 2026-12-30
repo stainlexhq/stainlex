@@ -1,3 +1,4 @@
+import { loadForLongRun } from '@stainlex/core';
 import { defaultMonitorConcurrency } from '@stainlex/monitor';
 import { type Command, Option } from 'commander';
 
@@ -65,6 +66,8 @@ export class MonitorDaemonCommandService {
       .action(async (options: IMonitorDaemonCommandOptions, command: Command) => {
         const globals = command.optsWithGlobals<ICliOptions>();
         const history = inputs.resolveHistory(options.history);
+        const dashboard = inputs.resolveDashboard(options.dashboard, history);
+        await loadForLongRun([history, dashboard, options.state]);
         await commandRun.stainlexCore.monitor.daemon(
           {
             checkDirectory: options.dir,
@@ -72,7 +75,7 @@ export class MonitorDaemonCommandService {
             environmentName: options.environment ?? null,
             location: inputs.resolveLocation(options.location),
             history,
-            dashboard: inputs.resolveDashboard(options.dashboard, history),
+            dashboard,
             includesDashboardExcerpts: options.excerpts,
             label: options.label ?? null,
             concurrency: options.concurrency,

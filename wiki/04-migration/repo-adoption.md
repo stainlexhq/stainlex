@@ -12,8 +12,7 @@ sources:
 
 # Repo adoption — taking over a Stainless-generated production repo
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. **Repo adoption** is how stainlex takes over an SDK repository that
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. **Repo adoption** is how stainlex takes over an SDK repository that
 Stainless has been writing to. It rebuilds the repository's `generated` baseline from stainlex output, so
 that afterwards `git diff generated..next` still equals exactly the customer's custom code, and the
 release history carries on. The command is `stainlex adopt`

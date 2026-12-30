@@ -49,6 +49,13 @@ const notConfiguredNotes = Array.from({ length: 85 }, (_, index) =>
 );
 const warning = diagnosticOf('Schema/MissingDescription', DiagnosticSeverity.warning, 0);
 
+/** The error Node throws for an `import()` of a missing module; `url` is the missing file's, absent for a package. */
+const moduleNotFound = (url: string | undefined): Error =>
+  Object.assign(new Error(`Cannot find module '${url ?? 'left-pad'}'`), {
+    code: 'ERR_MODULE_NOT_FOUND',
+    ...(url === undefined ? {} : { url }),
+  });
+
 describe('DiagnosticsReporterService notes', () => {
   it('prints 85 NotConfigured notes as one line', () => {
     const output = printPretty(outcomeOf([warning, ...notConfiguredNotes]), false);
@@ -92,5 +99,25 @@ describe('DiagnosticsReporterService notes', () => {
 
     expect(reporter.stderr).toContain('internal error: no route to https://h/a');
     expect(reporter.stderr).not.toContain('s3cret');
+  });
+
+  it('says that stainlex was replaced when one of its own files is gone', () => {
+    const reporter = new CapturingReporter();
+    reporter.reportError(moduleNotFound(new URL('chunk-GONE.mjs', import.meta.url).href), false);
+
+    expect(reporter.stderr).toBe(
+      'error: stainlex was replaced while it was running. Restart it.\n',
+    );
+  });
+
+  it.each([
+    ['a file of the project', 'file:///project/dist/plugin.mjs'],
+    ['a package, which has no address', undefined],
+  ])('keeps the error of %s that is missing', (_what, url) => {
+    const reporter = new CapturingReporter();
+    reporter.reportError(moduleNotFound(url), false);
+
+    expect(reporter.stderr).toContain('internal error: Cannot find module');
+    expect(reporter.stderr).not.toContain('was replaced');
   });
 });

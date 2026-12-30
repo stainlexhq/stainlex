@@ -16,8 +16,7 @@ retrieved: 2026-12-24
 
 # CLI generation, other tools
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page covers the other tools that turn an OpenAPI document into a
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page covers the other tools that turn an OpenAPI document into a
 command line for an API's users: Restish, the OpenAPI Generator `bash` target, Microsoft Kiota's CLI target,
 and APIMatic (which turns out not to generate one). Research per principles
 [P11 and P12](../01-principles/principles.md). Matrix: [cli-comparison](cli-comparison.md).

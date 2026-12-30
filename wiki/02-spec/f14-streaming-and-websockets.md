@@ -22,8 +22,7 @@ open_in_later_phase:
 
 **Area: runtime · Phase 1 · Stainless parity: full for SSE; JSONL and WebSockets partly UNCONFIRMED**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature turns a streaming endpoint into a typed iterator of events. Endpoints can stream
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature turns a streaming endpoint into a typed iterator of events. Endpoints can stream
 Server-Sent Events (SSE) or newline-delimited JSON (JSONL). The feature also turns a declared WebSocket
 endpoint into a typed, reconnecting connection object. A **streaming handler** (one `streaming.on_event`
 rule) decides what each SSE event means.

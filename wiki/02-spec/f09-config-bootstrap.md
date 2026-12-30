@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: core · Phase 2 · Stainless parity: functional (deterministic in place of LLM-drafted)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. Someone starting from a bare OpenAPI spec needs a first config. This feature writes one:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Someone starting from a bare OpenAPI spec needs a first config. This feature writes one:
 `stainlex init` reads the spec and proposes the resources, methods, models, pagination, auth and
 environments. The user then refines the result with diagnostics. Stainless customers who are migrating
 already have a config and use [F46](f46-stainless-migration.md) instead.
@@ -166,3 +165,9 @@ because it must build the same SDK as before.
 **Note (2026-12-27, M10 R92).** An import also sets up an enabled `cli`, `docs` or `openapi` target, which 0.3 ignored: it adds
 the output path `sdks/<target>` to a workspace file, or sets `skip: true` on a CLI with no Go SDK or no repository for its
 module. When it skips a CLI, `migrate` judges the planned config rather than the user's own file, so its verdict is `init`'s.
+
+**Note (2026-12-29): `init` closes `$shared` over what it uses.** The 2026-12-23 note (task 1366) said that `$shared` stays closed,
+but it was so on the Petstore only: a model that one resource uses stayed there when a `$shared` model used it too, and the
+next `build` refused the config with `Model/SharedUsesUnshared`. Now every declared model that a `$shared` model uses,
+directly or through other components, goes to `$shared` as well. `init` still declares no further models, and one whose
+name clashes with a top-level resource class is still left undeclared.

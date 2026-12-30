@@ -9,8 +9,7 @@ sources:
 
 # Key mapping — `x-stainless-*` OpenAPI extensions
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. It also reads the `x-stainless-*` vendor extensions that Stainless
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. It also reads the `x-stainless-*` vendor extensions that Stainless
 customers placed inside their OpenAPI spec. This page maps every documented extension, and its documented
 sub-keys, to the stainlex feature that owns it. The legend, status values and diagnostic codes are on the
 [key mapping hub](key-mapping.md). The full catalogue describing what each extension does is

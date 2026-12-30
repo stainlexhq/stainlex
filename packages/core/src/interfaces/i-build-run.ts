@@ -46,4 +46,9 @@ export interface IBuildRun {
    * SDK-model stage reports them: what the outcome's `skippedMembers` lists.
    */
   skippedMembers: readonly ISkippedMember[];
+  /**
+   * The broken references of the spec that nothing generated reads (D240), empty until the SDK model is
+   * built: what the mock spec leaves out.
+   */
+  unusedBrokenReferences: readonly string[];
 }

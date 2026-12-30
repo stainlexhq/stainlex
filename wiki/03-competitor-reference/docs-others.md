@@ -20,8 +20,7 @@ retrieved: 2026-12-24
 
 # Docs sites and code samples, other vendors
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page briefly covers six more docs tools: **ReadMe, Scalar,
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page briefly covers six more docs tools: **ReadMe, Scalar,
 Redocly, the Docusaurus OpenAPI plugin, Bump.sh and GitBook**. Four of them are `openapi.code_samples`
 targets in Stainless ([F36](../02-spec/f36-code-samples.md)). It is competitor research for phase 3
 ([P11, P12](../01-principles/principles.md)). Matrix: [docs-comparison](docs-comparison.md).

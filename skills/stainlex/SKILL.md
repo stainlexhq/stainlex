@@ -17,13 +17,13 @@ server lists.
 
 <!-- x-release-please-start-version -->
 ```sh
-npx -y @stainlex/cli@0.4.2 --help
+npx -y @stainlex/cli@0.4.3 --help
 ```
 
 To serve the same commands to an MCP client, start the server over stdio:
 
 ```sh
-npx -y @stainlex/cli@0.4.2 mcp
+npx -y @stainlex/cli@0.4.3 mcp
 ```
 <!-- x-release-please-end -->
 

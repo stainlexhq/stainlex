@@ -16,8 +16,7 @@ open_in_later_phase:
 
 **Area: runtime · Phase 1 · Stainless parity: full (response-validation defaults partly UNCONFIRMED)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature defines exactly what goes on the wire and what comes back. It covers:
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature defines exactly what goes on the wire and what comes back. It covers:
 - how query strings encode arrays and nested objects;
 - the difference between a field set to `null` and a field left out;
 - which schema fields are never sent;

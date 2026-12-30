@@ -276,13 +276,19 @@ export class CliShapeFinder {
     ];
   }
 
-  /** The shape an Error stops the target with: of the target as a whole, so it is never skipped. */
+  /**
+   * The shape an Error stops the target with: of the target as a whole, so it is never skipped, and not
+   * reported a second time.
+   */
   private toBlockingShape({ kind, description }: ICliShape): IUnwritableShape[] {
     if (!isTargetKind(kind)) {
       return [];
     }
     return [
-      toRowShape(cliTargetRows[kind], { description, specPointer: null, configKeyPath: null }),
+      {
+        ...toRowShape(cliTargetRows[kind], { description, specPointer: null, configKeyPath: null }),
+        isReportedByWriter: true,
+      },
     ];
   }
 }

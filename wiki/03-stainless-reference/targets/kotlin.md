@@ -14,8 +14,7 @@ retrieved: 2026-10-28
 
 # Kotlin target
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records what the Stainless `kotlin` target did, so stainlex's
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records what the Stainless `kotlin` target did, so stainlex's
 [F25](../../02-spec/f25-kotlin.md) can match it. It shares almost everything with the
 [Java target](java.md); this page lists only what differs plus the full key table.
 

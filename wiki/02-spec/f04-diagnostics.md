@@ -12,7 +12,7 @@ stainless_keys: [diagnostics, diagnostics.ignored, "diagnostics.ignored.*", "dia
 
 **Area: core · Phase 1 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml` natively. A **diagnostic** is a coded finding about the spec, the config or the build. This feature defines the diagnostic object, how every stage reports one, how a user suppresses one, and how a build decides to fail. The CLI ([F42](f42-stainlex-cli.md)), the Studio ([F43](f43-studio.md)) and the language server ([F44](f44-language-server.md)) all show the same diagnostics, produced by this one mechanism (P8).
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. A **diagnostic** is a coded finding about the spec, the config or the build. This feature defines the diagnostic object, how every stage reports one, how a user suppresses one, and how a build decides to fail. The CLI ([F42](f42-stainlex-cli.md)), the Studio ([F43](f43-studio.md)) and the language server ([F44](f44-language-server.md)) all show the same diagnostics, produced by this one mechanism (P8).
 
 **Must do**
 - **One diagnostic shape.** Each diagnostic carries:

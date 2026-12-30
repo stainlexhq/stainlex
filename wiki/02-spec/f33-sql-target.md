@@ -12,8 +12,7 @@ stainless_keys: [targets.sql, targets.sql.extension_name, targets.sql.options]
 
 **Area: target · Phase 5 · Stainless parity: full (Stainless marked it experimental)**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature generates a **PostgreSQL extension** that lets SQL users call the API from inside
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature generates a **PostgreSQL extension** that lets SQL users call the API from inside
 the database. It wraps the [Python SDK](f22-python.md) with PL/Python functions, so a query such as
 `select * from acme.accounts_list()` returns rows fetched from the API.
 

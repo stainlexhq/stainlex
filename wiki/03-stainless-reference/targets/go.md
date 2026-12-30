@@ -19,8 +19,7 @@ retrieved: 2026-10-28
 
 # Go target
 
-Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless and reads an
-unchanged `stainless.yml` natively. This page records what the Stainless `go` target did, so stainlex's
+Stainlex is an open-source SDK generator that rebuilds the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This page records what the Stainless `go` target did, so stainlex's
 [F23](../../02-spec/f23-go.md) can match it. The Go SDK is also the foundation of the
 [Terraform](terraform.md) and [CLI](cli.md) targets.
 

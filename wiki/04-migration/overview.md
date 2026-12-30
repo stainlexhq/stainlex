@@ -12,8 +12,7 @@ sources:
 
 # Migration overview
 
-Stainlex is an open-source SDK generator with the full functionality of Stainless, and it reads an
-unchanged `stainless.yml` natively. Easy migration from Stainless is its headline feature. This page
+Stainlex is an open-source SDK generator with the full functionality of Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. Easy migration from Stainless is its headline feature. This page
 covers four things:
 
 - what migrates;
@@ -49,7 +48,7 @@ should not. The export list below only works **while Stainless access lasts**.
 
 | What | Where it lived | How it migrates | Page |
 |---|---|---|---|
-| **Config**: `stainless.yml` | Stainless config repo and Studio | Used unchanged. `stainlex migrate` reports every key as honoured, honoured (local), renamed or unsupported | [compatibility mode](compatibility-mode.md), [key mapping](key-mapping.md) |
+| **Config**: `stainless.yml` | Stainless config repo and Studio | Imported once by `stainlex init`, which keeps its keys and writes `stainlex.yml`. `stainlex migrate` reports every key as honoured, honoured (local), renamed or unsupported | [compatibility mode](compatibility-mode.md), [key mapping](key-mapping.md) |
 | **Spec extensions**: `x-stainless-*` | Customer's OpenAPI spec | Used unchanged | [key mapping: extensions](key-mapping-extensions.md) |
 | **Repositories**: production SDK repos | Customer's GitHub org | Adopted in place. `generated` is rebuilt from stainlex output so that `generated..next` stays exactly the custom code | [repo adoption](repo-adoption.md) |
 | **Release state** | release-please files and tags in each repo | Carried across unchanged | [repo adoption §5](repo-adoption.md) |

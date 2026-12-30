@@ -179,3 +179,11 @@ lacks. The public page's script may not import it, because every reader would lo
 
 This amends the §1 table; the text above stays as written. One adapter suffix goes in `services/`: `*.host-disk.ts` (the
 `IHostDisk` of `status doctor`, `node.host-disk.ts`). The placement checker has the row.
+
+## Amendment, 2026-12-29 (the CLI loads what a command needs)
+
+This amends the M16 amendment above. **Every package under `packages/` declares `"sideEffects": false`** and keeps its
+rule: no module has a top-level side effect. The CLI's bundle is split into chunks, and `tools/lib/barrel-imports.mjs`
+points each import of a workspace package at the file that declares the name. So an `index.ts` re-exports by name or with
+`export *` and declares nothing itself, and a module imports a workspace package by name only; the bundle fails on any
+other form. `generator.wiring.ts` is imported only through `import()`, in `core.module.ts`.

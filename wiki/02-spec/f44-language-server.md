@@ -12,8 +12,7 @@ stainless_keys: []
 
 **Area: platform · Phase 3 · Stainless parity: full**
 
-Stainlex is an open-source SDK generator that rebuilds Stainless and reads an unchanged `stainless.yml`
-natively. This feature is a **Language Server Protocol server** that brings stainlex's diagnostics and
+Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an existing `stainless.yml` once, with `stainlex init`, and reads `stainlex.yml` from then on. This feature is a **Language Server Protocol server** that brings stainlex's diagnostics and
 config-to-spec navigation into any LSP editor — VS Code, Cursor, Neovim and others — while the user edits
 the config and the OpenAPI spec. It runs the same pipeline as the CLI and adds no behaviour of its own
 ([P8](../01-principles/principles.md)); the Studio's editor uses it too ([F43](f43-studio.md)).

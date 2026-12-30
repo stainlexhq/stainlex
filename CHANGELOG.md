@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.3](https://github.com/stainlexhq/stainlex/compare/v0.4.2...v0.4.3) (2026-12-29)
+
+Installing stainlex no longer reports known vulnerabilities, and the CLI it writes for your API no longer hangs in agents and CI.
+
+### Bug Fixes
+
+* **your CLI, silent input:** a command no longer waits for ever when it is started with an input that nobody writes to, as coding agents and CI runners do. After one second, a command that only reads goes on without it. Any other command says that it is waiting, and how to run it without input ([61b4621](https://github.com/stainlexhq/stainlex/commit/61b46216718a4b6505ee796a7c046d76fded48f3))
+* **your CLI, allowed values:** a value that is not in your spec's list prints a warning, and is still sent ([051a526](https://github.com/stainlexhq/stainlex/commit/051a5269f474aa1ce6e276fe2b677b2e9f017a1d))
+* **lint:** `stainlex lint` and `stainlex build` warn about a broken `$ref` in a part of your spec that no method uses. ⚠️ A run with `--fail-on warning` can fail on one now ([734a3b7](https://github.com/stainlexhq/stainlex/commit/734a3b74e90962d1e9b5f7ee450669fe26c9b099))
+* **diff:** `stainlex diff` no longer calls a new resource breaking in TypeScript and Python ([4aa37ce](https://github.com/stainlexhq/stainlex/commit/4aa37ce9c27aeba6d0d3ff8fa1c99ddfa814fd8f))
+* **monitor:** `--dashboard s3://…` writes the dashboard to your bucket. It wrote a local folder ([3a2f30c](https://github.com/stainlexhq/stainlex/commit/3a2f30ca9175524fadd1b804eeb4777482c6bf2c))
+* **security:** `ws` and `semver` move to versions without known vulnerabilities. `npm audit` reported 45 findings, all from these two ([7b4b320](https://github.com/stainlexhq/stainlex/commit/7b4b3200de2a933d5a7a1fcdb1b8e6b5800c5436))
+
+To get the two CLI fixes, run `stainlex build` again.
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.4.3/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
+
 ## [0.4.2](https://github.com/stainlexhq/stainlex/compare/v0.4.1...v0.4.2) (2026-12-28)
 
 ### Bug Fixes
