@@ -16,6 +16,7 @@ const brand: PageBrand = {
   logoKey: null,
   darkLogoKey: null,
   isNameInLogo: false,
+  accentColour: null,
   faviconKey: null,
 };
 const shell = new AdminShellService(await AdminAssetService.create(), forms, {
@@ -42,7 +43,7 @@ const field = { name: 'title', label: 'Title', value: '"<b>', maxLength: 255, is
 /** @returns the labels of the menu's lines that lead to a screen. */
 function readMenu(role: MemberRole): string[] {
   const page = shell.renderScreen({ ...screen, member: { ...owner, role } }).toString();
-  return [...page.matchAll(/<li><a href="\/[a-z]*".*?<\/svg>([A-Z][a-z ]+)<\/a>/g)].map(
+  return [...page.matchAll(/<li><a href="\/[a-z-]*".*?<\/svg>([A-Z][a-z ]+)<\/a>/g)].map(
     ([, label = '']) => label,
   );
 }
@@ -56,8 +57,10 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       'Incidents',
       'Downtime',
       'Components',
+      'Status hub',
       'Change log',
       'Templates',
+      'Subscribers',
     ]);
     expect(readMenu(MemberRole.owner)).toContain('People and keys');
     expect(page.match(/aria-current="page"/g)).toHaveLength(1);

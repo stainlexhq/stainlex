@@ -20,6 +20,7 @@ const options = { skip: browserPath === null && !isCi, timeout: 600_000 };
 
 const tours = [
   ['the public page', StatusAccessTour.visitPages.bind(StatusAccessTour)],
+  ['the pages of a subscriber', StatusAccessTour.visitSubscribers.bind(StatusAccessTour)],
   ['the drafts of the monitor', StatusAccessTour.visitDrafts.bind(StatusAccessTour)],
   ["the admin's screens", StatusAccessTour.visitAdmin.bind(StatusAccessTour)],
   [

@@ -9,8 +9,15 @@ const designPage = new URL(
 /** The releases that are built, as the column "From" names them. A route of a later one, or "not built yet", must not be there. */
 const builtReleases: readonly string[] = ['Preview'];
 
-/** The screens of later releases that are built already, by the name the design gives them in the column "Screen". */
-const builtLaterScreens: readonly string[] = ['The test email', 'Templates'];
+/** The screens and the calls of later releases that are built already, by the name the design gives them in "Screen" or "Resource". */
+const builtLaterScreens: readonly string[] = [
+  'The test email',
+  'Subscribers, the queue',
+  'Subscribers',
+  'Templates',
+  'Status hub: the list, pasting addresses, the order, the title',
+  'Status hub: one page of the list, its logo, its removal',
+];
 
 /** One route as the design has it. */
 export interface IDesignRoute {
@@ -89,7 +96,7 @@ function toRoutes(row: TableRow): IDesignRoute[] {
 function isBuilt(row: TableRow): boolean {
   return (
     builtReleases.includes(row.get('From') ?? 'Preview') ||
-    builtLaterScreens.includes(row.get('Screen') ?? '')
+    builtLaterScreens.includes(row.get('Screen') ?? row.get('Resource') ?? '')
   );
 }
 

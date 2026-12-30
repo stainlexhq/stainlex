@@ -21,10 +21,21 @@ export function toPreviewKey(fields: PageFields, customTextKey: string | null): 
     logoKey,
     darkLogoKey,
     isNameInLogo,
+    isPoweredByHidden,
     links,
   } = fields;
   const preview: IPreviewFields = {
-    ...{ name, headline, timeZone, theme, accentColour, logoKey, darkLogoKey, isNameInLogo },
+    ...{
+      name,
+      headline,
+      timeZone,
+      theme,
+      accentColour,
+      logoKey,
+      darkLogoKey,
+      isNameInLogo,
+      isPoweredByHidden,
+    },
     linkLabels: links.map(({ label }) => label),
     customTextKey,
   };
@@ -72,10 +83,10 @@ function isPreviewFields(value: unknown): value is IPreviewFields {
   );
 }
 
-/** @returns whether the theme, the accent colour and the switch of the logo are what the settings can hold. */
+/** @returns whether the theme, the accent colour and the two switches are what the settings can hold. */
 function isLook(fields: ReadonlyMap<string, unknown>): boolean {
   return (
-    typeof fields.get('isNameInLogo') === 'boolean' &&
+    ['isNameInLogo', 'isPoweredByHidden'].every((key) => typeof fields.get(key) === 'boolean') &&
     isColourOrNull(fields.get('accentColour')) &&
     Object.values<unknown>(PageTheme).includes(fields.get('theme'))
   );

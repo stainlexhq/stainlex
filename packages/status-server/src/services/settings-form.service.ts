@@ -1,4 +1,10 @@
-import { type PageFields, PageTheme } from '@stainlex/status';
+import {
+  type FixedPageTheme,
+  isColourText,
+  type PageFields,
+  PageTheme,
+  resolveReadableAccent,
+} from '@stainlex/status';
 
 import { customStyleHelp } from '../constants/custom-style-help.constant.js';
 import { customTextFields } from '../constants/custom-text-fields.constant.js';
@@ -140,7 +146,7 @@ export class SettingsFormService {
       ...toError(errors, 'accentColour'),
     });
     // The script shows the picker and keeps the two in step. Without it, the colour of an empty field could not be told apart.
-    return safeHtml`${theme}<div class="colour-field">${accentColour}<input class="input" type="color" value="${fields.accentColour ?? usualAccentColour}" aria-label="${labels.pickColour}" data-colour-of="accentColour" hidden></div>`;
+    return safeHtml`${theme}<div class="colour-field">${accentColour}<input class="input" type="color" value="${fields.accentColour ?? usualAccentColour}" aria-label="${labels.pickColour}" data-colour-of="accentColour" hidden></div>${renderShadeNotes(fields)}`;
   }
 
   /** @returns a row for each link and at least one empty one, so that a link can be added without a script. */
@@ -183,7 +189,12 @@ ${rows}${problem}<p class="hint" id="links-hint">${labels.linksHint(settingsLimi
       label: labels.isHiddenFromSearch,
       isOn: fields.isHiddenFromSearch,
     });
-    return safeHtml`${timeZone}${search}`;
+    const poweredBy = forms.renderSwitch({
+      name: 'isPoweredByHidden',
+      label: labels.isPoweredByHidden,
+      isOn: fields.isPoweredByHidden,
+    });
+    return safeHtml`${timeZone}<div>${search}${poweredBy}</div>`;
   }
 
   /** @returns the team's own CSS and HTML, folded away: most teams never need them. They are open while one has a problem. */
@@ -208,6 +219,17 @@ ${renderStyleHelp()}
 function toError(errors: ReadonlyMap<string, string>, name: string): Pick<IFormField, 'error'> {
   const error = errors.get(name);
   return error === undefined ? {} : { error };
+}
+
+/** @returns for each look in which links could not be read in the colour itself, a line that says so. Nothing is asked of anybody. */
+function renderShadeNotes({ accentColour, theme }: PageFields): SafeHtml | string {
+  if (accentColour === null || !isColourText(accentColour)) return '';
+  const themes: readonly FixedPageTheme[] =
+    theme === PageTheme.auto ? [PageTheme.light, PageTheme.dark] : [theme];
+  const notes = themes
+    .filter((look) => resolveReadableAccent(accentColour, look) !== accentColour)
+    .map((look) => (theme === PageTheme.auto ? labels.linkShadeOn(look) : labels.linkShades[look]));
+  return safeHtml`${notes.map((note) => safeHtml`<p class="hint">${note}</p>`)}`;
 }
 
 /** @returns the names a style can rely on, with an example to begin with. */

@@ -3,8 +3,9 @@ import { FeedWorld } from '../../packages/status-server/src/test-support/feed-wo
 import type { HeadlessBrowser } from './headless-browser.ts';
 import { doorOptions, listDoorStates, listSetUpStates } from './status-access-doors.ts';
 import { listDraftStates, listWithdrawnStates } from './status-access-drafts.ts';
-import { StatusAccessPages } from './status-access-pages.ts';
+import { accentColours, StatusAccessPages } from './status-access-pages.ts';
 import { fillAdmin, type IAdminState, listAdminStates } from './status-access-screens.ts';
+import { StatusAccessSubscribers } from './status-access-subscribers.ts';
 import { AdminVisitor } from './status-access-visitor.ts';
 import { serveAdmin, StatusAdminStage } from './status-admin-stage.ts';
 
@@ -48,6 +49,26 @@ export class StatusAccessTour {
         await browser.goTo('about:blank');
         await browser.goTo(`${site.address}${path}`);
         await tour.note(name);
+      }
+    } finally {
+      await browser.goTo('about:blank');
+      await site.close();
+    }
+    return tour.faults;
+  }
+
+  /** Looks at the pages to confirm, change and leave, in our colours and in those of other teams. */
+  static async visitSubscribers(browser: HeadlessBrowser, look: AccessLook): Promise<AccessFaults> {
+    const tour = new StatusAccessTour(browser, look);
+    const site = await StatusAccessSubscribers.open();
+    try {
+      for (const accentColour of accentColours) {
+        await site.setLook(accentColour);
+        for (const { name, path } of site.pages) {
+          await browser.goTo('about:blank');
+          await browser.goTo(`${site.address}${path}`);
+          await tour.note(`${name}, ${accentColour ?? 'our colours'}`);
+        }
       }
     } finally {
       await browser.goTo('about:blank');

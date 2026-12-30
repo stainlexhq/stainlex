@@ -42,13 +42,13 @@ lists the differences.
   something is open, or planned within 24 hours. Position and four colours are attributes on the script tag. `badge.svg`
   is redrawn on each publish.
 - **Accessible by design** (WCAG 2.2 AA): a word and a shape with every colour, one heading order, visible focus,
-  changes announced politely, no motion, targets of 44 pixels. The theme's colours are checked for contrast when saved,
-  and a failing pair is refused with the nearest one that passes.
+  changes announced politely, no motion, targets of 44 pixels. The team sets one colour, and none is
+  refused: the shades in which links, buttons and text can be read are worked out from it (changed 2026-12-30).
 - **Languages.** All fixed words come from one table; dates use the reader's locale. English in Preview and Core; the
   page's language is set on the root, and R4 adds others and a second text per incident. Text direction is not
   hard-coded, so right-to-left works later.
-- **Look:** Preview has logo, favicon, headline, description, links, light and dark. Core adds the twelve colours, since
-  the import brings them, and the "powered by" switch. Images are PNG, JPEG, WebP or ICO up to 1 MB. SVG is refused,
+- **Look:** Preview has logo, favicon, headline, description, links, light and dark. Core adds the "powered by" switch, and one
+  colour of the team that everything follows; the twelve of Statuspage stay out (changed 2026-12-30). Images are PNG, JPEG, WebP or ICO up to 1 MB. SVG is refused,
   because it can hold scripts.
 
 ## 12. CLI and API

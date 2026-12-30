@@ -147,7 +147,8 @@ export class StatusServeService {
     const { adminUrl, email, publicUrl, subscriberUrl, trustedProxies } = config;
     const { signIn, monitorHistory } = config;
     return this.parts.serverModule.createAdminHandler({
-      ...{ store, publishTarget: target, generator: this.parts.generator },
+      ...{ store, publishTarget: target },
+      ...{ generator: this.parts.generator, guardedFetch: this.parts.guardedFetch },
       ...{ adminUrl, email, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
@@ -191,7 +192,7 @@ export class StatusServeService {
    */
   private async createSubscriberHandler(
     { config, reportFailure }: IStatusServeRequest,
-    { afterAnswer, alerts, mailer, store, target }: ISharedServerParts,
+    { afterAnswer, alerts, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService | null> {
     const { leaveUrl, publicUrl, trustedProxies } = config;
     const subscriberUrl = config.subscriberUrl ?? leaveUrl;

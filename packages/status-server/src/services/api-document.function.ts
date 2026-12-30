@@ -5,6 +5,7 @@ import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.co
 import { apiPreviewDocs } from '../constants/api-preview-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { apiRules } from '../constants/api-rules.constant.js';
+import { apiSubscriberDocs } from '../constants/api-subscriber-docs.constant.js';
 import { requestRates } from '../constants/request-rates.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
@@ -23,12 +24,12 @@ import type {
 
 const resources: readonly IApiResourceDoc[] = [
   ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs],
-  ...[apiPreviewDocs, apiDoctorDocs],
+  ...[apiSubscriberDocs, apiPreviewDocs, apiDoctorDocs],
 ];
 
 /** What the document begins with. It holds no address and no name of anybody's page. */
 const intro =
-  'Reads and changes a status page: its components, incidents, planned downtime and drafts. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
+  'Reads and changes a status page: its components, incidents, planned downtime, drafts and subscribers. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
 
 /** The path of every call begins with the page. */
 const pagePath = '/v1/pages/{page_id}';

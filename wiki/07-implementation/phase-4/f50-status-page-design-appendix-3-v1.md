@@ -6,7 +6,33 @@ status: approved by the user 2026-12-29
 
 # F50 status page: design appendix 3, public files and documents
 
-Sections E and F of [appendix 1](f50-status-page-design-appendix-v1.md), moved here unchanged on 2026-12-29. A link to appendix 1 §E or §F means this page.
+Sections E and F of [appendix 1](f50-status-page-design-appendix-v1.md), moved here unchanged on 2026-12-29, and the end of its section D, moved on 2026-12-30. A link to appendix 1 §E or §F means this page.
+
+## D. The API of incidents, downtime and drafts
+
+As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
+
+- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
+  switches about telling people are taken, not kept, and come back as `false`. So are
+  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
+- **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
+  (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
+  update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
+  its offset, and is in the years 2000 to 2100, on the screens as well.
+- **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
+  JSON at most. A new one takes the place of the old. It is on no public file.
+- **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
+  all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
+  with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
+- **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
+- **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
+  in uptime. One created as `resolved` without any time is over now, and has no length.
+- **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
+- **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
+  a decision, not the dismissed and the withdrawn ones.
+- **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
+  a `read` key may ask. It does not preview downtime.
+- **`GET P/preview`** (task 1762): its shapes are in the API's document. `-` stands for the page's id.
 
 ## E. Public files
 
@@ -64,7 +90,8 @@ passes/<serial> { serial, startedAt }        create-only, before a pass writes i
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
                           accentColour, logoKey, darkLogoKey, isNameInLogo, faviconKey,
-                          isHiddenFromSearch, subscriberUrl },  subscriberUrl since version 2; missing without sign-up
+                          isHiddenFromSearch, subscriberUrl,    subscriberUrl since version 2; missing without sign-up
+                          isPoweredByHidden },                  since version 3
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

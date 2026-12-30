@@ -988,6 +988,162 @@ curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAFT_ID/
 
 **Answers** `200`: The dismissed draft. It is one [Incident](#incident).
 
+## Subscribers
+
+Who gets status updates. These calls show and change personal data, so each needs a key with the scope `admin`. Do not give such a key to an agent.
+
+### List the subscribers
+
+`GET /v1/pages/{page_id}/subscribers` · Needs an admin key
+
+The active ones, by their address, unless you say otherwise. The page counts from 0.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `q` (string, after the ?): Only those with this text in their address or number.
+- `type` (string, after the ?): Only those who are told in this way.
+- `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
+- `page` (integer, after the ?): Which part of the list, from 0. The other lists count from 1, as at Statuspage.
+- `limit` (integer, after the ?): How many entries at once, 100 at most.
+- `sort_field` (string, after the ?): By what to sort. `primary` is the address, and so is `relevance`.
+- `sort_direction` (string, after the ?): Up or down.
+
+**Answers** `200`: The subscribers. It is a list of [Subscriber](#subscriber).
+
+### Add a subscriber
+
+`POST /v1/pages/{page_id}/subscribers` · Needs an admin key
+
+Sends the person an email that asks them to confirm. Until they do, their `state` is `unconfirmed` and they get nothing else; after 7 days without an answer they are deleted. `skip_confirmation_notification`, which spares the question at Statuspage, changes nothing. Somebody who has left or was deleted is not asked, and answers 422. One address is asked once in 10 minutes and three times in 24 hours; over that it answers 429. It works once a test email has passed, see Subscribers in the admin.
+
+For everything:
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "subscriber": {
+    "email": "ada@example.com"
+  }
+}'
+```
+
+For one component:
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "subscriber": {
+    "email": "ada@example.com",
+    "component_ids": [
+      "COMPONENT_ID"
+    ]
+  }
+}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `subscriber` (object, needed)
+  - `email` (string, needed): The address. It gets an email that asks to confirm.
+  - `endpoint` (string): For webhooks, which cannot be added yet: a call with it is refused.
+  - `component_ids` (list of string): The components they hear of, one at least. Leave it out for everything on the page.
+
+**Answers** `201`: The new subscriber. It is one [Subscriber](#subscriber).
+
+### Count the subscribers
+
+`GET /v1/pages/{page_id}/subscribers/count` · Needs an admin key
+
+How many there are of each kind: the active ones, unless you say otherwise.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `type` (string, after the ?): Only those who are told in this way.
+- `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
+
+**Answers** `200`: The counts. It is one [SubscriberCount](#subscribercount).
+
+### Get a subscriber
+
+`GET /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+One subscriber, whatever their state.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+
+**Answers** `200`: The subscriber. It is one [Subscriber](#subscriber).
+
+### Change what a subscriber gets
+
+`PATCH /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+Takes the components in place of those before. Without `component_ids` the person gets everything on the page.
+
+```sh
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
+  -H 'Authorization: Bearer YOUR_KEY' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "component_ids": [
+    "COMPONENT_ID"
+  ]
+}'
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `component_ids` (list of string): The components they hear of, one at least. Leave it out for everything on the page.
+
+**Answers** `200`: The subscriber as they are now. It is one [Subscriber](#subscriber).
+
+### Delete a subscriber
+
+`DELETE /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+Deletes everything about them at once, and sends them nothing. Only a code made from the address stays, so that nobody but the person can bring them back.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' \
+  -H 'Authorization: Bearer YOUR_KEY'
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `200`: The subscriber as they were. It is one [Subscriber](#subscriber).
+
 ## The whole page
 
 What readers would get if the page were published now.
@@ -1235,6 +1391,39 @@ An incident as it would be. Nothing was written.
 - `id` (string or null): Always `null`: it is nowhere yet.
 - `shortlink` (string or null): Always `null`: it is nowhere yet.
 - `html` (string): What readers would see, as HTML.
+
+### Subscriber
+
+Somebody who gets status updates.
+
+- `id` (string): Their id.
+- `skip_confirmation_notification` (boolean): Not used here: always `false`. Whoever is new is always asked to confirm.
+- `mode` (string): How they are told. Only `email` gets anything yet; the others come from an import and wait. One of `email`, `sms`, `webhook`, `slack`, `teams`.
+- `email` (string or null): Their address; `null` for any other `mode`.
+- `endpoint` (string or null): The address of a webhook.
+- `phone_number` (string or null): The number for text messages.
+- `phone_country` (string or null): Not used here: always `null`.
+- `display_phone_number` (string or null): The same number.
+- `obfuscated_channel_name` (string or null): Not used here: always `null`.
+- `workspace_name` (string or null): Not used here: always `null`.
+- `quarantined_at` (string or null, date-time): Since when their address refuses emails.
+- `purge_at` (string or null, date-time): When somebody whose address refuses emails is deleted.
+- `components` (list of string): The ids of the components they chose. An empty list means everything on the page.
+- `page_access_user_id` (string or null): Not used here: always `null`.
+- `created_at` (string, date-time): When they were asked for.
+- `state` (string): Where it stands. Only `active` gets status updates. Statuspage does not have this key. One of `unconfirmed`, `active`, `quarantined`, `held`.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### SubscriberCount
+
+How many subscribers there are of each kind.
+
+- `email` (integer): Those who get emails.
+- `sms` (integer): Those who get text messages.
+- `webhook` (integer): Webhooks.
+- `integration_partner` (integer): Not used here: always 0.
+- `slack` (integer): Those in Slack.
+- `teams` (integer): Those in Microsoft Teams.
 
 ### PagePreview
 

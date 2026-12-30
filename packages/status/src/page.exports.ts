@@ -11,6 +11,7 @@ export {
   measureAccentContrast,
   resolveReadableAccent,
 } from './services/accent-colour.function.js';
+export { writeBrandStyle } from './services/brand-style.function.js';
 export type { FixedPageTheme } from './constants/accent-backgrounds.constant.js';
 export { toAssetKey } from './services/to-asset-key.function.js';
 export { toDataAddress } from './services/to-data-address.function.js';

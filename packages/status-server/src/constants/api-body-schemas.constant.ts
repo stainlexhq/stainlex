@@ -66,6 +66,19 @@ const groupFields = {
   ),
 } satisfies Readonly<Record<string, IOpenApiSchema>>;
 
+const subscriberEmail: IOpenApiSchema = {
+  ...{ type: 'string', description: 'The address. It gets an email that asks to confirm.' },
+};
+const endpoint: IOpenApiSchema = {
+  ...{
+    type: 'string',
+    description: 'For webhooks, which cannot be added yet: a call with it is refused.',
+  },
+};
+const component_ids = ids(
+  'The components they hear of, one at least. Leave it out for everything on the page.',
+);
+
 /** Beside `component_group` and not in it, as Statuspage has it. */
 const groupDescription = {
   description: { ...componentFields.description, description: 'One line under its name.' },
@@ -166,6 +179,8 @@ export const apiBodySchemas = {
     },
     ['scheduled_until'],
   ),
+  newSubscriber: wrap('subscriber', { email: subscriberEmail, endpoint, component_ids }, ['email']),
+  subscriberChange: { type: 'object', properties: { component_ids } },
   downtimeCancelling: wrap(
     'incident',
     {

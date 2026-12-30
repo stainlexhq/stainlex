@@ -78,10 +78,10 @@ export class AdminAssetService {
 
   /** @returns the team's own icon, or the first letter of its name. */
   private async serveIcon(images: TeamImageService, brands: PageBrandService): Promise<Response> {
-    const { faviconKey, name } = await brands.readBrand();
+    const { accentColour, faviconKey, name } = await brands.readBrand();
     const response =
       faviconKey === null
-        ? new Response(renderLetterIcon(name).toString(), {
+        ? new Response(renderLetterIcon(name, accentColour).toString(), {
             headers: { 'Content-Type': 'image/svg+xml' },
           })
         : await images.serve(faviconKey);

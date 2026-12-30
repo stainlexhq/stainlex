@@ -1,24 +1,18 @@
 import {
   createStatusId,
-  type IStatusStatement,
   logLine,
   pageWords,
   signUpFormParts,
-  SubscriberChannel,
   SubscriberState,
 } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
-import type { IKnownAddress } from '../interfaces/i-known-address.js';
+import type { INewSubscriberSeed } from '../interfaces/i-new-subscriber-seed.js';
 import type { ISignUpParts } from '../interfaces/i-sign-up-parts.js';
 import type { ISignUpWish } from '../interfaces/i-sign-up-wish.js';
 import { describeError } from './describe-failure.function.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
-
-/** The person of an address, while they have never confirmed: after that nothing that a stranger types changes anything. */
-const openSubscriber = `SELECT id FROM subscriber
-  WHERE pageId = ?1 AND channel = '${SubscriberChannel.email}' AND addressHash = ?2
-    AND state = '${SubscriberState.unconfirmed}'`;
+import { toWishStatements } from './subscriber-wish.function.js';
 
 /**
  * Takes the wish for emails, and asks the person of the address to confirm it (F50, design part 2 §10.1).
@@ -80,56 +74,17 @@ export class SignUpService {
     const isNew = known.state === null || known.state === SubscriberState.unconfirmed;
     if (!isNew) return linkMails.queueMail(known);
     const mail = await linkMails.buildMail(known);
-    await store.outsideWrites.write([...this.toWishStatements(known, wish), ...mail]);
+    await store.outsideWrites.write([...toWishStatements(known, wish, this.createSeed()), ...mail]);
   }
 
-  /** @returns the statements that keep who wants to hear of what. */
-  private toWishStatements(
-    { addressHash, pageId }: IKnownAddress,
-    wish: ISignUpWish,
-  ): IStatusStatement[] {
-    return [
-      this.toSubscriberStatement(pageId, addressHash, wish),
-      {
-        sql: `DELETE FROM subscriberComponent WHERE subscriberId IN (${openSubscriber})`,
-        values: [pageId, addressHash],
-      },
-      {
-        sql: `INSERT INTO subscriberComponent (subscriberId, componentId)
-          SELECT person.id, component.id FROM (${openSubscriber}) AS person, component
-          WHERE component.id IN (SELECT value FROM json_each(?3))`,
-        values: [pageId, addressHash, JSON.stringify(wish.componentIds)],
-      },
-    ];
-  }
-
-  /**
-   * @returns the statement that makes the subscriber. Asked again, the same row starts anew: the last choice counts, and its
-   *   token stays, so that the link of an earlier mail goes on working.
-   */
-  private toSubscriberStatement(
-    pageId: string,
-    addressHash: string,
-    { address, isWholePage }: ISignUpWish,
-  ): IStatusStatement {
+  /** @returns what a new row is made with, and the proof of where the wish came from. */
+  private createSeed(): INewSubscriberSeed {
     const { clock, publicUrl, random, secretSource } = this.parts;
-    const nowMs = clock.now().getTime();
     const consent = {
-      at: nowMs,
+      at: clock.now().getTime(),
       text: pageWords.signUp.promise,
       source: subscriberWords.formSource(publicUrl),
     };
-    return {
-      sql: `INSERT INTO subscriber
-          (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
-        VALUES (?1, ?2, '${SubscriberChannel.email}', ?3, ?4, '${SubscriberState.unconfirmed}', ?5, ?6, ?7, ?8)
-        ON CONFLICT (pageId, channel, addressHash) DO UPDATE SET
-          isWholePage = excluded.isWholePage, createdAt = excluded.createdAt, consentJson = excluded.consentJson
-        WHERE state = '${SubscriberState.unconfirmed}'`,
-      values: [
-        ...[createStatusId(random), pageId, address, addressHash, isWholePage ? 1 : 0],
-        ...[secretSource.createSecret(), nowMs, JSON.stringify(consent)],
-      ],
-    };
+    return { id: createStatusId(random), linkToken: secretSource.createSecret(), consent };
   }
 }

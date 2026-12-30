@@ -13,6 +13,7 @@ import { changeLogWords as words } from '../constants/change-log-words.constant.
 import { openIncidentStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { memberActions } from '../constants/member-actions.constant.js';
+import { subscriberActions } from '../constants/subscriber-actions.constant.js';
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
 import type { MemberRole } from '../enums/member-role.enum.js';
 import type { IChangeDeed } from '../interfaces/i-change-deed.js';
@@ -247,6 +248,18 @@ function describeTemplate(change: IChangeRecord): IChangeDeed {
     : describeFieldChange(change, words.changedTemplate);
 }
 
+/** What was done to a subscriber. */
+const subscriberDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  [subscriberActions.invite, words.invitedSubscriber],
+  [subscriberActions.changeScope, words.changedSubscriber],
+  [subscriberActions.delete, words.deletedSubscriber],
+  [subscriberActions.putBack, words.putSubscriberBack],
+]);
+
+function describeSubscriber({ action }: IChangeRecord): IChangeDeed {
+  return subscriberDeeds.get(action) ?? words.savedAsItWas;
+}
+
 /** What puts the changes of each kind of thing into words. */
 const describers: Record<
   ChangeTargetKind,
@@ -261,6 +274,7 @@ const describers: Record<
   [ChangeTargetKind.emergencyFile]: describeSettledConflict,
   [ChangeTargetKind.linkedPage]: describeHubPage,
   [ChangeTargetKind.template]: describeTemplate,
+  [ChangeTargetKind.subscriber]: describeSubscriber,
 };
 
 /**

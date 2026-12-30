@@ -42,7 +42,7 @@ export class TestEmailService {
    */
   async send(
     address: string,
-    page: Pick<PageFields, 'name' | 'timeZone' | 'logoKey' | 'darkLogoKey'>,
+    page: Pick<PageFields, 'accentColour' | 'name' | 'timeZone' | 'logoKey' | 'darkLogoKey'>,
   ): Promise<IStatusMailOutcome> {
     const { addresses, clock, mailer, mails, screenUrl, secretSource, sendSwitch, store } =
       this.parts;

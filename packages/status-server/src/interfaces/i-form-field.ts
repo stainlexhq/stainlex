@@ -22,6 +22,10 @@ export interface ITextField extends IFormField {
   purpose?: 'name';
   /** Whether the person begins here. A screen has one such field at most. */
   isFirst?: boolean;
+  /** An example that shows while it is empty. It never stands for the label. */
+  placeholder?: string;
+  /** The id of a `<datalist>` with values to choose from; anything else can be typed too. */
+  suggestionsId?: string;
   /** How many lines a field for several lines shows; three when left out. */
   rowCount?: number;
   /** Whether it holds code, which is easier to read in a face where every character is as wide as the next. */

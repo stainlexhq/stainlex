@@ -44,12 +44,18 @@ function readWords(
   };
 }
 
-/** @returns the page's colours and images. */
+/** @returns the page's colours and images, and whether our line is under it. */
 function readLook(
   settings: IPublicPageSettings,
 ): Pick<
   PageFields,
-  'theme' | 'accentColour' | 'logoKey' | 'darkLogoKey' | 'isNameInLogo' | 'faviconKey'
+  | 'theme'
+  | 'accentColour'
+  | 'logoKey'
+  | 'darkLogoKey'
+  | 'isNameInLogo'
+  | 'faviconKey'
+  | 'isPoweredByHidden'
 > {
   return {
     theme: settings.theme ?? PageTheme.dark,
@@ -58,6 +64,7 @@ function readLook(
     darkLogoKey: settings.darkLogoKey ?? null,
     isNameInLogo: settings.isNameInLogo ?? false,
     faviconKey: settings.faviconKey ?? null,
+    isPoweredByHidden: settings.isPoweredByHidden ?? false,
   };
 }
 

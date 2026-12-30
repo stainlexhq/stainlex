@@ -61,7 +61,7 @@ export class ChangeThingsService {
       this.content.components.listWithArchived(pageId),
       this.readRows(pageId, ids),
     ]);
-    const things = new Map<string, IChangedThing>();
+    const things = new Map<string, IChangedThing>(listSubscribers(changes));
     for (const [id, name] of people) {
       things.set(id, {
         ...noIncident,
@@ -123,6 +123,13 @@ export class ChangeThingsService {
     });
     return new Map(rows.map(({ targetId, detailJson }) => [targetId, toDeletedThing(detailJson)]));
   }
+}
+
+/** @returns the subscribers, by their ids alone: the log has no address, also not of somebody who is still there. */
+function listSubscribers(changes: readonly IChangeRecord[]): Array<[string, IChangedThing]> {
+  return changes
+    .filter(({ target }) => target.kind === ChangeTargetKind.subscriber)
+    .map(({ target: { id } }) => [id, { ...noIncident, name: id, path: null }]);
 }
 
 /** @returns whether a thing of this kind can be deleted; people, keys and components only end. */
