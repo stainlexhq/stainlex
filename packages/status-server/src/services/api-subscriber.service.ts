@@ -101,7 +101,9 @@ export class ApiSubscriberService {
   }
 
   private async get({ pageId, parameters }: IApiCall): Promise<Response> {
-    return Response.json(toApiSubscriber(await this.require(pageId, parameters.get('id'))));
+    return Response.json(
+      toApiSubscriber(await this.requireSubscriber(pageId, parameters.get('id'))),
+    );
   }
 
   /**
@@ -127,19 +129,22 @@ export class ApiSubscriberService {
 
   /** Changes what somebody hears of: without `component_ids`, everything on the page, as the reference says. */
   private async change({ pageId, parameters, body, request }: IApiCall): Promise<Response> {
-    const { id } = await this.require(pageId, parameters.get('id'));
+    const { id } = await this.requireSubscriber(pageId, parameters.get('id'));
     await this.parts.changes.changeScope(request, id, await this.readComponentIds(pageId, body));
-    return Response.json(toApiSubscriber(await this.require(pageId, id)));
+    return Response.json(toApiSubscriber(await this.requireSubscriber(pageId, id)));
   }
 
   /** Deletes somebody, and answers with them as they were. */
   private async delete({ pageId, parameters, request }: IApiCall): Promise<Response> {
-    const subscriber = await this.require(pageId, parameters.get('id'));
+    const subscriber = await this.requireSubscriber(pageId, parameters.get('id'));
     await this.parts.changes.delete(request, subscriber.id);
     return Response.json(toApiSubscriber(subscriber));
   }
 
-  private async require(pageId: string, id: string | undefined): Promise<IListedSubscriber> {
+  private async requireSubscriber(
+    pageId: string,
+    id: string | undefined,
+  ): Promise<IListedSubscriber> {
     const query = { id: id ?? '-', offset: 0, count: 1 };
     const [subscriber] = (await this.parts.lists.list(pageId, query)).subscribers;
     if (subscriber === undefined) throw new TargetMissingException(ChangeTargetKind.subscriber);
