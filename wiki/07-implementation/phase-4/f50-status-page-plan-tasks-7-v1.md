@@ -144,7 +144,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
   `package.json` (a script).
 - **Depends on.** 1799.
 - **Build.** The rows marked "budget" in [part 3 §18][d3].
-- **Failing tests first.** `it('stays under 500 KB and 256 MB with 1,100 components and 25,000 people')`; `it('publishes
+- **Failing tests first.** `it('stays under 100 KB compressed and 256 MB with 1,100 components and 25,000 people')`; `it('publishes
   ten updates in an hour while mail is going out')`; `it('writes nothing but live.json in a quiet minute')`.
 - **Done when.** Every estimate in §18 has a measured figure beside it.
 - **Risk.** A budget that fails sends work back to 1733 or 1790.

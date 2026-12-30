@@ -351,14 +351,14 @@ describe('the v2 response structs, unions and enums (M5b task 448)', () => {
   it('refuses a params form that holds a type v2 params do not write, and the body field that uses it', async () => {
     const refusedSpec = shapesSpec.replace(
       '        monthly: { type: integer }',
-      '        monthly: { type: integer }\n        note: { type: string, format: byte, writeOnly: true }',
+      '        monthly: { type: integer }\n        note: { oneOf: [{ type: string }, { type: integer }], writeOnly: true }',
     );
     const model = await buildInlineModel(root, refusedSpec, shapesConfig);
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method cards.create: body parameter limits',
       'method cards.create: body parameter backup_limits',
-      'model Limits: its params form',
+      'model Limits: property note',
     ]);
   });
 

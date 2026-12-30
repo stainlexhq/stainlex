@@ -44,7 +44,11 @@ const pipelineParts = createImportPipelineParts({
   ),
   undoShell: new PosixUndoShell(),
   isClientOptionNameFree: () => true,
-  sdkNameRules: { isClientNameWritable: () => true, isPackageNameWritable: () => true },
+  sdkNameRules: {
+    isClientNameWritable: () => true,
+    isPackageNameWritable: () => true,
+    isModelNameFree: () => true,
+  },
 });
 const pipeline = new ImportPipelineService(pipelineParts);
 let directoryCount = 0;

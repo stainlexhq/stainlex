@@ -8,6 +8,7 @@ import {
   type IncidentState,
   type IStatusContentServices,
   PublicEventState,
+  removeTrailingSlashes,
   toApiV2Body,
   toApiV2PartName,
   toApiV2Status,
@@ -72,7 +73,7 @@ export class ApiEventMapperService {
   private toApiIncident(event: IIncident | IDowntime, context: IApiEventContext): IApiIncident {
     const { id, updates, publishedAt } = event;
     const isPublic = publishedAt !== null;
-    const publicUrl = this.publicUrl?.replace(/\/+$/, '') ?? null;
+    const publicUrl = this.publicUrl === null ? null : removeTrailingSlashes(this.publicUrl);
     return {
       ...absentParts,
       ...mapWindow(event),

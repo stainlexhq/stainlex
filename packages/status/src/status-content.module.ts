@@ -21,6 +21,7 @@ import { LinkedPageService } from './services/linked-page.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { NoticeService } from './services/notice.service.js';
 import { PageSettingsService } from './services/page-settings.service.js';
+import { PostmortemService } from './services/postmortem.service.js';
 import { TemplateService } from './services/template.service.js';
 
 /**
@@ -46,6 +47,7 @@ export function createStatusContentServices(
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
     incidents: new IncidentService(store, records, notices, random),
+    postmortems: new PostmortemService(store),
     incidentChecks: new IncidentCheckReadingService(store.reader),
     events: new EventReadService(store),
     changeLog: new ChangeLogService(store.reader),

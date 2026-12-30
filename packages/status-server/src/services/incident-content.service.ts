@@ -15,6 +15,7 @@ import {
 import { describeCounts } from './delivery-count.service.js';
 import { rebaseForm, startForm } from './incident-form-state.function.js';
 import { toIncidentValues } from './incident-values.function.js';
+import { renderPostmortem } from './postmortem-panel.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { update: updateWords } = incidentWords;
@@ -117,12 +118,12 @@ ${this.parts.deletions.renderDeletion(view, incident, deletion)}`;
     }
     return safeHtml`<div class="columns columns-even">
 ${await this.renderUpdateForm(view, incident, state)}
-${await this.renderOnPage(view, incident)}
+${await this.renderUpdates(view, incident)}
 </div>`;
   }
 
-  /** @returns what readers see of the incident, each update with what became of telling people of it. */
-  private async renderOnPage(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
+  /** @returns the updates as on the page, each with what became of telling people of it. */
+  private async renderUpdates(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
     const { deliveryCounts, tells } = this.parts;
     const offer = await tells.findOffer(view.page.id, []);
     if (offer === null) return renderOnPage(view, incident);
@@ -138,9 +139,18 @@ ${await this.renderOnPage(view, incident)}
     deletion?: IIncidentDeletion,
   ): Promise<SafeHtml> {
     return safeHtml`<div class="columns columns-even">
+<div class="stack">
 ${await this.renderOnPage(view, incident)}
+</div>
 ${await this.parts.log.renderLog(view, incident)}
 </div>
 ${this.parts.deletions.renderDeletion(view, incident, deletion)}`;
+  }
+
+  /** @returns what readers see of an incident: its postmortem, if it has one, and its updates, as on the page. */
+  private async renderOnPage(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
+    const postmortem = await this.parts.postmortems.read(view.page.id, incident.id);
+    return safeHtml`${renderPostmortem(view, incident, postmortem)}
+${await this.renderUpdates(view, incident)}`;
   }
 }

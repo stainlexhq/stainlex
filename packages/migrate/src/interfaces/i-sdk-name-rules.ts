@@ -18,4 +18,12 @@ export interface ISdkNameRules {
    * @returns `true` when it does.
    */
   isPackageNameWritable(target: string, packageName: string): boolean;
+  /**
+   * Whether a target can declare a model of a class name (`ILanguageProfile.isModelNameFree`).
+   *
+   * @param target - the target.
+   * @param className - the model's PascalCase name.
+   * @returns `true` when it can.
+   */
+  isModelNameFree(target: string, className: string): boolean;
 }

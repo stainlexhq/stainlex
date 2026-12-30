@@ -34,6 +34,11 @@ export type {
   IApiComponent,
   IApiIncidentChangeResult,
 } from './interfaces/i-api-component.js';
+export type {
+  IApiFoundPage,
+  IApiFoundPages,
+  IApiLinkedPage,
+} from './interfaces/i-api-linked-page.js';
 export type { IApiError } from './interfaces/i-api-error.js';
 export type { IApiIncident, IApiIncidentUpdate } from './interfaces/i-api-incident.js';
 export type { IApiPreview, IApiPreviewFile } from './interfaces/i-api-preview.js';

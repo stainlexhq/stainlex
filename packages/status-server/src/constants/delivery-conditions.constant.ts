@@ -35,10 +35,11 @@ export const isFreeSql = `delivery.state IN ('waiting','sending')
 
 /**
  * Whether the page of a row of `notice` may send at all: not while a restored one waits for its owner, nor while the public page
- * is known to hold changes that are not in this database. Another server may have told people then.
+ * is known to hold changes that are not in this database: another server may have told people then. Nor before those who left
+ * after the backup are taken out.
  */
 export const isPageSendingSql = `NOT EXISTS (SELECT 1 FROM publication WHERE publication.pageId = notice.pageId
-    AND (restoredAt IS NOT NULL OR behindSince IS NOT NULL))`;
+    AND (restoredAt IS NOT NULL OR behindSince IS NOT NULL OR leavesMissingSince IS NOT NULL))`;
 
 const ownOrderSql = newsOrderSql.map((place) => place.replaceAll('notice.', 'own.')).join(', ');
 

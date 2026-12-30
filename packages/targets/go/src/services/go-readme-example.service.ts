@@ -242,13 +242,13 @@ export class GoReadmeExampleService {
       ({ resourcePath }) => resourcePath.join('.') === located.resourcePath.join('.'),
     );
     // Read as the SDK is written: an event stream no `streaming` block names always streams there.
-    const method = streamUnconfiguredEventStream(located.method);
+    const written = resource?.methods.find(({ name }) => name === located.method.name);
+    const method = streamUnconfiguredEventStream(written ?? located.method);
     const isWritten = !isStreamOnly(method) || context.namingContext.surface === GoSurface.v2;
     if (resource === undefined || !isWritten) {
       return [toGoSnippetUncallableNote(parts)];
     }
-    const sampleSource = { ...valueSource, writesEveryShape: true };
-    const call = this.parts.goTestCallService.buildCall(resource, method, context, sampleSource);
+    const call = this.parts.goTestCallService.buildCall(resource, method, context, valueSource);
     const omissions = [...call.unfilledArguments, ...call.blocking];
     if (omissions.length > 0) {
       return toGoSnippetOmissionWarnings(parts, omissions);

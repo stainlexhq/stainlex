@@ -198,7 +198,14 @@ export class TestValueMatchService {
     }
     const count = value.items.length;
     const isCountHeld = count >= (type.minItems ?? 0) && count <= (type.maxItems ?? Infinity);
-    return isCountHeld && value.items.every((item) => this.matches(item, type.items, matchScope));
+    const isUniqueHeld =
+      type.hasUniqueItems !== true ||
+      new Set(value.items.map((item) => JSON.stringify(item))).size === count;
+    return (
+      isCountHeld &&
+      isUniqueHeld &&
+      value.items.every((item) => this.matches(item, type.items, matchScope))
+    );
   }
 
   /**

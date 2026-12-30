@@ -19,4 +19,9 @@ export interface ITypeNameRenamer {
    * @returns the name to write.
    */
   renameInferredName(name: string): string;
+  /**
+   * Whether a renamed reference keeps the name it had (`IModelTypeReference.specModelName`), since it names another
+   * model than the spec does, not the same one under a new name.
+   */
+  isSpecNameKept?: boolean;
 }

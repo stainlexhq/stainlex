@@ -19,4 +19,9 @@ export interface IGoParamsField {
   deprecation: IDeprecationModel | null;
   /** Where it travels: a params form's property is a body field; a header field has its own tag. */
   location: ParameterLocation;
+  /**
+   * Whether it is the body its method sends whole: the list or map v1 declares bare (`findWholeBody`), or
+   * the model v2 holds in one field (`findWholeBodyModelName`), which is no pointer, whatever it holds.
+   */
+  isWholeBody?: boolean;
 }

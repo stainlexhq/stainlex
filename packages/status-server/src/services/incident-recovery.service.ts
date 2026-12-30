@@ -54,7 +54,6 @@ export class IncidentRecoveryService {
     const peopleCount = offer?.count ?? 0;
     const message = draftWords.resolved(
       joinNames(watchedNames),
-      watchedNames.length === 1,
       formatClockBeside(passingSince, nowMs, page.timeZone),
     );
     const hidden = this.fields.renderHidden(

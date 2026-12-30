@@ -319,8 +319,8 @@ not animate. With reduced motion there are no transitions.
 | `status.css` | 29 KB | 7 KB |
 | Two fonts, cached for a year | 44 KB | 44 KB |
 
-The budget of 500 KB for the front page (design part 3 §18) is about what a reader downloads; a test holds the worst case
-under 60 KB compressed. A row without a description may not grow past 440 bytes. The page asks no other
+The budget of the front page (design part 3 §18) is 100 KB compressed, which is what a reader downloads, and 1 MB raw; a test
+holds the worst case to it. A row without a description may not grow past 440 bytes. The page asks no other
 host for anything. `light-dark()` needs Chrome 123, Safari 17.5 or Firefox 120; older browsers get the text without our
 colours.
 
@@ -393,7 +393,7 @@ date.
 | Part 3 §11: during an incident the bars come last | One table holds components and bars, after the incident; "Get updates" is last |
 | Part 3 §11 and task 1733: one small SVG for each component's bars; days link to incidents | CSS and one element for each run of other days; the links are in words below (§7) |
 | Part 3 §11: targets of 44 pixels | 44 on touch screens and phones; 28 or more with a mouse, 24 for "Edit" |
-| Part 3 §18: 385 KB with 1,100 components | About 431 KB; the budget of 500 KB holds |
+| Part 3 §18: 385 KB with 1,100 components | About 431 KB; the budget of 100 KB compressed and 1 MB raw holds |
 | Part 2 §8.1: no confirm step is needed | True with the script. Without it, a time typed in another form is read back once (§8.1) |
 | Part 2 §8.1 and task 1752: cancel is one tap | Two: it asks first (§8.3). Extend and finish stay one |
 | Task 1727 reads ISO text only | A reader of typed forms is needed in front of it (§8.1), best in task 1752 |

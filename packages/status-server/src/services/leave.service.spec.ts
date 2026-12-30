@@ -88,7 +88,10 @@ describe('LeaveService (F50, task 1787)', () => {
     await world.leave(token);
 
     expect(await world.read('SELECT * FROM suppression')).toEqual([
-      { addressHash: hash, at: world.access.clock.now().getTime(), reason: 'left' },
+      {
+        ...{ addressHash: hash, at: world.access.clock.now().getTime(), reason: 'left' },
+        recordedAt: null,
+      },
     ]);
     const left = await readEverything();
     for (const trace of [readerAddress, token, id ?? 'no id']) expect(left).not.toContain(trace);

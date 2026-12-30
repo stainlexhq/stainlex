@@ -1,4 +1,10 @@
-import { PageTheme, renderBrand, renderLetterIcon, toDataAddress } from '@stainlex/status';
+import {
+  PageTheme,
+  removeTrailingSlashes,
+  renderBrand,
+  renderLetterIcon,
+  toDataAddress,
+} from '@stainlex/status';
 
 import { subscriberRefusalWords, subscriberWords } from '../constants/subscriber-words.constant.js';
 import type { RequestRefusedException } from '../exceptions/request-refused.exception.js';
@@ -45,7 +51,7 @@ export class SubscriberPageService {
    * @returns the link, which looks like a button.
    */
   renderPageLink(label: string, anchor = ''): SafeHtml {
-    const address = `${this.publicUrl.replace(/\/+$/, '')}/${anchor}`;
+    const address = `${removeTrailingSlashes(this.publicUrl)}/${anchor}`;
     return safeHtml`<div class="door-next"><a class="button button-secondary" href="${address}">${label}</a></div>`;
   }
 

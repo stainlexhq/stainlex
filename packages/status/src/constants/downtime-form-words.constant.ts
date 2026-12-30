@@ -3,8 +3,8 @@
  * use them, so this file imports nothing.
  */
 export const downtimeFormWords = {
-  usualMessage: (names: string, isOne: boolean): string =>
-    `We are doing planned work on ${names}. ${isOne ? 'It' : 'They'} may be unavailable during this time.`,
+  usualMessage: (names: string): string =>
+    `We are doing planned work on ${names}, which may be unavailable during this time.`,
   /** What readers get when somebody gives running downtime more time with one press. */
   extended: (end: string): string =>
     `This takes longer than planned. It is now planned to end on ${end}.`,

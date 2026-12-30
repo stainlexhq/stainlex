@@ -1,11 +1,16 @@
 import {
+  type IModelTypeReference,
   type IObjectTypeReference,
   type IPropertyModel,
+  ModelWireUse,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 
+import { isGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { listResponseProperties } from '../constants/go-written-scope.constant.js';
+import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import type { IGoInlineObject } from '../interfaces/i-go-inline-object.js';
+import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { GoNamingService } from './go-naming.service.js';
 import type { GoTypeService } from './go-type.service.js';
@@ -66,9 +71,14 @@ export class ResponseInlineObjectService {
     context: IGoTypeContext,
   ): IGoInlineObject | null {
     const { type, wireName } = property;
-    if (type.kind === TypeReferenceKind.object && type.additionalProperties === null) {
+    if (
+      type.kind === TypeReferenceKind.object &&
+      type.additionalProperties === null &&
+      !isGoUnknownType(type)
+    ) {
       const fieldName = this.responseTypeService.toFieldName(wireName, context);
-      return { name: `${ownerName}${fieldName}`, type, typePrefix: '' };
+      const name = `${ownerName}${fieldName}`;
+      return { name, ownerName: name, type, typePrefix: '' };
     }
     const held =
       type.kind === TypeReferenceKind.array ? type.items : this.goTypeService.findMapValues(type);
@@ -77,7 +87,8 @@ export class ResponseInlineObjectService {
     }
     const itemName = this.goNamingService.toListItemName(wireName, context.namingContext);
     const typePrefix = type.kind === TypeReferenceKind.array ? '[]' : 'map[string]';
-    return { name: `${ownerName}${itemName}`, type: held, typePrefix };
+    const name = `${ownerName}${itemName}`;
+    return { name, ownerName: name, type: held, typePrefix };
   }
 
   /**
@@ -116,5 +127,45 @@ export class ResponseInlineObjectService {
           this.responseTypeService.toResponseFieldType(property, inlineName, context) !== null,
       );
     return isWritten ? inlineName : null;
+  }
+
+  /**
+   * Writes a method's own response struct: its fields by the inline-object rule, and the one declared
+   * object model its `allOf` composes, embedded last, as v1 writes it (`AgencyGetResponse` embeds
+   * `shared.ResponseWrapper`, O:agency.go:49-53@f279718), UNCONFIRMED on v2: no v2 pin has one.
+   *
+   * @param type - the response or page item object.
+   * @param name - the struct's name.
+   * @param context - the SDK model and its naming.
+   * @returns the struct; or `null` for a nullable object (M18 task 1423, ruling R49), more than one
+   *   composed model, one that v2 does not write as a response struct, or a field it does not write.
+   */
+  toMethodStruct(
+    type: IObjectTypeReference,
+    name: string,
+    context: IGoTypeContext,
+  ): IGoMethodResponse | null {
+    const [composed, ...others] = type.composedModels;
+    const embeddedTypeName = composed === undefined ? null : this.toEmbeddedName(composed, context);
+    const isWritten =
+      !type.isNullable &&
+      others.length === 0 &&
+      (composed === undefined) === (embeddedTypeName === null) &&
+      this.toInlineObjectType({ ...type, composedModels: [] }, name, context) !== null;
+    return isWritten ? { name, type, mapType: null, embeddedTypeName } : null;
+  }
+
+  /** The Go type a composed model is embedded as, or `null` when v2 does not write its response struct. */
+  private toEmbeddedName(
+    { name, isNullable }: IModelTypeReference,
+    context: IGoTypeContext,
+  ): string | null {
+    const definition = this.responseTypeService.findModel(name, context);
+    const isEmbeddable =
+      definition !== undefined &&
+      !isNullable &&
+      definition.wireUse !== ModelWireUse.request &&
+      this.responseTypeService.toModelKind(definition, context) === GoModelKind.object;
+    return isEmbeddable ? this.goTypeService.qualifyModelName(name, name, context) : null;
   }
 }

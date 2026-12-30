@@ -1,4 +1,5 @@
 import type { ISitePage } from '../interfaces/i-site-page.js';
+import { removeTrailingSlashes } from './trailing-slashes.function.js';
 
 /** What a link of the team's own may open; anything else, such as `javascript:`, could run in the page. */
 const safeSchemes: readonly string[] = ['https:', 'http:', 'mailto:'];
@@ -12,7 +13,7 @@ const safeSchemes: readonly string[] = ['https:', 'http:', 'mailto:'];
  * @returns the address.
  */
 export function toPageAddress({ url }: ISitePage, key: string): string {
-  const path = URL.canParse(url) ? new URL(url).pathname.replace(/\/+$/, '') : '';
+  const path = URL.canParse(url) ? removeTrailingSlashes(new URL(url).pathname) : '';
   return `${path}/${key}`;
 }
 

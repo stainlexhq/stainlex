@@ -58,6 +58,19 @@ describe('the screen "API" (F50, task 1783)', () => {
     expect((await api.call({ path: '/components', headers: withSession })).status).toBe(401);
   });
 
+  it('shows the address without the slashes at the end of `adminUrl`, however many', async () => {
+    const { access } = api.screens;
+    const headers = { Cookie: await access.signIn('owner') };
+    for (const slashes of ['', '/', '///']) {
+      const handler = await access.buildAdminHandler({ adminUrl: `${adminOrigin}${slashes}` });
+      const answer = await handler.handle(new Request(`${adminOrigin}/api`, { headers }), '::1');
+      expect(await answer.text()).toContain(`<dd class="api-code">${adminOrigin}</dd>`);
+    }
+    const startedAt = performance.now();
+    await access.buildAdminHandler({ adminUrl: `${adminOrigin}${'/'.repeat(100_000)}x` });
+    expect(performance.now() - startedAt).toBeLessThan(1500);
+  });
+
   it('allows calls to our own host on this page alone', async () => {
     const readPolicy = async (path: string): Promise<string | null> =>
       (await api.screens.request(path, 'owner')).headers.get('Content-Security-Policy');
@@ -134,10 +147,13 @@ describe('the screen "API" (F50, task 1783)', () => {
     const group = await api.screens.findGroupId('Payments');
     await api.screens.openIncident('Down', 'Webhooks', ComponentStatus.majorOutage);
     const incidents = await api.call<Array<{ id: string }>>({ path: '/incidents' });
+    const vendor = { linked_page: { url: 'vendor.example.com', name: 'Vendor', is_read: false } };
+    const linkedPage = await api.call({ method: 'POST', path: '/linked-pages', body: vendor });
     const values = new Map([
       ...([
         ['component_id', id],
         ['group_id', group],
+        ['linked_page_id', String(linkedPage.body.id)],
         ['per_page', '2'],
       ] as const),
       ...([

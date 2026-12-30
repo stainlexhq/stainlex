@@ -8,7 +8,7 @@ type ToldIncident = IApiIncident & { people_told?: number | null };
 
 let api: ApiCalls;
 beforeEach(async () => {
-  api = await ApiCalls.open(true);
+  api = await ApiCalls.open({ isMailOn: true });
   await api.screens.access.server.database.writeBatch([
     {
       sql: `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)

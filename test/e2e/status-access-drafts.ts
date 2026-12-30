@@ -16,6 +16,12 @@ async function openIncident({ screens }: FeedWorld, visitor: AdminVisitor): Prom
   await visitor.open(`/incidents/${incident?.id ?? ''}`);
 }
 
+/** Lets the monitor ask again, so that its next failure waits as a draft. */
+async function switchAutomaticOff({ screens }: FeedWorld): Promise<void> {
+  const { id } = await screens.find('Payments API');
+  await screens.content.components.change(screens.asMember('owner'), id, { isAutomatic: false });
+}
+
 /**
  * Lists what the screens show of a failure that the monitor found by itself (F50, task 1764), in its order.
  *
@@ -25,8 +31,20 @@ async function openIncident({ screens }: FeedWorld, visitor: AdminVisitor): Prom
 export function listDraftStates(world: FeedWorld): IAdminState[] {
   return [
     {
+      name: 'Component that publishes without asking',
+      visit: async (visitor): Promise<void> => {
+        await signInWithLink(world.screens.access, visitor, MemberRole.owner);
+        const { id } = await world.screens.find('Payments API');
+        await visitor.open(`/components/${id}`);
+        const button = 'form:has([name="isAutomatic"]) .button';
+        await visitor.submit(button, { isAutomatic: true });
+        await visitor.requireSight('.message');
+      },
+    },
+    {
       name: 'Draft of the monitor',
       visit: async (visitor): Promise<void> => {
+        await switchAutomaticOff(world);
         await world.play(recordedFeeds.outage, firstMinute, draftMinute);
         await signInWithLink(world.screens.access, visitor, MemberRole.owner);
         await openIncident(world, visitor);

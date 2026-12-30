@@ -17,6 +17,8 @@ export interface IIncidentContentParts {
   reports: IncidentReportFormService;
   /** Tells what the team did. */
   log: IncidentLogService;
+  /** Reads what the team wrote about it afterwards. */
+  postmortems: Pick<IStatusContentServices['postmortems'], 'read'>;
   /** Draws the question before an incident is deleted. */
   deletions: IncidentDeletionService;
   /** Reads what the checks say of an incident. */

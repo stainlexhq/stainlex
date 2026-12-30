@@ -5,13 +5,19 @@ import { join } from 'node:path';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkDayCountedRunsKept } from '../constants/check-day.constant.js';
+import {
+  checkDayCountedRunsKept,
+  checkDayWriteAttempts,
+  checkDayWriteWaitLimitMs,
+} from '../constants/check-day.constant.js';
+import { sameObjectWriteGapMs } from '../constants/partial-run-write.constant.js';
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
 import type { ICheckDay } from '../interfaces/i-check-day.js';
 import type { IRunHistoryCheck } from '../interfaces/i-run-history-check.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistoryWriteScope } from '../interfaces/i-run-history-write-scope.js';
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
+import { FakeClock, FakeTimer } from '../test-support/fake-time.spec-support.js';
 import { CheckDayService } from './check-day.service.js';
 import { parseCheckDayText, toCheckDayText } from './check-day-text.function.js';
 import { CheckDayWriteService } from './check-day-write.service.js';
@@ -30,6 +36,7 @@ import {
   SpecHost,
   VersionedHistoryStore,
   VersionedStateStore,
+  type StoreBehaviour,
 } from './versioned-stores.spec-support.js';
 
 const { passed, failed, skipped, notRun } = MonitorCheckStatus;
@@ -146,12 +153,15 @@ describe('CheckDayService (F50 task 1708)', () => {
 type SpecRunWrite = (names: string[], partialSignal?: AbortSignal) => Promise<IDiagnostic[]>;
 
 describe('CheckDayWriteService (F50 task 1708)', () => {
+  const clock = new FakeClock(new Date('2026-12-29T10:00:00.000Z'));
+  const timer = new FakeTimer(clock);
   const scopeOf = (store: IRunHistoryStore): IRunHistoryWriteScope => ({
     store,
     history: 'history',
     keepDays: 30,
     failureDetailKept: 100,
-    clock: { now: () => new Date('2026-12-29T10:00:00.000Z') },
+    clock,
+    timer,
     redactionSet: { secrets: [] },
     progress: createRunHistoryProgress(),
   });
@@ -192,6 +202,62 @@ describe('CheckDayWriteService (F50 task 1708)', () => {
     expect(await second(['a'])).toEqual([]);
     expect(await first(['a', 'b'])).toEqual([]);
     expect(passedOf(store)).toEqual([2, 1]);
+  });
+
+  it.each([
+    [checkDayWriteAttempts - 1, []],
+    [checkDayWriteAttempts, ['Monitor/HistoryUnwritable']],
+  ])('after %i writes of other runs during its own, raises %j', async (others, codes) => {
+    const store = createStore();
+    const readDay = store.readDay.bind(store);
+    let written = 0;
+    const lateRun = createRun(store, 'late');
+    vi.spyOn(store, 'readDay').mockImplementation(async (location, date) => {
+      const read = await readDay(location, date);
+      if (written < others) {
+        written += 1;
+        // Another run's write lands after this read, so the write that follows the read is refused.
+        const day = new CheckDayService().countRun(read.day, `r${written}`, [[check('a', passed)]]);
+        await store.writeDay(location, date, day, read.revision);
+      }
+      return read;
+    });
+    expect((await lateRun(['a'])).map(({ code }) => code)).toEqual(codes);
+    expect(passedOf(store)).toEqual([checkDayWriteAttempts]);
+  });
+
+  it('waits a second and writes again when the store takes no more writes for now, for ten seconds at most', async () => {
+    const store = createStore();
+    store.dayScript.behaviours.push('throttle', 'throttle');
+    expect(await createRun(store, 'r1')(['a'])).toEqual([]);
+    expect(passedOf(store)).toEqual([1]);
+    expect(timer.waits).toEqual([sameObjectWriteGapMs, sameObjectWriteGapMs]);
+
+    timer.waits.length = 0;
+    store.dayScript.behaviours.push(
+      'keep',
+      ...Array.from({ length: checkDayWriteAttempts }, (): StoreBehaviour => 'throttle'),
+    );
+    expect(await createRun(store, 'r2')(['a'])).toMatchObject([
+      {
+        code: 'Monitor/HistoryUnwritable',
+        message: expect.stringContaining('too many writes') as string,
+      },
+    ]);
+    expect(timer.waits).toHaveLength(checkDayWriteWaitLimitMs / sameObjectWriteGapMs);
+  });
+
+  it('makes no further store call once it was given up while it waited', async () => {
+    const store = createStore();
+    store.dayScript.behaviours.push('throttle');
+    const given = new AbortController();
+    vi.spyOn(timer, 'wait').mockImplementationOnce(() => {
+      given.abort();
+      return Promise.resolve();
+    });
+    await createRun(store, 'r1')(['a'], given.signal);
+    expect(store.dayReads).toBe(1);
+    expect(store.dayScript.writes).toHaveLength(1);
   });
 
   it('makes no further store call once it was given up, and leaves a day it cannot reach alone', async () => {

@@ -15,8 +15,8 @@ import { vi } from 'vitest';
 
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
 
-/** Far more than a search takes, for a machine that does other work. */
-export const searchTimeoutMs = 900_000;
+/** Ten times what the longest search takes on a laptop. Each has to end within it on a slow runner too. */
+export const searchTimeoutMs = 300_000;
 
 /** Leaves two incidents of the full database, an open one and a past one, so that a page is drawn in no time. */
 const smallPageStatements = [

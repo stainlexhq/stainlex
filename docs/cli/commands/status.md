@@ -26,6 +26,7 @@ stainlex status <command>
 - [`stainlex status draft`](status-draft.md): List the drafts of incidents, and publish or dismiss them.
 - [`stainlex status downtime`](status-downtime.md): Plan downtime, move it, start it and end it.
 - [`stainlex status component`](status-component.md): List the components of the page, and set the status of one.
+- [`stainlex status hub`](status-hub.md): List other status pages on yours, add them and remove them.
 - [`stainlex status publish`](status-publish.md): Publish the page once, also to another store.
 - [`stainlex status preview`](status-preview.md): Write the whole page to a folder, and publish nothing.
 - [`stainlex status backup`](status-backup.md): Copy the database to the store of the backups, now.

@@ -71,6 +71,10 @@ const everydayCommands: readonly ICliCommandEntry[] = [
     optionEffects: readOptions('--admin', '--without-admin', '--store'),
   },
   describeWrite('status component set'),
+  describeGroup('status hub'),
+  describeAdminCall('status hub list'),
+  describeAdminCall('status hub add', '--name', '--group', '--link-only', '--dry-run'),
+  describeAdminCall('status hub remove'),
 ];
 
 /**

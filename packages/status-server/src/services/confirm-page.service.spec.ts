@@ -89,7 +89,7 @@ describe('ConfirmPageService (F50, task 1786)', () => {
   it('forgets that somebody left only when they confirm themselves', async () => {
     const hash = await world.hash(readerAddress);
     await world.write(
-      `INSERT INTO suppression VALUES ('${hash}', 1, 'left'), ('other', 1, 'left')`,
+      `INSERT INTO suppression (addressHash, at, reason) VALUES ('${hash}', 1, 'left'), ('other', 1, 'left')`,
     );
     const listHashes = async (): Promise<string[]> =>
       (await world.read<{ addressHash: string }>('SELECT addressHash FROM suppression')).map(

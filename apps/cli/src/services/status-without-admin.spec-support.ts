@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -96,6 +96,7 @@ export class AbandonedPage {
 
   /** Runs `stainlex status …`. */
   async run(...args: readonly string[]): Promise<[ExitCode, CapturingReporter]> {
+    await this.dateFiles();
     const reporter = new CapturingReporter();
     const program = new CliProgramService(
       () => this.core,
@@ -120,11 +121,7 @@ export class AbandonedPage {
   /** Reads every file of a folder by its path. */
   async readFolder(name = 'page'): Promise<Map<string, string>> {
     const root = join(this.folder, name);
-    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
-    const paths = entries
-      .filter((entry) => entry.isFile())
-      .map((entry) => join(entry.parentPath, entry.name))
-      .sort();
+    const paths = await this.listPaths(root);
     const files = paths.map(async (path) => {
       const key = path.slice(root.length + 1).replaceAll('\\', '/');
       return [key, await readFile(path, 'latin1')] as const;
@@ -146,6 +143,25 @@ export class AbandonedPage {
   /** Deletes the folder. */
   async close(): Promise<void> {
     await rm(this.folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+
+  /**
+   * Gives the files of every store the time of the page's clock. The disk gives them that of this machine, and a command refuses
+   * a store whose files are more than a day ahead of its clock.
+   */
+  private async dateFiles(): Promise<void> {
+    const now = this.clock.now();
+    const paths = await this.listPaths(this.folder);
+    await Promise.all(paths.map((path) => utimes(path, now, now)));
+  }
+
+  /** Lists the files below a folder; none when it is not there. */
+  private async listPaths(root: string): Promise<string[]> {
+    const entries = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
+    return entries
+      .filter((entry) => entry.isFile())
+      .map((entry) => join(entry.parentPath, entry.name))
+      .sort();
   }
 
   private async readJson<T>(folder: string, key: string): Promise<T> {

@@ -29,7 +29,7 @@ import { fullDatabasePageId } from './full-database.spec-support.js';
 import type { InMemoryPublishTarget } from './in-memory-publish-target.spec-support.js';
 import { toBody } from './publish-pass-fixture.spec-support.js';
 import { CountingRandom, type SettableClock } from './status-store-fixture.spec-support.js';
-import { SteppedWriter, toTextKey } from './stepped-writer.spec-support.js';
+import { type StepAction, SteppedWriter, toTextKey } from './stepped-writer.spec-support.js';
 
 /** The incident that is open. Its name tells one truth from another. */
 export const openIncidentId = 'outage000001';
@@ -180,6 +180,7 @@ export class SteppedPublisher extends SteppedWriter {
             return content;
           },
           () => this.belief.truth.mark,
+          ({ belief }) => Promise.resolve(belief?.truth.mark ?? ''),
         );
         return addTakenFiles(content, [...taken.values()]);
       },
@@ -196,6 +197,7 @@ export class SteppedPublisher extends SteppedWriter {
           belief.note = { ...belief.note, ...changes };
         },
         () => '',
+        toNoteAction(changes),
       );
     return {
       noteTakenIn: () => Promise.resolve(),
@@ -217,6 +219,14 @@ export class SteppedPublisher extends SteppedWriter {
       backUp: () => Promise.reject(new Error('Nobody backs up here.')),
     };
   }
+}
+
+/** Writes a note into any belief. */
+function toNoteAction(changes: Partial<IPublishNote>): StepAction {
+  return ({ belief }) => {
+    if (belief !== null) belief.note = { ...belief.note, ...changes };
+    return Promise.resolve('');
+  };
 }
 
 /** The rows of an incident that was taken in. */

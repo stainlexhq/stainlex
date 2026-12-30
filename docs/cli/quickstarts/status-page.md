@@ -15,10 +15,16 @@ You need Docker with Compose 2.23.1 or newer. You do not need Node, and there is
 
 ### 1. Write the files
 
-Make an empty folder, and run this in it:
+Make an empty folder:
 
 ```sh
-$ mkdir status-page && cd status-page
+$ mkdir status-page
+$ cd status-page
+```
+
+Run this in it:
+
+```sh
 $ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
 Wrote status.yml
 Wrote compose.yml
@@ -67,6 +73,8 @@ Then delete the folder.
 
 ## Put it online
 
+**Read this first:** AI agents wrote the status page, automated tests check it, and no outside person has reviewed its security yet. [What to do until then](../guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet).
+
 ### 1. Get three things
 
 Take none of them from a provider that your product runs on. Otherwise the page can fail together with the product.
@@ -84,8 +92,7 @@ Take none of them from a provider that your product runs on. Otherwise the page 
 On the server, in an empty folder:
 
 ```sh
-$ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init \
-    --page status.example.com --admin status-admin.example.net --store s3://acme-status
+$ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 Endpoint of the store (press Enter for Amazon S3):
 Access key ID (press Enter to use the standard AWS credentials of this server): AKIDEXAMPLE
 Secret access key (it is not shown while you type):
@@ -93,6 +100,12 @@ Wrote status.yml
 Wrote compose.yml
 Wrote .env
 Wrote monitors/status-page.monitor.yml
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -it -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 ```
 
 It asks for the store's key and tries the store. If the store cannot be used, it says why and writes nothing, so you can run it again. A warning about the page's address does not stop you: a new name can take an hour to work.
@@ -114,7 +127,7 @@ Open the link, name the page and its components, and press **Publish**. In about
 
 - [Let your team sign in](../guides/status-page-sign-in.md) with Google, GitHub, Microsoft, Okta or a link by email.
 - Add a second owner under **People and keys**, so that you are not the only one who can let people in.
-- Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size.
+- Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size. There is also a place for your own CSS, header and footer.
 - [Connect your monitor](../guides/status-page-monitor.md), so that a failing check prepares an incident.
 - [Get alerts for the team](../guides/status-page-hosting.md#hear-of-trouble-yourself).
 - [Set up backups](../guides/status-page-care.md#set-up-backups). There are none until you do.
@@ -123,7 +136,4 @@ Open the link, name the page and its components, and press **Publish**. In about
 - When something is wrong, run [`status doctor`](../commands/status-doctor.md) first.
 - [`status init`](../commands/status-init.md) and [`status serve`](../commands/status-serve.md): every option and rule.
 
-Two things to know before you rely on it:
-
-- No email about an incident goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
-- Nobody outside the project has reviewed the security of the admin yet. That review is still to come.
+No email about an incident goes to readers. They can follow the page by RSS or Atom, under **Get updates**.

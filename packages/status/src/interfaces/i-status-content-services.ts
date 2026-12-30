@@ -11,6 +11,7 @@ import type { IncidentService } from '../services/incident.service.js';
 import type { IncidentCheckReadingService } from '../services/incident-check-reading.service.js';
 import type { LinkedPageService } from '../services/linked-page.service.js';
 import type { PageSettingsService } from '../services/page-settings.service.js';
+import type { PostmortemService } from '../services/postmortem.service.js';
 import type { TemplateService } from '../services/template.service.js';
 
 /** The services that read and change what the page shows (F50, design part 1 §3). Later tasks add theirs. */
@@ -27,6 +28,8 @@ export interface IStatusContentServices {
   readonly componentOrder: ComponentOrderService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
+  /** What the team wrote about them afterwards. */
+  readonly postmortems: PostmortemService;
   /** What the checks say of an incident's components. */
   readonly incidentChecks: IncidentCheckReadingService;
   /** Incidents and planned downtime together, to read. */

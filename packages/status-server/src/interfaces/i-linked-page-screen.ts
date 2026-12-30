@@ -1,5 +1,6 @@
 import type { ILinkedPage, ILinkedPageRead, IStatusStore, LogLine } from '@stainlex/status';
 
+import type { LinkedPageAdditionService } from '../services/linked-page-addition.service.js';
 import type { LinkedPageLookUpService } from '../services/linked-page-look-up.service.js';
 import type { TeamImageService } from '../services/team-image.service.js';
 import type { IAdminPage } from './i-admin-page.js';
@@ -7,19 +8,28 @@ import type { IComponentScreenTools } from './i-component-screen-tools.js';
 import type { IPersonZone } from './i-person-zone.js';
 import type { ISignedInMember } from './i-signed-in-member.js';
 
+/** What finds and adds the pages of the status hub, for its screens and its API. */
+export interface ILinkedPageTools {
+  /** Adds what was looked up. */
+  additions: LinkedPageAdditionService;
+  /** Asks the pages somebody pasted. */
+  lookUps: LinkedPageLookUpService;
+}
+
 /** What the screens of the status hub work with (F50, hub design H3.4). */
-export interface ILinkedPageScreenTools extends Pick<
-  IComponentScreenTools,
-  'pages' | 'content' | 'forms' | 'changeForms' | 'setbacks' | 'clock'
-> {
+export interface ILinkedPageScreenTools
+  extends
+    ILinkedPageTools,
+    Pick<
+      IComponentScreenTools,
+      'pages' | 'content' | 'forms' | 'changeForms' | 'setbacks' | 'clock'
+    > {
   /** Keeps the first state of a page that is added. */
   store: Pick<IStatusStore, 'outsideWrites'>;
   /** Keeps the logos. */
   images: TeamImageService;
   /** Told, in one line, of a file the store did not take. */
   reportFailure: (line: LogLine) => void;
-  /** Asks the pages somebody pasted. */
-  lookUps: LinkedPageLookUpService;
 }
 
 /** What the screens of the status hub draw from: who looks, and the list as it is now. */

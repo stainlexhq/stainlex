@@ -9,11 +9,6 @@ export interface IGoTestValueSource {
   /** Whether the test fills the optional fields as well as the required ones. */
   includesOptional: boolean;
   /**
-   * Whether a value of any shape is written, as a sample's is (`GoSampleValueService`, R-M); absent for a
-   * generated test, which writes scalars alone.
-   */
-  writesEveryShape?: boolean;
-  /**
    * Whether the source sets a parameter at all: an endpoint test's source sets every one, a README
    * example only the params it lists.
    *

@@ -186,6 +186,8 @@ function buildMethod(
     requestDefaults: null,
     skipTestReason: null,
     pythonSkipTestReason: null,
+    goSkipTestReason: null,
+    cliSkipTestReason: null,
     docsResponseProperty: null,
     cli: { isEnabled: true },
     mcp: { isExposed: true, tags: [], toolName: null, description: null },

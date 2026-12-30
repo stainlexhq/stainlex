@@ -41,9 +41,12 @@ export class FakeGuardedFetch implements IGuardedFetch {
   /** @inheritdoc */
   async fetch(request: IGuardedRequest): Promise<IGuardedAnswer> {
     this.requests.push(request);
+    const url = URL.parse(request.address);
+    // As the real one does with a text that is no address.
+    if (url === null) throw new GuardedFetchFailedException(GuardedFetchProblem.addressNotAllowed);
     this.underWay += 1;
     this.mostAtOnce = Math.max(this.mostAtOnce, this.underWay);
-    const { hostname, pathname } = new URL(request.address);
+    const { hostname, pathname } = url;
     const answer = (this.rules.get(hostname) ?? wellPage)(pathname);
     try {
       if (answer === GuardedFetchProblem.timedOut) await this.wait(request.timeoutMs);

@@ -39,6 +39,7 @@ const incidentFields: Record<string, IChangeField> = {
   isTellingEnd: toField('whether the end is told', 'Subscribers are told of the end', answer),
   isTellingWanted: toField('whether subscribers are told', 'Subscribers are told', answer),
   message: toField('the text', 'Text'),
+  postmortem: toField('the postmortem', 'Postmortem'),
   displayAt: toField('the time', 'Time', time),
 };
 

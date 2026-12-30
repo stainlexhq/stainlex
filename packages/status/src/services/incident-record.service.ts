@@ -17,6 +17,7 @@ import { resolveDowntimeTimeline } from './downtime-timeline.function.js';
 import type { IncidentImpactService } from './incident-impact.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { resolveIncidentTimeline } from './incident-timeline.function.js';
+import { readPostmortem } from './read-postmortem.function.js';
 import { toNoticeDeletion } from './notice-deletion.function.js';
 
 /** An incident or a downtime with all that follows from its timeline. */
@@ -128,6 +129,7 @@ export class IncidentRecordService {
     windowTexts: readonly IChangeText[] = [],
   ): Promise<IContentWritePlan> {
     const componentIds = isBackfilled ? components.map((component) => component.id) : [];
+    const { text: postmortem } = (await readPostmortem(reader, pageId, id)) ?? {};
     return {
       statements: [
         toNoticeDeletion(NoticeSubjectKind.incident, { sql: '?1', values: [id] }),
@@ -139,6 +141,7 @@ export class IncidentRecordService {
         ...toChangeTexts({ name, state }),
         ...windowTexts,
         ...updates.flatMap(({ body, displayAt }) => toIncidentTexts({ displayAt, message: body })),
+        ...toChangeTexts({ postmortem: postmortem ?? undefined }),
       ],
     };
   }

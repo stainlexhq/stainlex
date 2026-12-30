@@ -93,6 +93,14 @@ export interface ILanguageProfile {
    */
   isPackageNameWritable(packageName: string): boolean;
   /**
+   * Whether a declared model can have this class name beside what the SDK itself declares. `init` asks
+   * before it names a model after a component schema. Absent when the target's own names take none.
+   *
+   * @param className - the model's PascalCase name.
+   * @returns `true` when the name is free in this target.
+   */
+  isModelNameFree?(className: string): boolean;
+  /**
    * Writes the key of a field in an object literal: as written when it is an identifier, quoted
    * otherwise.
    *

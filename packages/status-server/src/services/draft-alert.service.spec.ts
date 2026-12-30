@@ -310,7 +310,9 @@ describe('drafts from the monitor (F50, task 1764)', () => {
 
     const html = await world.screens.openScreen(`/incidents/${id}`);
     expect(html).toContain('All checks have passed since 10:30.');
-    expect(html).toContain('This is resolved. Payments API has worked normally since 10:30.');
+    expect(html).toContain(
+      'This is resolved. There has been no problem with Payments API since 10:30.',
+    );
     const answer = await world.screens.submit(html, 'name="message" value="This is resolved.', {});
     expect(answer.headers.get('Location')).toBe(`/incidents/${id}?done=resolved`);
     expect(await readOnly()).toMatchObject({ state: resolved });

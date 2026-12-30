@@ -23,6 +23,7 @@ const service = new ImportTargetCompletionService(
       /^[^A-Za-z0-9]*[A-Za-z]/.test(name) && name !== 'Array',
     isPackageNameWritable: (target, name): boolean =>
       !(refusedPackageNames[target] ?? []).includes(name),
+    isModelNameFree: (): boolean => true,
   },
 );
 
@@ -81,6 +82,25 @@ describe('ImportTargetCompletionService names (review I6, M4)', () => {
 
     expect(text).toContain(expected);
   });
+
+  it.each(['complete', 'completeGuess'] as const)(
+    '%s starts a new Go SDK on version 2, with a Note, and keeps a version that is written down',
+    (step) => {
+      const collector = new DiagnosticCollector(diagnosticCatalogue);
+      const kept = configFor('Acme', 'acme').replace(
+        'go: {}',
+        'go: { options: { enable_v2: false } }',
+      );
+
+      expect(service[step](configFor('Acme', 'acme'), collector)).toContain('enable_v2: true');
+      expect(collector.list().filter(({ code }) => code === 'Init/GoVersionSet')).toMatchObject([
+        { message: expect.stringContaining('`targets.go.options.enable_v2` is `true`') as string },
+      ]);
+      expect(service[step](kept, new DiagnosticCollector(diagnosticCatalogue))).toContain(
+        'enable_v2: false',
+      );
+    },
+  );
 
   it('replaces a guessed npm name Node already has', () => {
     const text = service.completeGuess(

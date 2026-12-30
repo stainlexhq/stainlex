@@ -1,6 +1,11 @@
 import type { IMonitorHttpExchange, IMonitorHttpRequest } from '@stainlex/monitor';
 import { ModelTooNewException, parseSiteModelText, toNpxLine } from '@stainlex/status';
-import { apiRules, type IApiError, type IApiPreview } from '@stainlex/status-server';
+import {
+  apiRules,
+  type IApiChangeResult,
+  type IApiError,
+  type IApiPreview,
+} from '@stainlex/status-server';
 
 import {
   statusAdminClientRules,
@@ -102,7 +107,7 @@ export class StatusAdminClientService {
    *
    * @param call - the change.
    * @param changeId - its id.
-   * @returns what the admin answers: what was changed, as it is now.
+   * @returns what the admin answers: what was changed, as it is now; of what is gone only an `IApiChangeResult`.
    * @throws {StatusAdminRefusedException} when it was not made.
    * @throws {StatusAdminUnreachableException} when nobody can tell whether it was.
    */
@@ -123,7 +128,7 @@ export class StatusAdminClientService {
 
   /** Makes a call, and gives its answer or throws what became of it. */
   private async call<TAnswer extends object>(call: IOutgoingCall): Promise<TAnswer> {
-    const { body, failure, redirectedTo, status } = await this.sendUntilAnswered(call);
+    const { body, failure, headers, redirectedTo, status } = await this.sendUntilAnswered(call);
     if (redirectedTo !== null) {
       const reason = `it sends the command on to ${redirectedTo}. If that is your admin, name it with --admin`;
       throw new StatusAdminUnreachableException(this.adminAddress, reason, false);
@@ -132,6 +137,7 @@ export class StatusAdminClientService {
     if (failure !== null) {
       throw new StatusAdminUnreachableException(this.adminAddress, failure.reason, isMaybeSaved);
     }
+    if (status === 204) return toChangeResult(headers) as TAnswer;
     const answer = parseObject(body);
     if (answer === null || status >= 500) throw this.describeStranger(status, call.changeId);
     if (status >= 400) throw this.refuse(status, answer);
@@ -220,6 +226,11 @@ function resolveWait(
   if (failure !== null || status >= 500) return retryDelayMs * attempt;
   const seconds = Number(headers['retry-after'] ?? NaN);
   return status === 429 && seconds <= longestWaitSeconds ? seconds * 1000 : null;
+}
+
+/** @returns what an answer without a body says beside it: why readers do not get the change. */
+function toChangeResult(headers: IMonitorHttpExchange['headers']): IApiChangeResult {
+  return { publishing_problem: headers[apiRules.problemHeader.toLowerCase()] ?? null };
 }
 
 /** @returns the object or the list an answer holds; `null` when it is no JSON, such as the page of a proxy. */

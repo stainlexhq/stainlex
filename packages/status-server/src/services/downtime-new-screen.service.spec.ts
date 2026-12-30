@@ -45,7 +45,7 @@ describe('the least a person must give (F50, task 1752)', () => {
       steps: { start: { isOn: true }, end: { isOn: true }, release: { isOn: true } },
     });
     expect(downtime.updates[0]?.body).toBe(
-      'We are doing planned work on Payments API. It may be unavailable during this time.',
+      'We are doing planned work on Payments API, which may be unavailable during this time.',
     );
     const shown = readWords(await screens.follow(answer));
     expect(shown).toContain('Scheduled. It is on the page in about a minute.');
@@ -71,7 +71,7 @@ describe('the least a person must give (F50, task 1752)', () => {
     const downtime = await readDowntimeAt(screens, answer.headers.get('Location') ?? '');
     expect(downtime.components).toHaveLength(3);
     expect(downtime.updates[0]?.body).toBe(
-      'We are doing planned work on Payments API, Webhooks and Dashboard. They may be unavailable during this time.',
+      'We are doing planned work on Payments API, Webhooks and Dashboard, which may be unavailable during this time.',
     );
   });
 

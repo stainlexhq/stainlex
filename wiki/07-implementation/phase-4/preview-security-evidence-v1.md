@@ -8,7 +8,8 @@ milestone: M24
 # F50 security evidence for Preview
 
 **No person has reviewed this yet.** Agents wrote the code, the tests and this page. The page is for the person who
-reviews it (gate G3, [D260][dl]): you need to know nothing of the product. A test shows that one attack fails in one
+reviews it (gate G3, [D260][dl]). Since 2026-12-30 that review follows the release and does not hold it back ([D270][dl]).
+The guides tell users that it is still open. You need to know nothing of the product. A test shows that one attack fails in one
 way. It does not show that no other way exists. That is your part.
 
 ## 1. What it is
@@ -264,7 +265,7 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 |---|---|---|
 | | | |
 
-Reviewed by: nobody yet. Commit: none. Date: none.
+Reviewed by: nobody yet. Commit: none. Date: none. The release does not wait for this (D270); each finding leads to a fix release.
 
 [a1]: f50-status-page-design-appendix-v1.md
 [d3]: f50-status-page-design-3-v1.md

@@ -78,6 +78,10 @@ ${lines.map(({ change, deed }) => {
         return describeSaid(before, after);
       case 'editUpdate':
         return describeCorrection(change);
+      case 'publishPostmortem':
+        return change.replacedTexts.length === 0
+          ? words.postmortemPublished
+          : words.postmortemCorrected;
       default:
         // The API writes a change and what is said with it at once; what readers got is what counts.
         return before !== after || readWritten(change, 'message') !== undefined

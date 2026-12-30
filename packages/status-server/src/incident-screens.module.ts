@@ -21,6 +21,7 @@ import { IncidentReportFormService } from './services/incident-report-form.servi
 import { IncidentScreenService } from './services/incident-screen.service.js';
 import { IncidentSetbackService } from './services/incident-setback.service.js';
 import { IncidentTimesService } from './services/incident-times.service.js';
+import { PostmortemFormService } from './services/postmortem-form.service.js';
 import { IncidentUpdateService } from './services/incident-update.service.js';
 import { MailTroubleNoteService } from './services/mail-trouble-note.service.js';
 
@@ -41,6 +42,7 @@ function createTools(parts: IIncidentScreenParts): IIncidentScreenTools {
     pages: new IncidentPageService(pages, content, clock),
     contents: new IncidentContentService({
       ...{ panels, reports, log, deletions, checks: content.incidentChecks },
+      ...{ postmortems: content.postmortems },
       tells,
       mailTroubles: new MailTroubleNoteService(reader),
       deliveryCounts: new DeliveryCountService(reader),
@@ -72,6 +74,9 @@ export function createIncidentRoutes(parts: IIncidentScreenParts): readonly Rout
   return [
     ...new IncidentListScreenService(tools).buildRoutes(),
     ...reports.buildRoutes(),
-    ...new IncidentScreenService(tools, { updates, drafts, corrections, reports }).buildRoutes(),
+    ...new IncidentScreenService(tools, {
+      ...{ updates, drafts, corrections, reports },
+      postmortems: new PostmortemFormService(tools),
+    }).buildRoutes(),
   ];
 }

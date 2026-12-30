@@ -16,6 +16,7 @@ import { buildPageChange } from './build-page-change.function.js';
 interface IRestoreMarkRow {
   restoredAt: number;
   takenInAt: number | null;
+  leavesMissingSince: number | null;
   /** How often it was restored since an owner last confirmed. */
   restoreCount: number;
 }
@@ -65,8 +66,10 @@ export class RestoreMarkService {
     ];
     await this.store.outsideWrites.writeLogged(change, [
       {
-        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES (?1, ?2, 0, ?3)
-  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt, takenInAt = NULL,
+        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt, leavesMissingSince)
+  VALUES (?1, ?2, 0, ?3, ?3)
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt,
+    leavesMissingSince = excluded.leavesMissingSince, takenInAt = NULL,
     takenBackChangeMark = NULL, ownAfterRevision = NULL, behindSince = NULL, failingSince = NULL, lastError = NULL`,
         values: [pageId, createStatusId(this.random), this.clock.now().getTime()],
       },
@@ -81,14 +84,19 @@ export class RestoreMarkService {
    */
   async readMark(pageId: string): Promise<IRestoreMark | null> {
     const [row] = await this.store.reader.readAll<IRestoreMarkRow>({
-      sql: `SELECT restoredAt, takenInAt, (SELECT count(*) FROM change WHERE pageId = ?1 AND action = ?2 AND at >
+      sql: `SELECT restoredAt, takenInAt, leavesMissingSince, (SELECT count(*) FROM change WHERE pageId = ?1 AND action = ?2 AND at >
     COALESCE((SELECT max(at) FROM change WHERE pageId = ?1 AND action = ?3), 0)) AS restoreCount
   FROM publication WHERE pageId = ?1 AND restoredAt IS NOT NULL`,
       values: [pageId, restoreActions.restore, restoreActions.confirm],
     });
     if (row === undefined) return null;
-    const { restoreCount, restoredAt, takenInAt } = row;
-    return { restoredAt, isCaughtUp: takenInAt !== null, isRepeated: restoreCount > 1 };
+    const { leavesMissingSince, restoreCount, restoredAt, takenInAt } = row;
+    return {
+      restoredAt,
+      isCaughtUp: takenInAt !== null,
+      areLeaversOut: leavesMissingSince === null,
+      isRepeated: restoreCount > 1,
+    };
   }
 
   /**

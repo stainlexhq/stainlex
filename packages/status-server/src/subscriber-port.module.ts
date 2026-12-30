@@ -6,6 +6,7 @@ import { AddressMailLimitService } from './services/address-mail-limit.service.j
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { AskForLinkService } from './services/ask-for-link.service.js';
 import { ConfirmPageService } from './services/confirm-page.service.js';
+import { LeaveRecordService } from './services/leave-record.service.js';
 import { LeaveService } from './services/leave.service.js';
 import { LinkMailService } from './services/link-mail.service.js';
 import { ManagePageService } from './services/manage-page.service.js';
@@ -54,6 +55,7 @@ export async function createSubscriberHandler(
   });
   const sendSwitch = email === null ? null : new SendSwitchService(store.reader, email);
   const linkQuestions = new AskForLinkService(pages, sendSwitch);
+  const leaveRecords = new LeaveRecordService(store, options.backupFiles, clock);
   const routes = new SubscriberRoutesService({
     ...{ sendSwitch, limits, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
     signUps: new SignUpService({
@@ -64,7 +66,13 @@ export async function createSubscriberHandler(
       new SubscriptionService(store, clock, publicUrl, choices),
       pages,
     ),
-    leaving: new LeaveService(new SuppressionService(store, clock), pages, linkQuestions),
+    leaving: new LeaveService(
+      new SuppressionService(store, clock),
+      pages,
+      linkQuestions,
+      // What fails now is tried again by the tick, which then reports it.
+      () => runAfterAnswer(() => leaveRecords.recordWaiting().catch(() => undefined)),
+    ),
     managePages: new ManagePageService(
       new SubscriberRecordService(store, clock, publicUrl, choices),
       choices,

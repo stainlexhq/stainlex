@@ -87,18 +87,18 @@ design weighs it against, **not a quote**: prices differ by region and change.
 - **Long runs write more.** A run longer than 15 seconds stores its finished checks at most every 15 seconds, and only
   when another check has finished; a shorter run writes once, as in the table. Each time is one write of the state, and
   with a history also one each of the run record, the summary, the daily file and the status feed, which D1 does not keep.
-  Under a limit of 300 seconds that is at most 12 times a run: 12 writes, or 60 with a history (48 in D1). Runs that go on all day store at most 5,760 times a day, 178,560 in a 31-day month:
+  Under a limit of 300 seconds that is at most 12 times a run: 12 writes, or 60 with a history (48 in D1). Runs that go on all day store at most 5,760 times a day, 178,560 in a 31-day month (counted from the limits of design §13.4 and §13.5):
 
   | Store | At most, for runs that go on all day |
   |---|---|
-  | S3 or Cloud Storage | 178,560 writes a month, or 892,800 with a history, which is about $4.46 at Cloud Storage's price |
-  | R2, for the history | 714,240 Class A a month, inside the free 1 million |
-  | D1, for the state | 5,760 rows a day |
+  | S3 or Cloud Storage | 178,560 writes a month, or 892,800 with a history, which is about $4.46 at Cloud Storage's price (raw 12 G22) |
+  | R2, for the history | 714,240 Class A a month, inside the free 1 million (raw 12 G9) |
+  | D1, for the state | 5,760 rows a day (design §13.4) |
   | D1, for the state and the history | 34,560 rows a day for up to 200 checks with a summary of one chunk (3 rows, 2 for each chunk of 90,000 bytes and 1 for each 200 checks of the day, each time) |
 
 - **The status feed** adds, with a history outside D1, one read a run and one write each time the run writes. For one run a
-  minute of up to 15 seconds that is 44,640 reads and 44,640 writes a month: about $0.24 at Cloud Storage's price.
-- **The daily files** add as much again: one read a run and one write each time the run writes, about $0.24. A run reads once
+  minute of up to 15 seconds that is 44,640 reads and 44,640 writes a month: about $0.24 at Cloud Storage's price (raw 12 G22).
+- **The daily files** add as much again: one read a run and one write each time the run writes, about $0.24 (raw 12 G22). A run reads once
   more when another run of its location wrote in between.
 - **The first runs after 0.4** move the days the summary holds into daily files: at most 10 reads and 10 writes more a run,
   three runs for 30 days.

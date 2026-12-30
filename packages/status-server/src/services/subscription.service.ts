@@ -63,7 +63,8 @@ export class SubscriptionService {
 
   /**
    * Confirms a subscription, with the proof of when, to what and where the person agreed. Only here does an address that left
-   * before come back: whoever merely types it must not be able to do that.
+   * before come back: whoever merely types it must not be able to do that. The time is after that of their leaving, whatever the
+   * clock says, so that a restore does not take them for gone.
    *
    * @param linkToken - the token of the link.
    * @param subscription - the subscription with the words that were shown.
@@ -79,7 +80,8 @@ export class SubscriptionService {
     const [confirmedCount] = await this.store.outsideWrites.write([
       {
         sql: `UPDATE subscriber
-          SET state = '${SubscriberState.active}', confirmedAt = ?1, consentJson = ?2, quarantinedAt = NULL
+          SET state = '${SubscriberState.active}', consentJson = ?2, quarantinedAt = NULL,
+            confirmedAt = max(?1, COALESCE((SELECT at + 1 FROM suppression WHERE addressHash = subscriber.addressHash), 0))
           WHERE linkToken = ?3 AND createdAt = ?4 AND state <> '${SubscriberState.active}'`,
         values: [nowMs, JSON.stringify(consent), linkToken, subscription.createdAt],
       },

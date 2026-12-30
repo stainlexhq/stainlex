@@ -28,7 +28,7 @@ targetExceptions:
   - target: python
     kind: notWritten
     owner: F22 (M5)
-    reason: 'method items.trace: parameter x-trace-id: a header parameter, which no pinned Python SDK shows (ON-65)'
+    reason: 'notWritten because fixture serialisation is refused for items.issue (an x-stainless-const value) and items.count_default (x-stainless-useDefault), which no pinned Python SDK shows (ON-65); its own method items.trace is written, an optional scalar header (UNCONFIRMED, U-51)'
   - target: go
     kind: notWritten
     buildVariant: v2
