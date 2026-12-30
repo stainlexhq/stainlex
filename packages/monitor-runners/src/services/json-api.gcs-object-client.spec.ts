@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IGcsObjectWrite } from '../interfaces/i-gcs-object-write.js';
+import { gcsReadAttempts } from '../constants/gcp-endpoint.constant.js';
 import { FakeGcsServer } from './fake-gcs-server.spec-support.js';
 import { createGcsClient } from './gcs.spec-support.js';
 import type { JsonApiGcsObjectClient } from './json-api.gcs-object-client.js';
@@ -123,7 +124,10 @@ describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
     },
   );
 
-  it.each(['replaced', 'deleted'])('says when an object was %s during a read', async (change) => {
+  it.each([
+    ['replaced', { text: 'new', generation: '2', problem: null }],
+    ['deleted', { text: null, generation: null, problem: null }],
+  ])('reads again when an object was %s during a read', async (change, expected) => {
     server.seed('site', 'publish.json', 'old');
     let tokenCount = 0;
     const reader = createGcsClient(origin, {
@@ -138,9 +142,25 @@ describe('JsonApiGcsObjectClient publishing (F50, task 1730)', () => {
       },
     });
 
-    expect(await reader.read('site', 'publish.json')).toMatchObject({
-      text: null,
-      isChangedMeanwhile: true,
+    expect(await reader.read('site', 'publish.json')).toEqual(expected);
+  });
+
+  it('says so when an object was replaced during each of the reads it makes', async () => {
+    let calls = 0;
+    const reader = createGcsClient(origin, {
+      getToken: (): Promise<string> => {
+        // Another writer replaces the object before every call.
+        calls += 1;
+        server.seed('site', 'publish.json', `write ${String(calls)}`);
+        return Promise.resolve('token');
+      },
     });
+
+    expect(await reader.read('site', 'publish.json')).toEqual({
+      text: null,
+      generation: null,
+      problem: `the object was replaced during each of ${String(gcsReadAttempts)} reads`,
+    });
+    expect(calls).toBe(2 * gcsReadAttempts);
   });
 });

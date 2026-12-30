@@ -21,6 +21,7 @@ import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
+import { GlobalTimer } from './global.timer.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
 
@@ -172,6 +173,7 @@ function scope(store: IRunHistoryStore, today = '2026-12-18T12:00:00.000Z'): IRu
     keepDays: 30,
     failureDetailKept: 100,
     clock: clockAt(today),
+    timer: new GlobalTimer(),
     redactionSet,
   };
 }

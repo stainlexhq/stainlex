@@ -28,8 +28,11 @@ const conflicted: IMonitorStateWriteOutcome = {
   isConflict: true,
 };
 
-/** What a store does with a write: keeps it, fails it, keeps it and loses the answer, or never answers. */
-export type StoreBehaviour = 'keep' | 'fail' | 'loseAnswer' | 'hang';
+/**
+ * What a store does with a write: keeps it, fails it, takes no more of them for now, keeps it and loses the answer, or
+ * never answers.
+ */
+export type StoreBehaviour = 'keep' | 'fail' | 'throttle' | 'loseAnswer' | 'hang';
 
 /** One write a store was asked for: when, in milliseconds after the spec's start, and how many are under way. */
 export interface IStoreWrite {
@@ -104,6 +107,9 @@ class WriteScript {
     this.inFlight -= 1;
     if (behaviour === 'fail') {
       throw new Error('the store answered 503');
+    }
+    if (behaviour === 'throttle') {
+      return { isWritten: false, problem: 'too many writes', isConflict: false, isThrottled: true };
     }
     const outcome = write();
     return behaviour === 'loseAnswer'

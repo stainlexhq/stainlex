@@ -1,6 +1,10 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
-import { checkDayWriteAttempts } from '../constants/check-day.constant.js';
+import {
+  checkDayWriteAttempts,
+  checkDayWriteWaitLimitMs,
+} from '../constants/check-day.constant.js';
+import { sameObjectWriteGapMs } from '../constants/partial-run-write.constant.js';
 import {
   historyUnreadableCode,
   historyUnwritableCode,
@@ -29,7 +33,8 @@ const unchanged: ICheckDayUpdate = {
  *
  * @remarks
  * One read a run and one write each time the run writes. A write goes over the revision read, so when another run has
- * changed the day in between, this one reads it again and makes its change to that. The day names the runs it holds, so
+ * changed the day in between, this one reads it again and makes its change to that; when the store takes no more writes
+ * of the day for now, it waits first. The day names the runs it holds, so
  * a write that landed although its answer was lost is found there and not counted twice.
  */
 export class CheckDayWriteService {
@@ -78,8 +83,8 @@ export class CheckDayWriteService {
    */
   async updateDay(target: ICheckDayTarget, scope: IRunHistoryWriteScope): Promise<ICheckDayUpdate> {
     const { location, date, known, change } = target;
-    let problem: string | null = null;
-    for (let attempt = 1; attempt <= checkDayWriteAttempts; attempt += 1) {
+    const startedAtMs = scope.clock.now().getTime();
+    for (let attempt = 1; ; attempt += 1) {
       const read = (attempt === 1 ? known : null) ?? (await scope.store.readDay(location, date));
       const refusal = this.findRefusal(read, scope);
       if (refusal !== null) {
@@ -90,12 +95,36 @@ export class CheckDayWriteService {
       if (outcome.isWritten) {
         return this.mapToWritten(read, day, outcome.revision ?? null, scope);
       }
-      problem = outcome.problem;
-      if (!outcome.isConflict) {
-        break;
+      if (!(await this.canTryAgain(outcome, attempt, startedAtMs, scope))) {
+        return { ...unchanged, warnings: [this.warnUnwritten(date, outcome.problem, scope)] };
       }
     }
-    return { ...unchanged, warnings: [this.warnUnwritten(date, problem, scope)] };
+  }
+
+  /**
+   * Whether a refused write can work when it is made again: at once after another run's write, and after a wait when the
+   * store takes no more writes of the day for now.
+   *
+   * @returns `false` after any other failure or {@link checkDayWriteAttempts}, and once
+   *   {@link checkDayWriteWaitLimitMs} have passed or the write was given up while it waited.
+   */
+  private async canTryAgain(
+    { isConflict, isThrottled }: IMonitorStateWriteOutcome,
+    attempt: number,
+    startedAtMs: number,
+    { clock, timer, partialSignal }: IRunHistoryWriteScope,
+  ): Promise<boolean> {
+    if (attempt >= checkDayWriteAttempts) {
+      return false;
+    }
+    if (isConflict) {
+      return true;
+    }
+    if (isThrottled !== true || clock.now().getTime() - startedAtMs >= checkDayWriteWaitLimitMs) {
+      return false;
+    }
+    await timer.wait(sameObjectWriteGapMs, partialSignal ?? new AbortController().signal);
+    return partialSignal?.aborted !== true;
   }
 
   /** Writes the day over the one read, unless the change left it as it was. */

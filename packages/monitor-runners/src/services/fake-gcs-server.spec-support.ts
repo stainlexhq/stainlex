@@ -47,6 +47,8 @@ export class FakeGcsServer {
   failNextWriteWith: number | null = null;
   /** The status the next object read answers instead of acting, or `null`; spent by one read. */
   failNextReadWith: number | null = null;
+  /** Awaited before each request is acted on, so that a spec decides the order; `null` for none. */
+  beforeAnswer: ((request: IFakeGcsRequest) => Promise<void>) | null = null;
   /** A body the metadata read answers instead of the object's metadata, or `null`. */
   metadataBodyOverride: string | null = null;
   /** The `updated` a listing gives every object instead of its own, or `null`. */
@@ -132,14 +134,16 @@ export class FakeGcsServer {
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(String(request.url), 'http://fake');
     const method = String(request.method);
-    this.requests.push({
+    const received: IFakeGcsRequest = {
       method,
       path: url.pathname,
       query: url.searchParams,
       authorization: request.headers.authorization,
       metadataFlavor: request.headers['metadata-flavor'] as string | undefined,
-    });
+    };
+    this.requests.push(received);
     const body = await this.readBody(request);
+    await this.beforeAnswer?.(received);
     if (this.sessions.isPart(url)) {
       this.answerSession(url, request, body, response);
     } else if (url.pathname === tokenPath) {

@@ -1,4 +1,4 @@
-import type { IGcsObjectClient, IGcsObjectRead } from '@stainlex/monitor-runners';
+import type { IGcsObjectClient } from '@stainlex/monitor-runners';
 import type {
   IBackupStore,
   IListedFile,
@@ -15,9 +15,6 @@ import {
   toListedNameStart,
   toObjectName,
 } from './object-name.function.js';
-
-/** How often a file is read that others keep changing between the two calls a read takes. */
-const mostReads = 5;
 
 /** The generation that stands for "there is no such object" in the condition of a write. */
 const missingGeneration = '0';
@@ -47,7 +44,8 @@ export class GcsPublishTarget implements IPublishTarget, IBackupStore {
 
   /** @inheritdoc */
   async read(key: string): Promise<IPublishedFile | null> {
-    const { text, generation, problem } = await this.readUnchanged(
+    const { text, generation, problem } = await this.client.read(
+      this.location.bucket,
       toObjectName(this.location, key),
     );
     if (problem !== null) {
@@ -114,15 +112,6 @@ export class GcsPublishTarget implements IPublishTarget, IBackupStore {
   async delete(key: string): Promise<void> {
     const name = toObjectName(this.location, key);
     await this.call(`delete "${key}"`, () => this.client.delete(this.location.bucket, name));
-  }
-
-  /** Reads an object, again when it was changed between the call for its generation and the one for its text. */
-  private async readUnchanged(name: string): Promise<IGcsObjectRead> {
-    let object = await this.client.read(this.location.bucket, name);
-    for (let reads = 1; object.isChangedMeanwhile === true && reads < mostReads; reads += 1) {
-      object = await this.client.read(this.location.bucket, name);
-    }
-    return object;
   }
 
   /** Makes one call that rejects when it fails; the client's messages hold no token. */
