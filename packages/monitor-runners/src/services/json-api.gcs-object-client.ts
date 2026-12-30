@@ -1,6 +1,10 @@
 import type { IHttpRequester, IMonitorHttpExchange } from '@stainlex/monitor';
 
-import { gcpRequestTimeoutMs, gcsApiOrigin } from '../constants/gcp-endpoint.constant.js';
+import {
+  gcpRequestTimeoutMs,
+  gcsApiOrigin,
+  gcsReadAttempts,
+} from '../constants/gcp-endpoint.constant.js';
 import type { IGcsListedObject } from '../interfaces/i-gcs-listed-object.js';
 import type { IGcsListingPage } from '../interfaces/i-gcs-listing-page.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
@@ -14,6 +18,9 @@ import { buildGcsUpload } from './gcs-upload.function.js';
 const preconditionFailedStatus = 412;
 const notFoundStatus = 404;
 
+/** What Cloud Storage answers when one object is written more often than about once a second. */
+const tooManyRequestsStatus = 429;
+
 /** What Cloud Storage answers to a piece that is not the last; it names no other address, so it is no redirect. */
 const moreExpectedStatus = 308;
 
@@ -23,7 +30,8 @@ const moreExpectedStatus = 308;
  *
  * @remarks
  * A read is two calls: the metadata, for the generation, then the bytes pinned to that generation with
- * `ifGenerationMatch`, so the text and the generation always belong together. A write is one `uploadType=media`
+ * `ifGenerationMatch`, so the text and the generation always belong together; when the object was replaced or
+ * deleted between the two, the read begins again. A write is one `uploadType=media`
  * upload, or a `multipart` one when the object has a cache header, carrying `ifGenerationMatch`. No message names a
  * token or an object's body.
  */
@@ -40,7 +48,8 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
   ) {}
 
   /**
-   * Reads one object and its generation.
+   * Reads one object and its generation, again while another run replaces it between the two calls: that is no failure
+   * of the store, and a caller that took it for one would leave out what it had to write.
    *
    * @param bucket - the bucket.
    * @param name - the object's name.
@@ -50,7 +59,14 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
   async read(bucket: string, name: string): Promise<IGcsObjectRead> {
     const objectUrl = `${this.origin}/storage/v1/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(name)}`;
     try {
-      return await this.readObject(objectUrl);
+      for (let attempt = 1; attempt <= gcsReadAttempts; attempt += 1) {
+        const read = await this.readObject(objectUrl);
+        if (read !== null) {
+          return read;
+        }
+      }
+      const problem = `the object was replaced during each of ${String(gcsReadAttempts)} reads`;
+      return { text: null, generation: null, problem };
     } catch (error) {
       return { text: null, generation: null, problem: this.describeFault(error, 'read') };
     }
@@ -107,6 +123,9 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
           exchange.failure === null && exchange.status === preconditionFailedStatus,
         problem,
         generation: problem === null ? readWrittenGeneration(exchange.body) : null,
+        ...(exchange.failure === null && exchange.status === tooManyRequestsStatus
+          ? { isThrottled: true }
+          : {}),
       };
     } catch (error) {
       return {
@@ -267,8 +286,12 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
     return piece.byteLength;
   }
 
-  /** Runs the two reads of one object; rejects only with a fault whose message names no token or body. */
-  private async readObject(objectUrl: string): Promise<IGcsObjectRead> {
+  /**
+   * Runs the two reads of one object; rejects only with a fault whose message names no token or body.
+   *
+   * @returns the read; `null` when the object was replaced or deleted between the two.
+   */
+  private async readObject(objectUrl: string): Promise<IGcsObjectRead | null> {
     const metadata = await this.send('GET', objectUrl, {}, null);
     if (metadata.failure === null && metadata.status === notFoundStatus) {
       return { text: null, generation: null, problem: null };
@@ -291,12 +314,7 @@ export class JsonApiGcsObjectClient implements IGcsObjectClient {
     const isChangedMeanwhile =
       bytes.failure === null &&
       (bytes.status === preconditionFailedStatus || bytes.status === notFoundStatus);
-    return {
-      text: null,
-      generation: null,
-      problem,
-      ...(isChangedMeanwhile ? { isChangedMeanwhile } : {}),
-    };
+    return isChangedMeanwhile ? null : { text: null, generation: null, problem };
   }
 
   private async send(
