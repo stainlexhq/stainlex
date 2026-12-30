@@ -8,6 +8,12 @@ const pagesByTheme: Record<FixedPageTheme, string> = {
   [PageTheme.light]: 'a light page',
 };
 
+/** Said when links in the colour itself could not be read on a page of each theme. */
+const linkShades: Record<FixedPageTheme, string> = {
+  [PageTheme.dark]: 'Links use a slightly lighter shade, so that they can be read.',
+  [PageTheme.light]: 'Links use a slightly darker shade, so that they can be read.',
+};
+
 /** Every fixed word of the screen "Look and settings" (F50, design appendix §D, screen 8; look guide §9). */
 export const settingsWords = {
   title: 'Look and settings',
@@ -42,7 +48,10 @@ export const settingsWords = {
     },
     accentColour: 'Accent colour',
     accentColourHint:
-      "For links and the light behind the headline, like #3b2fb8. The colours of the states stay. Leave it empty for the usual green. When the reader's device picks the look, each one gets a shade that can be read there.",
+      "Your brand's colour, like #3b2fb8. It is all you need to choose: links, buttons and the light behind the headline follow it, on the page, in the emails, and where people confirm, change and stop them. The colours of the states stay. Leave it empty for the usual look.",
+    linkShades,
+    linkShadeOn: (theme: FixedPageTheme): string =>
+      `On ${pagesByTheme[theme]}: ${linkShades[theme]}`,
     usualAccent: 'The usual green',
     pickColour: 'Pick the accent colour',
     links: 'Links in the footer',
@@ -54,6 +63,10 @@ export const settingsWords = {
       `Such as your website, or help@example.com. Up to ${String(most)}. Clear both fields to remove a link.`,
     timeZone: 'Time zone of the page',
     timeZoneHint: 'Its days begin at midnight there.',
+    isPoweredByHidden: 'Hide the line "Powered by stainlex"',
+    poweredBy: 'Our line in the footer',
+    poweredByHidden: 'Hidden',
+    poweredByShown: 'Shown',
     isHiddenFromSearch: 'Ask search engines not to list the page',
     search: 'Search engines',
     searchAway: 'Asked to stay away',
@@ -149,13 +162,6 @@ export const settingsWords = {
       `This is longer than ${most.toLocaleString('en')} characters. Shorten it.`,
     notAColour: (text: string): string =>
       `"${text}" is not a colour we can read. Write it like #3b2fb8.`,
-    hardToRead: (
-      colour: string,
-      theme: FixedPageTheme,
-      contrast: string,
-      nearest: string,
-    ): string =>
-      `${colour} is hard to read on ${pagesByTheme[theme]}: its contrast is ${contrast} to 1, and links need 4.5 to 1. The nearest shade that works is ${nearest}.`,
     linkLabelMissing: (url: string): string => `Give the link to ${url} a text.`,
     linkUrlMissing: (label: string): string => `Give the link "${label}" an address.`,
     linkUnsafe: (url: string): string =>

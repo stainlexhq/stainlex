@@ -107,6 +107,9 @@ order: 1
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](status-backup.md) | Copy the database to the store of the backups, now. |
 | [`stainlex status restore`](status-restore.md) | Put a backup in the place of the database. |
+| [`stainlex status subscribers`](status-subscribers.md) | Export the subscribers, or delete one. |
+| [`stainlex status subscribers export`](status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
+| [`stainlex status subscribers delete`](status-subscribers-delete.md) | Delete one subscriber. |
 | [`stainlex status export`](status-export.md) | Print everything as JSON, without secrets. |
 | [`stainlex status sign-in-link`](status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 

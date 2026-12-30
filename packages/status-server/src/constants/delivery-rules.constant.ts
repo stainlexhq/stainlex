@@ -28,8 +28,14 @@ export const deliveryRules = {
   longestWaitMs: 4 * 60 * minuteMs,
 } as const;
 
-/** What `delivery` keeps of a message that expired. */
-export const expiredReason = 'It could not be sent within four hours.';
+/** What `delivery` keeps of a message that expired, by the cause. The team is told of each cause by itself. */
+export const expiredReasons = {
+  /** The provider took nothing, or not this one. What it said last comes behind. */
+  notTaken: 'It could not be sent within four hours.',
+  /** Nothing may go out, since `SendSwitchService` is off. */
+  untested:
+    'It could not be sent within four hours, because no test email of the sender had passed.',
+} as const;
 
 /** Why somebody was not told, as `delivery` keeps it. */
 export const droppedReasons = {

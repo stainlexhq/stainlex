@@ -48,7 +48,11 @@ function toPresentShape({ linkedPages = [], page, ...stored }: IStoredSiteModel)
   return {
     ...stored,
     schemaVersion: siteModelVersion,
-    page: { ...page, linkedPagesTitle: page.linkedPagesTitle ?? null },
+    page: {
+      ...page,
+      isPoweredByHidden: page.isPoweredByHidden ?? false,
+      linkedPagesTitle: page.linkedPagesTitle ?? null,
+    },
     linkedPages,
   };
 }

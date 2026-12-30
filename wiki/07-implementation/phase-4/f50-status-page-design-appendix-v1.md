@@ -174,7 +174,7 @@ CREATE TABLE delivery (                  -- one person, one notice
   newerNoticeId TEXT REFERENCES notice(id) ON DELETE SET NULL, PRIMARY KEY (noticeId, subscriberId)  -- the newer update they get instead
 );
 CREATE INDEX deliveryDue ON delivery (noticeId, newerNoticeId, dueAt) WHERE state IN ('waiting','sending'); CREATE INDEX deliveryByNewer ON delivery (newerNoticeId) WHERE newerNoticeId IS NOT NULL; CREATE INDEX deliveryBySubscriber ON delivery (subscriberId);
-CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL); CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER);
+CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL, isForAll INTEGER NOT NULL DEFAULT 1); CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER);
 
 CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
   importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,
@@ -322,7 +322,8 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
 | 9 | Change log, and deciding a conflict | `GET, POST /log` | viewer; editor to post | Preview |
 | 10 | The test email | `GET, POST /subscribers/test` | owner | Core |
-| 10, 11 | Subscribers, the queue; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 10 | Subscribers, the queue | `GET, POST /subscribers` | viewer; owner to post, and to see more than counts | Core |
+| 11 | The import | `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 | 13 | Status hub: the list, pasting addresses, the order, the title | `GET, POST /status-hub` | viewer; editor to post | Core |
 | 13 | Status hub: one page of the list, its logo, its removal | `GET, POST /status-hub/<id>` | viewer; editor to post | Core |
@@ -345,7 +346,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | Route | Limit | From |
 |---|---|---|
 | `POST /subscribe`, `POST /manage` | `signUp` | Core |
-| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /brand/<colour>.css`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
 and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's scope:
@@ -359,7 +360,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 | + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
 | + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
 | + Status hub; the look-up saves nothing, and calls the addresses it is given | `GET, POST P/linked-pages`, `GET, PATCH, PUT, DELETE P/linked-pages/{id}`, `POST P/linked-pages/preview` | read, write | Preview |
-| Subscribers | list, get, create, change, delete, `count` | admin | Core |
+| Subscribers | `GET, POST P/subscribers`, `GET P/subscribers/count`, `GET, PATCH, DELETE P/subscribers/{id}` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
 | `page_access_*` | Statuspage's | admin | R5 |
@@ -367,8 +368,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
-their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
-if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
 
 As built, for incidents, downtime, drafts and the previews: [appendix 3 §D](f50-status-page-design-appendix-3-v1.md).
 

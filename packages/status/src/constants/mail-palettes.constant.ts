@@ -62,5 +62,6 @@ export const mailColourClasses = {
   muted: 'm-muted',
   accent: 'm-accent',
   button: 'm-button',
+  buttonLine: 'm-button-line',
   onButton: 'm-on-button',
 } as const;

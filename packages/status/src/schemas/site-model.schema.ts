@@ -61,12 +61,17 @@ const pageFields: Readonly<Record<string, SchemaObject>> = {
 };
 
 /**
- * The page, with the two fields that may be missing: version 1 had neither, version 2 had no title of the list, and a page
- * without sign-up has no address for it.
+ * The page, with the fields that may be missing: version 1 had none of them, version 2 had no title of the list and no switch
+ * for our line, and a page without sign-up has no address for it.
  */
 const pageSchema: SchemaObject = {
   ...buildObjectSchema(pageFields),
-  properties: { ...pageFields, subscriberUrl: textSchema, linkedPagesTitle: optionalTextSchema },
+  properties: {
+    ...pageFields,
+    subscriberUrl: textSchema,
+    linkedPagesTitle: optionalTextSchema,
+    isPoweredByHidden: switchSchema,
+  },
 };
 
 const uptimeSchema: SchemaObject = {

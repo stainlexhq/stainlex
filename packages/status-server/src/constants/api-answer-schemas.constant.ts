@@ -6,6 +6,10 @@ import { describeText as text, describeWhole } from '../services/describe-api-sh
 import { apiEventStates } from './api-incident-states.constant.js';
 import { apiLinkedPageSchemas } from './api-linked-page-schemas.constant.js';
 import { apiPreviewSchemas } from './api-preview-schemas.constant.js';
+import {
+  apiSubscriberCountSchema,
+  apiSubscriberSchema,
+} from './api-subscriber-schemas.constant.js';
 
 const id = (description: string, example: string): IOpenApiSchema => ({
   ...{ type: 'string', description, examples: [example] },
@@ -299,6 +303,8 @@ export const apiAnswerSchemas = {
     required: ['id', 'page_id', 'name', 'status'],
   },
   IncidentPreview: incidentPreview,
+  Subscriber: withProblem(apiSubscriberSchema),
+  SubscriberCount: apiSubscriberCountSchema,
   ...apiPreviewSchemas,
   ...apiLinkedPageSchemas,
   LinkedPage: withProblem(apiLinkedPageSchemas.LinkedPage),

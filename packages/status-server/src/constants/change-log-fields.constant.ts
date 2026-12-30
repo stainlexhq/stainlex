@@ -65,6 +65,11 @@ const pageFields: Record<string, IChangeField> = {
   darkLogoKey: toField('the logo for a dark page', 'Logo for a dark page', image),
   faviconKey: toField('the icon', 'Icon', image),
   isNameInLogo: toField('whether the logo shows the name', 'The logo shows the name', answer),
+  isPoweredByHidden: toField(
+    'whether our line is in the footer',
+    '"Powered by stainlex" is hidden',
+    answer,
+  ),
   isHiddenFromSearch: toField(
     'whether search engines may list it',
     'Search engines are asked to stay away',
@@ -97,6 +102,7 @@ export const changeLogFields: Record<ChangeTargetKind, ReadonlyMap<string, IChan
   [ChangeTargetKind.apiToken]: new Map(),
   [ChangeTargetKind.emergencyFile]: new Map(),
   [ChangeTargetKind.linkedPage]: new Map(),
+  [ChangeTargetKind.subscriber]: new Map(),
   [ChangeTargetKind.template]: new Map(
     Object.entries({
       ...{ name, state: toField('the state', 'State', state) },

@@ -60,7 +60,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Build.** [Part 3 §13][d3]; the address rules for images in [part 3 §15][d3] (X-7); "Imported days" in [part 2
   §8.4][d2].
 - **Failing tests first.** `it('keeps ids, order, dates and switches')`; `it('stores whole past days only')`;
-  `it('counts an outage on the day of the import')`; `it('adjusts a colour pair that is hard to read and says so')`;
+  `it('counts an outage on the day of the import')`; `it('takes the link colour as the one colour, and names the eleven it leaves')`;
   `it('refuses an image that is not one')`; `it('fetches no image from a private address, nor after a redirect to
   one')`; `it('gives up on an image over 1 MB or after 10 seconds')`.
 - **Done when.** The uptime of the recorded page matches Statuspage's within its rounding.

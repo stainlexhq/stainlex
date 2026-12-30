@@ -34,6 +34,14 @@ afterEach(async () => {
 });
 
 describe('the test email and the send switch (F50, task 1793)', () => {
+  it("sends the test email in the team's own colour, as every email", async () => {
+    const world = await openWorld();
+    await world.queue.run(`UPDATE page SET settingsJson = '{"accentColour":"#1f4fd6"}'`);
+    await sendTest(await world.openScreen());
+
+    expect(world.queue.provider.mails[0]?.html).toContain('<td bgcolor="#1f4fd6"');
+  });
+
   it('keeps sending off until DKIM covers both headers', async () => {
     const world = await openWorld();
     const { provider } = world.queue;

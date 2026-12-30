@@ -18,7 +18,7 @@ export class SubscriberPageService {
    * @param publicUrl - where readers go.
    */
   constructor(
-    private readonly assets: Pick<SubscriberAssetService, 'stylePath'>,
+    private readonly assets: Pick<SubscriberAssetService, 'stylePath' | 'toBrandPath'>,
     private readonly brands: Pick<PageBrandService, 'readBrand'>,
     private readonly publicUrl: string,
   ) {}
@@ -76,10 +76,13 @@ export class SubscriberPageService {
 
   private async renderPage({ title, text, content }: ISubscriberPage): Promise<SafeHtml> {
     const brand = await this.brands.readBrand();
-    const { faviconKey, name, theme } = brand;
-    const letter = new TextEncoder().encode(renderLetterIcon(name).toString());
+    const { accentColour, faviconKey, name, theme } = brand;
+    const letter = new TextEncoder().encode(renderLetterIcon(name, accentColour).toString());
     const icon = faviconKey === null ? toDataAddress('image/svg+xml', letter) : `/${faviconKey}`;
     const themeName = theme === PageTheme.dark ? '' : safeHtml` data-theme="${theme}"`;
+    const brandPath = this.assets.toBrandPath(accentColour);
+    const brandStyle =
+      brandPath === null ? '' : safeHtml`<link rel="stylesheet" href="${brandPath}">\n`;
     return safeHtml`<!doctype html>
 <html lang="en"${themeName}>
 <head>
@@ -89,7 +92,7 @@ export class SubscriberPageService {
 <title>${title} | ${name}</title>
 <link rel="icon" href="${icon}">
 <link rel="stylesheet" href="${this.assets.stylePath}">
-</head>
+${brandStyle}</head>
 <body>
 <main class="door"><div>
 <p class="status-brand">${renderBrand(brand, name, (key) => `/${key}`)}</p>

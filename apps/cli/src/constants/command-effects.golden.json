@@ -1513,6 +1513,38 @@
     ]
   },
   {
+    "path": "status subscribers",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status subscribers export",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
+    "path": "status subscribers delete",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status export",
     "effect": "unservable",
     "optionEffects": [

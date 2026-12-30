@@ -24,6 +24,7 @@ import { StatusRestoreCommandService } from './status-restore-command.service.js
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
 import { StatusServeCommandService } from './status-serve-command.service.js';
 import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
+import { StatusSubscribersCommandService } from './status-subscribers-command.service.js';
 import { TerminalPromptService } from './terminal-prompt.service.js';
 
 /**
@@ -77,6 +78,10 @@ export class StatusCommandService {
     ).register(status, commandRun);
     new StatusBackupCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusRestoreCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusSubscribersCommandService(this.diagnosticsReporterService).register(
+      status,
+      commandRun,
+    );
     new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
       status,

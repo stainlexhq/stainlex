@@ -72,6 +72,7 @@ describe('SubscriberRoutesService (F50, task 1786)', () => {
     const others = routes.filter(([, path = '']) => !/^\/assets\/[\da-f]{32}\./.test(path));
     expect(others).toEqual([
       ['GET', '/assets/<hash>.<ext>', 'none'],
+      ['GET', '/brand/<colour>.css', 'none'],
       ['GET', '/confirm/<token>', 'none'],
       ['POST', '/confirm/<token>', 'none'],
       ['GET', '/healthz', 'none'],

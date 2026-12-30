@@ -223,7 +223,10 @@ is not paused. Only whole forms count: a mistyped address costs nothing and lock
 
 As built (task 1791, 2026-12-30): `countsJson` has each state apart, so `expired`, `refused` and `uncertain` are what was lost or may be.
 `mailPause` has one row from the first failure until a message is taken; `untilAt` says when the queue tries again, and `since` how long
-the next pause is. The message that met the pause goes behind the others. A refusal is permanent only by a known sign of a bad address (RFC 3463
+the next pause is. One message never stops the queue: its first refusal keeps only itself and others that failed before (`isForAll` 0), and
+another message is tried at once; when that fails too, all wait (`isForAll` 1). Until one is taken, one goes at a time, and links to one
+person go last. What failed before goes last, and when others have gone since, its next refusal is its own: 1, 5, 15, 60 minutes. The team
+hears once of each cause for which mail expired, and that it is over with the next notice that loses nobody. A refusal is permanent only by a known sign of a bad address (RFC 3463
 `x.1.1`, `x.1.2`, `x.1.3`, `x.1.6`, `x.1.10`, `x.2.1`, or plain words): a limit can come as a 550 too, and would put every subscriber
 aside. After 60 minutes a message is tried every 60 minutes, until it expires. Whoever has not confirmed is never quarantined.
 
@@ -232,6 +235,20 @@ mail server. A change of either in `status.yml` needs its own test. Before that 
 it is byte for byte the page without email. The pages to confirm, change and leave always work, and whoever is signed up stays so.
 The test email is known again by its own `List-Unsubscribe`, since providers replace the `Message-ID`; so the check also finds a provider
 that replaces that header. Only a signature that the mailbox itself calls valid counts. A later test that fails switches nothing off.
+
+As built (task 1794, 2026-12-30): every role opens `/subscribers`, and only an owner sees more than counts. What is typed or found stands in the
+body of a form and never in an address; one person's screen is at `?person=<id>`. Everything an owner does there needs a fresh sign-in, the search
+too. The team's changes have rows in the change log: `delete` and `putBack` of a `subscriber`, by the id alone. A deletion by the team leaves the hash with the
+reason `deleted`. The CSV file begins with the columns of an import (`email`, `components`, `confirmed_at`, `consent_source`), then has
+`consent_text`, `state`, `channel`, `other_address` and `signed_up_at`. `components` is empty for the whole page, else names with `; ` between
+them, and a cell that begins with `=`, `+`, `-`, `@`, a tab or a line break has an apostrophe before it.
+
+As built (task 1795, 2026-12-30): the API's calls for subscribers have the shapes of the [reference](https://developer.statuspage.io/) (version 1.0.0,
+retrieved 2026-12-30) and take an `admin` key alone. `page` counts from 0 here, and the active ones come when a call does not say, as there. + `state` is in each answer. An
+empty `components` means the whole page. `skip_confirmation_notification` signs nobody up: the person is always asked. A call that adds somebody answers 422 for
+an address that is subscribed or that has a hash in `suppression`, and while the test email has not passed; it answers 429 when the address was
+asked a short while ago. It does not count for the 500 sign-ups an hour, or a script could close the form on the page. The proof says where the person was
+asked for: the form, or the API. `PATCH` leaves the proof as it is.
 
 ## J. Releases and milestones
 

@@ -61,6 +61,10 @@ import { TeamImageService } from './services/team-image.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
+import {
+  createSubscriberScreenRoutes,
+  createSubscriberTools,
+} from './subscriber-screens.module.js';
 import { createTemplateRoutes } from './template-screens.module.js';
 import { createSendSwitch, createTestEmailRoutes } from './test-email.module.js';
 import { createTickLoop } from './tick.module.js';
@@ -158,8 +162,30 @@ function createContentRoutes(
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),
+    ...createSubscriberScreenRoutes(options, sendSwitch, tools),
     ...createTestEmailRoutes(options, sendSwitch, tools, parts),
   ];
+}
+
+/** @returns what the commands on the host work with. None of it needs a running admin. */
+function createHostServices(
+  parts: IStatusServerModuleParts,
+): Pick<
+  IStatusServerModule,
+  | 'createBackupService'
+  | 'createDoctor'
+  | 'createExportService'
+  | 'createRestoreMarkService'
+  | 'createSubscriberTools'
+> {
+  const { clock, random } = parts;
+  return {
+    createDoctor: (options) => createDoctor(options, parts),
+    createExportService: ({ reader }) => new ExportService(reader),
+    createSubscriberTools: (store) => createSubscriberTools(store, clock),
+    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
+    createBackupService: (options) => createBackupService(options, clock),
+  };
 }
 
 /**
@@ -181,10 +207,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
-    createDoctor: (options) => createDoctor(options, parts),
-    createExportService: ({ reader }) => new ExportService(reader),
-    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
-    createBackupService: (options) => createBackupService(options, clock),
+    ...createHostServices(parts),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const { store, adminUrl, publicUrl, publishTarget } = options;

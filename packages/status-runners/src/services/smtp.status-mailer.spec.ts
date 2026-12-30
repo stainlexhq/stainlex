@@ -157,6 +157,18 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     expect(outcome.reason).toContain(Object.values(replies)[0]?.slice(0, 3));
   });
 
+  it.each([
+    ['daily@corp.example', { RCPT: '550 5.1.1 <daily@corp.example>: User unknown' }, never],
+    ['anna@daily.co', { RCPT: '550 5.1.1 anna@daily.co: Recipient address rejected' }, never],
+    ['anna@daily.co', { RCPT: '550 User unknown at mx1.daily.co' }, never],
+    ['anna@daily.co', { RCPT: '450 4.2.0 <anna@daily.co>: greylisted by mx.daily.co' }, tryLater],
+    ['daily@corp.example', { RCPT: '450 4.2.0 daily is greylisted' }, tryLater],
+    ['anna@slow-down.example', { message: '451 4.3.0 not now, slow-down.example' }, tryLater],
+    ['daily@corp.example', { RCPT: '550 5.4.5 Daily user sending limit exceeded' }, pause],
+  ])('reads no limit out of the address %s: %o', async (to, replies, verdict) => {
+    expect((await sendTo(replies, undefined, { ...mail, to })).outcome.verdict).toBe(verdict);
+  });
+
   it('gives up on a server that says nothing', async () => {
     const options = { trustedCa: testOnlySmtpCertificate, timeoutMs: 200 };
     const outcomes = [await sendTo({ greeting: '' }, options), await sendTo({ RCPT: '' }, options)];

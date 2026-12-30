@@ -6,6 +6,7 @@ import { pageLights } from '../constants/page-lights.constant.js';
 import { pageStyle } from '../constants/page-style.constant.js';
 import { PageTheme } from '../enums/page-theme.enum.js';
 import { toChannels, toLuminance } from './accent-colour.function.js';
+import { listBrandNeutrals } from './brand-neutral.function.js';
 import { measureLitLuminance, resolveAccentLight } from './page-light.function.js';
 
 const themes = [PageTheme.light, PageTheme.dark] as const;
@@ -42,12 +43,17 @@ describe("the light behind the headline in the team's colour (F50, look guide §
     (accent) => {
       for (const { theme, name } of glows) {
         const green = measureLitLuminance(pageLights[theme][name], theme);
-        const lit = measureLitLuminance(resolveAccentLight(accent, theme, name), theme);
+        const neutrals = new Map(listBrandNeutrals(accent, theme));
+        const surface = neutrals.get('surface');
+        const light = resolveAccentLight(accent, theme, name);
+        const lit = measureLitLuminance(light, theme, surface);
 
         expect(Math.abs(lit - green)).toBeLessThan(0.004);
-        for (const text of textColours[theme]) {
-          expect(measureContrast(text, lit)).toBeGreaterThanOrEqual(measureContrast(text, green));
-          expect(measureContrast(text, lit)).toBeGreaterThanOrEqual(4.5);
+        const roles = ['text', 'text-soft', 'text-muted'] as const;
+        for (const [index, text] of textColours[theme].entries()) {
+          const own = neutrals.get(roles[index] ?? 'text') ?? '';
+          expect(measureContrast(own, lit)).toBeGreaterThanOrEqual(measureContrast(text, green));
+          expect(measureContrast(own, lit)).toBeGreaterThanOrEqual(4.5);
         }
       }
     },

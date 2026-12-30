@@ -12,6 +12,7 @@ import type { IBackupOptions } from './i-backup-options.js';
 import type { IDoctorOptions } from './i-doctor-options.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
+import type { ISubscriberHostTools } from './i-subscriber-host-tools.js';
 import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
 import type { ITickLoopOptions } from './i-tick-loop-options.js';
 
@@ -64,6 +65,14 @@ export interface IStatusServerModule {
    * @returns the service. It needs no running admin.
    */
   createExportService(store: IStatusStore): ExportService;
+
+  /**
+   * Builds what exports and deletes subscribers, for the commands on the host.
+   *
+   * @param store - the store of the open status database.
+   * @returns the services. They need no running admin.
+   */
+  createSubscriberTools(store: IStatusStore): ISubscriberHostTools;
 
   /**
    * Builds what copies the database to the private store, for the command on the host. The loop has its own.
