@@ -26,7 +26,7 @@ async function readState(): Promise<unknown> {
 
 describe('GET P/preview (F50, task 1762)', () => {
   it('gives every file a pass would publish, and publishes nothing', async () => {
-    const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
+    const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const headers = { Authorization: `OAuth ${readKey}` };
     const before = await readState();
     const { status, body } = await api.call<IApiPreview>({ path: '/preview', headers });

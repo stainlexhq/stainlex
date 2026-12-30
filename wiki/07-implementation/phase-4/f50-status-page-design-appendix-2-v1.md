@@ -270,7 +270,7 @@ The user kept the names of the first column.
 | `downtime` in the CLI and admin, `maintenance` on the page and in JSON | The user's word for the team, Statuspage's word for readers | `maintenance` everywhere |
 | Draft, withdrawn, dismissed | States before publishing | `suggested`, `expired`, `ignored` |
 | Status feed, `history/feed/` | The monitor's new file | `history/current/` |
-| `owner`, `editor`, `reader` | Roles | `admin`, `responder`, `viewer` |
+| `owner`, `editor`, `viewer` | Roles | `admin`, `responder`, `viewer` |
 | `@stainlex/status`, `-server`, `-runners` | Packages | `status-page`, … |
 | `stainlex-status` | The image | one `stainlex` image for all |
 | `claims` (a component's status held by an incident) | A word in code | `holds` |

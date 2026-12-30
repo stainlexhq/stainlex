@@ -11,7 +11,7 @@ export const memberChangeRefusalWords: Readonly<Record<MemberChangeRefusal, stri
 
 /** What each role may do, for whoever gives one (F50, design part 2 §9.3); the name of the role goes before it. */
 export const roleRights: Readonly<Record<MemberRole, string>> = {
-  [MemberRole.reader]: 'sees everything but the addresses of subscribers.',
+  [MemberRole.viewer]: 'sees everything but the addresses of subscribers.',
   [MemberRole.editor]: 'also writes incidents and downtime, and changes components.',
   [MemberRole.owner]: 'also people, keys, the look and the settings.',
 };
@@ -100,7 +100,7 @@ export const peopleWords = {
       'It was shown once, and nobody can show it again. If you did not copy it, end it and make another one.',
     end: 'End this key',
     limited: {
-      [MemberRole.reader]: 'Does no more than a reader may: who made it is one now.',
+      [MemberRole.viewer]: 'Does no more than a viewer may: who made it is one now.',
       [MemberRole.editor]: 'Does no more than an editor may: who made it is one now.',
       [MemberRole.owner]: '',
     },

@@ -88,7 +88,7 @@ const senders: readonly ISender[] = [
 ];
 
 /** The least first; written out here, so that a mistake in the code is no mistake here too. */
-const roles: readonly string[] = ['reader', 'editor', 'owner'];
+const roles: readonly string[] = ['viewer', 'editor', 'owner'];
 const keyScopes: readonly string[] = ['read', 'write', 'admin'];
 
 /** What a route answers in place of its own work: that somebody got through to it. */
@@ -369,7 +369,7 @@ describe('every route of the admin (F50, task 1775)', () => {
     }
   });
 
-  it('shows the text of a file planted in emergency/ on the change log as text, and lets no reader decide', async () => {
+  it('shows the text of a file planted in emergency/ on the change log as text, and lets no viewer decide', async () => {
     for (const { name, role, sent } of await signInEach('the')) {
       const html = await (await send({ path: '/log', ...sent })).text();
       for (const part of ['name', 'message', 'reason', 'unreadable']) {
@@ -377,7 +377,7 @@ describe('every route of the admin (F50, task 1775)', () => {
         expect(html, name).not.toContain(`<script>window.ran='emergency.${part}`);
       }
       expect(html).not.toContain('<img src=x');
-      expect(html.includes('value="planted00000"'), name).toBe(role !== MemberRole.reader);
+      expect(html.includes('value="planted00000"'), name).toBe(role !== MemberRole.viewer);
     }
   });
 

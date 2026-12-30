@@ -74,8 +74,8 @@ function buildProviderSchema(
       clientSecret: secretSchema,
       newMembers: {
         enum: Object.values(NewMemberRole),
-        default: NewMemberRole.reader,
-        description: 'reader or editor',
+        default: NewMemberRole.viewer,
+        description: 'viewer or editor',
       },
     },
   };

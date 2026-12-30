@@ -36,7 +36,7 @@ export class SignInRoutesService {
       {
         method: 'GET',
         path: returnPathRules.signedInPath,
-        role: MemberRole.reader,
+        role: MemberRole.viewer,
         limit: RouteLimit.read,
         scope: RouteScope.session,
         handle: () => this.showSignedIn(),
@@ -44,7 +44,7 @@ export class SignInRoutesService {
       {
         method: 'POST',
         path: '/sign-out',
-        role: MemberRole.reader,
+        role: MemberRole.viewer,
         limit: RouteLimit.write,
         scope: RouteScope.session,
         isRecentSignInNeeded: false,

@@ -127,7 +127,7 @@ CREATE TABLE emergencyEntry (            -- one row per file seen in emergency/;
 );
 
 CREATE TABLE member (
-  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','reader')),
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT, role TEXT NOT NULL CHECK (role IN ('owner','editor','viewer')),
   createdAt INTEGER NOT NULL, lastSignInAt INTEGER, disabledAt INTEGER
 );
 CREATE UNIQUE INDEX memberByEmail ON member (email) WHERE email IS NOT NULL;
@@ -237,7 +237,7 @@ email: { smtpUrl: "{{env.SMTP_URL}}", from: "Acme status <…>", replyTo: "…",
 teamAlerts: { slackWebhook: "{{env.STATUS_SLACK_WEBHOOK_URL}}", email: ["…"] }
 ```
 
-Defaults: `email.perSecond` 10; `newMembers` `reader`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
+Defaults: `email.perSecond` 10; `newMembers` `viewer`; ports 8080 and 8081 (`--admin-port`, `--subscriber-port`); the
 database is `/state/status.sqlite` (`--state`). The smallest file that runs has `publicUrl`, `adminUrl` and `publishTo`;
 `init` writes it.
 
@@ -310,19 +310,19 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
-| 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | reader; owner to post | Preview |
+| 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | viewer; owner to post | Preview |
 | 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
-| 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | reader; editor to post | Preview |
+| 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | viewer; editor to post | Preview |
 | 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |
-| 5 | Planned downtime, one downtime | `GET /downtime`, `GET, POST /downtime/<id>` | reader; editor to post | Preview |
-| 6 | Components, a component, a group | `GET, POST /components`, `GET, POST /components/<id>`, `GET, POST /components/groups/<id>` | reader; editor to post | Preview |
+| 5 | Planned downtime, one downtime | `GET /downtime`, `GET, POST /downtime/<id>` | viewer; editor to post | Preview |
+| 6 | Components, a component, a group | `GET, POST /components`, `GET, POST /components/<id>`, `GET, POST /components/groups/<id>` | viewer; editor to post | Preview |
 | 7 | People and keys | `GET, POST /people` | owner | Preview |
-| 7 | Own ways to sign in: each person their own | `GET, POST /me` | reader | Preview |
+| 7 | Own ways to sign in: each person their own | `GET, POST /me` | viewer | Preview |
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
-| 9 | Change log | `GET /log` | reader | Preview |
+| 9 | Change log | `GET /log` | viewer | Preview |
 | 9 | Deciding a conflict | `POST /log` | editor | Preview |
 | 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
-| 12 | Templates | `GET, POST /templates` | reader; editor to post | Core |
+| 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
 
@@ -332,9 +332,9 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | `GET, POST /set-up` | The first screen; 404 once there is a page, but for the next steps at `?done=published` | owner | `read`, `write` | session |
 | `GET /settings/preview/<key>` | A page as it would look, for the sandboxed frame of screen 8 | owner | `read` | session |
 | `GET /sign-in`, `GET, POST /sign-in/<method>`, `GET /sign-in/<method>/return`, `GET, POST /sign-in/link/<token>` | Signing in; the last is the link of the host or of the email | none | `signIn` | none |
-| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | reader | `read` | session |
-| `POST /sign-out` | Ends the session | reader | `write` | session |
-| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | reader | `read` | session |
+| `GET /signed-in` | Says to go back to the tab whose form waits, after a sign-in in a new one | viewer | `read` | session |
+| `POST /sign-out` | Ends the session | viewer | `write` | session |
+| `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | viewer | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
 **Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.

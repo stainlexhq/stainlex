@@ -123,7 +123,7 @@ describe('StatusConfigService.load (F50, task 1739)', () => {
       heartbeatUrl: 'https://heartbeat.example.com/1',
       trustedProxies: 1,
       signIn: {
-        google: { clientSecret: 'google-value', newMembers: NewMemberRole.reader },
+        google: { clientSecret: 'google-value', newMembers: NewMemberRole.viewer },
         github: { team: 'on-call', newMembers: NewMemberRole.editor },
         oidc: { name: 'Okta', clientSecret: 'okta-value' },
         emailLink: true,
@@ -146,6 +146,13 @@ describe('StatusConfigService.load (F50, task 1739)', () => {
     });
     expect(loaded.offParts).toEqual([]);
     expect(loaded.config.publishTo).toBe('s3://acme-status');
+  });
+
+  it('refuses the old role name reader, and names the roles that are allowed', () => {
+    const loaded = load(fullFile.replace('newMembers: editor', 'newMembers: reader'));
+
+    expect(summarize(loaded)).toEqual(['Status/ConfigInvalid 10 signIn.github.newMembers']);
+    expect(loaded.diagnostics[0]?.message).toContain('Write viewer or editor.');
   });
 
   it('refuses a literal secret', () => {

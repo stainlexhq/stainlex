@@ -175,7 +175,7 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     await database.writeBatch([
       addKey('alive', null),
       addKey('ended', 1),
-      { sql: "UPDATE member SET disabledAt = 1 WHERE id = 'reader'", values: [] },
+      { sql: "UPDATE member SET disabledAt = 1 WHERE id = 'viewer'", values: [] },
     ]);
     await marks.markRestored('page');
 
@@ -184,7 +184,7 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     // They are there before the public page was read, too: that is when a key has to go.
     expect(html).toContain('href="/people?person=editor">The editor</a>');
     expect(html).toContain('href="/people?person=owner">The owner</a>');
-    expect(html).not.toContain('The reader');
+    expect(html).not.toContain('The viewer');
     expect(html).toContain('href="/people#key-alive">Script &lt;alive&gt;</a>');
     expect(html).not.toContain('Script &lt;ended&gt;');
     const words = readWords(html);

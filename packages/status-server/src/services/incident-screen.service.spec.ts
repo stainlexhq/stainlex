@@ -242,8 +242,8 @@ describe('the screen of an incident (F50, task 1751)', () => {
     await screens.read(path);
   });
 
-  it('shows a reader everything and no form', async () => {
-    const html = await screens.open(await screens.openIncident(), 'reader');
+  it('shows a viewer everything and no form', async () => {
+    const html = await screens.open(await screens.openIncident(), 'viewer');
 
     expect(readWords(html)).toContain('We are looking into it.');
     expect(html).not.toContain('<textarea');

@@ -47,7 +47,7 @@ function describeIdentity(parts: Partial<ISignInIdentity> = {}): ISignInIdentity
 
 /** Signs in with the default role for a new person. */
 function match(parts: Partial<ISignInIdentity> = {}): Promise<string> {
-  return matches.match(describeIdentity(parts), NewMemberRole.reader);
+  return matches.match(describeIdentity(parts), NewMemberRole.viewer);
 }
 
 /** @returns whose the ways to sign in are, and where from. */
@@ -128,7 +128,7 @@ describe('MemberMatchService (F50, task 1756)', () => {
 
     expect(memberId).not.toBe('anna');
     expect(await world.readTable('member')).toContainEqual(
-      expect.objectContaining({ id: memberId, role: 'reader', email: null }),
+      expect.objectContaining({ id: memberId, role: 'viewer', email: null }),
     );
   });
 
@@ -145,7 +145,7 @@ describe('MemberMatchService (F50, task 1756)', () => {
     await matches.match(describeIdentity(), NewMemberRole.editor);
 
     expect(await world.readTable('member')).toEqual([
-      expect.objectContaining({ id: memberId, name: 'Anna', role: 'reader' }),
+      expect.objectContaining({ id: memberId, name: 'Anna', role: 'viewer' }),
     ]);
   });
 
@@ -164,7 +164,7 @@ describe('MemberMatchService (F50, task 1756)', () => {
 
     const answers = await Promise.allSettled([
       match(),
-      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.reader),
+      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.viewer),
     ]);
 
     expect(answers.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
@@ -174,7 +174,7 @@ describe('MemberMatchService (F50, task 1756)', () => {
   it('makes one person of two first sign-ins at the same moment', async () => {
     const [first, second] = await Promise.all([
       match(),
-      otherServer.match(describeIdentity(), NewMemberRole.reader),
+      otherServer.match(describeIdentity(), NewMemberRole.viewer),
     ]);
 
     expect(second).toBe(first);
@@ -185,21 +185,21 @@ describe('MemberMatchService (F50, task 1756)', () => {
     const identity = describeIdentity({ email: null });
     let otherId = '';
     const store = world.openInterruptedStore(async () => {
-      otherId = await otherServer.match(identity, NewMemberRole.reader);
+      otherId = await otherServer.match(identity, NewMemberRole.viewer);
     });
 
-    expect(await createMatches(store).match(identity, NewMemberRole.reader)).toBe(otherId);
+    expect(await createMatches(store).match(identity, NewMemberRole.viewer)).toBe(otherId);
     expect(await world.readTable('member')).toHaveLength(1);
     expect(await listActions()).toEqual([`${otherId} join`]);
   });
 
   it('refuses the second provider when the same new address came by another in between', async () => {
     const store = world.openInterruptedStore(() =>
-      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.reader),
+      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.viewer),
     );
 
     await expect(
-      createMatches(store).match(describeIdentity(), NewMemberRole.reader),
+      createMatches(store).match(describeIdentity(), NewMemberRole.viewer),
     ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod', knownIssuers: [oktaIssuer] });
     expect(await world.readTable('member')).toHaveLength(1);
   });
@@ -207,10 +207,10 @@ describe('MemberMatchService (F50, task 1756)', () => {
   it('links nobody who got a method, or was disabled, in between', async () => {
     await world.addMember({ id: 'anna', email: 'anna@example.com' });
     const withMethod = world.openInterruptedStore(() =>
-      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.reader),
+      otherServer.match(describeIdentity({ issuer: oktaIssuer }), NewMemberRole.viewer),
     );
     await expect(
-      createMatches(withMethod).match(describeIdentity(), NewMemberRole.reader),
+      createMatches(withMethod).match(describeIdentity(), NewMemberRole.viewer),
     ).rejects.toMatchObject({ refusal: 'knownByAnotherMethod' });
 
     await world.addMember({ id: 'ben', email: 'ben@example.com' });
@@ -218,7 +218,7 @@ describe('MemberMatchService (F50, task 1756)', () => {
     await expect(
       createMatches(disabled).match(
         describeIdentity({ subject: 'ben-1', email: 'ben@example.com' }),
-        NewMemberRole.reader,
+        NewMemberRole.viewer,
       ),
     ).rejects.toMatchObject({ refusal: 'memberDisabled' });
     expect(await listMethods()).toEqual([`anna ${oktaIssuer}`]);

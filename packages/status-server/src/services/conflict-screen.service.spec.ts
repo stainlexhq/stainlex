@@ -106,11 +106,11 @@ describe('ConflictScreenService (F50, task 1742)', () => {
     expect(words).toContain('Readers do not see it.');
   });
 
-  it('lets a reader look and not decide', async () => {
+  it('lets a viewer look and not decide', async () => {
     await addConflict('broken000001', 'nonsense', 'it cannot be read.');
-    const html = await screens.open('/log', MemberRole.reader);
+    const html = await screens.open('/log', MemberRole.viewer);
     expect(readWords(html)).toContain('A file that cannot be read');
     expect(html).not.toContain('name="decision"');
-    expect(await read('/', MemberRole.reader)).toContain('Waiting for an editor');
+    expect(await read('/', MemberRole.viewer)).toContain('Waiting for an editor');
   });
 });

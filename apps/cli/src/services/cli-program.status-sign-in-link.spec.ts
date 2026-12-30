@@ -122,7 +122,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
     ['no address', [], '--email'],
     ['a role that is none', ['--email', 'ada@example.com', '--role', 'admin'], 'owner, editor'],
     ['text that is no address', ['--email', 'ada'], 'not an email address'],
-    ['a first person who is no owner', ['--email', 'a@example.com', '--role', 'reader'], 'owner'],
+    ['a first person who is no owner', ['--email', 'a@example.com', '--role', 'viewer'], 'owner'],
     ['a missing file', ['--email', 'a@example.com', '--config', 'no.yml'], '--config'],
   ])('refuses %s as wrong usage', async (_name, args, words) => {
     const [exitCode, { stdout, stderr }] = await run(...args);

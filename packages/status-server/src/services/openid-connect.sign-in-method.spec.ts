@@ -25,7 +25,7 @@ import { OtherProviderRuleService } from './other-provider-rule.service.js';
 const app = {
   clientId: testClient.id,
   clientSecret: testClient.secret,
-  newMembers: NewMemberRole.reader,
+  newMembers: NewMemberRole.viewer,
 };
 const tenantId = '11111111-2222-3333-4444-555555555555';
 const otherTenantId = '99999999-2222-3333-4444-555555555555';
@@ -161,7 +161,7 @@ describe('OpenIdConnectSignInMethod with Microsoft (F50, task 1756)', () => {
         world.clock,
         random,
       );
-      const memberId = await matches.match(identity, NewMemberRole.reader);
+      const memberId = await matches.match(identity, NewMemberRole.viewer);
 
       expect(identity).toEqual({
         issuer: `https://login.microsoftonline.com/${tenantId}/v2.0`,
@@ -171,7 +171,7 @@ describe('OpenIdConnectSignInMethod with Microsoft (F50, task 1756)', () => {
       });
       expect(memberId).not.toBe('boss');
       expect(await world.readTable('member')).toContainEqual(
-        expect.objectContaining({ id: memberId, email: null, role: 'reader' }),
+        expect.objectContaining({ id: memberId, email: null, role: 'viewer' }),
       );
     } finally {
       await world.close();

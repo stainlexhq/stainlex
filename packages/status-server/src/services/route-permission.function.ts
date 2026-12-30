@@ -7,7 +7,7 @@ import type { IApiKeyCaller } from '../interfaces/i-api-key-caller.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 
 /** The roles, the least first. Each holds the ones before it. */
-const roleOrder: readonly MemberRole[] = [MemberRole.reader, MemberRole.editor, MemberRole.owner];
+const roleOrder: readonly MemberRole[] = [MemberRole.viewer, MemberRole.editor, MemberRole.owner];
 
 /** The scopes of an API key, the least first. Each holds the ones before it. */
 const keyScopeOrder: ReadonlyArray<IApiKeyCaller['scope']> = [
@@ -18,7 +18,7 @@ const keyScopeOrder: ReadonlyArray<IApiKeyCaller['scope']> = [
 
 /** The most that the API key of somebody with each role may do. */
 const highestScopes: Readonly<Record<MemberRole, IApiKeyCaller['scope']>> = {
-  [MemberRole.reader]: RouteScope.read,
+  [MemberRole.viewer]: RouteScope.read,
   [MemberRole.editor]: RouteScope.write,
   [MemberRole.owner]: RouteScope.admin,
 };

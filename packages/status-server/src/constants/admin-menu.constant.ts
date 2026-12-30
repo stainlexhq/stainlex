@@ -10,12 +10,12 @@ import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
  */
 export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   [
-    { path: '/', label: 'Home', icon: 'home', role: MemberRole.reader },
-    { path: '/incidents', label: 'Incidents', icon: 'incidents', role: MemberRole.reader },
-    { path: '/downtime', label: 'Downtime', icon: 'scheduled', role: MemberRole.reader },
-    { path: '/components', label: 'Components', icon: 'components', role: MemberRole.reader },
-    { path: '/log', label: 'Change log', icon: 'log', role: MemberRole.reader },
-    { path: '/api', label: 'API', icon: 'api', role: MemberRole.reader },
+    { path: '/', label: 'Home', icon: 'home', role: MemberRole.viewer },
+    { path: '/incidents', label: 'Incidents', icon: 'incidents', role: MemberRole.viewer },
+    { path: '/downtime', label: 'Downtime', icon: 'scheduled', role: MemberRole.viewer },
+    { path: '/components', label: 'Components', icon: 'components', role: MemberRole.viewer },
+    { path: '/log', label: 'Change log', icon: 'log', role: MemberRole.viewer },
+    { path: '/api', label: 'API', icon: 'api', role: MemberRole.viewer },
   ],
   [
     { path: '/people', label: 'People and keys', icon: 'people', role: MemberRole.owner },

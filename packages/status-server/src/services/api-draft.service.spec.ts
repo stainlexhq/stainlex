@@ -99,7 +99,7 @@ describe('the API for drafts (F50, task 1761)', () => {
 
   it('does only what the table of moves allows a key', async () => {
     const id = await actAsMonitor(null, IncidentState.draft);
-    const readKey = await api.makeKey({ id: 'reader', scope: 'read' });
+    const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const headers = { Authorization: `OAuth ${readKey}` };
     expect((await decide(id, 'publish', undefined, headers)).status).toBe(403);
     await actAsMonitor(id, IncidentState.withdrawn);

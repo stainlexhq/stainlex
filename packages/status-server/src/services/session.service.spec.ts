@@ -86,7 +86,7 @@ describe('SessionService (F50, task 1746)', () => {
     const response = await access.server.send({
       method: 'POST',
       path: '/sign-in/test',
-      form: { memberId: 'reader' },
+      form: { memberId: 'viewer' },
     });
 
     expect(response.headers.get('Set-Cookie')).toMatch(
@@ -95,7 +95,7 @@ describe('SessionService (F50, task 1746)', () => {
   });
 
   it('ends a session after seven days, however much it is used', async () => {
-    const cookie = await access.signIn('reader');
+    const cookie = await access.signIn('viewer');
     for (let day = 1; day < 7; day += 1) {
       access.clock.advance(dayMs);
       expect(await openScreen(cookie)).toBe(200);
@@ -206,8 +206,8 @@ describe('SessionService (F50, task 1746)', () => {
   });
 
   it('ends the session of the browser at sign-out, and takes its cookie away', async () => {
-    const laptop = await access.signIn('reader');
-    const phone = await access.signIn('reader');
+    const laptop = await access.signIn('viewer');
+    const phone = await access.signIn('viewer');
     const { formToken } = await access.readMember(laptop);
     const response = await access.server.send({
       method: 'POST',
@@ -227,7 +227,7 @@ describe('SessionService (F50, task 1746)', () => {
       (await access.server.send({ path, cookie })).status;
     expect(await statusOf('/incidents/new')).toBe(200);
 
-    await changeEditor("role = 'reader'");
+    await changeEditor("role = 'viewer'");
     expect(await statusOf('/incidents/new')).toBe(403);
     await changeEditor('disabledAt = 1');
     expect(await statusOf('/me')).toBe(401);

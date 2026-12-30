@@ -42,7 +42,7 @@ export class OwnAccountScreenService {
 
   /** @returns the lines for the route table. */
   buildRoutes(): readonly Route[] {
-    const screen = { path: '/me', role: MemberRole.reader, scope: RouteScope.session } as const;
+    const screen = { path: '/me', role: MemberRole.viewer, scope: RouteScope.session } as const;
     return [
       {
         ...screen,

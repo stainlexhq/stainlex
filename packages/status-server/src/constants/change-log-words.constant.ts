@@ -3,7 +3,7 @@ import { MemberRole } from '../enums/member-role.enum.js';
 
 /** A role with its article, in a sentence. */
 const rolesInSentence: Readonly<Record<MemberRole, string>> = {
-  [MemberRole.reader]: 'a reader',
+  [MemberRole.viewer]: 'a viewer',
   [MemberRole.editor]: 'an editor',
   [MemberRole.owner]: 'an owner',
 };

@@ -91,8 +91,8 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
 
   it('lets a key go no further than its scope, whoever made it', async () => {
     // Somebody who was switched off, whose keys an owner left on purpose.
-    await run("UPDATE apiToken SET createdBy = 'reader'");
-    await run("UPDATE member SET disabledAt = 1 WHERE id = 'reader'");
+    await run("UPDATE apiToken SET createdBy = 'viewer'");
+    await run("UPDATE member SET disabledAt = 1 WHERE id = 'viewer'");
 
     expect((await call('read', 'GET', '/components')).status).toBe(200);
     expect((await call('read', 'POST', '/incidents', {})).status).toBe(403);
@@ -184,7 +184,7 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
       return send({ method: 'POST', path: new URL(address).pathname });
     };
 
-    for (const role of ['reader', 'editor']) {
+    for (const role of ['viewer', 'editor']) {
       const answer = await signIn(role);
       expect([role, answer.status, answer.headers.get('Set-Cookie')]).toEqual([role, 403, null]);
       const html = await answer.text();
@@ -240,7 +240,7 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
     expect(await statusesOf()).toEqual([200, 422, 200]);
     await run("UPDATE member SET role = 'editor' WHERE id = 'owner'");
     expect(await statusesOf()).toEqual([200, 422, 403]);
-    await run("UPDATE member SET role = 'reader' WHERE id = 'owner'");
+    await run("UPDATE member SET role = 'viewer' WHERE id = 'owner'");
     expect(await statusesOf()).toEqual([200, 403, 403]);
     // Nobody can say what the key of an unknown person may do.
     await run("UPDATE apiToken SET createdBy = 'nobody'");

@@ -9,7 +9,7 @@ import { ScreenBrowser, testPage } from '../test-support/screen-browser.spec-sup
 const google = {
   clientId: testClient.id,
   clientSecret: testClient.secret,
-  newMembers: NewMemberRole.reader,
+  newMembers: NewMemberRole.viewer,
   domain: 'example.com',
 };
 
@@ -63,7 +63,7 @@ describe('OwnAccountScreenService (F50, task 1759)', () => {
   it('adds a second method only while signed in', async () => {
     const formOfNobody = { method: 'POST', path: '/me', form: { method: 'google' } };
     expect((await send(formOfNobody)).status).toBe(401);
-    for (const cookie of ['', await access.signIn('reader')]) {
+    for (const cookie of ['', await access.signIn('viewer')]) {
       expect((await addGoogle(cookie)).status).toBe(400);
     }
     expect(await listIdentities()).toEqual([]);
@@ -80,7 +80,7 @@ describe('OwnAccountScreenService (F50, task 1759)', () => {
   it('leads back to the account when the sign-in belongs to somebody else', async () => {
     await access.server.database.writeBatch([
       {
-        sql: "INSERT INTO memberIdentity VALUES ('https://accounts.google.com', 'subject-1', 'reader')",
+        sql: "INSERT INTO memberIdentity VALUES ('https://accounts.google.com', 'subject-1', 'viewer')",
         values: [],
       },
     ]);
