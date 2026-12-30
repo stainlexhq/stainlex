@@ -34,6 +34,9 @@ const busyTimeoutMs = 5_000;
  * The file is in WAL mode with `synchronous = FULL`, so a committed batch survives a killed process and a power cut
  * (https://www.sqlite.org/wal.html). WAL does not work over a network file system. Several processes may have the file
  * open, a host command beside the server; each batch holds the write lock for its own length only.
+ *
+ * What is deleted is overwritten with zeros at once (`secure_delete`), since a backup copies the free pages too: an address
+ * that somebody had deleted must not be in it.
  */
 export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
   private constructor(
@@ -158,6 +161,21 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
       await chmod(copyPath, 0o600);
       await rename(copyPath, keptPath);
       return keptPath;
+    });
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * Nothing else in this process runs meanwhile. A file of 200 MB took 4 seconds (2026-12-30), beside the 12 of the copy that is
+   * kept before it.
+   */
+  clearDeleted(): Promise<void> {
+    return this.attempt(() => {
+      this.connection.exec('VACUUM');
+      // Until then the main file still has the old pages.
+      this.connection.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
     });
   }
 
@@ -376,7 +394,9 @@ function prepareConnection(connection: NodeSqlite.DatabaseSync, filePath: string
   if (journalMode !== 'wal') {
     throw new DatabaseUnusableException(filePath, 'its disk does not support WAL mode');
   }
-  connection.exec('PRAGMA synchronous = FULL');
+  // Each connection has to ask for `secure_delete`, and `FAST` would leave the free pages as they are
+  // (https://www.sqlite.org/pragma.html#pragma_secure_delete, retrieved 2026-12-30).
+  connection.exec('PRAGMA synchronous = FULL; PRAGMA secure_delete = ON');
   const damage = findDamage(connection, 'quick_check');
   if (damage !== null) {
     throw new DatabaseUnusableException(filePath, `it is damaged (${damage})`);

@@ -43,6 +43,23 @@ async function fillDatabase(database: NodeSqliteStatusDatabase, rowCount = 200):
   ]);
 }
 
+/** Writes 200 people with an address each, long enough that they fill many pages. */
+async function fillWithAddresses(database: NodeSqliteStatusDatabase): Promise<void> {
+  await database.writeBatch([
+    { sql: 'CREATE TABLE person (id INTEGER PRIMARY KEY, address TEXT NOT NULL)', values: [] },
+    ...Array.from({ length: 200 }, (_, id) => ({
+      sql: 'INSERT INTO person (id, address) VALUES (?1, ?2)',
+      values: [id, `person-${String(id)}@${'x'.repeat(200)}.example.com`],
+    })),
+  ]);
+}
+
+/** @returns whose address stands somewhere in the bytes of a file, by their ids. */
+function findAddresses(bytes: Uint8Array): number[] {
+  const text = Buffer.from(bytes).toString('latin1');
+  return [...new Set([...text.matchAll(/person-(\d+)@/g)].map(([, id]) => Number(id)))];
+}
+
 /** Overwrites ten pages in the middle of a file, its header left as it was. */
 async function damageMiddle(filePath: string): Promise<void> {
   const file = await open(filePath, 'r+');
@@ -96,6 +113,35 @@ describe('NodeSqliteStatusDatabase', () => {
       nodeVersion,
     );
     database.close();
+  });
+
+  it('leaves nothing of what is deleted, in the file or in a backup of it', async () => {
+    const database = await openDatabase(join(folder, 'status.sqlite'));
+    await fillWithAddresses(database);
+    await database.writeBatch([{ sql: 'DELETE FROM person WHERE id % 5 = 0', values: [] }]);
+
+    const left = findAddresses(await database.backUp());
+    expect(left.filter((id) => id % 5 === 0)).toEqual([]);
+    expect(left).toHaveLength(160);
+  });
+
+  it('clears what an earlier release left of deleted rows', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    await fillWithAddresses(await openDatabase(filePath));
+    closeDatabases();
+    const { DatabaseSync } = await import('node:sqlite');
+    const earlier = new DatabaseSync(filePath);
+    earlier.exec('PRAGMA secure_delete = OFF; DELETE FROM person WHERE id % 5 = 0');
+    earlier.close();
+    const database = await openDatabase(filePath);
+    expect(findAddresses(await database.backUp()).filter((id) => id % 5 === 0)).not.toEqual([]);
+
+    await database.clearDeleted();
+
+    expect(findAddresses(await database.backUp()).filter((id) => id % 5 === 0)).toEqual([]);
+    closeDatabases();
+    expect(findAddresses(await readFile(filePath)).filter((id) => id % 5 === 0)).toEqual([]);
+    expect(findAddresses(await readFile(filePath))).toHaveLength(160);
   });
 
   it('refuses a damaged file with DatabaseUnusable', async () => {

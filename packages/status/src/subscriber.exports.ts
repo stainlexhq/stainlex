@@ -20,7 +20,7 @@ export type { ILeaveHeaders } from './interfaces/i-leave-headers.js';
 export type { INotice, NoticeCounts } from './interfaces/i-notice.js';
 export type { ISubscriber, ISubscriberConsent } from './interfaces/i-subscriber.js';
 export type { ISubscriberChoice } from './interfaces/i-subscriber-choice.js';
-export { hashSubscriberAddress } from './services/address-hash.function.js';
+export { hashSubscriberAddress, hashWithPageKey } from './services/address-hash.function.js';
 export { labelComponents } from './services/component-labels.function.js';
 export { toLeaveHeaders } from './services/leave-headers.function.js';
 export { renderChoices } from './services/sign-up-choices.function.js';

@@ -236,6 +236,35 @@ describe('the API for subscribers (F50, task 1795)', () => {
     expect(JSON.stringify(present.body)).toContain(first.body.id);
   });
 
+  it('refuses an Idempotency-Key that was used for somebody else or something else', async () => {
+    const headers = { 'Idempotency-Key': 'import 7' };
+    expect((await create({ email: ada }, headers)).status).toBe(201);
+    const webhooksId = (await api.screens.find('Webhooks')).id;
+
+    for (const other of [
+      { email: 'bob@example.com' },
+      { email: ada, component_ids: [webhooksId] },
+    ]) {
+      const refused = await create(other, headers);
+      expect(refused.status).toBe(422);
+      expect(JSON.stringify(refused.body)).not.toContain(ada);
+    }
+    expect(await read('SELECT address FROM subscriber')).toEqual([{ address: ada }]);
+  });
+
+  it('keeps no address that a script takes for its Idempotency-Key', async () => {
+    const headers = { 'Idempotency-Key': ada };
+    const { body: made } = await create({ email: ada }, headers);
+    const [{ addressHash } = { addressHash: '' }] = await read<{ addressHash: string }>(
+      'SELECT addressHash FROM subscriber',
+    );
+    await call({ method: 'DELETE', path: `/subscribers/${made.id}`, headers });
+
+    const log = JSON.stringify(await read('SELECT * FROM change'));
+    expect(log).not.toContain('@');
+    expect(log).not.toContain(addressHash);
+  });
+
   it('refuses what is no email subscriber, and everybody while no mail goes out', async () => {
     const bodies = [
       ...[{}, { email: 'nobody' }, { phone_number: '2025550105', phone_country: 'US' }],
