@@ -363,10 +363,10 @@ the [accessibility proof](f50-accessibility-proof-v1.md): a phone needs an addre
 - [x] DigitalOcean, or as on 2026-12-30 Google Cloud: **Destroy** the Droplet, not "Turn off". Delete its backups or snapshots, if you made any, and the SSH key
 - [x] A static address at Google Cloud: release it, since it costs money also without a server
 - [x] Cloudflare, DNS: delete `drill-admin`
-- [ ] Cloudflare, R2: delete the three tokens. In `drill-page` remove the custom domain. Empty and delete the three buckets
+- [x] Cloudflare, R2: delete the three tokens. In `drill-page` remove the custom domain. Empty and delete the three buckets
 - [x] Cloudflare, the domain: delete the rules `drill root` and `drill cache`. Switch Always Online on again, if it was on (it was off)
-- [ ] GitHub: delete the OAuth app `Drill` of the organisation
-- [ ] Google: delete the app password `drill`
+- [x] GitHub: delete the OAuth app `Drill` of the organisation
+- [x] Google: delete the app password `drill`
 - [ ] Laptop: delete `drill.env`, the folder with the backup and the folder `cli`
 - [ ] After a week, look at the bills of DigitalOcean and Cloudflare. Both must show nothing new
 
