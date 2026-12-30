@@ -129,7 +129,7 @@ export class ParamStructService {
     return this.buildStruct(
       {
         ...toParamFormScope(definition),
-        typeName: this.parts.goTypeService.toParamFormName(definition.name),
+        typeName: this.parts.goTypeService.toParamFormName(definition.name, context),
         isBesideRawBody: false,
         wholeBodyFieldName: null,
         embeddedTypeNames: [],

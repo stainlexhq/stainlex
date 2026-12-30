@@ -29,10 +29,8 @@ import {
   streamUnconfiguredEventStreams,
 } from '../constants/go-streaming.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
-import {
-  listWholeBodyModelNames,
-  listWrittenResources,
-} from '../constants/go-written-scope.constant.js';
+import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import { recordWholeBodyUse } from '../constants/go-whole-body-use.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclarationSource } from '../interfaces/i-go-declaration-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -134,8 +132,8 @@ export class GoWriter implements ISdkTargetWriter {
    * With no shape refused, the generated tests' findings follow the finder's: what the endpoint and
    * usage tests leave out (`Test/ValueOmitted`), each test file not written (`Test/NotWritten`) and
    * the README sections left without a code example (`Unsupported/ReadmeBlockOmitted`).
-   * A refused model writes no SDK, so it has no tests to report on. A test value no value satisfies is
-   * a shape (`listUnwritableShapes`), as for the other targets.
+   * A refused model writes no SDK, so it has no tests to report on. A test
+   * value nothing satisfies skips its test and refuses nothing.
    */
   inspect(model: ISdkModel): ITargetInspection {
     const v2Model = this.toWrittenModel(model);
@@ -144,10 +142,6 @@ export class GoWriter implements ISdkTargetWriter {
       return inspection;
     }
     const sdk = this.buildSdkContext(v2Model, '');
-    const testShapes = this.parts.goTestFileService.listUnwritableShapes(sdk);
-    if (testShapes.length > 0) {
-      return { ...inspection, shapes: testShapes };
-    }
     return {
       ...inspection,
       warnings: [
@@ -291,13 +285,7 @@ export class GoWriter implements ISdkTargetWriter {
       ...model.client,
       methods: model.client.methods.map(streamUnconfiguredEventStream),
     };
-    const names = listWholeBodyModelNames(client, resources);
-    const tree = { resources, clientMethods: client.methods };
-    const models =
-      names.length === 0
-        ? model.models
-        : this.parts.modelWireUseService.recordWireUse(tree, model.models, names);
-    return { ...model, client, resources, models };
+    return recordWholeBodyUse({ ...model, client, resources }, this.parts.modelWireUseService);
   }
 
   /**

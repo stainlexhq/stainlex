@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`the Go samples of required lists, enums and models on v1 (R-M) > writes each value as the SDK takes it 1`] = `
+exports[`the Go samples of required lists, enums, dates and models on v1 (R-M) > writes each value as the SDK takes it 1`] = `
 "	response, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
 		Kind: petstore.F(petstore.KindCat),
 		Name: petstore.F("name"),
@@ -50,10 +50,14 @@ exports[`the Go samples of required lists, enums and models on v1 (R-M) > writes
 			Name:  petstore.F("name"),
 		}},
 	})
+
+	response, err := client.Pets.Schedule(context.TODO(), petstore.PetScheduleParams{
+		At: petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+	})
 "
 `;
 
-exports[`the Go samples of required lists, enums and models on v2 (R-M) > writes each value as the SDK takes it 1`] = `
+exports[`the Go samples of required lists, enums, dates and models on v2 (R-M) > writes each value as the SDK takes it 1`] = `
 "	response, err := client.Pets.New(context.TODO(), petstore.PetNewParams{
 		Pet: petstore.PetParam{
 			Kind: petstore.KindCat,
@@ -104,6 +108,10 @@ exports[`the Go samples of required lists, enums and models on v2 (R-M) > writes
 			Kinds: []string{"kinds"},
 			Name:  "name",
 		}},
+	})
+
+	response, err := client.Pets.Schedule(context.TODO(), petstore.PetScheduleParams{
+		At: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
 	})
 "
 `;

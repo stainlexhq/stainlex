@@ -59,3 +59,27 @@ fields are ordered with a stable sort.
 
 H's own unit tests, run from a scratch directory and never committed, pass on Go 1.27.3 and on 1.22.12.
 
+## Update, 2026-12-30: the generated tests write every value a sample writes
+
+- **One writer.** `GoSampleValueService` writes the values of samples, README examples and generated tests: lists, maps,
+  enum constants, dates, v1 unions of primitives and params structs, nested ones too. A test fills the optional fields
+  inside an object as well, as H and A do (`H:instance_test.go:31-128@8dd4897`).
+- **UNCONFIRMED forms.** No page of the reference quotes how a pinned test writes a date, a map or a v1 union. A date is
+  `time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)`, the same on every run (P3); a v1 union is the
+  `shared` type that carries its value (`shared.UnionInt`), given to `F` with the union as its type argument.
+- **What is still left out.** A field with no finite value (a model that holds itself) is left out of its object, and a
+  required one skips the test, each with `Test/ValueOmitted`. A value nothing satisfies, in an object or in a parameter
+  of its own, skips the test and never refuses the method: only the test sends it (TypeScript and Python refuse it).
+- **A required object of zero values.** Version 2 drops an `omitzero` struct that holds Go's zero values alone, such as one
+  with optional fields only, and the API refuses the request. The call sets the first optional field that changes that; an
+  object with none skips the test.
+- **Different items.** A list with `uniqueItems` and a `minItems` of two or more gets different texts, numbers or enum
+  members, in every target; a list of other items has no value.
+- **Operations no mock answers** (`TestValueFindingService.findOperationSkip`) are skipped, as in TypeScript and Python.
+- **`skip_test_reason`** is honoured: the string, or the map's `go` entry, writes `t.Skip("skipped: <reason>")` (the form is
+  `K:audience_test.go:17@4b86a0d`) in the method's test and in a usage test that calls it, and wins over
+  `disable_mock_tests`. An empty reason skips the test too, as in TypeScript and Python: `t.Skip("skipped")`. The map key and the usage test are UNCONFIRMED.
+- **`param_model`** is honoured on both versions: a request names the params model, as in TypeScript. Before, Go named the
+  params form of the response model, which it did not declare, so the SDK did not compile. The type has
+  the name the config gives, `CardParam`, and Go's suffix (`CardParamParam`) only when another type takes that name. No
+  conversion helper is written. A test the mock refuses, since the spec's own model asks for other fields, is skipped. Both are UNCONFIRMED.

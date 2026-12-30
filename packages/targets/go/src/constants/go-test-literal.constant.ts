@@ -1,8 +1,9 @@
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { goTimeType } from './go-time-literal.constant.js';
 
-/** The Go types a generated test writes a value of: the untagged primitives both surfaces share. */
+/** The Go types of a scalar value: the untagged primitives both surfaces share. */
 export const goTestScalarTypes: ReadonlySet<string> = new Set([
   'string',
   'int64',
@@ -10,12 +11,13 @@ export const goTestScalarTypes: ReadonlySet<string> = new Set([
   'bool',
 ]);
 
-/** The v2 helper that wraps an optional value of each scalar type in `param.Opt` (H:field.go@8dd4897). */
-const optionalHelpers: ReadonlyMap<string, string> = new Map([
+/** The v2 helper that wraps an optional value of each type in `param.Opt` (H:field.go@8dd4897). */
+export const goOptionalHelpers: ReadonlyMap<string, string> = new Map([
   ['string', 'String'],
   ['int64', 'Int'],
   ['float64', 'Float'],
   ['bool', 'Bool'],
+  [goTimeType, 'Time'],
 ]);
 
 /**
@@ -82,7 +84,7 @@ export const writeGoTestLiteral = (
   const { packageName, namingContext } = context;
   const plain = typeof value === 'string' ? toGoStringLiteral(value) : String(value);
   if (namingContext.surface === GoSurface.v2) {
-    return isBare ? plain : `${packageName}.${optionalHelpers.get(goType) ?? ''}(${plain})`;
+    return isBare ? plain : `${packageName}.${goOptionalHelpers.get(goType) ?? ''}(${plain})`;
   }
   if (typeof value !== 'number') {
     return `${packageName}.F(${plain})`;

@@ -187,7 +187,8 @@ export class GoApiMdService {
     if (kind === GoModelKind.union) {
       return this.listUnionTypeNames(name, sides, isV1);
     }
-    const paramName = kind === GoModelKind.object ? goTypeService.toParamFormName(name) : name;
+    const paramName =
+      kind === GoModelKind.object ? goTypeService.toParamFormName(name, context) : name;
     return {
       paramsTypeNames: sides.hasParams ? [paramName] : [],
       responseTypeNames: sides.hasResponse ? [name] : [],

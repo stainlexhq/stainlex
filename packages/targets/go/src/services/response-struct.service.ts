@@ -83,7 +83,9 @@ export class ResponseStructService {
       context,
     );
     const toParam =
-      definition.wireUse === ModelWireUse.both ? [this.renderToParam(definition.name)] : [];
+      definition.wireUse === ModelWireUse.both
+        ? [this.renderToParam(definition.name, context)]
+        : [];
     return [struct, ...toParam, ...inlineTypes].join('\n\n');
   }
 
@@ -185,8 +187,8 @@ export class ResponseStructService {
   }
 
   /** `ToParam`: the raw JSON passed through `param.Override` (H:ingress.go:139-146@8dd4897). */
-  private renderToParam(name: string): string {
-    const paramName = this.goTypeService.toParamFormName(name);
+  private renderToParam(name: string, context: IGoTypeContext): string {
+    const paramName = this.goTypeService.toParamFormName(name, context);
     return [
       ...this.goSourceService.wrapComment(
         `ToParam converts this ${name} to a ${paramName}.\n\nWarning: the fields of the param type will not be present. ToParam should only be used at the last possible moment before sending a request. Test for this with ${paramName}.Overrides()`,

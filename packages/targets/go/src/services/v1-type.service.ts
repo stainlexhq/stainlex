@@ -511,7 +511,7 @@ export class V1TypeService {
       return null;
     }
     return this.goTypeService.qualifyModelName(
-      this.toSideName(name, kind, isParams),
+      this.toSideName(name, kind, isParams, context),
       name,
       context,
     );
@@ -524,12 +524,13 @@ export class V1TypeService {
    * @param name - the declared model's name.
    * @param kind - what v1 writes it as (`resolveModelKind`).
    * @param isParams - whether the side is the params side.
+   * @param context - the SDK model and its naming.
    * @returns the Go type name.
    */
-  toSideName(name: string, kind: GoModelKind, isParams: boolean): string {
+  toSideName(name: string, kind: GoModelKind, isParams: boolean, context: IGoTypeContext): string {
     if (kind === GoModelKind.union) {
       return this.toUnionName(name, isParams);
     }
-    return isParams ? this.goTypeService.toParamFormName(name) : name;
+    return isParams ? this.goTypeService.toParamFormName(name, context) : name;
   }
 }

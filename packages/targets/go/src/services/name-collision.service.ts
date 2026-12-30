@@ -201,7 +201,7 @@ export class NameCollisionService {
           context,
         );
     return [
-      ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams)),
+      ...sides.map((isParams) => v1TypeService.toSideName(name, kind, isParams, context)),
       ...inlineNames,
     ].map((typeName) => ({ scope: goRootPackageScope, name: typeName, source: `model ${name}` }));
   }

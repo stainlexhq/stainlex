@@ -7,6 +7,8 @@ export const configAttributeDefaults: Pick<
   | 'isDocumented'
   | 'skipTestReason'
   | 'pythonSkipTestReason'
+  | 'goSkipTestReason'
+  | 'cliSkipTestReason'
   | 'docsResponseProperty'
   | 'cli'
   | 'mcp'
@@ -15,6 +17,8 @@ export const configAttributeDefaults: Pick<
   isDocumented: true,
   skipTestReason: null,
   pythonSkipTestReason: null,
+  goSkipTestReason: null,
+  cliSkipTestReason: null,
   docsResponseProperty: null,
   cli: { isEnabled: true },
   mcp: { isExposed: true, tags: [], toolName: null, description: null },

@@ -1,3 +1,5 @@
+import type { TestValueDeriverService } from '@stainlex/writer-kit';
+
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoServiceRenderer } from '../services/go-service-renderer.service.js';
 import type { GoSourceService } from '../services/go-source.service.js';
@@ -22,4 +24,6 @@ export interface IGoTestCallParts {
   goSourceService: GoSourceService;
   /** Decides whether the method returns a result beside its error, as its declaration does. */
   goServiceRenderer: GoServiceRenderer;
+  /** Derives the value of a field that a required object needs to be sent. */
+  testValueDeriverService: TestValueDeriverService;
 }
