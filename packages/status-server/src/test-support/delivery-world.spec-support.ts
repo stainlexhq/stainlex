@@ -4,17 +4,25 @@ import {
   type IStatusMail,
   type IStatusMailer,
   type IStatusMailOutcome,
+  type LogLine,
   type NoticeReleaseService,
+  StatusConfigPart,
   StatusMailVerdict,
 } from '@stainlex/status';
 import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
+import type { ITeamAlert } from '../interfaces/i-team-alert.js';
+import type { ITeamAlertOutcome } from '../interfaces/i-team-alert-outcome.js';
+import type { ITeamAlerter } from '../ports/team-alerter.port.js';
 import { DeliveryLeaseService } from '../services/delivery-lease.service.js';
 import { DeliveryMailService } from '../services/delivery-mail.service.js';
 import { DeliveryOutcomeService } from '../services/delivery-outcome.service.js';
 import { DeliverySenderService } from '../services/delivery-sender.service.js';
+import { MailPauseService } from '../services/mail-pause.service.js';
+import { StoppedPartService } from '../services/stopped-part.service.js';
+import { TeamAlertService } from '../services/team-alert.service.js';
 import { AdminAccess } from './admin-access.spec-support.js';
 import { testPage } from './screen-browser.spec-support.js';
 
@@ -25,6 +33,20 @@ export interface IDeliveryTestRow {
   state: string;
   attempts: number;
   reason: string | null;
+}
+
+/** The team's one channel, which keeps what it was told. */
+class FakeTeamAlerter implements ITeamAlerter {
+  readonly channel = 'a test';
+
+  readonly part = StatusConfigPart.slackAlerts;
+
+  readonly alerts: ITeamAlert[] = [];
+
+  tell(alert: ITeamAlert): Promise<ITeamAlertOutcome> {
+    this.alerts.push(alert);
+    return Promise.resolve({ isDelivered: true, reason: null });
+  }
 }
 
 /** What a provider says when it has taken a message. */
@@ -60,6 +82,9 @@ export class FakeProvider implements IStatusMailer {
 export class DeliveryWorld {
   /** What the senders logged. */
   readonly logLines: string[] = [];
+
+  /** Hears what the team is told. */
+  readonly team = new FakeTeamAlerter();
 
   /** Takes the mail. */
   readonly provider = new FakeProvider();
@@ -130,19 +155,23 @@ export class DeliveryWorld {
     parts: Partial<IDeliverySenderParts> = {},
   ): DeliverySenderService {
     const { clock } = this.access;
-    const store = createStatusModule(this.access.parts).createStore(database);
+    const statusModule = createStatusModule(this.access.parts);
+    const store = statusModule.createStore(database);
+    const reportFailure = (line: LogLine): void => void this.logLines.push(line);
+    const memory = new StoppedPartService(store, clock);
+    const alerts = new TeamAlertService([this.team], memory, null, reportFailure);
+    const pauses = new MailPauseService(store.reader, alerts, clock);
     return new DeliverySenderService({
       ...{ reader: store.reader, clock, mailer: this.provider },
       noticeRelease: this.createRelease(database),
       leases: new DeliveryLeaseService(store, clock),
       rate: { waitForTurn: () => Promise.resolve() },
-      mails: new DeliveryMailService(
-        store.reader,
-        'https://status.example.com',
-        'https://status-mail.example.net',
-      ),
-      outcomes: new DeliveryOutcomeService(store, clock),
-      reportFailure: (line) => void this.logLines.push(line),
+      mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
+        publicUrl: 'https://status.example.com',
+        subscriberUrl: 'https://status-mail.example.net',
+      }),
+      outcomes: new DeliveryOutcomeService(store, pauses, clock),
+      ...{ pauses, reportFailure },
       ...parts,
     });
   }

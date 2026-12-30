@@ -13,7 +13,7 @@ export interface IStatusMailer {
    * Makes one attempt to send one message.
    *
    * @param mail - the address, the subject and the text.
-   * @returns whether the provider accepted it, and else whether to try later or never; a refusal or a network error is
+   * @returns whether the provider accepted it, and else what that means for this message and for the others; a refusal or a network error is
    *   the outcome, never a rejection.
    */
   send(mail: IStatusMail): Promise<IStatusMailOutcome>;

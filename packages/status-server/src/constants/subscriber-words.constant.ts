@@ -5,7 +5,7 @@ import type { RefusalStatus } from './refusal-words.constant.js';
 
 const { signUp } = pageWords;
 
-/** The words of the pages of the subscriber port, and of the mail that asks to confirm (F50, design part 2 §10.1). */
+/** The words of the pages of the subscriber port (F50, design part 2 §10.1). */
 export const subscriberWords = {
   confirm: {
     title: 'Confirm your emails',
@@ -79,20 +79,6 @@ export const subscriberWords = {
   /** Where the person agreed to another choice. */
   changedSource: (publicUrl: string): string =>
     `The page to change the emails from ${publicUrl}, opened by the link in an email`,
-
-  manageMail: {
-    subject: (pageName: string): string => `Your emails from ${pageName}`,
-    request: (pageName: string): string =>
-      `Somebody asked for the link to your emails about ${pageName}. Open this page to change them, to see what we keep about you, or to leave:`,
-    notYou: 'If it was not you, ignore this mail. Nothing changes.',
-  },
-  mail: {
-    subject: (pageName: string): string => `Confirm your emails from ${pageName}`,
-    request: (pageName: string): string =>
-      `Someone signed this address up for emails about ${pageName}. To get them, open this page and confirm:`,
-    notYou:
-      'If it was not you, ignore this mail. You get no updates, and the address is deleted after 7 days.',
-  },
 };
 
 /** What this port says when it does not do what was asked. The admin's words would lead a reader to a sign-in. */
