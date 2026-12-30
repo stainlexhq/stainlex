@@ -421,6 +421,6 @@ export class ParamTypeService {
       definition !== undefined &&
       encoding === GoParamsEncoding.json &&
       this.isWrittenParamForm(definition, context, seen);
-    return isWrittenForm ? qualify(this.goTypeService.toParamFormName(name)) : null;
+    return isWrittenForm ? qualify(this.goTypeService.toParamFormName(name, context)) : null;
   }
 }

@@ -14,6 +14,8 @@ export interface IArrayTypeReference {
   minItems: number | null;
   /** The most elements the list may hold, or `null` when the schema does not say (D41). */
   maxItems: number | null;
+  /** Whether no two items may be the same (`uniqueItems: true`); absent when the schema does not say. */
+  hasUniqueItems?: boolean;
   /** Whether `null` is also a valid value for the list itself. */
   isNullable: boolean;
   /**

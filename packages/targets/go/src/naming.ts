@@ -9,6 +9,7 @@ export {
 export { listCredentialNames } from './constants/go-credential-names.constant.js';
 export { goModuleRequirements, goModuleSums } from './constants/go-module-requirements.constant.js';
 export { goAutoPagingSuffix } from './constants/go-pagination.constant.js';
+export { renderGoSkipLine } from './constants/go-skip-line.constant.js';
 export { goStreamingMethodSuffix, isStreamOnly } from './constants/go-streaming.constant.js';
 export { toGoStringLiteral } from './constants/go-string-literal.constant.js';
 export { defaultGoLanguageVersion, resolveGoClientName } from './constants/go-target.constant.js';

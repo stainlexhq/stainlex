@@ -1,0 +1,34 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a request names the params model of a model (param_model, F7) > in a field, in a list, inside an inline object and in a composed body 1`] = `
+[
+  "type CardNewParams struct {
+	Card   CardParam           \`json:"card,omitzero" api:"required"\`
+	Cards  []CardParam         \`json:"cards,omitzero"\`
+	Extras CardNewParamsExtras \`json:"extras,omitzero"\`
+	paramObj
+}",
+  "type CardNewParamsExtras struct {
+	// A payment card, as a response returns it.
+	Owner CardParam \`json:"owner,omitzero"\`
+	paramObj
+}",
+  "type CardRenameParams struct {
+	Nickname param.Opt[string] \`json:"nickname,omitzero"\`
+	CardParam
+	paramObj
+}",
+  "type CardAddTagParams struct {
+	Note param.Opt[string] \`json:"note,omitzero"\`
+	TagParam
+	paramObj
+}",
+  "type CardParam struct {
+	// The card token.
+	Token  string            \`json:"token" api:"required"\`
+	Label  param.Opt[string] \`json:"label,omitzero"\`
+	Holder PersonParam       \`json:"holder,omitzero"\`
+	paramObj
+}",
+]
+`;

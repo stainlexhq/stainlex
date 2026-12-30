@@ -4,7 +4,6 @@ import {
   type IOutputFile,
   type ITargetWarning,
   type TestValue,
-  TestValueKind,
   testValueOmittedCode,
 } from '@stainlex/writer-kit';
 
@@ -164,7 +163,8 @@ export class GoExampleTestService {
   /** The usage test's `Test/ValueOmitted` Warnings: each value left out, and a skip. */
   private listUsageWarnings(context: IGoSdkContext): ITargetWarning[] {
     const usageTarget = this.findCallableTarget(usageTestSlot.slot, context);
-    if (usageTarget === null) {
+    // A skip the config asks for is no value left out.
+    if (usageTarget?.method.goSkipTestReason !== null) {
       return [];
     }
     const call = this.buildCall(usageTarget, context);
@@ -236,7 +236,7 @@ export class GoExampleTestService {
   }
 
   /**
-   * Reads the values a README example lists, each a JSON scalar, by wire name.
+   * Reads the values a README example lists, by wire name.
    *
    * @param example - the README example.
    * @returns the value source of a call that sets the listed params and every optional one among them.
@@ -247,9 +247,7 @@ export class GoExampleTestService {
       isSet: ({ wireName }: IParameterModel): boolean => Object.hasOwn(example.params, wireName),
       resolveValue: ({ wireName }: IParameterModel): TestValue | null => {
         const value = example.params[wireName];
-        return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
-          ? { kind: TestValueKind.scalar, value }
-          : null;
+        return value === undefined ? null : this.parts.snippetValueService.toTestValue(value);
       },
     };
   }
@@ -308,9 +306,11 @@ export class GoExampleTestService {
       content: `${context.header}${this.parts.goSourceRenderer.renderFile({
         packageName: `${context.packageName}_test`,
         imports: [
-          ...['context', 'fmt', 'net/http', 'reflect', 'testing', 'time'],
-          ...[modulePath, `${modulePath}/internal`, `${modulePath}/option`],
-          ...call.imports,
+          ...new Set([
+            ...['context', 'fmt', 'net/http', 'reflect', 'testing', 'time'],
+            ...[modulePath, `${modulePath}/internal`, `${modulePath}/option`],
+            ...call.imports,
+          ]),
         ],
         declarations,
       })}`,
@@ -327,7 +327,7 @@ export class GoExampleTestService {
     );
     const lines = [
       'func TestUsage(t *testing.T) {',
-      ...listSkipLines(context.model.testSettings.isMockTestDisabled, call.blocking),
+      ...listSkipLines(target.method, context.model.testSettings, call.blocking),
       ...renderMockClientLines(
         goTestCallService.toClientConstructor(context),
         goTestCallService.listOptionArguments(context),

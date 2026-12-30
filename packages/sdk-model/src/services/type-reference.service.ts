@@ -417,6 +417,7 @@ export class TypeReferenceService implements ISchemaTypeBuilder {
       items: this.buildType(schema.items, context, this.enterChild(walk, 'items')),
       minItems: schema.minItems ?? null,
       maxItems: schema.maxItems ?? null,
+      ...(schema.uniqueItems === true ? { hasUniqueItems: true } : {}),
       isNullable: schema.nullable === true,
       namingOverrides: [],
     };
