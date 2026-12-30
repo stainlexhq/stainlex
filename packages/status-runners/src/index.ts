@@ -16,7 +16,6 @@ export { RoutingPublishTarget } from './services/routing.publish-target.js';
 export { S3PublishTarget } from './services/s3.publish-target.js';
 export { toKeylessAddress } from './services/keyless-address.function.js';
 export { NodeDnsLookup } from './services/node.dns-lookup.js';
-export { NodeGuardedFetchService } from './services/node-guarded-fetch.service.js';
 export { NodeHostDisk } from './services/node.host-disk.js';
 export { parseStoreAddress } from './services/store-address.function.js';
 export { StoreCredentialsService, type StoreRole } from './services/store-credentials.service.js';

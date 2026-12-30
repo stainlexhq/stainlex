@@ -1,5 +1,5 @@
 import { DomainException } from '@stainlex/diagnostics';
-import { type ILease, logLine, toSafeText } from '@stainlex/status';
+import { type ILease, type LeaseName, logLine, toSafeText } from '@stainlex/status';
 
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
@@ -19,6 +19,9 @@ import { withinTime } from './within-time.function.js';
  * here rejects.
  */
 export class TickService {
+  /** The runs that are under way here, by their lease. */
+  private readonly runs = new Map<LeaseName, Promise<TickPartOutcome>>();
+
   /**
    * @param parts - the jobs.
    * @param services - the leases, and whoever wants to know how it went.
@@ -41,7 +44,10 @@ export class TickService {
     }
   }
 
-  /** Starts every part, one that goes by another as soon as that is over, however it ended. */
+  /**
+   * Starts every part, one that goes by another as soon as that is over, however it ended. If a change has begun a run of it
+   * meanwhile, that run comes to its end first: it began before there was anything to go by.
+   */
   private startParts(): Array<Promise<TickPartOutcome>> {
     const free = this.parts.filter(({ runsAfter }) => runsAfter === undefined);
     const runs = new Map(free.map((part) => [part.leaseName, this.runPart(part)]));
@@ -50,6 +56,7 @@ export class TickService {
       ...runs.values(),
       ...later.map(async (part) => {
         if (part.runsAfter !== undefined) await runs.get(part.runsAfter);
+        await this.runs.get(part.leaseName);
         return this.runPart(part);
       }),
     ];
@@ -62,6 +69,18 @@ export class TickService {
    * @returns how it ended. The log and the team know of a failure by then.
    */
   async runPart(part: ITickPart): Promise<TickPartOutcome> {
+    if (this.runs.has(part.leaseName)) return TickPartOutcome.heldElsewhere;
+    const run = this.runOnce(part);
+    this.runs.set(part.leaseName, run);
+    try {
+      return await run;
+    } finally {
+      this.runs.delete(part.leaseName);
+    }
+  }
+
+  /** Runs one part, and tells whoever must know how it ended. */
+  private async runOnce(part: ITickPart): Promise<TickPartOutcome> {
     try {
       if (!(await this.runUnderLease(part))) {
         return TickPartOutcome.heldElsewhere;

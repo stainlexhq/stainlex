@@ -8,6 +8,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { createBackupService } from './backup.module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
+import type { ITickPart } from './interfaces/i-tick-part.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
 import { ConfirmMailPartService } from './services/confirm-mail-part.service.js';
@@ -18,6 +19,9 @@ import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
+import { LinkedPagePartService } from './services/linked-page-part.service.js';
+import { LinkedPageReaderService } from './services/linked-page-reader.service.js';
+import { LinkedPageTroubleService } from './services/linked-page-trouble.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
@@ -34,6 +38,34 @@ function createConfirmMails(
     : new ConfirmMailPartService({ store, clock, reportFailure, ...subscriberMail });
 }
 
+/** @returns what tells a service outside that the server lives; `null` without an address. */
+function createHeartbeat({
+  alerts,
+  heartbeatUrl,
+  httpRequester,
+  reportFailure,
+}: ITickLoopOptions): HeartbeatService | null {
+  return heartbeatUrl === undefined
+    ? null
+    : new HeartbeatService(heartbeatUrl, httpRequester, alerts, reportFailure);
+}
+
+/** @returns what reads the listed status pages, and what tells the team of those that give no state. */
+function createLinkedPageParts(
+  { adminUrl, alerts, guardedFetch, reportFailure, store }: ITickLoopOptions,
+  { clock, statusModule }: IStatusServerModuleParts,
+): readonly ITickPart[] {
+  const { linkedPages } = statusModule.createContentServices(store);
+  const pageReader = new LinkedPageReaderService(guardedFetch, clock);
+  return [
+    new LinkedPagePartService(store, linkedPages, pageReader, clock),
+    new LinkedPageTroubleService({
+      ...{ store, linkedPages, alerts, clock, reportFailure },
+      adminUrl: adminUrl ?? null,
+    }),
+  ];
+}
+
 /**
  * Builds the work the server does by itself (F50, design part 1 §1). Every part of the tick joins the one list here.
  *
@@ -47,9 +79,10 @@ export function createTickLoop(
   options: ITickLoopOptions,
   health: AdminHealthService,
   lastBackup: LastBackupService,
-  { clock, random, statusModule }: IStatusServerModuleParts,
+  parts: IStatusServerModuleParts,
 ): TickLoopService {
-  const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure } = options;
+  const { clock, random, statusModule } = parts;
+  const { alerts, feedStores, generator, publicUrl, reportFailure } = options;
   const { isEmergencyFile, store, subscriberUrl, target } = options;
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
@@ -88,15 +121,13 @@ export function createTickLoop(
     new RetentionService(store, clock),
     clock,
   );
-  const heartbeat =
-    heartbeatUrl === undefined
-      ? null
-      : new HeartbeatService(heartbeatUrl, options.httpRequester, alerts, reportFailure);
-  const ticks = new TickService([publishing, feeds, time, backups, retention], {
+  const linkedPageParts = createLinkedPageParts(options, parts);
+  const tickParts = [...linkedPageParts, publishing, feeds, time, backups, retention];
+  const ticks = new TickService(tickParts, {
     leases: store.leases,
     alerts,
     health,
-    heartbeat,
+    heartbeat: createHeartbeat(options),
     reportFailure,
   });
   const confirmMails = createConfirmMails(options, clock);

@@ -10,6 +10,7 @@ import {
   hourMs,
   planDowntime,
 } from '../test-support/downtime-screens.spec-support.js';
+import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-support.js';
 import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
@@ -297,6 +298,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const loop = serverModule.createTickLoop({
       ...shared,
       ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
+      guardedFetch: new FakeGuardedFetch(),
       publicUrl: 'https://status.example.com',
       restoreCatchUp: { prepare: () => Promise.resolve(true) },
       isEmergencyFile: emergencyValidators.emergencyFile,

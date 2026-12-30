@@ -60,6 +60,7 @@ export type { ILinkedPageRead } from './interfaces/i-linked-page-read.js';
 export type { ILinkedPageShown } from './interfaces/i-linked-page-shown.js';
 export type { ILinkedSummary } from './interfaces/i-linked-summary.js';
 export { LinkedReadFailure } from './enums/linked-read-failure.enum.js';
+export { linkedPageLimits } from './constants/linked-page-limits.constant.js';
 export { LinkedPageStateService } from './services/linked-page-state.service.js';
 export { readLinkedSummary } from './services/read-linked-summary.function.js';
 export type { PageSettingsService } from './services/page-settings.service.js';

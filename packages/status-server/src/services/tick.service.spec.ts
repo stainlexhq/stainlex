@@ -106,6 +106,32 @@ describe('TickService (F50, task 1748)', () => {
     expect(httpRequester.count(heartbeatUrl)).toBe(1);
   });
 
+  it('waits for a run that a change began, and then runs the part itself on what was found meanwhile', async () => {
+    const ends: Array<() => void> = [];
+    const publishing: ITickPart = {
+      ...createPart(LeaseName.publish, StatusConfigPart.publishing, () => {
+        return ends.length > 0 ? Promise.resolve() : new Promise((resolve) => ends.push(resolve));
+      }),
+      runsAfter: LeaseName.linkedPages,
+    };
+    const tick = await buildTick([
+      createPart(LeaseName.linkedPages, StatusConfigPart.email),
+      publishing,
+    ]);
+    const begun = tick.runPart(publishing);
+    await until(() => ends.length === 1);
+    let isFinished = false;
+    const ticked = tick.runTick(signal).then(() => (isFinished = true));
+    await until(() => ranParts.includes(LeaseName.linkedPages));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(isFinished).toBe(false);
+
+    ends[0]?.();
+    await expect(begun).resolves.toBe(TickPartOutcome.done);
+    await ticked;
+    expect(ranParts).toEqual([LeaseName.linkedPages, LeaseName.publish, LeaseName.publish]);
+  });
+
   it('does not wait for ever for a part that hangs, nor lets another begin beside it at once', async () => {
     const hanging = createPart(
       LeaseName.publish,
