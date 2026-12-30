@@ -58,6 +58,19 @@ describe('the screen "API" (F50, task 1783)', () => {
     expect((await api.call({ path: '/components', headers: withSession })).status).toBe(401);
   });
 
+  it('shows the address without the slashes at the end of `adminUrl`, however many', async () => {
+    const { access } = api.screens;
+    const headers = { Cookie: await access.signIn('owner') };
+    for (const slashes of ['', '/', '///']) {
+      const handler = await access.buildAdminHandler({ adminUrl: `${adminOrigin}${slashes}` });
+      const answer = await handler.handle(new Request(`${adminOrigin}/api`, { headers }), '::1');
+      expect(await answer.text()).toContain(`<dd class="api-code">${adminOrigin}</dd>`);
+    }
+    const startedAt = performance.now();
+    await access.buildAdminHandler({ adminUrl: `${adminOrigin}${'/'.repeat(100_000)}x` });
+    expect(performance.now() - startedAt).toBeLessThan(1500);
+  });
+
   it('allows calls to our own host on this page alone', async () => {
     const readPolicy = async (path: string): Promise<string | null> =>
       (await api.screens.request(path, 'owner')).headers.get('Content-Security-Policy');

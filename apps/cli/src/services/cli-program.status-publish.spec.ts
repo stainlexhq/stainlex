@@ -26,6 +26,7 @@ import type { IStatusPublishJsonReport } from '../interfaces/i-status-publish-js
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { readServedFile } from './served-folder.spec-support.js';
 
 const incidentAtMs = Date.UTC(2025, 2, 10, 9);
 const pastId = 'pastoutage01';
@@ -127,10 +128,7 @@ async function readFolder(name: string): Promise<Map<string, string>> {
 
 /** Reads a published file as a web server over the folder does. */
 async function readPublished(name: string, key: string): Promise<Buffer | null> {
-  const path = join(folder, name, key);
-  return readFile(path)
-    .catch(() => readFile(join(path, 'index.html')))
-    .catch(() => null);
+  return readServedFile(join(folder, name), key);
 }
 
 /** Reads the `publish.json` of a folder. */

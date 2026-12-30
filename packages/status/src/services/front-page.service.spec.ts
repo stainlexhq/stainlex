@@ -19,6 +19,7 @@ import {
   createEvent,
   createUptime,
 } from '../test-support/site-model-parts.spec-support.js';
+import { listUnsafeMarkup } from '../test-support/unsafe-markup.spec-support.js';
 
 const { frontPage } = createStatusPageServices();
 const hostileText = `"><img src=x onerror=alert(1)>'&`;
@@ -204,7 +205,7 @@ describe('FrontPageService (F50, task 1733)', () => {
     expect(page).toContain(
       'content="default-src &#39;none&#39;; script-src &#39;self&#39;; style-src &#39;self&#39;;',
     );
-    expect(page).not.toMatch(/ style="|<style|<script>|<form/);
+    expect(listUnsafeMarkup(page)).toEqual([]);
   });
 
   it('carries what its script reads', () => {

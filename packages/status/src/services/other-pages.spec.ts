@@ -13,6 +13,7 @@ import {
   createQuietModel,
 } from '../test-support/history-models.spec-support.js';
 import { createComponent, createEvent } from '../test-support/site-model-parts.spec-support.js';
+import { listUnsafeMarkup } from '../test-support/unsafe-markup.spec-support.js';
 
 const { historyPage, incidentPage, notFoundPage, uptimePage } = createStatusPageServices();
 
@@ -58,7 +59,11 @@ function readRoot(page: string, name: string): string | undefined {
 function readFigures(page: string, id: string): string[] {
   const [row = ''] = new RegExp(`data-status-key="part:${id}">[^]*?</li>`).exec(page) ?? [];
   return [...row.matchAll(/<span class="figure">(.*?)<\/span> /g)].map(([, figure = '']) =>
-    figure.replaceAll(/<[^>]*>/g, ''),
+    // What stands before the first tag, and behind the end of each.
+    figure
+      .split('<')
+      .map((piece) => piece.slice(piece.indexOf('>') + 1))
+      .join(''),
   );
 }
 
@@ -249,7 +254,7 @@ describe('the other pages (F50, task 1734)', () => {
         expect(new Set(ids).size).toBe(ids.length);
         expect(page.match(/<h1>/g)).toHaveLength(1);
         expect(page.match(/<main /g)).toHaveLength(1);
-        expect(page).not.toMatch(/ style="|<style|<script>|<form/);
+        expect(listUnsafeMarkup(page)).toEqual([]);
       }
       expect(drawAll(model)).toEqual(drawAll(model));
     }
