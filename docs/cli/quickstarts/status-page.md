@@ -73,6 +73,8 @@ Then delete the folder.
 
 ## Put it online
 
+**Read this first:** AI agents wrote the status page, automated tests check it, and no outside person has reviewed its security yet. [What to do until then](../guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet).
+
 ### 1. Get three things
 
 Take none of them from a provider that your product runs on. Otherwise the page can fail together with the product.
@@ -134,7 +136,4 @@ Open the link, name the page and its components, and press **Publish**. In about
 - When something is wrong, run [`status doctor`](../commands/status-doctor.md) first.
 - [`status init`](../commands/status-init.md) and [`status serve`](../commands/status-serve.md): every option and rule.
 
-Two things to know before you rely on it:
-
-- No email goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
-- Nobody outside the project has reviewed the security of the admin yet. That review is still to come.
+No email goes to readers. They can follow the page by RSS or Atom, under **Get updates**.

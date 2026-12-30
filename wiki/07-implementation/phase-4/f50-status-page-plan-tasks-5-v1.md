@@ -186,14 +186,14 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** It will find things. Fixes go back to the task that owns the file.
 
 ### Task 1776: everyone can use it (M)
-- **Goal.** WCAG 2.2 AA by machine, and by a person.
+- **Goal.** WCAG 2.2 AA by machine. *(Until 2026-12-30 also by a person; the user waived that, D270.)*
 - **Files.** Create `test/e2e/f50-accessibility.e2e.spec.ts`; change the page and admin styles.
 - **Depends on.** 1734, 1737, 1750, 1752, 1753, 1768.
 - **Build.** The accessibility point of [part 3 §11][d3].
 - **Failing tests first.** `it('passes the WCAG 2.2 AA rules on every page, light and dark')`; `it('has targets of 44
   pixels')`; `it('reaches everything by keyboard in reading order')`.
-- **Done when.** A person has used both the page and the downtime form by keyboard and with a screen reader, and signed
-  that in the proof page.
+- **Done when.** The tests pass. The walk by a person with a screen reader stays open in the proof page, for whoever offers,
+  and nothing waits for it (D270). Until somebody has done it, no text says more than that machines checked it.
 - **Risk.** The checker is a new dev dependency: check licence and age.
 
 ### Task 1777: Preview's documents (M)
@@ -267,12 +267,13 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **SP rows.** SP-173.
 
 ### Task 1779: security review by a person (S, a person)
-- **Goal.** Gate G3: a named person signs, or Preview does not ship.
+- **Goal.** Gate G3: a named person reviews the released status page and signs. *(Until 2026-12-30 the release waited for it, D270.)*
 - **Files.** Change `wiki/07-implementation/phase-4/preview-security-evidence-v1.md` (findings and signature).
 - **Depends on.** 1775, 1777.
 - **Build.** D260 and [part 3 §15][d3]. The agent prepares and fixes; it never signs.
-- **Failing tests first.** One for each finding, before its fix.
-- **Done when.** The person has signed, with the commit they reviewed.
+- **Failing tests first.** One for each finding, before its fix. Fixes go out in a fix release.
+- **Done when.** The person has signed, with the commit they reviewed, and the texts for users that say "no outside person
+  has reviewed" are corrected.
 - **Risk.** Finding the person takes longer than the review. Ask when M23 ends.
 
 ### Tasks 1815, 1816, 1817: the README and the website (M, S, M)
@@ -291,8 +292,8 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Goal.** Release Preview.
 - **Files.** Create `wiki/07-implementation/phase-4/preview-proof-v1.md`; change `wiki/02-spec/f50-status-page.md`
   (dated note).
-- **Depends on.** 1711, 1770, 1776, 1778, 1779, 1816, 1817.
-- **Build.** Acceptance 1 to 23 of [F50][f50], one line each with its test, run and date.
+- **Depends on.** 1711, 1770, 1776, 1778, 1816, 1817. Not 1779, which follows the release (D270).
+- **Build.** Acceptance 1 to 22 of [F50][f50], one line each with its test, run and date; of 22 the automated part (D270).
 - **Failing tests first.** None new: every acceptance line names a test that exists.
 - **Done when.** The full gate is green and the user says release.
 - **Risk.** Low.

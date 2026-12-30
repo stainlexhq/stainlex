@@ -19,13 +19,15 @@ This guide covers where to put both, how to make the store, and what to connect.
 
 The same goes for the admin, so that you can write during an outage.
 
-**Before you rely on it:** nobody outside the project has reviewed the security of the admin yet. That review is still to come. Until then, think about who can reach the admin's address, for example only people in your own network or VPN.
-
 | If your product runs on | Put the page on | Put the admin on |
 |---|---|---|
 | Amazon Web Services | Cloudflare R2 | a virtual machine at a third provider |
 | Google Cloud | Cloudflare R2, or Amazon S3 with CloudFront | a virtual machine at a third provider |
 | Cloudflare, also as the CDN or DNS of your product | Amazon S3 with CloudFront | any virtual machine |
+
+## Before you put the admin on the internet
+
+AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it. If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
 ## Choose a store
 
@@ -116,9 +118,9 @@ One server is then all there is. When it is down, so is the page.
 
 Any small Linux server with Docker Compose 2.23.1 or newer will do. The admin needs 256 MB of memory; the monitor and the proxy come on top.
 
-- Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open.
+- Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open to the internet. If the admin is behind a VPN, give the proxy [a certificate of your own](https://caddyserver.com/docs/caddyfile/directives/tls) in `compose.yml`.
 - Browsers keep a session only over `https`. The one exception is `localhost`, where Safari does not do it either.
-- If you put a CDN or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
+- If you put a CDN, an identity proxy or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
 - The database is in the volume `status-state` on this server. `docker compose down --volumes` deletes it.
 
 [`status init`](../commands/status-init.md) writes the files, as the [quickstart](../quickstarts/status-page.md#put-it-online) shows.

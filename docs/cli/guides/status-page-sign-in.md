@@ -9,7 +9,7 @@ group: Guides
 
 A [link from the server](#when-nothing-else-works) always lets you in. Beside it, your team can sign in with Google, GitHub, Microsoft, Okta or any other OpenID Connect provider, or with a link by email. Turn on as many as you like.
 
-**Nobody outside the project has reviewed the sign-in yet.** That review is still to come. If you can, let only your own network or VPN reach the admin's address until then.
+**No outside person has reviewed the security of the sign-in yet.** Read [what to do until then](status-page-hosting.md#before-you-put-the-admin-on-the-internet).
 
 What this page says about the providers comes from their documentation, read on 2026-12-29. No app was made at any of them for it.
 

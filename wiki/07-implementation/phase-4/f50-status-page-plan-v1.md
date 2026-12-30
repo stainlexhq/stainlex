@@ -54,7 +54,7 @@ those tasks go first (§3).
 |---|---|---|---|
 | M22 monitor groundwork | 1700–1711 | — | A monitor release of its own |
 | M23 store, rules, page, publishing | 1720–1743 | 1700 only, not the rest of M22 | A page kept up without an admin, in CI |
-| M24 admin, sign-in, monitor link, API | 1745–1783, 1815–1817 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gates G2 and G3 |
+| M24 admin, sign-in, monitor link, API | 1745–1783, 1815–1817 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gate G2; the review G3 follows it (D270) |
 | M25 email subscribers | 1785–1799 | 1770, so before the Preview gate closes | Mail through a crash and a store outage |
 | M26 the move, load | 1800–1814 | M25 for people; 1766 for postmortems | **Core**, after gates G4 and G5 |
 | M27, M28 | 1820–1850 | Core | **R2** |
@@ -74,11 +74,11 @@ given, and one may start when its dependencies in §4 are merged.
 | 1. Base | Monitor: 1700, 1701, 1702, 1704, 1703, 1705 | 1721, then 1720 (after 1700), 1722, 1723, 1724 | 1730, 1710 | 1800 (spike), 1727 and 1731 after 1720 |
 | 2. First page | Monitor: 1706, 1707, 1708, 1709, 1711 | 1729, 1728, 1733, 1735 | 1745, 1746, 1747, 1748, **1749** | 1739, 1725, 1726, 1732 |
 | 3. Without the admin | 1734, 1737, 1736, 1740, 1738, 1741, 1742, 1743 | 1755, 1754, 1763, 1764, 1765 | 1751, 1752, 1750, 1753, 1768, 1781, 1782, 1783 | 1756, 1757, 1758, 1759, 1760, 1761, 1762 |
-| 4. Preview | 1766, 1767, 1776 | 1769, 1770, 1772 | 1771, 1773, 1774 | 1815, 1775, 1777, 1816, 1817, then the gates 1778, 1779, 1780 |
+| 4. Preview | 1766, 1767, 1776 | 1769, 1770, 1772 | 1771, 1773, 1774 | 1815, 1775, 1777, 1816, 1817, then the gates 1778 and 1780; 1779 follows the release |
 | 5. Mail | 1785, 1786, 1787, 1788 | 1789, 1790, 1791 | 1792, 1793, 1798 | 1797, 1804, 1801, 1802 |
 | 6. Core | 1794, 1795, 1796, 1799, 1810 | 1803, 1805 | 1806, 1807, 1808 | 1809, 1811, then the gates 1812, 1813, 1814 |
 
-A lane waits where a task it needs is in another lane. Stage 5 may begin while a person reviews Preview.
+A lane waits where a task it needs is in another lane. Stage 5 may begin while a person reviews the released status page (D270).
 
 **Files that lanes share.** `C/constants/cli-command-groups.constant.ts` and its golden,
 `packages/core/src/status.wiring.ts`, `V/services/route-table.service.ts` and the three `index.ts` files. The controller
@@ -167,7 +167,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1777 | Preview's documents | M | 1762, 1771, 1772, 1773, 1774 |
 | 1778 | A real outage drill | S | 1777 |
 | 1779 | Security review by a person | S | 1775, 1777 |
-| 1780 | The Preview gate | S | 1711, 1770, 1776, 1778, 1779, 1816, 1817 |
+| 1780 | The Preview gate | S | 1711, 1770, 1776, 1778, 1816, 1817 |
 | 1815 | The plan for the README and the website | M | — |
 | 1816 | The README | S | 1777, 1815 |
 | 1817 | The website | M | 1777, 1815 |
@@ -239,8 +239,8 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | Every task | before merge | Its tests, lint, harness, types, review | The controller |
 | G1 | 1711 | Full `pnpm check`, monitor image smoke test, upgrade of a real old history | The user releases |
 | G2 | 1778 | **A real outage drill,** below | The user and an agent together |
-| G3 | 1779 | **Security review of the admin before Preview,** against design part 3 §15 | A named person, never an agent (D260) |
-| Preview | 1780 | Acceptance 1 to 23 of [F50][f50] | The user releases |
+| G3 | 1779 | **Security review of the admin, after the release,** against design part 3 §15. It no longer holds the release back (D270, 2026-12-30). Findings lead to a fix release | A named person, never an agent (D260) |
+| Preview | 1780 | Acceptance 1 to 22 of [F50][f50], the part of 22 that needs a person left out (D270) | The user releases |
 | G4 | 1813 | **Second review before Core:** sign-up, the queue, the import | A named person |
 | G5 | 1812 | The drill again, with subscribers | The user and an agent |
 | Core | 1814 | Acceptance 1 to 32 | The user releases |
@@ -283,7 +283,7 @@ its head at once. No L is left; every one was split. R2 to R5 are rough until th
 
 **What people must do:** settle the names, approve the page and downtime mockups (1733, 1752), open a trial Statuspage
 page (1800), give a real store, server and mail provider (1732, 1778, 1793), ask the mail provider for a daily limit
-weeks before 1812, find two reviewers (1779, 1813), and use the page by keyboard and screen reader (1776).
+weeks before 1812, find two reviewers (1779, 1813), and, if somebody offers, use the page by keyboard and screen reader (1776; not needed for the release, D270).
 
 ## 8. Points ruled on 2026-12-28
 
@@ -309,10 +309,10 @@ them on 2026-12-28 ([D262][dl]). The design and the tasks are corrected, and **n
 | Risk | What we do |
 |---|---|
 | **The emergency path is wrong in a rare order** (1736, 1738, 1742) | Orders are generated, not chosen; random sequences compare the CLI's page with the admin's; the drill |
-| **A stranger gets into the admin** (1746, 1756) | A refusal test for each rule, the route walk, a person's review before release |
+| **A stranger gets into the admin** (1746, 1756) | A refusal test for each rule, the route walk, a person's review, after the release (D270); until then the guides say that there was none, and what to do |
 | **Mail is lost, doubled or sent to someone who left** (1790, 1806) | The kill test with 10,000 rows, invariants, sending off by default, the second review |
 | The drafts are noisy and people stop believing them (1764) | Recorded feeds from real outages; the user's own monitor runs beside Preview for a while before 1780 |
-| No reviewer in time (1779, 1813) | Ask at the end of M23. Preview waits for the person; M25 goes on meanwhile |
+| No reviewer in time (1779, 1813) | Ask at the end of M23. The release of the status page does not wait (D270). Core still waits for 1813 |
 | `node:sqlite` changes before it is stable | One adapter file; the contract suite; `better-sqlite3` behind the same port |
 | Upgrading the monitor's history loses a user's days (1709) | New files first, old field dropped after; a stopped conversion runs again; G1 tries a real history |
 | Late tasks touch many files (1796) | It runs alone in its lane |

@@ -24,7 +24,9 @@ Ask your user for these. Do not look for a way around them.
 - **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it. Until
   then no key works: every call gets a 403 that says so. Wait for your user.
 
-Nobody outside the project has reviewed the security of the admin yet. If your user asks, say so, and never call it secure.
+AI agents wrote the status page, automated tests check it, and no outside person has reviewed its security yet. Tell your user
+so before they put the admin on the internet, with
+[what to do until then](../cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). Never call it safe or secure.
 
 Keep the key in an environment variable. Never write it into a file, a log, a report or a commit.
 
