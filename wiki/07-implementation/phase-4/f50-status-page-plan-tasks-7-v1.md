@@ -55,8 +55,8 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 ### Task 1803: settings, components and uptime (M)
 - **Goal.** The page looks right and its figures match.
 - **Files.** Create `V/services/import-page.service.ts`, `import-component.service.ts`, `import-uptime.service.ts`,
-  `import-image.service.ts`, `N/services/node-guarded-fetch.service.ts`, passed in by the runner as an ordinary `fetch`.
-- **Depends on.** 1798, 1802.
+  `import-image.service.ts`. The guarded fetch is made by [1852](f50-status-page-plan-tasks-9-v1.md) (changed 2026-12-30).
+- **Depends on.** 1798, 1802, 1852.
 - **Build.** [Part 3 §13][d3]; the address rules for images in [part 3 §15][d3] (X-7); "Imported days" in [part 2
   §8.4][d2].
 - **Failing tests first.** `it('keeps ids, order, dates and switches')`; `it('stores whole past days only')`;
@@ -64,7 +64,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
   `it('refuses an image that is not one')`; `it('fetches no image from a private address, nor after a redirect to
   one')`; `it('gives up on an image over 1 MB or after 10 seconds')`.
 - **Done when.** The uptime of the recorded page matches Statuspage's within its rounding.
-- **Risk.** Hostile addresses. The guarded fetch is part of the second review, and 1834 uses it again.
+- **Risk.** Hostile addresses. The guarded fetch of 1852 is part of the second review, and 1834 uses it again.
 
 ### Task 1804: postmortems (S)
 - **Goal.** A resolved incident can carry its postmortem.
@@ -119,10 +119,11 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Goal.** The move in one screen or one command.
 - **Files.** Create `V/services/import-screen.service.ts`, `C/services/status-import-command.service.ts`,
   `docs/cli/commands/status-import-statuspage.md`; change `V/services/set-up-screen.service.ts`.
-- **Depends on.** 1807.
-- **Build.** Screen 11 of [appendix §D][a1]; the `import statuspage` row of [appendix §C][a1].
+- **Depends on.** 1807, 1857.
+- **Build.** Screen 11 of [appendix §D][a1]; the `import statuspage` row of [appendix §C][a1]. When the account has more pages, they are
+  offered in the box of 1857 ([hub, H7](f50-status-page-design-hub-v1.md)).
 - **Failing tests first.** `it('goes on when the window is closed')`; `it('asks for a fresh sign-in')`; `it('prints the
-  same report as the screen')`; `it('imports a recorded account end to end')`.
+  same report as the screen')`; `it('imports a recorded account end to end')`; `it('offers the other pages of the account as a list')`.
 - **Done when.** The set-up screen offers the import on a new page.
 - **Risk.** Low.
 
@@ -153,7 +154,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Files.** Create `docs/cli/quickstarts/migrate-from-statuspage.md`, `docs/cli/guides/status-page-email.md`,
   `status-page-privacy.md`; change `wiki/04-migration/from-atlassian-statuspage-v1.md` (dated note),
   `docs/agents/status.md`, the generated reference and skill.
-- **Depends on.** 1793, 1808, 1809.
+- **Depends on.** 1793, 1808, 1809, 1859.
 - **Build.** [The move][mv] and [part 3 §17][d3]. It says what is not legal advice.
 - **Failing tests first.** `it('runs every command block of the migration guide against the recorded account')`.
 - **Done when.** The user has read the privacy page.
@@ -169,10 +170,10 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** The provider's daily limit. Ask for it weeks before.
 
 ### Task 1813: the second security review (S, a person)
-- **Goal.** Gate G4: sign-up, the queue and the import, signed by a person.
+- **Goal.** Gate G4: sign-up, the queue, the import and the hub's reads of other hosts, signed by a person.
 - **Files.** Create `wiki/07-implementation/phase-4/core-security-evidence-v1.md`.
-- **Depends on.** 1799, 1808, 1809.
-- **Build.** The last paragraph of [part 3 §15][d3]; D260.
+- **Depends on.** 1799, 1808, 1809, 1859.
+- **Build.** The last paragraph of [part 3 §15][d3]; the table of [hub, H8](f50-status-page-design-hub-v1.md); D260.
 - **Failing tests first.** One for each finding, before its fix.
 - **Done when.** The person has signed, with the commit they reviewed.
 - **Risk.** As 1779.
@@ -182,7 +183,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Files.** Create `wiki/07-implementation/phase-4/core-proof-v1.md`; change `wiki/02-spec/f50-status-page.md` (dated
   note).
 - **Depends on.** 1780, 1812, 1813.
-- **Build.** Acceptance 24 to 32 of [F50][f50], and 1 to 23 again.
+- **Build.** Acceptance 24 to 40 of [F50][f50], and 1 to 23 again.
 - **Failing tests first.** None new.
 - **Done when.** The full gate is green, `lastReleaseBefore` of schema step 2 names the last release of Preview (1785 wrote
   `0.5.0` before there was one), and the user says release.
