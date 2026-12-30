@@ -187,7 +187,7 @@ export class StatusServeService {
    */
   private async createSubscriberHandler(
     { config, reportFailure }: IStatusServeRequest,
-    { afterAnswer, mailer, store, target }: ISharedServerParts,
+    { afterAnswer, alerts, mailer, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService | null> {
     const { leaveUrl, publicUrl, trustedProxies } = config;
     const subscriberUrl = config.subscriberUrl ?? leaveUrl;
@@ -195,6 +195,7 @@ export class StatusServeService {
     return this.parts.serverModule.createSubscriberHandler({
       ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
       publishTarget: target,
+      alerts,
       isMailOn: mailer !== null && config.subscriberUrl !== undefined,
       runAfterAnswer: (work) => afterAnswer.run(work),
     });

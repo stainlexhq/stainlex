@@ -64,7 +64,7 @@ export class LinkMailService {
     try {
       const known = await this.findAddress(address);
       if (known?.state !== SubscriberState.active) return;
-      await this.parts.store.outsideWrites.write(this.buildMail(known));
+      await this.queueMail(known);
     } catch (error) {
       this.parts.reportFailure(
         logLine`A link to change emails was not sent: ${describeError(error)}`,
@@ -73,17 +73,29 @@ export class LinkMailService {
   }
 
   /**
+   * Queues the mail for an address that is known, unless it has had enough of them.
+   *
+   * @param known - the address.
+   */
+  async queueMail(known: IKnownAddress): Promise<void> {
+    const statements = await this.buildMail(known);
+    if (statements.length > 0) await this.parts.store.outsideWrites.write(statements);
+  }
+
+  /**
    * Builds the statements that queue the mail for an address: a notice with its one delivery. While one of its kind still waits
    * there is no second.
+   * It counts the mail for the limits of the address.
    *
    * @param known - the address. One that has confirmed gets the link to change; any other the link to confirm.
-   * @returns the statements, for the batch that writes the subscriber.
+   * @returns the statements, for the batch that writes the subscriber; none when the address has had enough for now.
    */
-  buildMail({ addressHash, pageId, state }: IKnownAddress): IStatusStatement[] {
-    const { clock, random } = this.parts;
-    const noticeId = createStatusId(random);
+  async buildMail({ addressHash, pageId, state }: IKnownAddress): Promise<IStatusStatement[]> {
+    const { clock, limits, random } = this.parts;
     const isActive = state === SubscriberState.active;
     const kind = isActive ? NoticeKind.manage : NoticeKind.confirm;
+    if (!(await limits.hasRoomForMail(kind, addressHash))) return [];
+    const noticeId = createStatusId(random);
     return [
       {
         sql: `INSERT INTO notice

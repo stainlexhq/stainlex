@@ -6,6 +6,7 @@ import {
   StatusMailVerdict,
 } from '@stainlex/status';
 
+import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import { ConfirmMailPartService } from '../services/confirm-mail-part.service.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { AdminAccess, createSender, type ITestRequest } from './admin-access.spec-support.js';
@@ -52,6 +53,9 @@ export class SubscriberWorld {
   /** What the server logged. */
   readonly logLines: string[] = [];
 
+  /** What the team was told. */
+  readonly alerts: ITeamAlert[] = [];
+
   /** Keeps what the server sends. */
   readonly mailer = new FakeMailer();
 
@@ -92,6 +96,7 @@ export class SubscriberWorld {
       subscriberUrl: subscriberOrigin,
       trustedProxies: 1,
       isMailOn,
+      alerts: { tell: (alert) => Promise.resolve(world.alerts.push(alert) > 0) },
       runAfterAnswer: (work) => void world.waitingWork.push(work),
       reportFailure: (line) => void world.logLines.push(line),
     });

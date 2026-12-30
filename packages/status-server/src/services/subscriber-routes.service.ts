@@ -106,13 +106,18 @@ export class SubscriberRoutesService {
    * @returns for the page's script no more than a status; for a browser without it the way back to the message on the page.
    */
   private async signUp(request: Request): Promise<Response> {
-    const { publicUrl, runAfterAnswer, signUps } = this.parts;
-    const wish = await signUps.readWish(await readForm(request));
+    const { limits, publicUrl, runAfterAnswer, signUps } = this.parts;
+    const form = await readForm(request);
+    const wish = await signUps.readWish(form);
     const isFromScript = request.headers.get('Accept') === 'application/json';
     if (wish === null) {
       return isFromScript ? new Response(null, { status: 400 }) : this.answerRefused();
     }
-    runAfterAnswer(() => signUps.keep(wish));
+    // A program is told the same as a person, so it learns nothing to do better.
+    if (!signUps.isFromProgram(form)) {
+      await limits.countSignUp();
+      runAfterAnswer(() => signUps.keep(wish));
+    }
     if (isFromScript) return new Response(null, { status: 204 });
     const Location = `${publicUrl.replace(/\/+$/, '')}/#${signUpFormParts.sentAnchor}`;
     return new Response(null, { status: 303, headers: { Location } });

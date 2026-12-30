@@ -39,6 +39,7 @@ export class SignUpFormService {
 ${failures.map(renderFailure)}<div><label class="label" for="email">${words.address}</label>
 <div class="subscribe-row"><input class="input" id="email" type="email" name="${parts.addressField}" autocomplete="email" maxlength="254" required><button class="button">${words.subscribe}</button></div></div>
 ${renderChoices(listChoices(model), true)}
+<div class="subscribe-topic"><label class="label" for="topic">${words.trap}</label><input class="input" id="topic" name="${parts.trapField}" tabindex="-1" autocomplete="off"></div>
 <p class="small muted">${words.promise}</p>
 <p class="subscribe-without-script small muted">${words.withoutScript}</p>
 </form>

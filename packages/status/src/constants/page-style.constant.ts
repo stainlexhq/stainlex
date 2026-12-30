@@ -136,7 +136,9 @@ ${dayClasses}
 .uptime-month-names { color: var(--status-text-muted); }
 
 /* Get updates */
-${signUpStyle}.subscribe-sent { display: none; }
+${signUpStyle}/* For programs that fill every field */
+.subscribe-topic { display: none; }
+.subscribe-sent { display: none; }
 .subscribe-sent:target { display: block; }
 .subscribe-failed { display: flex; gap: var(--status-space-2); }
 .subscribe-failed[hidden] { display: none; }

@@ -3,6 +3,7 @@ import type { ConfirmPageService } from '../services/confirm-page.service.js';
 import type { LeaveService } from '../services/leave.service.js';
 import type { LinkMailService } from '../services/link-mail.service.js';
 import type { ManagePageService } from '../services/manage-page.service.js';
+import type { SignUpLimitService } from '../services/sign-up-limit.service.js';
 import type { SignUpService } from '../services/sign-up.service.js';
 import type { SubscriberPageService } from '../services/subscriber-page.service.js';
 import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
@@ -14,6 +15,8 @@ export interface ISubscriberRoutesParts extends Pick<
 > {
   /** Takes the wish for emails. */
   signUps: SignUpService;
+  /** Pauses sign-up when there are too many. */
+  limits: SignUpLimitService;
   /** The page behind the link that confirms it. */
   confirmPages: ConfirmPageService;
   /** The way out. */

@@ -59,6 +59,14 @@ export const subscriberWords = {
     leaveNote: 'This deletes your address and all of the above at once.',
   },
   refused: { title: 'That did not work', text: signUp.refused },
+  /** What helps whoever has met a limit: when it is over, and what works until then. */
+  waitFor: (minutes: number): string =>
+    `Too much came at once, perhaps from others in your network. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}. The RSS and Atom feeds work meanwhile.`,
+  pauseAlert: {
+    title: 'Sign-up by email is paused',
+    text: (count: number, until: string): string =>
+      `There were ${String(count)} sign-ups within an hour, which looks like abuse. It goes on by itself at ${until}. The links in emails work meanwhile, also those to leave.`,
+  },
   openPage: 'Open the status page',
   signUpAgain: 'Back to the status page',
 

@@ -6,6 +6,9 @@ import { pageOrigin, SubscriberWorld } from '../test-support/subscriber-world.sp
 /** How many people sign up in the minute. */
 const signUpCount = 1_000;
 
+/** How many of them the limit for the whole page lets through. */
+const takenCount = 500;
+
 /** After how many of them an incident is posted. */
 const signUpsForEachPost = 200;
 
@@ -62,10 +65,12 @@ describe('sign-up under load (F50, task 1786)', () => {
     const answers = await Promise.all(signUps);
     await Promise.all(posts);
 
-    expect(answers.every(({ status }) => status === 303)).toBe(true);
+    expect(answers.filter(({ status }) => status === 303)).toHaveLength(takenCount);
+    expect(answers.filter(({ status }) => status === 429)).toHaveLength(signUpCount - takenCount);
     expect(posts).toHaveLength(signUpCount / signUpsForEachPost);
     expect(tries).toBe(posts.length);
-    expect(await world.listSubscribers()).toHaveLength(signUpCount);
-    expect(world.logLines).toEqual([]);
+    expect(await world.listSubscribers()).toHaveLength(takenCount);
+    expect(world.alerts).toHaveLength(1);
+    expect(world.logLines).toHaveLength(1);
   }, 60_000);
 });

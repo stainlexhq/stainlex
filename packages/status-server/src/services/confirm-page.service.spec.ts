@@ -102,6 +102,19 @@ describe('ConfirmPageService (F50, task 1786)', () => {
     expect(await listHashes()).toEqual(['other']);
   });
 
+  it('reaches somebody who left before with the mail to confirm, while their hash still stands', async () => {
+    await world.leave(await world.subscribe(readerAddress));
+    world.access.clock.advance(dayMs);
+    await world.signUp(readerAddress);
+
+    await world.createMailPart().run();
+    expect(world.mailer.mails.map(({ to }) => to)).toEqual([readerAddress]);
+    const hashes = 'SELECT addressHash FROM suppression';
+    expect(await world.read(hashes)).toEqual([{ addressHash: await world.hash(readerAddress) }]);
+    await world.confirm((await world.readSubscriber()).linkToken);
+    expect(await world.read(hashes)).toEqual([]);
+  });
+
   it('takes the button only from its own page', async () => {
     await world.signUp(readerAddress);
     const { linkToken } = await world.readSubscriber();

@@ -1,0 +1,196 @@
+import { RetentionService } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  pageOrigin,
+  readerAddress,
+  subscriberOrigin,
+  SubscriberWorld,
+} from '../test-support/subscriber-world.spec-support.js';
+
+const minuteMs = 60_000;
+const hourMs = 60 * minuteMs;
+
+let world: SubscriberWorld;
+
+/** Signs up from a network of its own, so that only the limits beside the one for a network count. */
+function signUpFromElsewhere(email: string, index: number): Promise<Response> {
+  return world.signUp(email, [], {
+    address: `10.${String(index >> 16)}.${String((index >> 8) & 255)}.${String(index & 255)}`,
+  });
+}
+
+/** Sends what waits, and counts the mails so far. */
+async function countMails(): Promise<number> {
+  await world.createMailPart().run();
+  return world.mailer.mails.length;
+}
+
+beforeEach(async () => {
+  world = await SubscriberWorld.open();
+});
+
+afterEach(async () => {
+  await world.close();
+});
+
+describe('SignUpLimitService (F50, task 1788)', () => {
+  it('sends one confirmation in ten minutes and three a day', async () => {
+    let tries = 0;
+    const flood = async (durationMs: number): Promise<number> => {
+      const before = await countMails();
+      for (let passedMs = 0; passedMs < durationMs; passedMs += 5 * minuteMs) {
+        tries += 1;
+        expect((await signUpFromElsewhere(readerAddress, tries)).status).toBe(303);
+        await countMails();
+        world.access.clock.advance(5 * minuteMs);
+      }
+      return world.mailer.mails.length - before;
+    };
+
+    expect(await flood(10 * minuteMs)).toBe(1);
+    expect(await flood(10 * minuteMs)).toBe(1);
+    expect(await flood(23 * hourMs)).toBe(1);
+    // Never more than three in any 24 hours, not even where two days meet.
+    const sentAt = world.mailer.mails.length;
+    expect(sentAt).toBe(3);
+    world.access.clock.advance(40 * minuteMs);
+    expect(await flood(hourMs)).toBeLessThanOrEqual(3);
+  });
+
+  it('spreads the day over the last 24 hours, wherever it begins', async () => {
+    const send = async (index: number): Promise<number> => {
+      await signUpFromElsewhere(readerAddress, index);
+      return countMails();
+    };
+    expect(await send(1)).toBe(1);
+    world.access.clock.advance(23 * hourMs);
+    expect(await send(2)).toBe(2);
+    world.access.clock.advance(20 * minuteMs);
+    expect(await send(3)).toBe(3);
+    world.access.clock.advance(41 * minuteMs);
+    expect(await send(4)).toBe(4);
+    world.access.clock.advance(20 * minuteMs);
+    expect(await send(5)).toBe(4);
+  });
+
+  it('counts an address over leaving, and the links to change by themselves', async () => {
+    const token = await world.subscribe(readerAddress);
+    expect(await countMails()).toBe(1);
+    await signUpFromElsewhere(readerAddress, 1);
+    await signUpFromElsewhere(readerAddress, 2);
+    expect(await countMails()).toBe(2);
+    expect(world.mailer.mails[1]?.subject).toBe('Your emails from Acme');
+    await world.leave(token);
+    await signUpFromElsewhere(readerAddress, 3);
+    expect(await countMails()).toBe(2);
+  });
+
+  it('keeps the newest choice when no mail goes, so that the link of the first one shows it', async () => {
+    await world.signUp(readerAddress);
+    await countMails();
+    await world.signUp(readerAddress, ['webhooks0001']);
+    expect(await countMails()).toBe(1);
+    const { linkToken } = await world.readSubscriber();
+    const page = await (await world.send({ path: `/confirm/${linkToken}` })).text();
+    expect(page).toContain('these components: Webhooks.');
+  });
+
+  it('stops an IP address after ten in an hour', async () => {
+    const statuses: number[] = [];
+    for (let index = 0; index < 11; index += 1) {
+      // The office's own proxy, and a caller who writes another address before it each time.
+      const headers = { 'X-Forwarded-For': `198.51.100.${String(index)}, 203.0.113.9` };
+      const answer = await world.signUp(`p${String(index)}@example.com`, [], { headers });
+      statuses.push(answer.status);
+      if (answer.status === 429) {
+        expect(answer.headers.get('Retry-After')).toBe('3600');
+        const page = await answer.text();
+        expect(page).toContain('Try again in 60 minutes');
+        expect(page).toContain('RSS and Atom feeds work meanwhile');
+        expect(page).toContain(`href="${pageOrigin}/"`);
+      }
+    }
+    expect(statuses.lastIndexOf(303)).toBe(9);
+    expect((await signUpFromElsewhere('other@example.com', 1)).status).toBe(303);
+    world.access.clock.advance(hourMs);
+    const address = '203.0.113.9';
+    expect((await world.signUp('later@example.com', [], { address })).status).toBe(303);
+  });
+
+  it('counts an IPv6 network as one, and the question for a link with the sign-ups', async () => {
+    for (let host = 1; host <= 9; host += 1) {
+      const address = `2001:db8:0:1::${String(host)}`;
+      await world.signUp(`p${String(host)}@example.com`, [], { address });
+    }
+    const ask = async (address: string): Promise<number> => {
+      const headers = { Origin: subscriberOrigin };
+      const form = { email: readerAddress };
+      return (await world.send({ method: 'POST', path: '/manage', form, headers, address })).status;
+    };
+    expect(await ask('2001:db8:0:1:ffff::1')).toBe(200);
+    expect(await ask('2001:db8:0:1:eeee::1')).toBe(429);
+    expect(await ask('2001:db8:0:2::1')).toBe(200);
+  });
+
+  it('pauses sign-up after 500 confirmations an hour and tells the team', async () => {
+    const token = await world.subscribe(readerAddress);
+    for (let index = 1; index < 500; index += 1) {
+      const answer = await signUpFromElsewhere(`p${String(index)}@example.com`, index);
+      expect(answer.status).toBe(303);
+    }
+    expect(world.alerts).toEqual([]);
+    world.access.clock.advance(20 * minuteMs);
+
+    const headers = { Accept: 'application/json' };
+    for (const [index, email] of [readerAddress, 'p1@example.com', 'new@example.com'].entries()) {
+      const address = `192.0.2.${String(100 + index)}`;
+      const answer = await world.signUp(email, [], { headers, address });
+      expect([answer.status, answer.headers.get('Retry-After')]).toEqual([429, '2400']);
+    }
+    expect(world.alerts).toEqual([
+      {
+        title: 'Sign-up by email is paused',
+        text: 'There were 500 sign-ups within an hour, which looks like abuse. It goes on by itself at 2026-01-01 01:00 UTC. The links in emails work meanwhile, also those to leave.',
+        link: null,
+      },
+    ]);
+    expect(world.logLines).toHaveLength(1);
+    expect((await world.leave(token)).status).toBe(200);
+
+    world.access.clock.advance(40 * minuteMs);
+    expect((await signUpFromElsewhere('new@example.com', 600)).status).toBe(303);
+  }, 60_000);
+
+  it('drops a form with the hidden field filled', async () => {
+    const form = { email: readerAddress, what: 'all', topic: 'Cheap watches' };
+    const origin = { Origin: pageOrigin };
+    const sent = await world.send({ method: 'POST', path: '/subscribe', form, headers: origin });
+    await world.finishWork();
+    expect([sent.status, sent.headers.get('Location')]).toEqual([303, `${pageOrigin}/#check-mail`]);
+    expect(await world.listSubscribers()).toEqual([]);
+
+    await world.send({
+      ...{ method: 'POST', path: '/subscribe', form: { ...form, topic: '' } },
+      headers: origin,
+    });
+    await world.finishWork();
+    expect(await world.listSubscribers()).toHaveLength(1);
+  });
+
+  it('forgets the hashed addresses after 24 hours', async () => {
+    await world.signUp(readerAddress, [], { address: '203.0.113.9' });
+    const kept = await world.read('SELECT * FROM rateCount');
+    expect(kept.length).toBeGreaterThan(2);
+    expect(JSON.stringify(kept)).not.toMatch(/reader|203\.0/);
+    expect(JSON.stringify(kept)).not.toContain(await world.hash(readerAddress));
+
+    const retention = new RetentionService(world.access.server.store, world.access.clock);
+    world.access.clock.advance(24 * hourMs - 1);
+    await retention.deleteOldRows('page');
+    expect(await world.read('SELECT * FROM rateCount')).toHaveLength(kept.length);
+    world.access.clock.advance(1);
+    await retention.deleteOldRows('page');
+    expect(await world.read('SELECT * FROM rateCount')).toEqual([]);
+  });
+});

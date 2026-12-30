@@ -13,6 +13,7 @@ import { RateLimitService } from './services/rate-limit.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
+import { SignUpLimitService } from './services/sign-up-limit.service.js';
 import { SignUpService } from './services/sign-up.service.js';
 import { SubscriberAssetService } from './services/subscriber-asset.service.js';
 import { SubscriberChoiceService } from './services/subscriber-choice.service.js';
@@ -41,10 +42,14 @@ export async function createSubscriberHandler(
   const assets = await SubscriberAssetService.create();
   const pages = new SubscriberPageService(assets, new PageBrandService(store.reader), publicUrl);
   const choices = new SubscriberChoiceService(store.reader);
-  const linkMails = new LinkMailService({ store, clock, random, reportFailure });
+  const rateLimits = new RateLimitService(store, clock);
+  const limits = new SignUpLimitService({
+    ...{ alerts: options.alerts, clock, rateLimits, reportFailure, runAfterAnswer },
+  });
+  const linkMails = new LinkMailService({ store, clock, random, limits, reportFailure });
   const linkQuestions = new AskForLinkService(pages, isMailOn);
   const routes = new SubscriberRoutesService({
-    ...{ isMailOn, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
+    ...{ isMailOn, limits, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
     signUps: new SignUpService({
       ...{ store, clock, random, secretSource, publicUrl, reportFailure },
       ...{ choices, linkMails },
@@ -68,7 +73,7 @@ export async function createSubscriberHandler(
   ]);
   const guard = new SubscriberGuardService(
     new RequestForgeryGuardService(subscriberUrl),
-    new RateLimitService(store, clock),
+    rateLimits,
   );
   return new RequestHandlerService(table, guard, pages, options);
 }

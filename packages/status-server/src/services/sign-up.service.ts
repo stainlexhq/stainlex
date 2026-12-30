@@ -46,6 +46,16 @@ export class SignUpService {
   }
 
   /**
+   * Finds the forms of programs, which fill every field.
+   *
+   * @param form - what was sent.
+   * @returns whether the field is filled that no person sees. A page of before the field existed has none, which is fine.
+   */
+  isFromProgram(form: FormData): boolean {
+    return (form.get(signUpFormParts.trapField) ?? '') !== '';
+  }
+
+  /**
    * Keeps a wish, with the mail that asks to confirm it. Run it after the answer. It never rejects: nobody waits for it, so
    * what goes wrong is reported.
    *
@@ -53,7 +63,6 @@ export class SignUpService {
    */
   async keep(wish: ISignUpWish): Promise<void> {
     try {
-      // The limits for one address and for the whole page (task 1788) go here: the answer has left, so a no cannot show in it.
       await this.write(wish);
     } catch (error) {
       this.parts.reportFailure(logLine`A sign-up for emails was lost: ${describeError(error)}`);
@@ -62,18 +71,15 @@ export class SignUpService {
 
   /**
    * Writes the subscriber, their choice and the mail, all or none. For somebody who has confirmed there is only the mail, by which
-   * they can change their choice themselves.
+   * they can change their choice themselves. An address that has had its mails gets no more, but the newest choice counts.
    */
   private async write(wish: ISignUpWish): Promise<void> {
     const { linkMails, store } = this.parts;
     const known = await linkMails.findAddress(wish.address);
     if (known === null) return;
-    const mail = linkMails.buildMail(known);
-    await store.outsideWrites.write(
-      known.state === SubscriberState.active
-        ? mail
-        : [...this.toWishStatements(known, wish), ...mail],
-    );
+    if (known.state === SubscriberState.active) return linkMails.queueMail(known);
+    const mail = await linkMails.buildMail(known);
+    await store.outsideWrites.write([...this.toWishStatements(known, wish), ...mail]);
   }
 
   /** @returns the statements that keep who wants to hear of what. */
