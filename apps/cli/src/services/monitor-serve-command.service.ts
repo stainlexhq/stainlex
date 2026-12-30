@@ -79,35 +79,44 @@ export class MonitorServeCommandService {
           .argParser(parseMonitorConcurrency),
       )
       .action(async (options: IMonitorServeCommandOptions, command: Command) => {
-        const globals = command.optsWithGlobals<ICliOptions>();
-        const history = inputs.resolveHistory(options.history);
-        const dashboard = inputs.resolveDashboard(options.dashboard, history);
-        const reportDirectory = options.reportPrefix ?? null;
-        const locations = [history, dashboard, options.state, reportDirectory];
-        await loadForLongRun(locations);
-        await new MonitorServeService(
-          commandRun.stainlexCore.monitor,
-          {
-            checkDirectory: options.dir,
-            statePath: options.state,
-            reportDirectory,
-            environment: inputs.resolveEnvironment(),
-            runnerLabel: runnerLabels.gcpCloudRun,
-            environmentName: this.envService.resolveMonitorEnvironmentName(),
-            location: inputs.resolveLocation(options.location),
-            history,
-            dashboard,
-            includesDashboardExcerpts: options.excerpts,
-            concurrency: options.concurrency,
-            label: options.label ?? null,
-            buildSource: inputs.toBuildSource(globals),
-          },
-          (line) => this.monitorRunReporterService.reportPassFailure(line),
-          (report) => {
-            this.monitorRunReporterService.reportFailedDeliveries(report);
-            this.monitorRunReporterService.reportHeartbeatFailure(report.heartbeat);
-          },
-        ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
+        await this.serve(options, command.optsWithGlobals<ICliOptions>(), commandRun, inputs);
       });
+  }
+
+  /** Loads all that the server can need, and serves until the first signal. */
+  private async serve(
+    options: IMonitorServeCommandOptions,
+    globals: ICliOptions,
+    commandRun: ICommandRun,
+    inputs: IMonitorCommandInputs,
+  ): Promise<void> {
+    const history = inputs.resolveHistory(options.history);
+    const dashboard = inputs.resolveDashboard(options.dashboard, history);
+    const reportDirectory = options.reportPrefix ?? null;
+    const locations = [history, dashboard, options.state, reportDirectory];
+    await loadForLongRun(locations);
+    await new MonitorServeService(
+      commandRun.stainlexCore.monitor,
+      {
+        checkDirectory: options.dir,
+        statePath: options.state,
+        reportDirectory,
+        environment: inputs.resolveEnvironment(),
+        runnerLabel: runnerLabels.gcpCloudRun,
+        environmentName: this.envService.resolveMonitorEnvironmentName(),
+        location: inputs.resolveLocation(options.location),
+        history,
+        dashboard,
+        includesDashboardExcerpts: options.excerpts,
+        concurrency: options.concurrency,
+        label: options.label ?? null,
+        buildSource: inputs.toBuildSource(globals),
+      },
+      (line) => this.monitorRunReporterService.reportPassFailure(line),
+      (report) => {
+        this.monitorRunReporterService.reportFailedDeliveries(report);
+        this.monitorRunReporterService.reportHeartbeatFailure(report.heartbeat);
+      },
+    ).serve(options.port ?? this.envService.resolvePort(), commandRun.interruptSignal);
   }
 }
