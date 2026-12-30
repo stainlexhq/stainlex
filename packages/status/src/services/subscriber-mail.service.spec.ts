@@ -7,7 +7,7 @@ import type { IEventMailRequest } from '../interfaces/i-event-mail-request.js';
 import type { IMailSample } from '../interfaces/i-mail-sample.js';
 import {
   atUtc,
-  componentReader,
+  haverstockReader,
   haverstockPage,
   larkmoorPage,
   makeEvent,
@@ -72,7 +72,7 @@ describe('SubscriberMailService (F50, task 1792)', () => {
     expect(mail.text).toContain(update.text);
     expect(mail.text.indexOf('Earlier updates')).toBeGreaterThan(mail.text.indexOf(update.text));
     expect(mail.html).toContain('Earlier updates');
-    expect(mail.html).toContain('Identified, 04:36, edited');
+    expect(mail.html).toContain('Identified, 09:36, edited');
   });
 
   it('carries both unsubscribe headers', () => {
@@ -187,14 +187,14 @@ describe('SubscriberMailService (F50, task 1792)', () => {
 
   it('gives the person their own links, and the same words in both versions', () => {
     const mail = composeSample('update');
-    const token = componentReader.linkToken;
+    const token = haverstockReader.linkToken;
     for (const part of [mail.text, mail.html ?? '']) {
       expect(part).toContain(`https://status-mail.haverstock.example/manage/${token}`);
       expect(part).toContain(`https://status-mail.haverstock.example/leave/${token}`);
       expect(part).toContain('https://status.haverstock.example/incidents/inc_card_declines');
     }
-    expect(mail.text).toContain('about these components: Webhooks, Payments API.');
-    expect(mail.text).toContain('Times are America/New_York time (EST).');
+    expect(mail.text).toContain('about these components: Card payments.');
+    expect(mail.text).toContain('Times are New York time (EST).');
     expect(mail.text).toContain('Card payments (partial outage)');
     expect(haverstockPage.logoUrl).not.toBeNull();
   });

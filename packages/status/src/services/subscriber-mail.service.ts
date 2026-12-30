@@ -24,6 +24,7 @@ import {
 } from './mail-event-words.function.js';
 import type { MailHtmlService } from './mail-html.service.js';
 import type { MailTextService } from './mail-text.service.js';
+import { toPlace } from './page-shell.service.js';
 import type { PageTimeService } from './page-time.service.js';
 
 /** The tone of a mail by its kind, where the kind says it all: the work is done, or it will not be. */
@@ -171,7 +172,10 @@ export class SubscriberMailService {
       afterAction: null,
       reason: null,
       footerLinks: [],
-      timeNote: mailWords.timesAre(timeZone, this.times.formatZone(update.displayAtMs, timeZone)),
+      timeNote: pageWords.shell.timeZone(
+        toPlace(timeZone),
+        this.times.formatZone(update.displayAtMs, timeZone),
+      ),
     };
   }
 

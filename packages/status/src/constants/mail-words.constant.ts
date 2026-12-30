@@ -13,10 +13,6 @@ function toScope(componentNames: readonly string[] | null): string {
  * A sentence whose words depend on a name is a function.
  */
 export const mailWords = {
-  /** Before the one fact that says whose time the times are. */
-  timesAre: (place: string, zone: string): string =>
-    place === zone ? `Times are ${zone}.` : `Times are ${place} time (${zone}).`,
-
   /** What the subject of a mail about an event starts with, by its kind. */
   kinds: {
     [MailKind.newIncident]: 'New incident',

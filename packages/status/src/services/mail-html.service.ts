@@ -58,7 +58,7 @@ export class MailHtmlService {
     const brand =
       logoUrl === null
         ? safeHtml`<a href="${pageUrl}" class="${classes.text}" style="color:${light.text};font-size:15px;font-weight:500;text-decoration:none;">${pageName}</a>`
-        : safeHtml`<a href="${pageUrl}" style="text-decoration:none;"><img src="${logoUrl}" alt="${pageName}" height="28" style="display:block;border:0;height:28px;width:auto;"></a>`;
+        : safeHtml`<a href="${pageUrl}" style="text-decoration:none;"><img src="${logoUrl}" alt="${pageName}" height="28" style="display:block;border:0;height:28px;width:auto;max-width:240px;"></a>`;
     return `<!DOCTYPE html>
 <html lang="en">
 <head>

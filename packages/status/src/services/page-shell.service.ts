@@ -194,6 +194,6 @@ ${names.map(
 }
 
 /** @returns the place a zone is named after, such as `New York`. */
-function toPlace(timeZone: string): string {
+export function toPlace(timeZone: string): string {
   return timeZone.slice(timeZone.lastIndexOf('/') + 1).replaceAll('_', ' ');
 }

@@ -26,7 +26,7 @@ export const haverstockPage: IMailPage = {
   subscriberUrl: 'https://status-mail.haverstock.example',
   timeZone: 'America/New_York',
   logoUrl: `data:image/svg+xml,${encodeURIComponent(
-    "<svg xmlns='http://www.w3.org/2000/svg' width='112' height='28' viewBox='0 0 112 28'><rect x='0' y='4' width='20' height='20' rx='4' fill='#0c7552'/><text x='28' y='20' font-family='Helvetica,Arial,sans-serif' font-size='16' font-weight='600' fill='#4a9c7b'>Haverstock</text></svg>",
+    "<svg xmlns='http://www.w3.org/2000/svg' width='140' height='28' viewBox='0 0 140 28'><rect x='0' y='4' width='20' height='20' rx='4' fill='#0c7552'/><text x='28' y='20' font-family='Helvetica,Arial,sans-serif' font-size='16' font-weight='600' fill='#4a9c7b'>Haverstock</text></svg>",
   )}`,
 };
 
@@ -37,11 +37,18 @@ export const wholePageReader: IMailSubscriber = {
   componentNames: null,
 };
 
-/** A person who chose two components. */
+/** A person who chose two components of Larkmoor. */
 export const componentReader: IMailSubscriber = {
-  address: 'tomas.reyes@example.com',
+  address: 'mei.tanaka@example.com',
   linkToken: 'hP5nC8zJ1dYs6Qe0',
   componentNames: ['Webhooks', 'Payments API'],
+};
+
+/** A person who chose a component of Haverstock Pay. */
+export const haverstockReader: IMailSubscriber = {
+  address: 'tomas.reyes@example.com',
+  linkToken: 'v2LxD7oQ4bNf9Ta3',
+  componentNames: ['Card payments'],
 };
 
 /** @returns a moment, from a time given in UTC. */
@@ -112,22 +119,22 @@ const webhooksInvestigating = makeUpdate(
 const cardsMonitoring = makeUpdate(
   'upd_cp_3',
   PublicEventState.monitoring,
-  '2026-12-17T10:12:00',
-  'The fix is live and card payments are succeeding again. We are watching the error rate for the next hour.\n\nIf a payment failed with code `issuer_unavailable` between 08:50 and 10:05, it was not charged. Please retry it.',
+  '2026-12-17T15:12:00',
+  'The fix is live and card payments are succeeding again. We are watching the error rate for the next hour.\n\nIf a payment failed with code `issuer_unavailable` between 09:11 and 10:05, it was not charged. Please retry it.',
 );
 const cardsIdentified: ISiteEventUpdate = {
   ...makeUpdate(
     'upd_cp_2',
     PublicEventState.identified,
-    '2026-12-17T09:36:00',
+    '2026-12-17T14:36:00',
     'One of our two card acquirers is declining about 1 payment in 4 with a generic error. We have moved traffic to the other acquirer, and are waiting for the first one to confirm what went wrong.',
   ),
-  editedAtMs: atUtc('2026-12-17T09:52:00'),
+  editedAtMs: atUtc('2026-12-17T14:52:00'),
 };
 const cardsInvestigating = makeUpdate(
   'upd_cp_1',
   PublicEventState.investigating,
-  '2026-12-17T09:11:00',
+  '2026-12-17T14:11:00',
   'Some card payments are failing. Bank transfers and Pay by Bank are not affected.',
 );
 
@@ -195,7 +202,7 @@ const cardDeclines = makeEvent({
   name: 'Card payments declined for some customers',
   state: PublicEventState.monitoring,
   impact: IncidentImpact.major,
-  startedAtMs: atUtc('2026-12-17T09:11:00'),
+  startedAtMs: atUtc('2026-12-17T14:11:00'),
   components: [
     { componentId: 'cmp_cards', name: 'Card payments', status: ComponentStatus.partialOutage },
     {
@@ -240,8 +247,8 @@ export const mailSamples: readonly IMailSample[] = [
     request: {
       kind: NoticeKind.manage,
       page: haverstockPage,
-      address: componentReader.address,
-      linkToken: componentReader.linkToken,
+      address: haverstockReader.address,
+      linkToken: haverstockReader.linkToken,
     },
   },
   {
@@ -257,7 +264,7 @@ export const mailSamples: readonly IMailSample[] = [
   {
     id: 'update',
     label: 'Update',
-    request: toUpdateRequest(haverstockPage, cardDeclines, cardsMonitoring, componentReader),
+    request: toUpdateRequest(haverstockPage, cardDeclines, cardsMonitoring, haverstockReader),
   },
   {
     id: 'resolved',
