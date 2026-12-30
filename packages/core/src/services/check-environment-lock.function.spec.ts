@@ -54,6 +54,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 import type * as StartTimeModule from './process-start-time.function.js';
 import {
   checkEnvironmentLockName,
+  checkEnvironmentLockPollMs,
   checkEnvironmentStaleLockMs,
   checkEnvironmentStartTimeCacheMs,
   checkEnvironmentStartTimeToleranceMs,
@@ -646,7 +647,11 @@ describe('acquireCheckEnvironmentLock process identity (M18 task 1358, F3)', () 
       startTimeReads.byPid.clear();
 
       const acquiring = acquireCheckEnvironmentLock(directory, () => undefined);
-      await new Promise((resolve) => setTimeout(resolve, 5_500));
+      // A slow runner may not have read anything yet: count the ten polls from the first read, not from the start.
+      await vi.waitFor(() => expect(startTimeReads.byPid.get(childPid)).toBe(1), {
+        timeout: 20_000,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 10 * checkEnvironmentLockPollMs));
 
       expect(await isSettled(acquiring)).toBe(false);
       expect(startTimeReads.byPid.get(childPid)).toBe(1);
