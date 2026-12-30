@@ -15,6 +15,10 @@ replacement for Atlassian Statuspage in stainlex, an open-source SDK generator w
 
 ## 11. The public page
 
+The approved look (2026-12-29) is in [F50 look v1](f50-status-page-look-v1.md), with its
+[mockups](f50-status-page-mockups-v1/index.html). Where that page and this section differ, the look is newer; its §12
+lists the differences.
+
 - **Front page:** status sentence, open incidents with their full text, planned downtime of the next 7 days, components,
   past 14 days, feeds, and sign-up from Core on. During an incident the incident comes first; bars come last.
 - **Other pages:** `/history`, one per month, `/uptime`, `/incidents/<id>`, a 404. Imported incidents keep their
@@ -117,7 +121,7 @@ reviewed.
 | A forged request from another site | Reads never change anything. Every other request needs our own `Origin`, an acceptable `Sec-Fetch-Site`, and a token from the form tied to the session. OWASP calls the header check primary but not enough alone (OW-CSRF) |
 | A stolen session | 256-bit random, only its hash stored; cookie `__Host-`, `Secure`, `HttpOnly`, `SameSite=Lax`; new at sign-in; owners can end it. `Lax` and not `Strict`, so that the alert's link opens signed in |
 | Private text in an emergency file | Only the allowed fields of nine actions can be written there (§5.4); the CLI refuses the rest by name |
-| Script in incident text, component names or imported data | Escaped everywhere; Markdown drawn with no raw HTML; links only `https`, `http` and `mailto`. The admin's policy is `default-src 'none'` with scripts only from itself; the public page has one in a tag |
+| Script in incident text, component names or imported data | Escaped everywhere; Markdown drawn with no raw HTML; links only `https`, `http` and `mailto`. The admin's policy is `default-src 'none'` with scripts only from itself, and `/api` alone may call its own host (D264); the public page has one in a tag |
 | The team's own HTML and JavaScript (R4) | Drawn **only** on the public host, never in the admin; the preview is a sandboxed frame with no same-origin right. Admin and page must be different hosts, or the admin refuses to start. Owners only, and it is in the change log |
 | Guessing and flooding | Limits per address, per account and per key; bodies of 256 KB at most (1 MB for images); time limits on every request |
 | A made-up client address | `X-Forwarded-For` is believed only for the number of proxies in `trustedProxies`. `init` writes 1, for the proxy in its compose file; without the key it is 0. `doctor` warns when the header arrives and the number is 0, since then all sign-ups would share one limit |
@@ -133,10 +137,10 @@ reviewed.
 **There is no application secret to lose.** Tokens are random and stored as hashes; sign-in state is a row. So a backup
 is complete, and unsubscribe links from last year still work after a move.
 
-**The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
+*(Changed 2026-12-30, D270: this review follows the first release and no longer holds it back.)* **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
 A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
-code and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
+JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team
 
@@ -155,6 +159,15 @@ address, index file, caching, cross-origin header, monitor feed age, mail login 
 records of the sending domain, each store with its own key, whether the feed can be read without one, sign-in addresses,
 backup age, last drill, shared providers, disk, clock. DKIM is checked from the headers of the test email (§10.2).
 
+**As built (task 1774, 2026-12-29).** All checks run at once, each for 18 seconds at most. The page and the admin are
+compared with the hosts in the feed by their name servers and by the network of their addresses (/24 or /48), since the
+DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-Forwarded-For` shows to the running
+server. Always Online is asked about each time: there is no place yet to keep the answer. A server counts as running only when
+it answers, at `adminUrl` or at its own port on the host; what it last wrote to the store proves nothing about now
+(corrected 2026-12-30). A full disk, a wrong clock and a check that could not be made have codes of their own (ruled
+2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. Mail (1793) and the
+check names of components are not in it yet.
+
 ### 16.2 Backup and restore
 
 - `IStatusDatabase.backUp`, which is SQLite's own online `backup()` in `node:sqlite` (N-SQL24), every hour if something
@@ -164,12 +177,15 @@ backup age, last drill, shared providers, disk, clock. DKIM is checked from the 
   comparison of numbers ever starts one. So an ordinary return after CLI writes, when the page is rightly ahead, is the
   catch-up of §5.4 and nothing else.
 - **After a restore** the admin first takes back from `site.json` every public incident and update it does not know,
-  then catches up with `emergency/`. So the page never goes back in time. An incident the database has and the page no
-  longer shows was perhaps deleted since, so it waits for a person. Until an owner has looked, the clock, automatic
-  incidents and email stay off.
-- **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` keeps the last
-  database revision an admin published, and ours is lower. The admin then publishes nothing, leaves the page as it is,
-  and says to run `status restore` on the file in place.
+  then catches up with `emergency/`. So the page never goes back in time. An incident the database has and the page does
+  not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the
+  clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
+  after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
+  none of this.
+- **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
+  content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The
+  admin then publishes nothing, leaves the page as it is, and says on every screen that nothing saved now is published,
+  and to run `status restore` on the file in place. This does not end by itself.
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also
   written at once to `backupTo` as a keyed hash, and a restore applies those first.
 - A nightly CI job restores a backup on an empty host.
@@ -214,14 +230,14 @@ ten minutes.
 | Question | Sum | Answer |
 |---|---|---|
 | Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 8 at a time: a few seconds at worst |
-| Writes when nothing happens | 1 `live.json` and 1 list a minute | 86,400 a month; the R2 store's free part is 1 million (raw 12 G9) |
+| Writes when nothing happens | 1 `live.json` and 1 list a minute; a list has 1,000 files a page, so 3 at 2,500 files | 86,400 a month, or 172,800; the R2 store's free part is 1 million (raw 12 G9) |
 | From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; an open page within a minute of the CDN having it |
 | Sign-ups in a rush | 500 confirmations an hour at most (§10.1), none of which touches the page's revision | Incident posts are not slowed |
 | Readers | 100,000 in 600 s | 167 page views a second, then 1,667 `live.json` a second from open tabs. All from the CDN |
 | Reaching 10,000 by email | 10,000 / 10 a second | 16 min 40 s. At 50 a second 3 min 20 s. Statuspage's own largest plan, 25,000: 42 minutes at 10 |
 | A busy incident | 10 updates in an hour, 10,000 people, at 10 a second | 36,000 in the hour and at most 10,000 after it, instead of 100,000, because the newest wins |
 | Database size | 10,000 people and one notice to all: 4 MB on disk (measured) | with 40 updates a month at about 150 bytes a row, some 60 MB, cleaned after 30 days |
-| Front page size, 1,100 components | about 350 bytes each | 385 KB, under 60 KB compressed. **Budget: 500 KB** |
+| Front page size, 1,100 components | about 350 bytes each | 539 KB, 16 KB compressed (measured by [1743](m23-proof-v1.md)). **Budget: 100 KB compressed and 1 MB raw,** since what travels counts (ruled 2026-12-30) |
 | Feed | 100 checks x 150 bytes | 15 KB a minute |
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |

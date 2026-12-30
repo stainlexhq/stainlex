@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home | Larkmoor status admin</title>
+<link rel="stylesheet" href="status.css">
+<link rel="stylesheet" href="admin.css">
+<script src="mockup.js"></script>
+</head>
+<body>
+<svg width="0" height="0" class="icon-sprite" aria-hidden="true">
+<symbol id="icon-home" viewBox="0 0 16 16"><path d="M2.5 7 8 2.5 13.5 7v6.5h-11z"/><path d="M6.5 13.5V9.5h3v4"/></symbol>
+<symbol id="icon-incidents" viewBox="0 0 16 16"><path d="M1.75 8.5h2.5l2-5 3 9.5 2-4.5h3"/></symbol>
+<symbol id="icon-scheduled" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol>
+<symbol id="icon-components" viewBox="0 0 16 16"><path d="M2.5 2.5h4.25v4.25H2.5zM9.25 2.5h4.25v4.25H9.25zM2.5 9.25h4.25v4.25H2.5zM9.25 9.25h4.25v4.25H9.25z"/></symbol>
+<symbol id="icon-templates" viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9z"/><path d="M6 8h4M6 10.75h4"/></symbol>
+<symbol id="icon-subscribers" viewBox="0 0 16 16"><path d="M2 3.5h12v9H2z"/><path d="m2.25 4 5.75 5 5.75-5"/></symbol>
+<symbol id="icon-people" viewBox="0 0 16 16"><circle cx="8" cy="5.25" r="2.75"/><path d="M2.75 14c.4-3 2.4-4.5 5.25-4.5s4.85 1.5 5.25 4.5"/></symbol>
+<symbol id="icon-settings" viewBox="0 0 16 16"><path d="M2 5h6M11.5 5H14M2 11h2.5M8 11h6"/><circle cx="9.75" cy="5" r="1.75"/><circle cx="6.25" cy="11" r="1.75"/></symbol>
+<symbol id="icon-import" viewBox="0 0 16 16"><path d="M8 2v8M5 7.25 8 10l3-2.75M2.5 13.5h11"/></symbol>
+<symbol id="icon-log" viewBox="0 0 16 16"><path d="M5.5 4H14M5.5 8H14M5.5 12H14M2.25 4h.1M2.25 8h.1M2.25 12h.1"/></symbol>
+<symbol id="icon-external" viewBox="0 0 16 16"><path d="M6 3H3v10h10v-3M9 2.75h4.25V7M13 3 7.5 8.5"/></symbol>
+<symbol id="icon-signout" viewBox="0 0 16 16"><path d="M6.5 2.5h-4v11h4M6 8h7.5M11 5.25 13.75 8 11 10.75"/></symbol>
+<symbol id="icon-partial" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 2v12a6 6 0 0 0 0-12z" fill="currentColor"/></symbol>
+<symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+<symbol id="icon-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="m5.5 8.2 1.8 1.8 3.3-3.7"/></symbol>
+</svg>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="admin">
+<header class="admin-side">
+<div class="admin-bar"><a class="status-brand" href="admin-home.html"><svg viewBox="217 241 540 540" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"><path d="M660 390C655 320 590 272 505 272C420 272 360 318 360 380C360 450 430 478 520 503C610 528 665 565 665 640C665 710 600 750 515 750C485 750 462 742 450 728"/><path d="M450 728L445 668Q441 648 420 635L372 607M450 728L340 663M450 728L397 752Q382 759 366 750L314 722"/></g><circle cx="372" cy="607" r="22" fill="#34C38F"/><circle cx="340" cy="663" r="22" fill="#B8F25C"/><circle cx="314" cy="722" r="22" fill="#34C38F"/></svg>Larkmoor status</a><button class="button button-secondary button-small admin-menu-button" popovertarget="menu">Menu</button></div>
+<nav class="admin-nav" id="menu" popover aria-label="Admin">
+<ul>
+<li><a href="admin-home.html" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#icon-home"/></svg>Home</a></li>
+<li><a href="admin-incident.html"><svg class="icon" aria-hidden="true"><use href="#icon-incidents"/></svg>Incidents</a></li>
+<li><a href="admin-downtime.html#list"><svg class="icon" aria-hidden="true"><use href="#icon-scheduled"/></svg>Downtime</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-components"/></svg>Components</a></li>
+</ul>
+<ul>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-templates"/></svg>Templates</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-subscribers"/></svg>Subscribers</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>People and keys</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg>Look and settings</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-import"/></svg>Import</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-log"/></svg>Change log</a></li>
+</ul>
+<ul><li><a href="page-incident.html"><svg class="icon" aria-hidden="true"><use href="#icon-external"/></svg>Open the public page</a></li>
+<li><a href="index.html#not-drawn"><svg class="icon" aria-hidden="true"><use href="#icon-people"/></svg>Ines Falk<span class="admin-role">Owner</span></a></li>
+<li><a href="admin-sign-in.html"><svg class="icon" aria-hidden="true"><use href="#icon-signout"/></svg>Sign out</a></li></ul>
+</nav>
+</header>
+<main class="admin-main" id="main"><div class="views">
+<div class="view" id="home">
+<div class="page-head"><h1>Home</h1><div class="actions"><a class="button button-secondary" href="admin-incident.html#new">Report a problem</a><a class="button button-secondary" href="admin-downtime.html">Add downtime</a></div></div>
+<div class="columns">
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Wrong now</h2></div>
+<ul class="rows"><li><div><span class="row-title">Payments API</span><p>1 of 3 checks has failed since 14:12. The page still says Operational.</p></div><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Checks are failing</span></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">A draft from the monitor</h2><span class="small muted">Waiting for you</span></div>
+<div class="panel-body"><p class="sub-label">This is what readers will see</p>
+<div class="preview">
+<span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Investigating</span>
+<p class="preview-title">Problem with Payments API</p>
+<p class="muted">Started 29 Dec, 14:12</p>
+<p>We are looking into a problem with Payments API.</p>
+<div class="preview-parts"><b>Payments API</b><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Partial outage</span></div>
+</div>
+</div>
+<form class="form-send" action="#published">
+<label class="choice"><input type="checkbox" checked>Tell subscribers (412 people)</label>
+<div class="actions"><button class="button button-quiet" formaction="#quiet">Dismiss</button><a class="button button-secondary" href="admin-incident.html#new">Change the text</a><button class="button">Publish</button></div>
+</form>
+<p class="panel-footer">Dismiss keeps it off the page until the checks have passed and fail again.</p>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">2 updates were published without the admin</h2></div>
+<div class="panel-body small">Subscribers were not told. Both are about <a href="index.html#not-drawn">Reports are slow to load</a>, 22 December.</div>
+<form class="panel-footer actions" action="#home"><button class="button button-secondary">Tell 307 people</button><button class="button button-quiet">Do not tell them</button></form></section>
+</div>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Planned</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="admin-downtime.html#scheduled">Database upgrade</a><p>Sun 10 Jan, 22:00 to 23:00, your time (London). Payments API.</p></div></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Finish setting up</h2><span class="small muted">4 of 6 left</span></div>
+<ul class="rows">
+<li><div><a class="row-title" href="index.html#not-drawn">Add one more owner</a><p>So that you are not the only one who can let people in.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Set up backups</a><p>There is no copy of your drafts, people and subscribers.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Practise writing without this admin</a><p>One command, and nothing is published.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Send a test email</a><p>Email to subscribers stays off until it has passed once.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li class="done"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Alerts to the team</li>
+<li class="done"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>The monitor</li>
+</ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">System</h2></div>
+<ul class="panel-body system"><li>Page published<time>14:16</time></li><li>Monitor read<time>14:16</time></li><li>Backup made<time>14:00</time></li></ul>
+</section>
+</div>
+</div>
+</div>
+
+<div class="view" id="published">
+<div class="message" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg><div class="message-body"><p><b>Published.</b> It is on the page in about a minute. 412 people are being told.</p></div></div>
+<div class="page-head"><h1>Home</h1><div class="actions"><a class="button button-secondary" href="admin-incident.html#new">Report a problem</a><a class="button button-secondary" href="admin-downtime.html">Add downtime</a></div></div>
+<div class="columns">
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Wrong now</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="admin-incident.html">Problem with Payments API</a><p>Open for 4 minutes. Last update 14:16.</p></div><span class="state state-partial"><svg class="icon" aria-hidden="true"><use href="#icon-partial"/></svg>Investigating</span></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">2 updates were published without the admin</h2></div>
+<div class="panel-body small">Subscribers were not told. Both are about <a href="index.html#not-drawn">Reports are slow to load</a>, 22 December.</div>
+<form class="panel-footer actions" action="#home"><button class="button button-secondary">Tell 307 people</button><button class="button button-quiet">Do not tell them</button></form></section>
+</div>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Planned</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="admin-downtime.html#scheduled">Database upgrade</a><p>Sun 10 Jan, 22:00 to 23:00, your time (London). Payments API.</p></div></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Finish setting up</h2><span class="small muted">4 of 6 left</span></div>
+<ul class="rows">
+<li><div><a class="row-title" href="index.html#not-drawn">Add one more owner</a><p>So that you are not the only one who can let people in.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Set up backups</a><p>There is no copy of your drafts, people and subscribers.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Practise writing without this admin</a><p>One command, and nothing is published.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="index.html#not-drawn">Send a test email</a><p>Email to subscribers stays off until it has passed once.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li class="done"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Alerts to the team</li>
+<li class="done"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>The monitor</li>
+</ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">System</h2></div>
+<ul class="panel-body system"><li>Page published<time>14:16</time></li><li>Monitor read<time>14:16</time></li><li>Backup made<time>14:00</time></li></ul>
+</section>
+</div>
+</div>
+</div>
+
+<div class="view" id="quiet">
+<div class="page-head"><h1>Home</h1><div class="actions"><a class="button button-secondary" href="admin-incident.html#new">Report a problem</a><a class="button button-secondary" href="admin-downtime.html">Add downtime</a></div></div>
+<div class="columns">
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Wrong now</h2></div>
+<ul class="rows"><li><span class="state state-ok"><svg class="icon" aria-hidden="true"><use href="#icon-ok"/></svg>Nothing is wrong</span></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Waiting for you</h2></div>
+<ul class="rows"><li><p>Nothing is waiting.</p></li></ul>
+</section>
+</div>
+<div class="stack">
+<section class="panel"><div class="panel-header"><h2 class="panel-title">Planned</h2></div>
+<ul class="rows"><li><div><a class="row-title" href="admin-downtime.html#scheduled">Database upgrade</a><p>Sun 10 Jan, 22:00 to 23:00, your time (London). Payments API.</p></div></li></ul>
+</section>
+<section class="panel"><div class="panel-header"><h2 class="panel-title">System</h2></div>
+<ul class="panel-body system"><li>Page published<time>14:16</time></li><li>Monitor read<time>14:16</time></li><li>Backup made<time>14:00</time></li></ul>
+</section>
+</div>
+</div>
+</div>
+</div></main>
+</div>
+</body>
+</html>

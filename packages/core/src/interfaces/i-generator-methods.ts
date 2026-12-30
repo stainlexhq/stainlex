@@ -11,6 +11,7 @@ export interface IGeneratorMethods
       | 'configSchema'
       | 'monitor'
       | 'postman'
+      | 'loadStatus'
       | 'initWorkspace'
       | 'describeWorkspace'
       | 'describeConfigKey'

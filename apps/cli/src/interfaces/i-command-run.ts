@@ -15,6 +15,8 @@ export interface ICommandRun {
   stainlexCore: IStainlexCore;
   /** Where stainlex was run. */
   startDirectory: string;
+  /** What was typed after `stainlex`, for a line that repeats the command. */
+  commandArguments: readonly string[];
   /** The exit code so far: `0` until a command or a thrown error sets it. */
   exitCode: ExitCode;
   /** Aborted on the first SIGINT or SIGTERM, which ends a command that runs until stopped (`lint --watch`). */

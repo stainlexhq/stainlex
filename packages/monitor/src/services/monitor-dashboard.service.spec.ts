@@ -19,6 +19,7 @@ import type { IRunReportStore } from '../ports/run-report-store.port.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
 import { FileRunReportStore } from './file.run-report-store.js';
+import { GlobalTimer } from './global.timer.js';
 import { MonitorDashboardService } from './monitor-dashboard.service.js';
 import { RunHistoryService } from './run-history.service.js';
 
@@ -133,6 +134,7 @@ async function recordHistory(history: string): Promise<void> {
     keepDays: 30,
     failureDetailKept: 100,
     clock: fixedClock,
+    timer: new GlobalTimer(),
     redactionSet,
   };
   const allPassing = [
@@ -180,6 +182,7 @@ async function recordRuns(
     keepDays: 30,
     failureDetailKept: 100,
     clock: fixedClock,
+    timer: new GlobalTimer(),
     redactionSet,
   };
   for (let minute = 0; minute < count; minute += 1) {

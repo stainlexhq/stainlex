@@ -2,8 +2,13 @@ import {
   alertClaimsKept,
   ClaimCreateOutcome,
   parseAlertClaimText,
+  parseCheckDayText,
   parseRunFailureDetailText,
   parseRunHistorySummaryText,
+  parseStatusFeedText,
+  toCheckDayKey,
+  toCheckDayPrefix,
+  toCheckDayText,
   toClaimKey,
   toClaimPrefix,
   toClaimsPrefix,
@@ -15,18 +20,29 @@ import {
   toSummaryKey,
   toSummaryPrefix,
   toRunHistoryText,
+  toStatusFeedKey,
+  toStatusFeedText,
   type IAlertClaim,
   type IAlertClaimStore,
+  type ICheckDay,
+  type ICheckDayRead,
   type IMonitorStateWriteOutcome,
   type IRunFailureDetail,
   type IRunHistoryRecord,
   type IRunHistoryStore,
   type IRunHistorySummary,
   type IRunHistorySummaryRead,
+  type IStatusFeed,
+  type IStatusFeedRead,
 } from '@stainlex/monitor';
 
 import type { IObjectRead } from '../interfaces/i-object-read.js';
-import { selectKeysBeyondKept, selectStaleHistoryKeys } from './run-history-prune.function.js';
+import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
+import {
+  selectKeysBeyondKept,
+  selectStaleDayKeys,
+  selectStaleHistoryKeys,
+} from './run-history-prune.function.js';
 
 /** A stored history object's key suffix. */
 const jsonSuffix = '.json';
@@ -68,13 +84,23 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
    * @param key - the full object key.
    * @param text - the text to keep.
    * @param revision - the ETag read, or `null` when the summary was missing: then the key must still be missing.
-   * @returns `true` once written; `false` when the object changed since it was read. Other failures reject.
+   * @returns whether it was written, not when the object changed since it was read or is written too often, and its new
+   *   revision. Other failures reject.
    */
   protected abstract replaceObject(
     key: string,
     text: string,
     revision: string | null,
-  ): Promise<boolean>;
+  ): Promise<IObjectReplacement>;
+
+  /**
+   * Writes an object whatever is there.
+   *
+   * @param key - the full object key.
+   * @param text - the text to keep.
+   * @returns once written; a failure rejects.
+   */
+  protected abstract overwriteObject(key: string, text: string): Promise<void>;
 
   /**
    * Reads an object.
@@ -102,6 +128,11 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   /** {@inheritDoc IRunHistoryStore.writeRecord} */
   writeRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
     return this.create(toRunRecordKey(record), toRunHistoryText(record));
+  }
+
+  /** {@inheritDoc IRunHistoryStore.replaceRecord} */
+  replaceRecord(record: IRunHistoryRecord): Promise<IMonitorStateWriteOutcome> {
+    return this.overwrite(toRunRecordKey(record), toRunHistoryText(record));
   }
 
   /** {@inheritDoc IRunHistoryStore.writeFailureDetail} */
@@ -144,23 +175,67 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   }
 
   /** {@inheritDoc IRunHistoryStore.writeSummary} */
-  async writeSummary(
+  writeSummary(
     summary: IRunHistorySummary,
     revision: string | null,
   ): Promise<IMonitorStateWriteOutcome> {
-    const key = toSummaryKey(summary.location);
+    return this.replace(toSummaryKey(summary.location), toRunHistoryText(summary), revision);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readDay} */
+  async readDay(location: string, date: string): Promise<ICheckDayRead> {
+    const missing = { date, day: null, problem: null, revision: null, isAccessFailure: false };
     try {
-      const isWritten = await this.replaceObject(
-        this.toObjectKey(key),
-        toRunHistoryText(summary),
-        revision,
-      );
-      return isWritten
-        ? { isWritten: true, problem: null, isConflict: false }
-        : { isWritten: false, problem: `${key} changed since it was read`, isConflict: true };
+      const read = await this.readObjectText(this.toObjectKey(toCheckDayKey(location, date)));
+      return read === null ? missing : parseCheckDayText(read.text, date, read.etag);
     } catch (error) {
-      return { isWritten: false, problem: describeFailure(error), isConflict: false };
+      return { ...missing, problem: describeFailure(error), isAccessFailure: true };
     }
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readDays} */
+  async readDays(location: string, firstDate: string, lastDate: string): Promise<ICheckDayRead[]> {
+    const prefix = toCheckDayPrefix(location);
+    let keys: string[];
+    try {
+      keys = await this.listRelativeKeys(prefix);
+    } catch (error) {
+      const problem = `the daily files cannot be listed: ${describeFailure(error)}`;
+      return [{ date: firstDate, day: null, problem, revision: null, isAccessFailure: true }];
+    }
+    const dates = keys
+      .filter((key) => key.endsWith(jsonSuffix))
+      .map((key) => key.slice(prefix.length, -jsonSuffix.length))
+      .filter((date) => date >= firstDate && date <= lastDate)
+      .sort();
+    return Promise.all(dates.map((date) => this.readDay(location, date)));
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeDay} */
+  writeDay(
+    location: string,
+    date: string,
+    day: ICheckDay,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    return this.replace(toCheckDayKey(location, date), toCheckDayText(day), revision);
+  }
+
+  /** {@inheritDoc IRunHistoryStore.readFeed} */
+  async readFeed(location: string): Promise<IStatusFeedRead> {
+    try {
+      const read = await this.readObjectText(this.toObjectKey(toStatusFeedKey(location)));
+      return read === null
+        ? { feed: null, problem: null, isAccessFailure: false }
+        : parseStatusFeedText(read.text, location);
+    } catch (error) {
+      return { feed: null, problem: describeFailure(error), isAccessFailure: true };
+    }
+  }
+
+  /** {@inheritDoc IRunHistoryStore.writeFeed} */
+  writeFeed(feed: IStatusFeed): Promise<IMonitorStateWriteOutcome> {
+    return this.overwrite(toStatusFeedKey(feed.location), toStatusFeedText(feed));
   }
 
   /** {@inheritDoc IRunHistoryStore.readFailureDetails} */
@@ -189,15 +264,22 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   }
 
   /** {@inheritDoc IRunHistoryStore.prune} */
-  async prune(location: string, before: string, failureDetailKept: number): Promise<void> {
-    const [runKeys, failureKeys, claimKeys] = await Promise.all([
+  async prune(
+    location: string,
+    before: string,
+    failureDetailKept: number,
+    daysBefore: string,
+  ): Promise<void> {
+    const [runKeys, failureKeys, claimKeys, dayKeys] = await Promise.all([
       this.listRelativeKeys(toRunDayPrefix(location)),
       this.listRelativeKeys(toFailureLocationPrefix(location)),
       this.listRelativeKeys(toClaimsPrefix()),
+      this.listRelativeKeys(toCheckDayPrefix(location)),
     ]);
     const stale = [
       ...selectStaleHistoryKeys(runKeys, failureKeys, location, { before, failureDetailKept }),
       ...selectKeysBeyondKept(claimKeys, toClaimsPrefix(), alertClaimsKept),
+      ...selectStaleDayKeys(dayKeys, location, daysBefore),
     ];
     await this.deleteObjects(stale.map((key) => this.toObjectKey(key)));
   }
@@ -245,6 +327,36 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
       .filter((key) => key.endsWith(jsonSuffix))
       .sort()
       .reverse();
+  }
+
+  /** Writes an object whatever is there, answering the outcome. */
+  private async overwrite(key: string, text: string): Promise<IMonitorStateWriteOutcome> {
+    try {
+      await this.overwriteObject(this.toObjectKey(key), text);
+      return { isWritten: true, problem: null, isConflict: false };
+    } catch (error) {
+      return { isWritten: false, problem: describeFailure(error), isConflict: false };
+    }
+  }
+
+  /** Replaces an object over the revision read, answering the outcome. */
+  private async replace(
+    key: string,
+    text: string,
+    revision: string | null,
+  ): Promise<IMonitorStateWriteOutcome> {
+    try {
+      const replaced = await this.replaceObject(this.toObjectKey(key), text, revision);
+      if (replaced.isThrottled === true) {
+        const problem = `the store takes no more writes of ${key} for now`;
+        return { isWritten: false, problem, isConflict: false, isThrottled: true };
+      }
+      return replaced.isWritten
+        ? { isWritten: true, problem: null, isConflict: false, revision: replaced.revision }
+        : { isWritten: false, problem: `${key} changed since it was read`, isConflict: true };
+    } catch (error) {
+      return { isWritten: false, problem: describeFailure(error), isConflict: false };
+    }
   }
 
   /** Writes a create-only object, answering the outcome. */

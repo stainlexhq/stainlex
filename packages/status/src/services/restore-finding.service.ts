@@ -1,0 +1,151 @@
+import { restoreActions } from '../constants/restore-actions.constant.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
+import type { IChangeDetail } from '../interfaces/i-change-detail.js';
+import type { IPublishedPage, IRestoredRow } from '../interfaces/i-restored-page.js';
+import type {
+  IOwnChange,
+  IRestoreFindings,
+  IVanishedThing,
+} from '../interfaces/i-restore-findings.js';
+import type { ISiteModel } from '../interfaces/i-site-model.js';
+import type { IStatusReader } from '../ports/status-reader.port.js';
+import { readRecordId } from './publish-key.function.js';
+
+/** What a store that holds no page lacks: nothing that anybody deleted. */
+const nothingFound: IRestoreFindings = {
+  ...{ incidents: [], groups: [], components: [], unknownPageCount: 0, ownChanges: [] },
+};
+
+/** The fields of a change that somebody has written for readers. */
+const writtenFields: ReadonlySet<string> = new Set(['name', 'headline', 'description', 'message']);
+
+/**
+ * Holds for a row `known` of which the page should know. When this database has the change that `publish.json` names, what was
+ * changed after it is only not published yet. The revisions compared are both of this database. When it has not, `?4` is `null`,
+ * and nobody can tell what was published and deleted since: so a person is asked. Never about an incident that was written
+ * without the admin before the restore and taken in after it, when the pass was stopped before it could publish.
+ */
+const isMissingSql = `NOT EXISTS (SELECT 1 FROM change WHERE targetId = known.id AND at <= ?3
+    AND json_extract(detailJson, '$.revision') > ?4)
+    AND NOT EXISTS (SELECT 1 FROM change WHERE targetId = known.id AND at > ?3 AND action = 'create')`;
+
+/**
+ * Holds for an incident `known` that was changed in an old copy. The page has it only among its old pages, which the public model
+ * does not hold, so it was not taken back: publishing would show the text of the copy.
+ */
+const isOwnSql = `EXISTS (SELECT 1 FROM change WHERE targetId = known.id AND at <= ?3
+    AND json_extract(detailJson, '$.revision') > ?7)`;
+
+const publicStatesJson = JSON.stringify(Object.values(PublicEventState));
+
+/** What was written in a change. */
+interface IOwnChangeRow {
+  id: string;
+  detailJson: string;
+}
+
+/** A public event of the database. */
+interface IVanishedEventRow extends IVanishedThing {
+  kind: string;
+}
+
+/**
+ * Compares a restored database with the public page (F50, design part 3 §16.2): what the page no longer shows was perhaps
+ * deleted since the backup, so it waits for a person.
+ *
+ * @remarks
+ * Only what was there when the database was restored counts. What the team adds afterwards is not on the page yet, and nobody
+ * has deleted it.
+ */
+export class RestoreFindingService {
+  /** @param reader - reads the database. */
+  constructor(private readonly reader: IStatusReader) {}
+
+  /**
+   * @param pageId - the page.
+   * @param published - what is public; `null` for an empty store.
+   * @param restored - when the database was restored, and what it had of its own.
+   * @returns what an owner has to decide.
+   */
+  async find(
+    pageId: string,
+    published: IPublishedPage | null,
+    restored: Pick<IRestoredRow, 'restoredAt' | 'ownAfterRevision'>,
+  ): Promise<IRestoreFindings> {
+    if (published === null) return nothingFound;
+    const { ownAfterRevision, restoredAt } = restored;
+    const { editionRevision, manifest, model } = published;
+    const pageIds = Object.keys(manifest.files)
+      .filter((key) => key.startsWith('incidents/'))
+      .map(readRecordId);
+    const toValues = (ids: ReadonlyArray<string | null>): Array<string | number | null> => [
+      ...[pageId, JSON.stringify(ids), restoredAt, editionRevision],
+    ];
+    const [incidents, groups, components, unknownPages, ownChanges] = await Promise.all([
+      this.reader.readAll<IVanishedEventRow>({
+        sql: `SELECT id, name, kind FROM incident AS known
+  WHERE pageId = ?1 AND publishedAt <= ?3 AND state IN (SELECT value FROM json_each(?5))
+    AND ((id NOT IN (SELECT value FROM json_each(?2)) AND ${isMissingSql})
+      OR (id NOT IN (SELECT value FROM json_each(?6)) AND ${isOwnSql}))
+  ORDER BY startedAt DESC, id`,
+        values: [
+          ...[...toValues(pageIds), publicStatesJson],
+          ...[JSON.stringify(model.events.map(({ id }) => id)), ownAfterRevision],
+        ],
+      }),
+      this.reader.readAll<IVanishedThing>({
+        sql: `SELECT id, name FROM componentGroup AS known
+  WHERE pageId = ?1 AND id NOT IN (SELECT value FROM json_each(?2)) AND createdAt <= ?3 AND ${isMissingSql}
+    ORDER BY position, id`,
+        values: toValues(model.groups.map(({ id }) => id)),
+      }),
+      this.reader.readAll<IVanishedThing>({
+        sql: `SELECT id, name FROM component AS known
+  WHERE pageId = ?1 AND id NOT IN (SELECT value FROM json_each(?2)) AND createdAt <= ?3 AND archivedAt IS NULL
+    AND ${isMissingSql} ORDER BY position, id`,
+        values: toValues(model.components.map(({ id }) => id)),
+      }),
+      this.reader.readAll({
+        // What somebody has deleted here is in the change log. It was deleted in an old copy when it is of the copy's own changes.
+        sql: `SELECT value FROM json_each(?1) WHERE value NOT IN (SELECT id FROM incident)
+    AND (value NOT IN (SELECT targetId FROM change WHERE targetId IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM change WHERE targetId = value AND action = 'delete' AND at <= ?2
+        AND json_extract(detailJson, '$.revision') > ?3))`,
+        values: [JSON.stringify(pageIds), restoredAt, ownAfterRevision],
+      }),
+      this.readOwnChanges(pageId, model, restored),
+    ]);
+    return {
+      incidents: incidents.map(({ id, kind, name }) => {
+        return { id, name, isDowntime: kind === 'maintenance' };
+      }),
+      groups: groups.map(({ id, name }) => ({ id, name })),
+      components: components.map(({ id, name }) => ({ id, name })),
+      unknownPageCount: unknownPages.length,
+      ownChanges,
+    };
+  }
+
+  /** Reads what was changed here while the page went on without this database, but for texts that readers have. */
+  private async readOwnChanges(
+    pageId: string,
+    model: ISiteModel,
+    { ownAfterRevision, restoredAt }: Pick<IRestoredRow, 'restoredAt' | 'ownAfterRevision'>,
+  ): Promise<readonly IOwnChange[]> {
+    if (ownAfterRevision === null) return [];
+    const rows = await this.reader.readAll<IOwnChangeRow>({
+      sql: `SELECT id, detailJson FROM change WHERE pageId = ?1 AND at <= ?2 AND action <> ?3
+    AND json_extract(detailJson, '$.revision') > ?4 ORDER BY at, rowid`,
+      values: [pageId, restoredAt, restoreActions.takeBack, ownAfterRevision],
+    });
+    const publicText = JSON.stringify(model);
+    return rows.flatMap(({ detailJson, id }) => {
+      const { writtenTexts } = JSON.parse(detailJson) as IChangeDetail;
+      const texts = writtenTexts
+        .filter(({ name, text }) => writtenFields.has(name) && text !== '')
+        .map(({ text }) => text);
+      const unseen = texts.filter((text) => !publicText.includes(JSON.stringify(text)));
+      return texts.length > 0 && unseen.length === 0 ? [] : [{ id, texts: unseen }];
+    });
+  }
+}

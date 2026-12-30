@@ -21,6 +21,7 @@ import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary
 import type { IRunHistoryStore } from '../ports/run-history-store.port.js';
 import { SecretSentinelScanner } from '../test-support/secret-sentinel.spec-support.js';
 import { FileRunHistoryStore } from './file.run-history-store.js';
+import { GlobalTimer } from './global.timer.js';
 import { RunHistoryService } from './run-history.service.js';
 import { RunHistorySummaryService } from './run-history-summary.service.js';
 
@@ -172,22 +173,28 @@ function scope(store: IRunHistoryStore, today = '2026-12-18T12:00:00.000Z'): IRu
     keepDays: 30,
     failureDetailKept: 100,
     clock: clockAt(today),
+    timer: new GlobalTimer(),
     redactionSet,
   };
 }
 
 /** A file store that counts the prunes it is asked for, and fails them when told to. */
 class PruneCountingStore extends FileRunHistoryStore {
-  readonly prunes: Array<[string, string, number]> = [];
+  readonly prunes: Array<[string, string, number, string]> = [];
 
   isFailing = false;
 
-  override async prune(location: string, before: string, kept: number): Promise<void> {
-    this.prunes.push([location, before, kept]);
+  override async prune(
+    location: string,
+    before: string,
+    kept: number,
+    daysBefore: string,
+  ): Promise<void> {
+    this.prunes.push([location, before, kept, daysBefore]);
     if (this.isFailing) {
       throw new Error(`prune refused ${secret}`);
     }
-    await super.prune(location, before, kept);
+    await super.prune(location, before, kept, daysBefore);
   }
 }
 
@@ -341,7 +348,7 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
     );
     expect(leakyRecord).toEqual([]);
     const files = listFiles(directory);
-    expect(files).toHaveLength(3);
+    expect(files).toHaveLength(4);
     expect(await sentinels.scanFiles(files)).toEqual([]);
     const [detail] = await store.readFailureDetails('eu-west', 'cards', 1);
     expect(detail?.check.steps[0]?.response?.excerpt).toBe('{"token":"{{env.API_KEY}}"}');
@@ -413,7 +420,7 @@ describe('RunHistoryService (F48 M17, task 1210)', () => {
     }
     const runSource = source(report('2026-12-18T10:00:00.000Z', [passedCheck]), 'r1');
     expect(await service.record(runSource, scope(store))).toEqual([]);
-    expect(store.prunes).toEqual([['eu-west', '2026-11-19', 100]]);
+    expect(store.prunes).toEqual([['eu-west', '2026-11-19', 100, '2025-11-14']]);
     expect(readdirSync(join(directory, 'history', 'runs', 'eu-west'))).toEqual([
       '2026-11-19',
       '2026-12-18',

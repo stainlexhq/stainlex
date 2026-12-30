@@ -18,6 +18,12 @@ export type { IRunHistorySummary } from './interfaces/i-run-history-summary.js';
 export type { IRunHistoryCheckSummary } from './interfaces/i-run-history-check-summary.js';
 export type { IRunHistoryResult } from './interfaces/i-run-history-result.js';
 export type { IRunHistoryDay } from './interfaces/i-run-history-day.js';
+export type { ICheckDay } from './interfaces/i-check-day.js';
+export type { ICheckDayFigures } from './interfaces/i-check-day-figures.js';
+export type { ICheckDayRead } from './interfaces/i-check-day-read.js';
+export type { ICountedRun } from './interfaces/i-counted-run.js';
+export { checkDaySchemaVersion, checkDaysKept } from './constants/check-day.constant.js';
+export { parseCheckDayText, toCheckDayText } from './services/check-day-text.function.js';
 export type { IRunHistoryLastFailure } from './interfaces/i-run-history-last-failure.js';
 export type { IRunHistorySummaryRead } from './interfaces/i-run-history-summary-read.js';
 export type { IRunHistorySource } from './interfaces/i-run-history-source.js';
@@ -36,6 +42,8 @@ export {
   historyUnwritableCode,
 } from './constants/run-history.constant.js';
 export {
+  toCheckDayKey,
+  toCheckDayPrefix,
   toClaimKey,
   toClaimPrefix,
   toClaimsPrefix,
@@ -53,6 +61,7 @@ export {
   parseRunHistorySummaryText,
   toRunHistoryText,
 } from './services/run-history-text.function.js';
+export { createRunHistoryProgress } from './services/run-write-progress.function.js';
 export { RunHistoryService } from './services/run-history.service.js';
 export { RunHistorySummaryService } from './services/run-history-summary.service.js';
 export { FileRunHistoryStore } from './services/file.run-history-store.js';
@@ -73,3 +82,4 @@ export {
 export { DashboardModelService } from './services/dashboard-model.service.js';
 export { HtmlDashboardService } from './services/html-dashboard.service.js';
 export { MonitorDashboardService } from './services/monitor-dashboard.service.js';
+export * from './status-feed.exports.js';

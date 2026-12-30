@@ -25,14 +25,23 @@ is [part 1](f50-status-page-design-v1.md), [part 2](f50-status-page-design-2-v1.
 | Escaping, bars and theme are not exported | Exported |
 
 ```text
-history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, isRunFinished, minFailingLocations,
+history/feed/<location>.json   { schemaVersion, location, runId, writtenAt, nextRunBy, isRunFinished, minFailingLocations,
   hosts: [ "api.example.com" ],     the host names the checks called, each once, at most 50
   checks: { "<name>": { state: passing | failing | slow | skipped | notRun, since, runsInState, lastRunAt, intervalMs,
-                         recent: "pfppsppknp" (the last ten runs, newest last) } },
+                         nextRunBy, recent: "pfppsppknp" (the last ten runs, newest last) } },
   outages: [ { check, startedAt, endedAt, failedRuns, isSlowOnly } ] }       newest 500
 history/days/<location>/<yyyy-mm-dd>.json
-  { schemaVersion, checks: { "<name>": { passed, failed, skipped, missed, latencyBuckets[16] } } }
+  { schemaVersion, countedRuns: [ { runId, write } ], movedFromSummaryAt?,
+    checks: { "<name>": { passed, failed, skipped, missed, latencyBuckets[16] } } }
+history/summary/<location>.json   gains keepDays and daysUpdatedAt?; each check's `days` stays, as an empty list
 ```
+
+| Field (added while building, 2026-12-29) | What it is for |
+|---|---|
+| `countedRuns` | The newest 20 runs the day counts, and which of its writes each is counted by. A run that writes again, whose answer was lost, or that another run overlapped, is counted once |
+| `movedFromSummaryAt` | Which summary's figures of the day were moved in, so that they are moved once |
+| `keepDays` | `history.keepDays` of the newest run: how many days the dashboard shows |
+| `daysUpdatedAt` | While the summary still holds days: when they last changed, which is what `movedFromSummaryAt` names |
 
 | State | Letter | The run |
 |---|---|---|
@@ -66,8 +75,10 @@ All rows of a location's day are replaced in one batch, so a check added at noon
 | Rows written: 100,000 a day free | One write a minute, one row and its key entry: 2,880 a day for up to 200 checks and one location; up to four times that with a write every 15 s | 11,520 at worst |
 | 500 MB a database on the free plan | 25 KB x 400 days = 10 MB for 200 checks and one location | 1,000 checks in three locations: 152 MB |
 
-A database made before M22 lacks this table. Until its owner applies the schema file again, the days stay in the summary
-and each run says so (`Monitor/HistoryUnwritable`).
+A database made before M22 lacks this table. Until its owner creates it, the days stay in the summary and nothing is
+lost. The first run of each UTC day at a location says so, with the command to run, in the Note
+`Monitor/UpgradeStepNeeded`. An upgrade alarms nobody: the Note is no impairment, so the heartbeat goes on and the exit
+code stays (ruled 2026-12-29). That D1 has no status feed is said the same way.
 
 ## H. Diagnostic codes
 
@@ -81,8 +92,12 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key |
 | `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed |
 | `Status/NodeTooOld` | Error | Node is older than 24.15 |
-| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, or on a network disk |
+| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex |
 | `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to |
+| `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept |
+| `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved |
+| `Status/TargetMissing` | Error | A change names something that is not there, or that was deleted or archived; nothing was saved |
+| `Status/ChangeRefused` | Error | A change does not fit what is there, such as a start date that would hide recorded downtime; names the reason, and nothing was saved |
 | `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write |
 | `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store |
 | `Status/PublishFailed` | Error | A file could not be written; the last good page stays |
@@ -97,7 +112,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number |
 | `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use |
 | `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` |
-| `Status/FeedQuiet` | Warning | The monitor's feed is older than three intervals |
+| `Status/FeedQuiet` | Warning | The monitor's feed says nothing after `nextRunBy`, the time by which its next run was due |
 | `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run |
 | `Status/MailPaused` | Error | The provider refused the login or the rate; the queue waits |
 | `Status/MailLimitLow` | Warning | One update to everyone would pass `email.perDay` |
@@ -108,6 +123,9 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/SignInMethodInvalid` | Error | A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself |
 | `Status/BackupMissing` | Warning | No good backup in the last day |
 | `Status/DrillDue` | Note | No rehearsal of `--without-admin` in 90 days |
+| `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database |
+| `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server |
+| `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address |
 | `Status/ImportIncomplete` | Warning | Something could not be carried; the report lists it |
 | `Status/NotYetHonoured` | Warning | An imported setting belongs to a later release; names it |
 
@@ -121,17 +139,20 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 |---|---|---|---|
 | — | `draft` | signal, alert (R3) | Not public. The team is alerted |
 | — | `investigating`, `identified`, `monitoring` | person, API, emergency, signal on an automatic component | Published |
-| — | `resolved` | person (backfill), import | Never tells subscribers |
-| `draft` | `investigating` (or any public state) | person | "Publish". Start is the first failure |
+| — | `resolved` | person, API (backfill), import | Never tells subscribers |
+| `draft` | `investigating` (or any public state) | person, API | "Publish". Start is the first failure |
+| `draft` | `investigating` | signal on an automatic component | Only a draft that has waited for the catch-up alone (design §6.6) |
 | `draft` | `withdrawn` | signal clears | |
 | `withdrawn` | `resolved` | person | "Publish as a past incident". Never tells subscribers |
-| `draft` | `dismissed` | person | No new draft until the signal has cleared |
+| `draft` | `dismissed` | person, API | No new draft until the signal has cleared |
+| `dismissed` | `investigating` (or any public state) | person, API | "Publish after all". Start is the first failure |
 | `withdrawn` | `draft` | signal, within 30 minutes | The same draft |
 | `investigating`, `identified`, `monitoring` | each other | person, API, emergency | Any order |
 | any public state | `resolved` | person, API, emergency; signal if still automatic | Claims on components end. If checks still fail, the button warns, and counts as dismissing this failure |
 | `resolved` | any public state | person, API; signal within 30 minutes if automatic | Reopened |
 
 `draft`, `withdrawn` and `dismissed` are never in a public file. Withdrawn and dismissed ones are deleted after 30 days.
+Deleting a backfilled incident takes its hours out of the uptime; deleting any other leaves them in.
 In `/api/v2`, a resolved incident with a published postmortem has the state `postmortem`, as Statuspage's.
 
 **Planned downtime**
@@ -249,7 +270,7 @@ The user kept the names of the first column.
 | `downtime` in the CLI and admin, `maintenance` on the page and in JSON | The user's word for the team, Statuspage's word for readers | `maintenance` everywhere |
 | Draft, withdrawn, dismissed | States before publishing | `suggested`, `expired`, `ignored` |
 | Status feed, `history/feed/` | The monitor's new file | `history/current/` |
-| `owner`, `editor`, `reader` | Roles | `admin`, `responder`, `viewer` |
+| `owner`, `editor`, `viewer` | Roles | `admin`, `responder`, `viewer` |
 | `@stainlex/status`, `-server`, `-runners` | Packages | `status-page`, … |
 | `stainlex-status` | The image | one `stainlex` image for all |
 | `claims` (a component's status held by an incident) | A word in code | `holds` |

@@ -101,6 +101,10 @@ export function createStainlexCore(options: ICoreOptions): IStainlexCore {
     initWorkspace: (request) => workspaceService().initWorkspace(request),
     describeWorkspace: (request) => workspaceService().describeWorkspace(request),
     describeConfigKey: (keyPath) => describeConfigKey(configModule(), keyPath),
+    loadStatus: once(async () => {
+      const { createStatusCore } = await import('./status.wiring.js');
+      return createStatusCore(options, yamlSourceService, commonParts.httpRequester);
+    }),
     ...createProcessControls(childProcessService),
   };
 }

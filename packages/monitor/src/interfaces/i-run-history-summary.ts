@@ -15,6 +15,13 @@ export interface IRunHistorySummary {
   location: string;
   /** When the newest folded run finished, ISO 8601 UTC. */
   updatedAt: string;
+  /** `history.keepDays` of the newest run: how many days the dashboard shows. Absent in a summary written before F50. */
+  keepDays?: number;
+  /**
+   * When the days the checks still hold were last changed, once a summary that left them as they were has been written
+   * over it; else that is `updatedAt`. A daily file they were moved into names it (`movedFromSummaryAt`).
+   */
+  daysUpdatedAt?: string;
   /** One entry per check that has a result, sorted by name. */
   checks: IRunHistoryCheckSummary[];
 }

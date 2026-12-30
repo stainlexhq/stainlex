@@ -23,16 +23,16 @@ import { createMcpStdioSession } from '../../../../test/support/mcp-stdio-sessio
 /** Names the file the preloaded recorder appends to. */
 const logVariable = 'STAINLEX_SPEC_LOAD_LOG';
 
-/** How long a monitor may take from its start to its first history write. */
-const historyTimeoutMs = 60_000;
+/** How long a command that stays up may take from its start to its first work. */
+const startTimeoutMs = 60_000;
 
 /** How long one MCP request may take: a build on a machine other lanes load. */
 const mcpRequestTimeoutMs = 80_000;
 
-/** What the recorder writes when stainlex first reads a check file: a monitor's first work. */
+/** What the recorder writes at a process's first work: a monitor's first check file read, or the status database opened. */
 const firstWork = 'first work';
 
-/** Preloaded into the CLI: logs each file Node loads as a module, and the first read of a check file. */
+/** Preloaded into the CLI: logs each file Node loads as a module, and the first work. */
 const recorder = `data:text/javascript,${encodeURIComponent(`
   import fs from 'node:fs';
   import { registerHooks, syncBuiltinESMExports } from 'node:module';
@@ -42,6 +42,14 @@ const recorder = `data:text/javascript,${encodeURIComponent(`
   fs.readFileSync = (path, ...rest) => {
     if (String(path).endsWith('.monitor.yml')) log('${firstWork}');
     return readFileSync(path, ...rest);
+  };
+  const sqlite = process.getBuiltinModule('node:sqlite');
+  const { DatabaseSync } = sqlite;
+  sqlite.DatabaseSync = class extends DatabaseSync {
+    constructor(...args) {
+      log('${firstWork}');
+      super(...args);
+    }
   };
   syncBuiltinESMExports();
 `)}`;
@@ -55,7 +63,9 @@ const cardsDirectory = fileURLToPath(
 export interface ILoadedModules {
   /** The source files the loaded chunks hold, and the installed files loaded beside them. */
   readonly sources: readonly string[];
-  /** The files loaded after the monitor first read a check file. */
+  /** The chunks that were loaded, by file name. */
+  readonly chunks: readonly string[];
+  /** The files loaded after the first work. */
   readonly afterFirstWork: readonly string[];
 }
 
@@ -128,8 +138,13 @@ export class BundleProject {
    * @param args - the CLI's arguments.
    * @returns its exit code and what it loaded.
    */
-  async run(...args: string[]): Promise<IFinishedRun> {
-    const child = this.start(args);
+  run(...args: string[]): Promise<IFinishedRun> {
+    return this.runIn(this.directory, ...args);
+  }
+
+  /** Runs a command to its end in another folder, as {@link run} does. */
+  async runIn(directory: string, ...args: string[]): Promise<IFinishedRun> {
+    const child = this.start(args, directory);
     let stderr = '';
     child.stderr?.on('data', (chunk) => (stderr += String(chunk)));
     await once(child, 'close');
@@ -189,16 +204,10 @@ export class BundleProject {
     const child = this.start([...args, '--history', 's3://bucket/history']);
     const exited = once(child, 'exit');
     try {
-      const deadline = performance.now() + historyTimeoutMs;
-      while (!this.requests.some((request) => request.startsWith('PUT /bucket/'))) {
-        if (child.exitCode !== null || performance.now() > deadline) {
-          throw new Error(
-            `stainlex ${args.join(' ')} wrote no history; the server got: ${this.requests.join(', ')}.`,
-          );
-        }
+      await this.waitUntil(child, `stainlex ${args.join(' ')} to write its history`, async () => {
         await afterStart();
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
+        return this.requests.some((request) => request.startsWith('PUT /bucket/'));
+      });
     } finally {
       child.kill('SIGKILL');
       await exited;
@@ -206,15 +215,72 @@ export class BundleProject {
     return this.readLoads();
   }
 
+  /**
+   * Runs `status serve` with a folder as its page's store and S3 for the backups and the monitor's history, until its
+   * admin says that it is healthy and has drawn a page; then kills it.
+   *
+   * @param port - the port of the admin, a free one.
+   * @returns what it had loaded.
+   */
+  async serveStatusPage(port: number): Promise<ILoadedModules> {
+    const directory = mkdtempSync(join(this.directory, 'status-'));
+    writeFileSync(
+      join(directory, 'status.yml'),
+      [
+        'publicUrl: https://status.example.com',
+        'adminUrl: https://admin.example.net',
+        'publishTo: ./page',
+        'backupTo: s3://bucket/backup',
+        'monitorHistory: s3://bucket/history',
+        '',
+      ].join('\n'),
+    );
+    const child = this.start(
+      ['status', 'serve', '--admin-port', String(port), '--state', 'db'],
+      directory,
+    );
+    const exited = once(child, 'exit');
+    const admin = `http://127.0.0.1:${String(port)}`;
+    try {
+      await this.waitUntil(
+        child,
+        'stainlex status serve to get healthy',
+        async () => (await fetch(`${admin}/healthz`).catch(() => null))?.ok === true,
+      );
+      await fetch(admin);
+    } finally {
+      child.kill('SIGKILL');
+      await exited;
+    }
+    return this.readLoads();
+  }
+
+  /** Asks every 100 ms whether a running command got somewhere; throws, with what it printed, when it ends or never does. */
+  private async waitUntil(
+    child: ChildProcess,
+    what: string,
+    isDone: () => Promise<boolean>,
+  ): Promise<void> {
+    let stderr = '';
+    child.stderr?.on('data', (chunk) => (stderr += String(chunk)));
+    const deadline = performance.now() + startTimeoutMs;
+    while (!(await isDone())) {
+      if (child.exitCode !== null || performance.now() > deadline) {
+        throw new Error(`Waited in vain for ${what}: ${stderr} ${this.requests.join(', ')}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+
   private get origin(): string {
     const address = this.server.address();
     return `http://127.0.0.1:${String(typeof address === 'object' ? address?.port : 0)}`;
   }
 
-  private start(args: readonly string[]): ChildProcess {
+  private start(args: readonly string[], directory = this.directory): ChildProcess {
     writeFileSync(this.logPath, '');
     return spawn(process.execPath, ['--import', recorder, this.bundle, ...args], {
-      cwd: this.directory,
+      cwd: directory,
       stdio: ['ignore', 'ignore', 'pipe'],
       env: {
         ...new EnvService().resolveProcessEnvironment(),
@@ -223,6 +289,9 @@ export class BundleProject {
         STAINLEX_MONITOR_S3_ENDPOINT: this.origin,
         STAINLEX_MONITOR_S3_ACCESS_KEY_ID: 'spec',
         STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY: 'spec',
+        STAINLEX_STATUS_BACKUP_S3_ENDPOINT: this.origin,
+        STAINLEX_STATUS_BACKUP_S3_ACCESS_KEY_ID: 'spec',
+        STAINLEX_STATUS_BACKUP_S3_SECRET_ACCESS_KEY: 'spec',
       },
     });
   }
@@ -243,6 +312,7 @@ export class BundleProject {
     const workIndex = lines.indexOf(firstWork);
     return {
       sources,
+      chunks: lines.filter(isFile).map((url) => basename(url)),
       afterFirstWork:
         workIndex === -1
           ? []

@@ -274,6 +274,8 @@ describe('stainlex mcp', () => {
     const closeSpy = vi.spyOn(McpToolCallService.prototype, 'close');
     const crashed = startOverStreams();
     const exitSpy = vi.spyOn(crashed.hostProcess, 'exit');
+    // The commands are registered first, before anything is read from the client.
+    await vi.waitFor(() => expect(crashed.hostProcess.listenerCount('unhandledRejection')).toBe(1));
     crashed.hostProcess.emit('unhandledRejection', new Error('a stray promise'));
     expect(closeSpy.mock.invocationCallOrder[0]).toBeLessThan(
       exitSpy.mock.invocationCallOrder[0] ?? 0,

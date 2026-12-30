@@ -1,7 +1,12 @@
-import { DurationParserService, type IMonitorRunRequest } from '@stainlex/monitor';
+import {
+  defaultMonitorConcurrency,
+  DurationParserService,
+  type IMonitorRunRequest,
+} from '@stainlex/monitor';
 import { type Command, InvalidArgumentError, Option } from 'commander';
 
 import {
+  monitorConcurrencyHelp,
   monitorDashboardHelp,
   monitorNoExcerptsHelp,
   monitorDefaultCheckDirectory,
@@ -15,6 +20,7 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IMonitorCommandInputs } from '../interfaces/i-monitor-command-inputs.js';
 import type { IMonitorRunCommandOptions } from '../interfaces/i-monitor-run-command-options.js';
 import type { ExitCodeService } from './exit-code.service.js';
+import { parseMonitorConcurrency } from './monitor-concurrency.function.js';
 import type { MonitorRunReporterService } from './monitor-run-reporter.service.js';
 
 /**
@@ -36,7 +42,7 @@ export class MonitorRunCommandService {
   ) {}
 
   /**
-   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--location`, `--history`, `--dashboard`, `--runner-interval`,
+   * Adds `run [names...]` with `--dir`, `--state`, `--due`, `--environment`, `--label`, `--location`, `--history`, `--dashboard`, `--concurrency`, `--runner-interval`,
    * `--no-notify`, `--report-file` and `--no-report-file`: runs the selected checks once; the first SIGINT or SIGTERM
    * interrupts the run, which then sends nothing and writes no file.
    *
@@ -65,6 +71,11 @@ export class MonitorRunCommandService {
       .option('--history <dir|s3://bucket/prefix|gs://bucket/prefix>', monitorHistoryHelp)
       .option('--dashboard <prefix>', monitorDashboardHelp)
       .option('--no-excerpts', monitorNoExcerptsHelp)
+      .addOption(
+        new Option('--concurrency <n>', monitorConcurrencyHelp)
+          .default(defaultMonitorConcurrency)
+          .argParser(parseMonitorConcurrency),
+      )
       .addOption(
         new Option(
           '--runner-interval <duration>',
@@ -120,11 +131,13 @@ export class MonitorRunCommandService {
       dashboard: inputs.resolveDashboard(options.dashboard, history),
       includesDashboardExcerpts: options.excerpts,
       label: options.label ?? null,
+      concurrency: options.concurrency,
       runnerIntervalMs: options.runnerInterval ?? null,
       runnerLabel: null,
       isNotifying: options.notify,
       reportPath: options.reportFile === false ? null : options.reportFile,
       overlapSkippedByName: new Map(),
+      hostTimeLimitMs: null,
       repositoryRoot: inputs.resolveRepositoryRoot(),
       environment: inputs.resolveEnvironment(),
       buildSource: inputs.toBuildSource(globals),

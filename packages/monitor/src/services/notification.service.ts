@@ -74,7 +74,8 @@ export class NotificationService {
    * @param draft - the run's report, redacted, with the transitions applied.
    * @param transitions - what changed for each check since the previous run.
    * @param scope - the request (environment, `--no-notify`), the selected checks, the settings, the links and the
-   *   quorum's verdicts, which decide what each channel is told (M17 design 2 §7.5).
+   *   quorum's verdicts, which decide what each channel is told (M17 design 2 §7.5); and the run's deadline, which
+   *   ends every channel in time for the writes.
    * @param signal - stops the waits and the sends.
    * @returns one delivery per channel message (a channel with none gets one `notSent`), and the Slack ones as
    *   notifications; a failure is a `failed` delivery with its reason, never a throw.
@@ -96,16 +97,17 @@ export class NotificationService {
     };
     const context: IAlertSendContext = {
       sentTo: new Set(),
-      incidentOutcomes: [],
+      incidentOutcomes: outcome.incidentOutcomes,
       stalledChannels: new Set(),
       signal,
     };
-    for (const route of routes) {
+    for (const [index, route] of routes.entries()) {
       const channel = this.createChannel(route.name, route.config);
       if (channel === null) {
         outcome.deliveries.push(this.toNotSent(route, notSentReasons.channelUnavailable));
         continue;
       }
+      const bounded = scope.deadline?.boundChannel(channel, routes.length - index) ?? channel;
       const alertScope = this.quorum.scopeRoute(route.name, scope.quorum, {
         report: draft,
         transitions: transitions.filter(({ checkName }) => route.checkNames.includes(checkName)),
@@ -116,7 +118,7 @@ export class NotificationService {
         environment: scope.request.environment,
       });
       const deliveries = scope.request.isNotifying
-        ? await this.deliverToChannel(channel, route, alertScope, context)
+        ? await this.deliverToChannel(bounded, route, alertScope, context)
         : [this.toNotSent(route, notSentReasons.notNotifying)];
       outcome.deliveries.push(...this.quorum.stampDeliveries(deliveries, route, scope.quorum));
       if (channel.kind === AlertChannelKind.slack) {
@@ -125,7 +127,6 @@ export class NotificationService {
         );
       }
     }
-    outcome.incidentOutcomes = context.incidentOutcomes;
     return outcome;
   }
 

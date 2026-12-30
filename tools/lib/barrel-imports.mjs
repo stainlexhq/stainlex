@@ -85,7 +85,10 @@ export function createBarrelImportRewriter(build) {
   });
 
   const rewriteBinding = async (keyword, { name, alias }, index, path) => {
-    const declaration = await findDeclaration(index, name);
+    const isDeclaringFile = !(await readSource(index)).match(reExportPattern);
+    const declaration = isDeclaringFile
+      ? { path: index, name }
+      : await findDeclaration(index, name);
     if (declaration === null) {
       throw new Error(
         `${path} imports ${name}, which ${index} does not export as \`export { ${name} } from '…';\`, the form the CLI's bundle reads.`,

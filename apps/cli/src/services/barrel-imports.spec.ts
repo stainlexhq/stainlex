@@ -9,7 +9,8 @@ import { createBarrelImportRewriter } from '../../../../tools/lib/barrel-imports
 
 /** A package with one export of each form an `index.ts` uses, and one the rewriter does not read. */
 const packageFiles = {
-  'package.json': '{ "name": "@stainlex/kit", "type": "module", "exports": { ".": "./index.ts" } }',
+  'package.json':
+    '{ "name": "@stainlex/kit", "type": "module", "exports": { ".": "./index.ts", "./one": "./one.ts" } }',
   'index.ts': [
     "export { one, type IOne } from './one.js';",
     "export { two as renamed } from './two.js';",
@@ -85,6 +86,12 @@ describe('barrel-imports', () => {
       'main.ts',
       'one.ts',
     ]);
+  });
+
+  it('reaches the one file of an export path that names it', async () => {
+    expect(
+      await listReached("import { one } from '@stainlex/kit/one';\nconsole.log(one);"),
+    ).toEqual(['main.ts', 'one.ts']);
   });
 
   it('reaches nothing for an import of types', async () => {

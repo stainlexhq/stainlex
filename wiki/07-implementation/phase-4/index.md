@@ -15,8 +15,10 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 design v1, part 1](f50-status-page-design-v1.md) | The design in one minute, five steps to a live page, the architecture, what breaks at 3 a.m., packages, the store, publishing, writing without the admin. |
 | [F50 design v1, part 2](f50-status-page-design-2-v1.md) | The monitor link, incidents, planned downtime and uptime, the admin and signing in, subscribers and the queue. |
 | [F50 design v1, part 3](f50-status-page-design-3-v1.md) | The public page, CLI and API, import, later releases, security, operation, privacy, load, tests, Cloudflare, risks, and a table of what the first review changed. |
+| [F50 look v1](f50-status-page-look-v1.md) | The approved look (2026-12-29), for whoever builds a screen: tokens in both themes, type, page shells, components, marks and bars, typed dates, words, accessibility, what a customer may override; with the [mockups](f50-status-page-mockups-v1/index.html). |
 | [F50 design appendix v1](f50-status-page-design-appendix-v1.md) | The shapes: SQL tables, `status.yml`, commands, routes, public files, documents, the changes to the monitor (M22). |
 | [F50 design appendix 2 v1](f50-status-page-design-appendix-2-v1.md) | Diagnostic codes, state tables, releases and milestones, sources, what is not confirmed, names to confirm. |
+| [F50 design appendix 3 v1](f50-status-page-design-appendix-3-v1.md) | Public files (§E, with the contract of the page's script) and documents (§F), moved out of appendix 1. |
 | [F50 coverage v1](f50-status-page-coverage-v1.md) | Every one of Statuspage's 174 features: which release covers it, how, and where ours does better. |
 | [F50 plan v1](f50-status-page-plan-v1.md) | The build plan: what each release proves, milestones M22 to M31, order and lanes, the dependency table, rules for every task, gates, open points X-1 to X-11, risks, size. |
 | [F50 plan, tasks 1](f50-status-page-plan-tasks-1-v1.md) | M22, monitor groundwork (1700–1711). |
@@ -28,6 +30,13 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 plan, tasks 7](f50-status-page-plan-tasks-7-v1.md) | M26, the move from Statuspage, load and the Core gate (1800–1814). |
 | [F50 plan, tasks 8](f50-status-page-plan-tasks-8-v1.md) | R2 to R5 in outline (1820–1904). |
 | [F50 plan, checks](f50-status-page-plan-checks-v1.md) | Which task covers each Statuspage row, creates each table, code, command and route, and tests each failure. |
+| [F50 accessibility proof v1](f50-accessibility-proof-v1.md) | Task 1776: the 20 minutes with a keyboard and a screen reader, for somebody who has never used one, to be signed by the person who did them, which nobody has yet and the release does not wait for (D270); and what the machine checked on every page and state. |
+| [M22 proof v1](m22-proof-v1.md) | The monitor groundwork (M22): each promise, the test that proves it, and what only a real cloud account can show. |
+| [M23 proof v1](m23-proof-v1.md) | A page that is run without its admin (M23): each promise, the test that proves it, the measured sizes, and what is not proved. |
+| [Security evidence for Preview v1](preview-security-evidence-v1.md) | For the person who reviews the admin (gate G3): what it is, what it protects against whom, how to start it, each threat with its tests, what is open, accepted and unchecked. Not reviewed by a person yet; the review follows the release (D270). |
+| [Brief for the outside review v1](preview-review-brief-v1.md) | Task 1779, after the release (D270): two pages to send to a reviewer: what to protect, how to run it in ten minutes, where the sensitive code is, what we are least sure of, what comes back, and six days of work. |
+| [The outage drill v1](preview-drill-v1.md) | Task 1778, gate G2: what to have ready and what it costs, what an agent does the day before, ten steps with what must happen and a box for the time, and the clean-up. Not held yet. |
+| [The outage drill, its preparation v1](preview-drill-preparation-v1.md) | For the agent, the day before: images, server, settings, yesterday's backup, and what it measures alone. |
 
 The decisions are in [decision log, phase 4, F50](../../06-decisions/decision-log-phase-4-f50-v1.md), and the move from
 Atlassian in [from Atlassian Statuspage](../../04-migration/from-atlassian-statuspage-v1.md).

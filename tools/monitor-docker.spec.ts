@@ -1,28 +1,22 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-const repositoryRoot = join(import.meta.dirname, '..');
+import {
+  listBaseImages,
+  listContextSources,
+  readInstructions,
+  readRepositoryFile,
+} from './lib/dockerfile-text.ts';
 
-/**
- * Reads a repository file as text.
- *
- * @param relativePath - the path from the repository root.
- * @returns the file's text.
- */
-function readRepositoryFile(relativePath: string): string {
-  return readFileSync(join(repositoryRoot, relativePath), 'utf8');
-}
+const repositoryRoot = join(import.meta.dirname, '..');
 
 const dockerfile = readRepositoryFile('docker/monitor/Dockerfile');
 const compose = readRepositoryFile('docker/monitor/compose.example.yml');
 
 /** The Dockerfile's instruction lines: comments and blank lines dropped. */
-const dockerfileInstructions = dockerfile
-  .split('\n')
-  .filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'))
-  .join('\n');
+const dockerfileInstructions = readInstructions(dockerfile);
 
 /** The seed stage's instructions: from its `FROM` up to the next stage's. */
 const seedStage = dockerfileInstructions.slice(
@@ -57,11 +51,9 @@ describe('the monitor daemon image files', () => {
     }
     expect(dockerfileInstructions).not.toMatch(/npm (?:install|i)\b[^\n]*\.tgz/u);
     // The build context is docker/monitor/: only the tarball and the health script are taken from it.
-    const contextSources = [
-      ...dockerfileInstructions.matchAll(/^COPY (?!--from=)(?:--\S+ )*(\S+) /gmu),
-      ...dockerfileInstructions.matchAll(/--mount=type=bind,source=([^,\s]+)/gu),
-    ].map((match) => match[1]);
-    expect(new Set(contextSources)).toEqual(new Set(['stainlex-cli.tgz', 'healthcheck.mjs']));
+    expect(new Set(listContextSources(dockerfileInstructions))).toEqual(
+      new Set(['stainlex-cli.tgz', 'healthcheck.mjs']),
+    );
     expect(dockerfileInstructions).not.toMatch(/\/app\b|pnpm|corepack|COPY \. /u);
     expect(existsSync(join(repositoryRoot, '.dockerignore'))).toBe(false);
     expect(readRepositoryFile('.gitignore')).toMatch(/^docker\/monitor\/\*\.tgz$/mu);
@@ -119,9 +111,7 @@ describe('the monitor daemon image files', () => {
   });
 
   it('pins the base image to a version tag and a digest, never latest', () => {
-    const baseImages = [
-      ...dockerfileInstructions.matchAll(/^FROM (?:--platform=\S+ )?(\S+)/gmu),
-    ].map((match) => match[1] ?? '');
+    const baseImages = listBaseImages(dockerfileInstructions);
     expect(baseImages).toHaveLength(2);
     expect(baseImages[0]).toMatch(pinnedBaseImage);
     expect(baseImages[1]).toBe(baseImages[0]);
@@ -164,10 +154,7 @@ const cloudRunDockerfile = readRepositoryFile(
 );
 
 /** The Cloud Run Dockerfile's instruction lines: comments and blank lines dropped. */
-const cloudRunInstructions = cloudRunDockerfile
-  .split('\n')
-  .filter((line) => line.trim() !== '' && !line.trimStart().startsWith('#'))
-  .join('\n');
+const cloudRunInstructions = readInstructions(cloudRunDockerfile);
 
 describe('the Cloud Run image template', () => {
   it('derives from the released monitor image at the CLI version', () => {
@@ -205,6 +192,7 @@ describe('the Cloud Run image template', () => {
 });
 
 const smokeScript = readRepositoryFile('docker/monitor/smoke-test.sh');
+const smokeChecks = readRepositoryFile('docker/smoke-checks.sh');
 const smokeCheck = readRepositoryFile('docker/monitor/smoke/monitors/scripted.monitor.yml');
 
 describe('the monitor image smoke test', () => {
@@ -218,8 +206,10 @@ describe('the monitor image smoke test', () => {
     // The exit code, the user and the size are each asserted.
     expect(smokeScript).toContain('if [ "$status" -ne 0 ]');
     expect(smokeScript).toContain('id -u');
-    expect(smokeScript).toContain('[ "$uid" = "0" ]');
-    expect(smokeScript).toContain("docker image inspect --format '{{.Size}}'");
+    expect(smokeScript).toContain('require_ordinary_user "$uid"');
+    expect(smokeChecks).toContain('[ "$uid" = "0" ]');
+    expect(smokeScript).toContain('require_size_under "$image" "$limit_bytes"');
+    expect(smokeChecks).toContain("docker image inspect --format '{{.Size}}'");
     expect(smokeScript).toContain('limit_bytes=600000000');
     // The check has a script, and the script uses one of the pinned libraries.
     expect(smokeCheck).toMatch(/^\s+scripts:\n\s+after:/mu);
@@ -232,8 +222,11 @@ describe('the monitor image smoke test', () => {
 
   it('waits for its server and refuses option-like references', () => {
     // A reference starting with `-` is refused before any docker command.
-    expect(smokeScript).toMatch(/case "\$image" in\n\s+-\*\)/u);
-    expect(smokeScript.indexOf('case "$image" in')).toBeLessThan(smokeScript.indexOf('docker run'));
+    expect(smokeChecks).toMatch(/case "\$image" in\n\s+-\*\)/u);
+    expect(smokeScript.indexOf('require_image_reference "$image"')).toBeGreaterThan(0);
+    expect(smokeScript.indexOf('require_image_reference "$image"')).toBeLessThan(
+      smokeScript.indexOf('docker run'),
+    );
     // The server is polled with a bounded loop, and a clear failure ends the run before `monitor run`.
     expect(smokeScript).toContain('for _ in $(seq 1 50); do');
     expect(smokeScript).toContain('smoke server did not accept a connection');

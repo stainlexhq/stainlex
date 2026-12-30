@@ -3,8 +3,8 @@ import type { IHeartbeatResult } from './i-heartbeat-result.js';
 import type { IRunHistoryCheck } from './i-run-history-check.js';
 
 /**
- * One run, as its history keeps it (F48 M17, appendix §A.3, design §4.4, G-3 (a)): written once per run, create-only,
- * never rewritten, at `history/runs/<location>/<yyyy-mm-dd>/<startedAt>-<runId>.json` (appendix §C.1).
+ * One run, as its history keeps it (F48 M17, appendix §A.3, design §4.4, G-3 (a)): one per run, created
+ * create-only and replaced only by its own run while that lasts, at `history/runs/<location>/<yyyy-mm-dd>/<startedAt>-<runId>.json` (appendix §C.1).
  *
  * @remarks
  * Compact by design (G-4 (c)): no step, request or response excerpt. A failed check's full result is kept apart as an
@@ -33,4 +33,9 @@ export interface IRunHistoryRecord {
   diagnosticCodes: string[];
   /** One entry per check of the run, sorted by name. */
   checks: IRunHistoryCheck[];
+  /**
+   * `false` in a record written while the run's checks still went (F50, appendix 2 §G): `checks` holds those that had
+   * finished, and the run is going or died. Absent once the run has ended.
+   */
+  isRunFinished?: false;
 }

@@ -3,7 +3,11 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { d1HistoryStatements, d1Statements } from '../constants/d1-statements.constant.js';
+import {
+  d1DayStatements,
+  d1HistoryStatements,
+  d1Statements,
+} from '../constants/d1-statements.constant.js';
 
 /** The schema template the `init` command writes, read by path so no monitor spec imports this package. */
 const schema = readFileSync(
@@ -31,6 +35,7 @@ describe('the D1 schema template', () => {
     const tables = readSchemaColumns();
     expect([...tables.keys()].sort()).toEqual([
       '_stainlex_monitor_claim',
+      '_stainlex_monitor_day',
       '_stainlex_monitor_failure',
       '_stainlex_monitor_lease',
       '_stainlex_monitor_run',
@@ -104,6 +109,19 @@ describe('the D1 schema template', () => {
     expect(schema).toMatch(/PRIMARY KEY \(location, version, chunkIndex\)/u);
     expect(schema).toMatch(/_stainlex_monitor_summary \(\s*location TEXT PRIMARY KEY,/u);
     expect(schema).toMatch(/_stainlex_monitor_run \(\s*runId TEXT PRIMARY KEY,/u);
+  });
+
+  it('matches the statements of the daily files (F50 task 1708)', () => {
+    expect(readSchemaColumns().get('_stainlex_monitor_day')).toEqual([
+      'location',
+      'day',
+      'groupIndex',
+      'document',
+    ]);
+    expect(d1DayStatements.replaceGroup).toContain(
+      'INTO _stainlex_monitor_day (location, day, groupIndex, document)',
+    );
+    expect(schema).toMatch(/PRIMARY KEY \(location, day, groupIndex\)/u);
   });
 
   it('matches the D1 claim statements, create-only by the (checkName, seq) primary key (F48 M17, task 1251)', () => {

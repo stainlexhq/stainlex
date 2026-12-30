@@ -50,6 +50,10 @@ stainlex monitor daemon [flags]
 
   leave response excerpts out of the dashboard that --dashboard rebuilds
 
+- `--concurrency <n>`
+
+  the most checks one run executes at once, a whole number from 1; each check holds a socket, so lower it on a small runner (default: `16`)
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
@@ -60,6 +64,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - Requires `--dir` to name an existing directory. Otherwise it is a usage error.
+- `--concurrency` is the most checks one run executes at once, a whole number from 1, and 16 when not given. A value below 1 or not a whole number is a usage error (exit 2) and nothing runs. Each running check holds a socket and its response in memory, so on a small runner, such as a 1 vCPU CI job, lower it: `--concurrency 4` is the old limit. The limit is per run, so it is also the most sockets one daemon pass or one `POST /run` call opens at once. A run takes about the number of checks divided by `--concurrency`, rounded up, times the slowest check: 100 checks that each hang for 30 s take 3.5 minutes at 16 and 12.5 minutes at 4.
 - Runs only checks that have a `schedule`. A check with no `schedule` never runs.
 - Always sends alerts, through a check's `slack.webhook` and the channels of `monitors/config.yml` (Slack, email, PagerDuty and signed webhook). It has no option to turn notifications off.
 - `--location` and `--history` (or `STAINLEX_MONITOR_LOCATION` and `STAINLEX_MONITOR_HISTORY`) are checked once at startup: a bad value is a usage error (exit 2). Every run is then kept in the history, which fails open. See [Keep API monitor run history](../guides/monitor-history-and-dashboard.md).

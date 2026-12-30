@@ -4,6 +4,7 @@ import { join, relative, sep } from 'node:path';
 
 import {
   MonitorCheckStatus,
+  GlobalTimer,
   RunHistoryService,
   type IMonitorCheckResult,
   type IMonitorRunReport,
@@ -20,6 +21,7 @@ import { InMemoryR2Bucket } from './in-memory-r2.spec-support.js';
 import { InMemoryS3ObjectClient } from './in-memory-s3.spec-support.js';
 import { R2RunHistoryStore } from './r2.run-history-store.js';
 import { RoutingRunHistoryStore } from './routing.run-history-store.js';
+import { buildFeed, specLocation } from './run-history.spec-support.js';
 
 const cleanups: Array<() => Promise<void>> = [];
 
@@ -112,6 +114,11 @@ function d1Rig(): Promise<IHistoryRig> {
           ({ location, checkName, startedAt, runId }) =>
             `history/failures/${location}/${checkName}/${runName(startedAt, runId)}`,
         ),
+        ...database.dayTable
+          .select<{ location: string; day: string }>(
+            'SELECT DISTINCT location, day FROM _stainlex_monitor_day',
+          )
+          .map(({ location, day }) => `history/days/${location}/${day}.json`),
         ...database.summaries.map(({ location }) => `history/summary/${location}.json`),
       ].sort(),
   });
@@ -168,6 +175,7 @@ async function recordRun(store: IRunHistoryStore, run: ISpecRun): Promise<string
       keepDays: 30,
       failureDetailKept: 100,
       clock: { now: () => new Date(startedAt) },
+      timer: new GlobalTimer(),
       redactionSet: { secrets: [] },
     },
   );
@@ -198,12 +206,44 @@ describe('RoutingRunHistoryStore (F48 M17, task 1213)', () => {
       check: passedCheck,
     });
     const keys = [
+      'history/days/eu-west/2026-12-18.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r1.json',
       'history/summary/eu-west.json',
     ];
     expect(s3.keys()).toEqual(keys);
     expect(file.keys()).toEqual(keys);
     expect(gcs.keys()).toEqual(keys);
+  });
+});
+
+describe('status feed (F50 task 1707)', () => {
+  const objectRigs = [
+    ['file', fileRig],
+    ['S3', s3Rig],
+    ['Cloud Storage', gcsRig],
+    ['R2', r2Rig],
+  ] as const;
+
+  it('writes the feed under the same key in every object store', async () => {
+    for (const [name, build] of objectRigs) {
+      const rig = await build();
+      expect(await rig.store.readFeed(specLocation), name).toEqual({
+        feed: null,
+        problem: null,
+        isAccessFailure: false,
+      });
+      for (const runId of ['r1', 'r2']) {
+        expect(await rig.store.writeFeed(buildFeed(runId)), name).toEqual({
+          isWritten: true,
+          problem: null,
+          isConflict: false,
+        });
+      }
+      expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
+      expect((await rig.store.readFeed(specLocation)).feed, name).toEqual(buildFeed('r2'));
+      await rig.store.prune(specLocation, '2027-12-29', 0, '2027-12-29');
+      expect(rig.keys(), name).toEqual(['history/feed/eu-west.json']);
+    }
   });
 });
 
@@ -225,6 +265,7 @@ describe.each([
       }),
     ).toEqual([]);
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-01.json',
       'history/failures/eu-west/cards/2026-12-01T10-00-00.000Z-r1.json',
       'history/runs/eu-west/2026-12-01/2026-12-01T10-00-00.000Z-r1.json',
       'history/summary/eu-west.json',
@@ -244,8 +285,10 @@ describe.each([
     ]);
     expect(summary?.updatedAt).toBe('2026-12-18T10:00:00.900Z');
 
-    await rig.store.prune('eu-west', '2026-12-18', 100);
+    await rig.store.prune('eu-west', '2026-12-18', 100, '2025-11-14');
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-01.json',
+      'history/days/eu-west/2026-12-18.json',
       'history/failures/eu-west/cards/2026-12-01T10-00-00.000Z-r1.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r2.json',
       'history/summary/eu-west.json',
@@ -271,6 +314,8 @@ describe.each([
     ]);
     expect(written).toEqual([[], []]);
     expect(rig.keys()).toEqual([
+      'history/days/eu-west/2026-12-18.json',
+      'history/days/us-east/2026-12-18.json',
       'history/failures/eu-west/cards/2026-12-18T10-00-00.000Z-r1.json',
       'history/failures/us-east/cards/2026-12-18T10-00-00.000Z-r2.json',
       'history/runs/eu-west/2026-12-18/2026-12-18T10-00-00.000Z-r1.json',

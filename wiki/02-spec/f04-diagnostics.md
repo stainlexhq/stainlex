@@ -280,6 +280,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Monitor/HistoryUnwritable` | Warning | a run record or failure detail cannot be written to the history store | [F48](f48-stainlex-monitor.md) |
 | `Monitor/HistoryConflict` | Warning | the history summary changed since the run read it | [F48](f48-stainlex-monitor.md) |
 | `Monitor/HistoryUnreadable` | Warning | `monitor dashboard` or the quorum cannot read a history summary | [F48](f48-stainlex-monitor.md) |
+| `Monitor/UpgradeStepNeeded` | Note | all works as before an upgrade, and something new needs a step from the user, which the message gives; once a UTC day and location, never an impairment | [F48](f48-stainlex-monitor.md) |
 | `Monitor/DashboardUnwritable` | Warning | the dashboard cannot be written | [F48](f48-stainlex-monitor.md) |
 | `Monitor/AlertChannelUnknown` | Error | a check's `alerts:` names a channel `monitors/config.yml` lacks | [F48](f48-stainlex-monitor.md) |
 | `Monitor/AlertSecretMissing` | Error | a channel's `{{env.NAME}}` secret is unset, so nothing was sent | [F48](f48-stainlex-monitor.md) |
@@ -306,6 +307,43 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Postman/RateLimited` | Error | `postman push`: Postman answered 429 after two retries, asked for a wait over 60 s, or the monthly quota is spent (`serviceLimitExhausted`, `RateLimit-Remaining-Month: 0`); names the route and the wait or the quota; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/RequestFailed` | Error | `postman push`: a Postman API request got no answer (refused, timed out), an error status other than the above, a response body that is not the expected shape, or a request body (the merged collection) over 100 MB, refused before sending (the file's own size check is `Postman/CollectionFileInvalid`); names the route, the status and Postman's error name, never the key or a body; exit 1 | [F49](f49-postman-collection.md) |
 | `Postman/RequestKept` | Warning | `postman push`: a request in the remote collection matches no generated request by its verb and path (a request the team added by hand, or one whose operation left the spec); it is kept at its place and sent back unchanged. Names the request and its key; `--prune` removes it instead, with no diagnostic (design 2 §6, PC-12) | [F49](f49-postman-collection.md) |
+| `Status/ConfigInvalid` | Error | `status.yml` fails its schema; names the line and key | [F50](f50-status-page.md) |
+| `Status/LiteralSecret` | Error | A secret is written out instead of `{{env.NAME}}` | [F50](f50-status-page.md) |
+| `Status/SecretMissing` | Error | A named environment variable is not set. Names the part that is off because of it; the rest runs | [F50](f50-status-page.md) |
+| `Status/HostsNotSeparate` | Error | Admin and page have the same host; backup or monitor history is inside the public store; or the feed can be read without a key | [F50](f50-status-page.md) |
+| `Status/SharedProvider` | Warning | Page or admin share a provider or name server with a host named in the monitor's feed | [F50](f50-status-page.md) |
+| `Status/NodeTooOld` | Error | Node is older than 24.15 | [F50](f50-status-page.md) |
+| `Status/DatabaseUnusable` | Error | Missing, damaged, locked by another server, on a network disk, or written by a newer stainlex | [F50](f50-status-page.md) |
+| `Status/SchemaStepFailed` | Error | An upgrade step was rolled back; names the version to return to | [F50](f50-status-page.md) |
+| `Status/EditedMeanwhile` | Error | The same thing was changed since the person looked, or the page kept changing through every retry; nothing was saved, and both texts are kept | [F50](f50-status-page.md) |
+| `Status/ChangeIdReused` | Error | A change carries the id of an earlier, different one; nothing was saved | [F50](f50-status-page.md) |
+| `Status/TargetMissing` | Error | A change names something that is not there, or that was deleted or archived; nothing was saved | [F50](f50-status-page.md) |
+| `Status/ChangeRefused` | Error | A change does not fit what is there, such as a start date that would hide recorded downtime; names the reason, and nothing was saved | [F50](f50-status-page.md) |
+| `Status/StoreWithoutConditions` | Error | The public store ignored a conditional write | [F50](f50-status-page.md) |
+| `Status/StoreOnlyFromGoogle` | Warning | A store is `gs://`: it opens only on Google's machines, so `--without-admin` will not work from a laptop. Advises S3 or the R2 store | [F50](f50-status-page.md) |
+| `Status/PublishFailed` | Error | A file could not be written; the last good page stays | [F50](f50-status-page.md) |
+| `Status/PublishContended` | Warning | Five passes in a row met another writer | [F50](f50-status-page.md) |
+| `Status/PublicAddressWrong` | Warning | The public address does not serve the store's front page, type, cache or cross-origin header | [F50](f50-status-page.md) |
+| `Status/ForeignFile` | Warning | A published file was changed by someone else; it was put back | [F50](f50-status-page.md) |
+| `Status/EmergencyTakenIn` | Note | Changes written without the admin were added | [F50](f50-status-page.md) |
+| `Status/EmergencyConflict` | Error | A file in `emergency/` does not fit or cannot be read; waits for a person | [F50](f50-status-page.md) |
+| `Status/EmergencyFieldRefused` | Error | `--without-admin` was given something that must not be public, or that this action does not take | [F50](f50-status-page.md) |
+| `Status/NotCaughtUp` | Warning | Automatic steps are waiting for the store; names them | [F50](f50-status-page.md) |
+| `Status/DatabaseBehind` | Error | The database is older than the page and no restore was started; nothing is published | [F50](f50-status-page.md) |
+| `Status/OldPagesMissing` | Warning | `publish --to` could not copy older pages; gives the number | [F50](f50-status-page.md) |
+| `Status/ModelTooNew` | Error | `--without-admin` found a page written by a newer stainlex; prints the command to use | [F50](f50-status-page.md) |
+| `Status/AdminUnreachable` | Error | The CLI got no answer; prints the same command with `--without-admin` | [F50](f50-status-page.md) |
+| `Status/FeedQuiet` | Warning | The monitor's feed says nothing after `nextRunBy`, the time by which its next run was due | [F50](f50-status-page.md) |
+| `Status/CheckUnknown` | Warning | A component names a check the feed does not have, or one that cannot run | [F50](f50-status-page.md) |
+| `Status/ProxyNotTrusted` | Warning | Requests carry `X-Forwarded-For` and `trustedProxies` is 0 | [F50](f50-status-page.md) |
+| `Status/AlwaysOnline` | Note | Cloudflare serves the page; its Always Online setting must be off | [F50](f50-status-page.md) |
+| `Status/AlertFailed` | Warning | The team could not be alerted on one channel | [F50](f50-status-page.md) |
+| `Status/SignInMethodInvalid` | Error | A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself | [F50](f50-status-page.md) |
+| `Status/BackupMissing` | Warning | No good backup in the last day | [F50](f50-status-page.md) |
+| `Status/DrillDue` | Note | No rehearsal of `--without-admin` in 90 days | [F50](f50-status-page.md) |
+| `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database | [F50](f50-status-page.md) |
+| `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server | [F50](f50-status-page.md) |
+| `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address | [F50](f50-status-page.md) |
 | `Import/AmbiguousSource` | Fatal | `init` / `migrate`: the markers of more than one import source were found; lists each source with its markers; fix "Pass `--from <source>`." (M19 design appendix §6.2) | [F46](f46-stainless-migration.md) |
 | `Import/UnsupportedSourceFormat` | Fatal | the import source's API is not OpenAPI (a Fern Definition, AsyncAPI, proto, OpenRPC or Conjure); names the vendor's export command | [F46](f46-stainless-migration.md) |
 | `Import/SpecNotLocal` | Error | the import source's spec is hosted or in a registry; fix "Export the spec into the repository and re-run with `--spec`." | [F46](f46-stainless-migration.md) |
@@ -327,34 +365,6 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `CLI/HomebrewNotSigned` | Note | `targets.cli.publish.homebrew` is set and `publish.macos` is not, so Homebrew installs a macOS program that is not signed, which macOS blocks; fix: set `publish.macos`. Stainlex-only (M10 release review, 2026-12-26); name provisional | [F30](f30-cli-target.md) |
 | `CLI/DerivedName` | Note | the CLI's repository or binary name was derived, not set; raised on every run, because a published module path and binary name are permanent; names the derived values and the keys that pin them (`targets.cli.production_repo`, `targets.cli.binary_name`). Stainlex-only (M10 D209, task 793); name provisional | [F30](f30-cli-target.md) |
 
-2026-12-12: five serverless-runner codes added (M16, task 1003).
-
-2026-12-25 (M10, task 793): `CLI/CommandNameCollision`, `CLI/GoModuleUnresolved` and `CLI/DerivedName` added, raised by the CLI target's writer; names provisional (M8 task 731). `CLI/GoVersionTooLow` (R45), `CLI/GoSdkVersionMismatch` (review I2) and `CLI/BinaryNameNotAllowed` (review M1) added the same day.
-
-2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and `Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
-
-2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
-
-2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
-
-2026-12-17 and 2026-12-18 (F49, tasks 1404–1418): the `Postman/*` codes added, specified on [F49](f49-postman-collection.md) and raised by `postman setup`, `generate` and `push` (design §2.5, §3; design 2 §4–§6); every name was confirmed by the maintainer on 2026-12-17 and 2026-12-18 and applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)).
-
-2026-12-18 (M17, task 1201): thirteen monitor-gap codes added, specified on F48 (M17 design appendix §E), the rows from `Monitor/HistoryUnwritable` to `Monitor/ConditionUnresolved`; names confirmed by the maintainer on 2026-12-15 (see the [names page](../07-implementation/phase-3/m17-monitor-gaps-names-to-confirm-v1.md)). The appendix's Info for `Monitor/CheckUnconverted` is the catalogue's Note.
-
-2026-12-25 (M19, task 1516): `Migration/LeftoverStainlessFile` added (Error), first raised by the Stainless import's resume check; task 1501 raises it from discovery.
-
-2026-12-25 (M19, task 1501): `Migration/NotMigrated` added (Fatal, Warning for an explicit pointer to a Stainless-named file); discovery now raises `Migration/LeftoverStainlessFile` too.
-
-2026-12-25 (M19, task 1501, follow-up): `Config/WorkspaceFileShadowed` retired. Discovery reads only `.stainlex/workspace.json`, and `Migration/LeftoverStainlessFile` names a `.stainless/workspace.json` beside it (and `Migration/NotMigrated` one alone), so the same file never has two findings.
-
-2026-12-25 (M19, task 1507): the eleven `Import/*` codes added, raised by the importers of `stainlex init` and `stainlex migrate` (M19 design appendix §6.2); `Import/ForeignAnnotationsUnread` is raised by `build`'s extension scan. Names to confirm on the M19 design appendix 2 §15 (`Import/*` or `Migration/Import*`).
-
-2026-12-25 (M11, task 844): each row's "Raised when" is also its code's meaning in the generated catalogue, which `stainlex explain <code>` prints with the code's severities and owner; it prints no fix, because a fix belongs to one diagnostic and not to its code. A blank cell fails `tools/generate-diagnostic-catalogue.mjs`. In the `Migration/HostedServiceKey` meaning, the action's API key input reads "the hosted API key", because the hosted-name guard bans its identifier in product source (phase 3 plan §10 row 26).
-
-2026-12-25 (M11 lane C, finding C-1): `Toolchain/EnvironmentUnavailable` (Error) also reports a Go check of `build --offline` that needs a module or toolchain the module cache lacks; before, the check downloaded it. `--offline` now reaches every process a build or diff starts.
-
-**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
-
 **Out of scope**
 - The meaning of each individual code. Each code is specified by the feature that raises it.
 - Severity overrides. A user cannot promote a Note to an Error in config, except through `fail_on`.
@@ -373,9 +383,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 4. `--format json` output for the same inputs is byte-identical across two runs.
 5. An attempt to ignore `OpenAPISpecFatalError` is itself an Error.
 
-**Dated notes.** The dated and status notes of this page (2026-11-07 to 2026-12-23, including the M3 patch, the M0 and M1a status) moved to [F4 dated notes](f04-diagnostics-notes.md) to keep this page under its budget.
-
-**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+**Dated notes.** The dated and status notes of this page (2026-11-07 to 2026-12-29, including the M3 patch, the M0 and M1a status) moved to [F4 dated notes](f04-diagnostics-notes.md) to keep this page under its budget.
 
 ---
 

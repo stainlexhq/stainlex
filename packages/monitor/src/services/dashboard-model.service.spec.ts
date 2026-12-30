@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { MonitorCheckStatus } from '../enums/monitor-check-status.enum.js';
+import type { ICheckDayRead } from '../interfaces/i-check-day-read.js';
 import type { IDashboardCheck } from '../interfaces/i-dashboard-check.js';
 import type { IDashboardModel } from '../interfaces/i-dashboard-model.js';
 import type { IMonitorStateWriteOutcome } from '../interfaces/i-monitor-state-write-outcome.js';
@@ -8,6 +9,7 @@ import type { IRunFailureDetail } from '../interfaces/i-run-failure-detail.js';
 import type { IRunHistoryRecord } from '../interfaces/i-run-history-record.js';
 import type { IRunHistorySummary } from '../interfaces/i-run-history-summary.js';
 import type { IRunHistorySummaryRead } from '../interfaces/i-run-history-summary-read.js';
+import type { IStatusFeedRead } from '../interfaces/i-status-feed-read.js';
 import type { IAlertClaim } from '../interfaces/i-alert-claim.js';
 import { ClaimCreateOutcome } from '../enums/claim-create-outcome.enum.js';
 import type { IAlertClaimStore } from '../ports/alert-claim-store.port.js';
@@ -27,6 +29,10 @@ class SummaryOnlyStore implements IRunHistoryStore, IAlertClaimStore {
   ) {}
 
   writeRecord(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  replaceRecord(): Promise<IMonitorStateWriteOutcome> {
     return Promise.resolve(written);
   }
 
@@ -50,6 +56,32 @@ class SummaryOnlyStore implements IRunHistoryStore, IAlertClaimStore {
   }
 
   writeSummary(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readDay(_location: string, date: string): Promise<ICheckDayRead> {
+    return Promise.resolve({
+      date,
+      day: null,
+      problem: null,
+      revision: null,
+      isAccessFailure: false,
+    });
+  }
+
+  readDays(): Promise<ICheckDayRead[]> {
+    return Promise.resolve([]);
+  }
+
+  writeDay(): Promise<IMonitorStateWriteOutcome> {
+    return Promise.resolve(written);
+  }
+
+  readFeed(): Promise<IStatusFeedRead> {
+    return Promise.resolve({ feed: null, problem: null, isAccessFailure: false });
+  }
+
+  writeFeed(): Promise<IMonitorStateWriteOutcome> {
     return Promise.resolve(written);
   }
 

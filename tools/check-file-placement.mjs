@@ -70,6 +70,10 @@ const projectRoot = resolveProjectRoot();
  * `IRunnerEnvironment`, M16 task 1009).
  * `openapi-to-postman.collection-converter.ts` (the `ICollectionConverter` adapter of `@stainlex/postman`, F49 task 1401).
  * `slack.alert-channel.ts` (an `IAlertChannel` adapter of the monitor's alert fan-out, M17 task 1204).
+ * `node-sqlite.status-database.ts`, `folder.publish-target.ts`, `smtp.status-mailer.ts`, `github.sign-in-method.ts`,
+ * `slack.team-alerter.ts` and `node.dns-lookup.ts` (the status page's adapters behind its ports, F50 task 1720).
+ * `node.host-disk.ts` (the `IHostDisk` of `status doctor`, F50 task 1774).
+ * `web-crypto.secret-source.ts` (the `ISecretSource` of the status page, F50 task 1746).
  * `*.spec-support.ts` holds fixtures shared by specs, and sits in `services/` beside the specs that
  * load it.
  */
@@ -108,6 +112,14 @@ const folderBySuffix = [
   { suffix: '.validator-source.ts', folder: 'services' },
   { suffix: '.runner-environment.ts', folder: 'services' },
   { suffix: '.collection-converter.ts', folder: 'services' },
+  { suffix: '.status-database.ts', folder: 'services' },
+  { suffix: '.publish-target.ts', folder: 'services' },
+  { suffix: '.status-mailer.ts', folder: 'services' },
+  { suffix: '.sign-in-method.ts', folder: 'services' },
+  { suffix: '.team-alerter.ts', folder: 'services' },
+  { suffix: '.dns-lookup.ts', folder: 'services' },
+  { suffix: '.host-disk.ts', folder: 'services' },
+  { suffix: '.secret-source.ts', folder: 'services' },
   { suffix: '.spec-support.ts', folder: 'services' },
   { suffix: '.port.ts', folder: 'ports' },
   { suffix: '.enum.ts', folder: 'enums' },
@@ -158,8 +170,9 @@ const generatorPackageScope = '@stainlex/';
 /** A package's source: `packages/<pkg>/src`, `packages/targets/<target>/src` or `apps/<app>/src`. */
 const sourcePathPattern = /^(?:packages\/targets\/[^/]+|packages\/[^/]+|apps\/[^/]+)\/src\/(.+)$/;
 const targetSourcePathPattern = /^(packages\/targets\/[^/]+)\/src\//;
-// A target's or the monitor's test code, which the specs of other packages may build the package through.
-const targetTestSupportPathPattern = /^packages\/(?:targets\/[^/]+|monitor)\/src\/test-support\//;
+// A target's, the monitor's or a status package's test code, which the specs of other packages may build the package through.
+const targetTestSupportPathPattern =
+  /^packages\/(?:targets\/[^/]+|monitor|status|status-server)\/src\/test-support\//;
 /** The one kind of file a target's `src/test-support/` holds. */
 const specSupportSuffix = '.spec-support.ts';
 /** The package that must not import a target, and the prefix every target package's name has. */
@@ -170,6 +183,16 @@ const targetsPath = 'packages/targets/';
 // `sandbox/` holds the scripts the Deno sandbox runs, which have no `@stainlex/*` beside them.
 const shippedTreePathPattern =
   /^(packages\/(?:targets\/[^/]+\/(?:runtime|conformance)|monitor\/sandbox))\//;
+// Scripts a status package sends to a reader's browser (F50, task 1737): each file stands in `browser/`.
+const browserSourcePathPattern = /^(packages\/status(?:-server)?\/src)\/browser\//;
+/**
+ * What the admin's script takes from another package: the rules by which the public page draws an incident, so that the
+ * preview and the page cannot differ. Only the admin's, because readers of the public page never load it.
+ */
+const sharedPreviewRules = {
+  sourcePath: 'packages/status-server/src',
+  specifier: '@stainlex/status/preview',
+};
 // `.fixtures` holds the conformance SDKs built from `packages/conformance/fixtures/` (D78): generated
 // output, not generator source.
 const skippedDirectories = new Set(['node_modules', 'dist', '.fixtures']);
@@ -377,6 +400,36 @@ async function findShippedTreeViolations(absolutePath, path, treeMatch) {
   return found;
 }
 
+/**
+ * Returns every import violation in one file of a status package's `src/browser/`; a spec is exempt.
+ *
+ * Such a file is bundled into a script that every reader loads, so whatever it imports is sent along, and nothing of a
+ * server exists there. It may import its own folder and the package's `interfaces/`, which leave no code behind; the admin's
+ * also {@link sharedPreviewRules}.
+ *
+ * @param {string} absolutePath the file to check
+ * @param {string} path its repo-relative path
+ * @param {string} sourcePath the package's `src/` folder
+ * @returns {Promise<string[]>} `<path>: <rule>` lines
+ */
+async function findBrowserViolations(absolutePath, path, sourcePath) {
+  const allowedPaths = [`${sourcePath}/browser/`, `${sourcePath}/interfaces/`];
+  const source = await readFile(absolutePath, 'utf8');
+  const isSharedPreview = (specifier) =>
+    sourcePath === sharedPreviewRules.sourcePath && specifier === sharedPreviewRules.specifier;
+
+  return findImportSpecifiers(source)
+    .filter((specifier) => !isSharedPreview(specifier))
+    .filter((specifier) => {
+      const resolved = posix.normalize(posix.join(posix.dirname(path), specifier));
+      return !specifier.startsWith('.') || !allowedPaths.some((it) => resolved.startsWith(it));
+    })
+    .map(
+      (specifier) =>
+        `${path}: a browser file may import only browser/ and interfaces/ of its package, not '${specifier}'`,
+    );
+}
+
 const violations = [];
 
 for (const directory of ['packages', 'apps']) {
@@ -404,6 +457,12 @@ for (const directory of ['packages', 'apps']) {
 
     if (path.startsWith(artefactsSourcePath)) {
       violations.push(...(await findArtefactsViolations(absolutePath, path)));
+    }
+
+    const browserMatch = browserSourcePathPattern.exec(path);
+
+    if (browserMatch !== null && !path.endsWith('.spec.ts')) {
+      violations.push(...(await findBrowserViolations(absolutePath, path, browserMatch[1])));
     }
 
     const sourceMatch = sourcePathPattern.exec(path);

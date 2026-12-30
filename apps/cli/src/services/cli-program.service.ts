@@ -111,8 +111,8 @@ export class CliProgramService {
    *
    * @returns one record per command, parents before their subcommands, in registration order.
    */
-  describeCommands(): readonly ICliCommandDoc[] {
-    return this.cliCommandDocService.describeCommands(this.createRegisteredProgram());
+  async describeCommands(): Promise<readonly ICliCommandDoc[]> {
+    return this.cliCommandDocService.describeCommands(await this.createRegisteredProgram());
   }
 
   /**
@@ -121,26 +121,28 @@ export class CliProgramService {
    *
    * @returns the flags in registration order.
    */
-  describeGlobalOptions(): readonly ICliOptionDoc[] {
-    return this.cliCommandDocService.describeGlobalOptions(this.createRegisteredProgram());
+  async describeGlobalOptions(): Promise<readonly ICliOptionDoc[]> {
+    return this.cliCommandDocService.describeGlobalOptions(await this.createRegisteredProgram());
   }
 
   /**
    * The program with every command registered, never parsed. The pipeline it is registered with is
    * created by the same factory a run uses; registering reads nothing from it.
    */
-  private createRegisteredProgram(): Command {
+  private async createRegisteredProgram(): Promise<Command> {
     const stainlexCore = this.createStainlexCore('.');
     const program = this.createProgram(stainlexCore.version, this.diagnosticsReporterService);
-    this.commandRegistrationService.register(program, {
+    const describedRun: ICommandRun = {
       stainlexCore,
       startDirectory: '',
+      commandArguments: [],
       exitCode: ExitCode.success,
       interruptSignal: new AbortController().signal,
       hostProcess: this.hostProcess,
       runCommandLine: () => Promise.reject(new Error('A described program runs no command line.')),
       killLiveCores: () => undefined,
-    });
+    };
+    await this.commandRegistrationService.register(program, describedRun, null);
     return program;
   }
 
@@ -207,14 +209,16 @@ export class CliProgramService {
     const commandRun: ICommandRun = {
       stainlexCore,
       startDirectory: scope.startDirectory,
+      commandArguments: scope.argv.slice(2),
       exitCode: ExitCode.success,
       interruptSignal: scope.interruptSignal,
       hostProcess: this.hostProcess,
       runCommandLine: (commandLine) => this.runNestedCommandLine(commandLine, scope),
       killLiveCores: () => this.killEveryCore(liveCores),
     };
-    new CommandRegistrationService(reporter, this.exitCodeService).register(program, commandRun);
+    const registrationService = new CommandRegistrationService(reporter, this.exitCodeService);
     try {
+      await registrationService.register(program, commandRun, scope.argv);
       await program.parseAsync([...scope.argv]);
     } catch (error) {
       reporter.reportError(error, program.opts<ICliOptions>().debug);
@@ -322,7 +326,9 @@ export class CliProgramService {
    */
   private createProgram(version: string, reporter: DiagnosticsReporterService): Command {
     return new Command('stainlex')
-      .description('Generate SDKs from an OpenAPI spec and a stainlex.yml.')
+      .description(
+        'Generate SDKs, an MCP server, a CLI and docs from an OpenAPI spec, watch your API, and run a status page.',
+      )
       .version(version)
       .addOption(
         new Option(

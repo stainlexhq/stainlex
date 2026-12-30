@@ -103,3 +103,37 @@ patch's operations in words, then the diagnostic's code, for example ``added `re
 A patch that changed nothing is not listed. `--format json` lists them under `applied` (`{ code, description }`),
 empty for every other run; the result schema stays version 7 (additive, as `skipped`). See
 [F42](f42-stainlex-cli.md).
+
+2026-12-12: five serverless-runner codes added (M16, task 1003).
+
+2026-12-25 (M10, task 793): `CLI/CommandNameCollision`, `CLI/GoModuleUnresolved` and `CLI/DerivedName` added, raised by the CLI target's writer; names provisional (M8 task 731). `CLI/GoVersionTooLow` (R45), `CLI/GoSdkVersionMismatch` (review I2) and `CLI/BinaryNameNotAllowed` (review M1) added the same day.
+
+2026-12-12 (import hardening, the maintainer's ruling on Runscope subtests): `Monitor/UsedCheckUnknown` and `Monitor/UsedCheckCycle` added, raised by the check-file loader for the new `use` step; names provisional.
+
+2026-12-12 (M16 task 1011, review fix round 1): `Monitor/BundleRuntimeMissing` added; `Monitor/LiteralSecret` widened to Warning, Error for `monitor bundle`; the raise sites of `Monitor/BundleScriptUnsupported`, `Monitor/BundleTooLarge` and `Monitor/ImportTargetExists` widened.
+
+2026-12-13 (release 0.1, task 1112): four `monitor setup` codes added, `Monitor/DenoPlatformUnsupported`, `Monitor/DenoDownloadMismatch`, `Monitor/DenoLibraryMismatch` and `Monitor/DenoSetupFailed`, specified on F48; names to confirm (1153).
+
+2026-12-17 and 2026-12-18 (F49, tasks 1404–1418): the `Postman/*` codes added, specified on [F49](f49-postman-collection.md) and raised by `postman setup`, `generate` and `push` (design §2.5, §3; design 2 §4–§6); every name was confirmed by the maintainer on 2026-12-17 and 2026-12-18 and applied in code (see the [names page](../07-implementation/phase-3/f49-postman-names-to-confirm-v1.md)).
+
+2026-12-18 (M17, task 1201): thirteen monitor-gap codes added, specified on F48 (M17 design appendix §E), the rows from `Monitor/HistoryUnwritable` to `Monitor/ConditionUnresolved`; names confirmed by the maintainer on 2026-12-15 (see the [names page](../07-implementation/phase-3/m17-monitor-gaps-names-to-confirm-v1.md)). The appendix's Info for `Monitor/CheckUnconverted` is the catalogue's Note.
+
+2026-12-25 (M19, task 1516): `Migration/LeftoverStainlessFile` added (Error), first raised by the Stainless import's resume check; task 1501 raises it from discovery.
+
+2026-12-25 (M19, task 1501): `Migration/NotMigrated` added (Fatal, Warning for an explicit pointer to a Stainless-named file); discovery now raises `Migration/LeftoverStainlessFile` too.
+
+2026-12-25 (M19, task 1501, follow-up): `Config/WorkspaceFileShadowed` retired. Discovery reads only `.stainlex/workspace.json`, and `Migration/LeftoverStainlessFile` names a `.stainless/workspace.json` beside it (and `Migration/NotMigrated` one alone), so the same file never has two findings.
+
+2026-12-25 (M19, task 1507): the eleven `Import/*` codes added, raised by the importers of `stainlex init` and `stainlex migrate` (M19 design appendix §6.2); `Import/ForeignAnnotationsUnread` is raised by `build`'s extension scan. Names to confirm on the M19 design appendix 2 §15 (`Import/*` or `Migration/Import*`).
+
+2026-12-25 (M11, task 844): each row's "Raised when" is also its code's meaning in the generated catalogue, which `stainlex explain <code>` prints with the code's severities and owner; it prints no fix, because a fix belongs to one diagnostic and not to its code. A blank cell fails `tools/generate-diagnostic-catalogue.mjs`. In the `Migration/HostedServiceKey` meaning, the action's API key input reads "the hosted API key", because the hosted-name guard bans its identifier in product source (phase 3 plan §10 row 26).
+
+2026-12-25 (M11 lane C, finding C-1): `Toolchain/EnvironmentUnavailable` (Error) also reports a Go check of `build --offline` that needs a module or toolchain the module cache lacks; before, the check downloaded it. `--offline` now reaches every process a build or diff starts.
+
+**Dated 2026-12-11 (F48).** The Monitor/* family: the 16 rows at the end of the table above, from the M13 design appendix §E; **dated 2026-12-11 (task 951)** `Monitor/RunscopeRequestFailed` and `Monitor/RunscopeTokenMissing` follow them, raised by the Runscope bucket pull; **dated 2026-12-11 (task 970)** `Monitor/GenerateMethodSkipped` follows, raised by `monitor generate` (the name is provisional, on the names page, task 990). **Dated 2026-12-11 (task 941)** `Monitor/ReportFileUnwritable` follows, raised by `monitor run` when the `--report-file` cannot be written (name provisional, task 990). **Dated 2026-12-11 (final review)** `Monitor/EnvironmentUnknown` follows, raised by `monitor run` pre-flight when a named environment resolves nowhere, instead of falling back to the spec's first server (name provisional, task 990).
+
+**Note, 2026-12-24 (M18 net effect).** M18 (Python and Go gaps): every diagnostic names what to do and keeps detail behind `--debug` (task 1311), repeated Notes are grouped in every report (1315), `build --skip-unsupported` skips and warns (1313) and a blocked target always exits 1 (1314), the Python and Go check environments report `Toolchain/*` codes (1350, 1354), breaking messages name the change (1361), and a `targets.<t>` key is judged by its owning target at any depth (1337, 1376). See the [M18 proof page](../07-implementation/phase-3/m18-python-go-gaps-proof-v1.md).
+
+2026-12-29 (F50, task 1721): thirty `Status/*` codes added, owner [F50](f50-status-page.md), from the status page's design appendix 2 §H; the rest are added by the tasks that raise them.
+
+2026-12-29 (F50, tasks 1707 and 1709): `Monitor/UpgradeStepNeeded` added (Note), raised for a D1 history that has no table for daily files and for one that has no status feed; name to confirm.

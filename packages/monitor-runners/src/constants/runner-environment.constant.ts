@@ -45,10 +45,17 @@ export const runnerEnvironmentVariables = {
   s3AccessKeyId: 'STAINLEX_MONITOR_S3_ACCESS_KEY_ID',
   /** With `s3Endpoint`: the store's secret access key, paired with `s3AccessKeyId`. UNCONFIRMED name. */
   s3SecretAccessKey: 'STAINLEX_MONITOR_S3_SECRET_ACCESS_KEY',
+  /** The region requests to the `s3://` store are signed for; unset, the AWS SDK finds it, as in `AWS_REGION`. */
+  s3Region: 'STAINLEX_MONITOR_S3_REGION',
   /**
    * Every runner: the prefix the dashboard site is rewritten under after each run, as `--dashboard` is on the CLI
    * (M17 design §4.7): the report store's own form of a path (an `s3://`, `gs://` or `r2://` prefix); unset, no
    * dashboard is written. It reads the run history, so it takes effect only with one.
    */
   dashboard: 'STAINLEX_MONITOR_DASHBOARD',
+  /**
+   * Lambda and Workers: `true` leaves response excerpts out of the dashboard pages, as `--no-excerpts` does on the CLI;
+   * unset, empty or `false` keeps them (F50, task 1710). UNCONFIRMED name.
+   */
+  noExcerpts: 'STAINLEX_MONITOR_NO_EXCERPTS',
 } as const;
