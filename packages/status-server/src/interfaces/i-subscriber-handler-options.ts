@@ -2,6 +2,7 @@ import type { IPublishTarget, IStatusStore } from '@stainlex/status';
 
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
+import type { TeamAlertService } from '../services/team-alert.service.js';
 
 /** What the subscriber port needs to know of the host it runs on (F50, design part 2 §10.1). */
 export interface ISubscriberHandlerOptions
@@ -14,4 +15,8 @@ export interface ISubscriberHandlerOptions
   publicUrl: string;
   /** `subscriberUrl` of `status.yml`: where this port is reached. */
   subscriberUrl: string;
+  /** Whether mail can be sent. Without it nobody can sign up, but whoever has a link can still change and leave. */
+  isMailOn: boolean;
+  /** Tells the team when sign-up is paused. */
+  alerts: Pick<TeamAlertService, 'tell'>;
 }

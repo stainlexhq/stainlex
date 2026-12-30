@@ -52,7 +52,7 @@ describe('DeliveryLeaseService (F50, task 1790)', () => {
   });
 
   it('leaves a kind that has no text yet where it is', async () => {
-    await world.run("UPDATE notice SET kind = 'manage'");
+    await world.run("UPDATE notice SET kind = 'postmortem'");
     expect(await createLeases().hasWork('page')).toBe(false);
     expect(await world.readStates()).toEqual(['first to p1: waiting']);
   });

@@ -40,7 +40,7 @@ to build.
 | SP-1 | Public page | Preview | The page is plain files; no plan, no page limit | Stays up when the team's servers and the admin are down |
 | SP-2 | Private page | R5 | A gate in front of a private store draws the page for signed-in viewers | No viewer limit |
 | SP-3 | Audience-specific page | R5 | The gate removes what a viewer may not see before drawing | No limit on users or groups |
-| SP-4 | Several pages in one organisation | R4 | Several pages in one admin; tables already carry `pageId` | All included |
+| SP-4 | Several pages in one organisation | R4 | Several pages in one admin; tables already carry `pageId`. Core has the overview above them, the hub (below) | All included |
 | SP-5 | Trial page | Preview | `status preview` and publishing to a folder show the whole page before any address points to it | No time limit |
 | SP-6 | Switch page type | R5 | A setting, with a warning about what becomes visible | No support ticket |
 | SP-7 | Page deletion with a waiting period | R4 | Deleting a page waits 60 days and can be undone; owners are told |  |
@@ -57,7 +57,7 @@ to build.
 | SP-13 | Component and group order | Preview | Drag, or up and down buttons by keyboard | Works without a mouse |
 | SP-14 | Status change without an incident | Preview | On the component's screen, by API and CLI. Shown on the page and logged; webhook and Slack subscribers hear of it from R2 |  |
 | SP-15 | Show only when degraded | R2 | A switch per component. The import keeps the setting and says it waits | No feature flag; it is not ignored through the API |
-| SP-16 | Third-party components | R3 | Reads any page that serves `/api/v2`, and a list of well-known vendors that ships as data | Any vendor with such a page, by address |
+| SP-16 | Third-party components | R3 | A component follows one component of any page that serves `/api/v2`; a list of well-known vendors ships as data. Core lists a vendor's whole page with its state (below) | Any vendor with such a page, by address |
 | SP-17 | Third-party status override | R3 | Same |  |
 | SP-18 | Be listed as a third-party component | Preview | Our page serves `/api/v2`, so anyone can read it by address | No request to support |
 | SP-19 | Forgotten-component reminder | R2 | After 3, 6, 12 and 24 hours. Preview already reminds about open incidents | Then every 24 hours; Statuspage stops |
@@ -266,3 +266,15 @@ to build.
 | SP-172 | Status API: maintenances | Preview | The same; cancelled appears as completed |  |
 | SP-173 | Manage API | Preview | The same shapes: components, incidents and maintenances in Preview, subscribers in Core; pages, templates, postmortems and uptime in R2; metrics and access with their releases | Drafts, cancel, extend and preview |
 | SP-174 | API keys | Preview | Same | Read-only keys and three scopes |
+
+## Beyond Statuspage's list
+
+Ours, with no SP number and in no count above. Approved 2026-12-30 ([design](f50-status-page-design-hub-v1.md), D265 to D269).
+
+| Feature | Release | How | At Statuspage |
+|---|---|---|---|
+| Hub: one page with the live state of several status pages | Core | A list of addresses on any page, read once a minute. A page with nothing else is a hub | Not a feature. Atlassian made its own by hand, with custom HTML and JavaScript ([raw 17 §1](../../99-method/raw/17-status-hubs-research.md)) |
+| A page that does not answer | Core | "No information" after five minutes, with the time; the headline stops saying "all" | Their hub shows an empty grey bar for ever |
+| Suppliers beside the own components | Core | The same list; the headline stays about the own components | Third-party components, from a fixed list (SP-16) |
+| The hub in the JSON | Core | `linked_pages` in `summary.json`, and an `indicator` that counts the products | Their hub says "All Systems Operational" whatever the products say |
+| Mail about a product to those who follow the hub | R2 | Not designed further than the subject of a notice | None: subscribe at each product |

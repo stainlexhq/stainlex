@@ -4,6 +4,7 @@ import {
   NoticeKind,
   pageWords,
   type PublicEventState,
+  toLeaveHeaders,
 } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
@@ -65,20 +66,27 @@ export class DeliveryMailService {
     });
     if (row === undefined) return null;
     const texts =
-      row.kind === NoticeKind.confirm ? this.writeConfirmation(row) : await this.writeUpdate(row);
+      row.kind === NoticeKind.update ? await this.writeUpdate(row) : this.writeLink(row);
     if (texts === null) return null;
     const messageId = `${noticeId}.${subscriberId}@${this.messageHost}`;
-    return { to: row.address, messageId, ...texts };
+    // Whoever is still to confirm has nothing to leave.
+    const headers = toLeaveHeaders(this.subscriberUrl, row.linkToken);
+    const isSubscribed = row.kind !== NoticeKind.confirm;
+    return { to: row.address, messageId, ...texts, ...(isSubscribed ? { headers } : {}) };
   }
 
-  /** Asks to confirm. Nothing in it comes from whoever typed the address, so nobody can send words of their own with it. */
-  private writeConfirmation({
+  /**
+   * Gives a person their own link, to confirm or to change. Nothing in it comes from whoever typed the address, so nobody can
+   * send words of their own with it.
+   */
+  private writeLink({
+    kind,
     linkToken,
     pageName,
   }: IDeliveryMailRow): Pick<IStatusMail, 'subject' | 'text'> {
-    const words = subscriberWords.mail;
+    const words = kind === NoticeKind.manage ? subscriberWords.manageMail : subscriberWords.mail;
     const name = pageName.replace(/\s+/g, ' ');
-    const link = new URL(`/confirm/${linkToken}`, this.subscriberUrl).href;
+    const link = new URL(`/${kind}/${linkToken}`, this.subscriberUrl).href;
     return {
       subject: words.subject(name),
       text: `${[words.request(name), link, words.notYou].join('\n\n')}\n`,

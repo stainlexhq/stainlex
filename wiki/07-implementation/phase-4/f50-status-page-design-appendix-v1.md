@@ -17,7 +17,7 @@ releases, §K sources, §L names) say what, once. A later task may correct a sha
 One schema for SQLite and D1. Times are whole milliseconds since 1970, UTC. Ids are 12 characters, lower-case letters
 and digits, as Statuspage's, so imported ids fit. Columns ending in `Json` hold JSON. The statements below were run on
 `node:sqlite` (SQLite 3.53.4) on 2026-12-28, with every deletion the clean-up makes; on D1 they are UNCONFIRMED until
-the spike before release R2.
+the spike before release R2. The hub's tables, screens, API and commands are on [its own page, H3](f50-status-page-design-hub-v1.md) (approved 2026-12-30).
 
 ```sql
 CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL);

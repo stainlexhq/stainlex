@@ -32,10 +32,7 @@ export class ConfirmPageService {
    */
   async show(linkToken: string): Promise<Response> {
     const subscription = await this.subscriptions.find(linkToken);
-    if (subscription === null) return this.answerDead();
-    return subscription.isActive
-      ? this.answerConfirmed()
-      : this.answerQuestion(subscription, words.notYou);
+    return this.answer(linkToken, subscription, words.notYou);
   }
 
   /**
@@ -48,12 +45,27 @@ export class ConfirmPageService {
   async confirm(linkToken: string, request: Request): Promise<Response> {
     const agreedText = await readAgreedText(request);
     const subscription = await this.subscriptions.find(linkToken);
+    const isAgreed =
+      subscription !== null &&
+      !subscription.isActive &&
+      agreedText === toFormText(subscription.consentText);
+    if (!isAgreed) return this.answer(linkToken, subscription, words.changed);
+    if (await this.subscriptions.confirm(linkToken, subscription)) return this.answerConfirmed();
+    // Another press was first, or somebody asked again: only the database knows which.
+    return this.answer(linkToken, await this.subscriptions.find(linkToken), words.changed);
+  }
+
+  /** @returns the page for where the subscription stands; the note is for the question alone. */
+  private answer(
+    linkToken: string,
+    subscription: ISubscription | null,
+    note: string,
+  ): Promise<Response> | Response {
     if (subscription === null) return this.answerDead();
     if (subscription.isActive) return this.answerConfirmed();
-    const isDone =
-      agreedText === subscription.consentText &&
-      (await this.subscriptions.confirm(linkToken, subscription));
-    return isDone ? this.answerConfirmed() : this.answerQuestion(subscription, words.changed);
+    return subscription.isChoiceGone
+      ? new Response(null, { status: 303, headers: { Location: `/manage/${linkToken}` } })
+      : this.answerQuestion(subscription, note);
   }
 
   /** @returns the words the person agrees to, and the button. */
@@ -77,11 +89,16 @@ export class ConfirmPageService {
   }
 }
 
+/** @returns a text with every line break alike: a browser sends each as two characters, whatever the page had. */
+function toFormText(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
+}
+
 /** @returns the words that came with the form; `null` for a form without them; rejects with 400 when the body is no form. */
 async function readAgreedText(request: Request): Promise<string | null> {
   try {
     const text = (await request.formData()).get(agreedField);
-    return typeof text === 'string' ? text : null;
+    return typeof text === 'string' ? toFormText(text) : null;
   } catch {
     throw new RequestRefusedException(400);
   }

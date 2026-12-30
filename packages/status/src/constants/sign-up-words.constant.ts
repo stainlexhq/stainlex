@@ -6,16 +6,18 @@ const promise =
 export const signUpWords = {
   address: 'Email address',
   subscribe: 'Subscribe',
+  /** Beside the field for programs, for whoever sees the page without its style. */
+  trap: 'Leave this empty',
   scope: 'Tell me about',
   wholePage: 'The whole page',
   someComponents: 'Only these components',
   promise,
   sentTitle: 'Check your mail.',
-  sent: 'Open the link we sent to confirm your address.',
+  sent: 'Open the link we sent to confirm your address. If no mail comes, try again in ten minutes.',
   refusedTitle: 'That did not work.',
   refused: 'Check the address, and choose the whole page or at least one component.',
   tooManyTitle: 'Too many sign-ups for now.',
-  tooMany: 'Try again later. The RSS and Atom feeds work meanwhile.',
+  tooMany: 'Try again in an hour. The RSS and Atom feeds work meanwhile.',
   unreachableTitle: 'Sign-up by email does not work right now.',
   unreachable: 'Try again later. The RSS and Atom feeds work meanwhile.',
   /** For a browser without a script, which cannot tell by itself that the server is down. */

@@ -70,6 +70,9 @@ from Statuspage.
 - **Import from Statuspage** with a preview: settings, components, history, postmortems, templates and subscribers ([the
   move](../04-migration/from-atlassian-statuspage-v1.md)). It can be run again safely.
 - **Templates and postmortems,** the page's colours, and the API for subscribers.
+- **A status hub:** paste the addresses of other status pages, and the page shows each one's live state. A page with nothing
+  else is a hub for a company with many products; on a normal page the same list shows the suppliers. A page that does not
+  answer is never shown as working. [Design](../07-implementation/phase-4/f50-status-page-design-hub-v1.md).
 
 ### Later releases
 
@@ -114,6 +117,7 @@ table](../07-implementation/phase-4/f50-status-page-coverage-v1.md):
 - Statuspage: [raw 15](../99-method/raw/15-statuspage-atlassian-research.md), 174 numbered features.
 - Others: [raw 16](../99-method/raw/16-status-page-market-research.md) and [the readable
   page](../03-competitor-reference/status-others.md).
+- Hubs: [raw 17](../99-method/raw/17-status-hubs-research.md).
 - Our own code: [code survey](../07-implementation/phase-4/status-page-code-survey-v1.md).
 
 ## Acceptance
@@ -178,7 +182,19 @@ Each line is a test that runs in CI unless it says otherwise.
     day's uptime.
 30. A row of a plain CSV with no proof of consent is asked once, and gets nothing else until it says yes.
 31. A page of 1,100 components and 25,000 subscribers stays inside the budgets in the design's load section.
-32. **Before Core ships, a person has reviewed sign-up, the queue and the import,** and signed the review.
+32. **Before Core ships, a person has reviewed sign-up, the queue, the import and the hub's calls to other hosts,** and signed the review.
+
+**Core, the status hub**
+
+33. A person pastes twenty addresses and presses two buttons. Within two minutes the public page has every name, state and link.
+34. With every mix of states, the headline says "all" and `/api/v2` says `none` only when every page was read and is well.
+35. A page that stops answering keeps its state for five minutes and then has none, with the time. When the admin stops, an open hub takes
+    every state away after ten minutes, and `--without-admin` publishes none.
+36. No request reaches a private address: not by number, by name, by redirect, or when the DNS changes its answer between the check and the call.
+37. An answer that is HTML, too large, too slow or of the wrong shape gives "No information". No text of another page is in any public file.
+38. A page that lists itself is refused. Two hubs that list each other pass no state on.
+39. The sign-up of a hub says that it brings news of the hub only, and a changed state of a product sends no mail.
+40. The other pages of an imported account are offered as a list, and a hub can be set up by API and CLI alone.
 
 ---
 

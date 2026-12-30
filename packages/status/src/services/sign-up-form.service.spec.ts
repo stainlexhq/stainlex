@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { judgeSignUp } from '../browser/sign-up-outcome.js';
+import { pageStyle } from '../constants/page-style.constant.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { createStatusPageServices } from '../status-page.module.js';
 import {
@@ -62,6 +63,13 @@ describe('SignUpFormService (F50, task 1786)', () => {
     expect(readPolicy(page)).toContain(
       `connect-src 'self' ${subscriberUrl}; base-uri 'none'; form-action 'self' ${subscriberUrl}`,
     );
+  });
+
+  it('has a field that people neither see nor reach, and that says to leave it empty', () => {
+    const [field = ''] = /<div class="subscribe-topic".*?<\/div>/s.exec(draw()) ?? [];
+    expect(field).toMatch(/name="topic"[^>]*tabindex="-1"[^>]*autocomplete="off"/);
+    expect(field).toContain('Leave this empty');
+    expect(pageStyle).toContain('.subscribe-topic { display: none; }');
   });
 
   it('opens the policy of no other page', () => {

@@ -1,3 +1,5 @@
+import type { ILeaveHeaders } from './i-leave-headers.js';
+
 /**
  * One email of the status page (F50, design part 1 §3).
  *
@@ -16,4 +18,6 @@ export interface IStatusMail {
    * it once; without it the mailer makes one.
    */
   messageId?: string;
+  /** How a mail program leaves by itself; every mail to a subscriber has it, and no other. */
+  headers?: ILeaveHeaders;
 }

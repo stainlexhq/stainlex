@@ -84,6 +84,7 @@ export class SmtpStatusMailer implements IStatusMailer {
         text: mail.text,
         messageId: mail.messageId,
         signal: AbortSignal.timeout(this.options.sendLimitMs ?? mailRules.sendLimitMs),
+        headers: { ...mail.headers },
       });
       return { verdict: StatusMailVerdict.accepted, reason: null };
     } catch (failure) {

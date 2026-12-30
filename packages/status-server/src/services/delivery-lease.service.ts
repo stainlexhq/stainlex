@@ -17,7 +17,7 @@ import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
 const { waiting, sending, replaced, dropped } = DeliveryState;
 
 /** The kinds that `DeliveryMailService` has a text for. Any other waits, unsent, for the release that has one. */
-const sentKindsSql = `('${NoticeKind.confirm}', '${NoticeKind.update}')`;
+const sentKindsSql = `('${NoticeKind.confirm}', '${NoticeKind.manage}', '${NoticeKind.update}')`;
 
 /** Everything a condition on a delivery looks at. */
 const joinedSql = `delivery JOIN notice ON notice.id = delivery.noticeId

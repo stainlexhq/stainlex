@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 24
+count: 29
 date: 2026-12-28
 ---
 
@@ -251,3 +251,46 @@ controller (task 1783).
 
 **Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
 go without a change to the API.
+
+## The status hub, accepted by the user 2026-12-30
+
+Asked for by the user on 2026-12-30, for Core. **D265 to D269 were
+accepted by the user on 2026-12-30** with the mock-ups, as proposed. The user named the screen "Status hub". Design:
+[the hub](../07-implementation/phase-4/f50-status-page-design-hub-v1.md); research: [raw
+17](../99-method/raw/17-status-hubs-research.md).
+
+### D265 — A hub is a list on any page, not a kind of page
+
+A page may list other status pages. If it has no components of its own, its headline is about the list, and it is a
+hub.
+
+**Options.** (a) this; (b) a page type of its own; (c) waiting for several pages in one admin (R4). **Proposed: (a).**
+One screen serves twenty products and three suppliers. (c) would leave out every page that is not in the same admin.
+**Cost if wrong.** Low: a type can be added on top.
+
+### D266 — The admin reads the pages once a minute; readers never call another host
+
+**Options.** (a) the admin, into the page's files; (b) the reader's browser, as Atlassian's hub does; (c) both.
+**Proposed: (a).** The page stays plain files, and 20 companies do not learn who reads it. The price: while the admin
+is down nobody reads, and the hub says so for every line. **Cost if wrong.** Medium: (b) would need a script and a
+looser security policy.
+
+### D267 — What was not read is never shown as working
+
+After five minutes without a good read a line says "No information" and since when. The headline says "all" only when
+every page was read and is well. A page written without the admin shows no state at all. **Options for the time.** 2,
+5 or 15 minutes. **Proposed: 5:** five tries. **Cost if wrong.** Low: one constant.
+
+### D268 — `/api/v2` only, and nothing of another page but its state
+
+Any page that serves Statuspage's `/api/v2` files can be listed; everything else is a link without a state. The name
+is the team's. Titles of incidents, descriptions and logos of another page are never shown. **Options.** Titles too; a
+reader for each vendor. **Proposed: neither.** Another company's words on the team's page are a risk, and each format
+is a promise. **Cost if wrong.** Low: both can be added.
+
+### D269 — Mail about listed pages comes after Core
+
+Whoever signs up at a hub gets the hub's own news, and the form says so. Mail when a product's state changes is R2.
+Only the subject of a notice is made ready now. **Options.** (a) this; (b) in Core. **Proposed: (a).** (b) needs a
+choice for each person and a limit against flapping, and the queue it stands on is being built. **Cost if wrong.**
+Low: an added table and one more notice.
