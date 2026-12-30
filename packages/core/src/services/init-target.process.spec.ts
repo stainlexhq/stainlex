@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,9 +27,19 @@ const spec = [
   '',
 ].join('\n');
 
+/**
+ * The status page's API in small (F50): every path begins with a page, a list is a bare array, a body is
+ * one named object, sent as JSON or as a form, a change takes an `Idempotency-Key`, and an `Error`
+ * component is what every call answers when it says no.
+ */
+const pagedByPathSpec = readFileSync(
+  new URL('../../../../test/fixtures/openapi/scoped-incidents.yaml', import.meta.url),
+  'utf8',
+);
+
 describe('a config guessed for every shipped target (task 738)', () => {
   let core: IStainlexCore;
-  const directory = mkdtempSync(join(tmpdir(), 'stainlex-init-build-'));
+  const root = mkdtempSync(join(tmpdir(), 'stainlex-init-build-'));
   useSeededCheckEnvironment();
 
   beforeAll(() => {
@@ -40,37 +50,45 @@ describe('a config guessed for every shipped target (task 738)', () => {
   });
 
   afterAll(() => {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true });
   });
 
-  it('builds with no Error', async () => {
-    writeFileSync(join(directory, 'openapi.yml'), spec);
-    const request: IBuildRequest = {
-      startDirectory: directory,
-      configOverride: null,
-      specOverrides: [],
-      isVerbose: false,
-      allowRemoteRefs: false,
-      failOn: FailOnThreshold.error,
-      isTestStepSkipped: true,
-      isIntegrating: false,
-      isPushing: false,
-      isResuming: false,
-    };
-    const targets = ['typescript', 'python', 'go', 'cli'];
-    await core.init({
-      ...request,
-      targets,
-      org: null,
-      from: null,
-      apiName: null,
-      isDirtyAllowed: false,
-    });
+  it.each([
+    ['one operation and no server', spec],
+    ['the shapes of the status page API', pagedByPathSpec],
+  ])(
+    'builds %s with no Error',
+    async (_name, text) => {
+      const directory = mkdtempSync(join(root, 'project-'));
+      writeFileSync(join(directory, 'openapi.yml'), text);
+      const request: IBuildRequest = {
+        startDirectory: directory,
+        configOverride: null,
+        specOverrides: [],
+        isVerbose: false,
+        allowRemoteRefs: false,
+        failOn: FailOnThreshold.error,
+        isTestStepSkipped: true,
+        isIntegrating: false,
+        isPushing: false,
+        isResuming: false,
+      };
+      const targets = ['typescript', 'python', 'go', 'cli'];
+      await core.init({
+        ...request,
+        targets,
+        org: null,
+        from: null,
+        apiName: null,
+        isDirtyAllowed: false,
+      });
 
-    const outcome = await core.build(request);
+      const outcome = await core.build(request);
 
-    expect(outcome.failedTargets).toEqual([]);
-    expect(outcome.isFailing).toBe(false);
-    expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(targets);
-  }, 600_000);
+      expect(outcome.failedTargets).toEqual([]);
+      expect(outcome.isFailing).toBe(false);
+      expect(outcome.writtenTargets.map(({ target }) => target)).toEqual(targets);
+    },
+    600_000,
+  );
 });

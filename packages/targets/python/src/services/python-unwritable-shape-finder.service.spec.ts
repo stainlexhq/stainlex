@@ -215,7 +215,7 @@ describe('PythonUnwritableShapeFinder', () => {
     ).toEqual(['method cards.retrieve: a body spread over its variants']);
   });
 
-  it('no longer refuses a nullable, camelCase or excluded field, which task 409 writes; still refuses what no SDK shows', () => {
+  it('no longer refuses a nullable, camelCase or excluded field, which task 409 writes, or a date; still refuses what no SDK shows', () => {
     const [card] = skeletonModel.models;
     const [id] = card?.properties ?? [];
     if (id === undefined) {
@@ -238,9 +238,7 @@ describe('PythonUnwritableShapeFinder', () => {
 
     expect(describeShapes(withModel(skeletonModel, { properties: [nullableId] }))).toEqual([]);
     expect(describeShapes(withModel(skeletonModel, { properties: [excludedId] }))).toEqual([]);
-    expect(describeShapes(withModel(skeletonModel, { properties: [dateId] }))).toEqual([
-      'model Card: a string of the date format',
-    ]);
+    expect(describeShapes(withModel(skeletonModel, { properties: [dateId] }))).toEqual([]);
     expect(
       describeShapes(withModel(skeletonModel, { additionalProperties: nullableId.type })),
     ).toEqual(['model Card: additional properties']);

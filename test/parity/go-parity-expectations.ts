@@ -146,7 +146,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
   {
     fixtureId: 'anthropic-sdk-go-1.31.0',
     // 81 → 75 (2026-12-24): M18 tasks 1421 to 1423, 1431 and 1434 lift six refusals (`go-parity-refusals.ts`).
-    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 75 }],
+    // 75 → 71 (2026-12-30): inline enums and objects in request models are written, and what is left is named by field.
+    refusingCodes: [{ code: 'Unsupported/NotYetWritten', count: 71 }],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,

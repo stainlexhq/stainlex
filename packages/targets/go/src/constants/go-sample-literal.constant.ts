@@ -1,6 +1,6 @@
 import { type TestValue, TestValueKind } from '@stainlex/writer-kit';
 
-import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import { toGoStringLiteral } from './go-string-literal.constant.js';
@@ -29,7 +29,7 @@ const toPlainLiteral = (value: string | number | boolean): string =>
  * @param reason - what the value is, worded to follow `is`.
  * @returns the omission.
  */
-export const omitSampleValue = ({ wireName }: IGoSampleField, reason: string): IGoTestOmission => ({
+export const omitSampleValue = ({ wireName }: IGoParamsField, reason: string): IGoTestOmission => ({
   wireName,
   reason,
 });
@@ -41,7 +41,7 @@ export const omitSampleValue = ({ wireName }: IGoSampleField, reason: string): I
  * @param goType - its Go type.
  * @returns the omission.
  */
-export const omitUnwrittenType = (field: IGoSampleField, goType: string): IGoTestOmission =>
+export const omitUnwrittenType = (field: IGoParamsField, goType: string): IGoTestOmission =>
   omitSampleValue(field, `a ${goType}, which the Go sample writer does not write`);
 
 /**
@@ -51,7 +51,7 @@ export const omitUnwrittenType = (field: IGoSampleField, goType: string): IGoTes
  * @param goType - its Go type.
  * @returns the omission.
  */
-export const omitMismatch = (field: IGoSampleField, goType: string): IGoTestOmission =>
+export const omitMismatch = (field: IGoParamsField, goType: string): IGoTestOmission =>
   omitSampleValue(field, `a value the sample has none of type ${goType} for`);
 
 /**
@@ -63,7 +63,7 @@ export const omitMismatch = (field: IGoSampleField, goType: string): IGoTestOmis
  * @returns the scalar, or why it is none.
  */
 export const readSampleScalar = (
-  field: IGoSampleField,
+  field: IGoParamsField,
   value: TestValue,
   goType: string,
 ): string | number | boolean | IGoTestOmission => {
@@ -83,7 +83,7 @@ export const readSampleScalar = (
  * @returns the literal, or why there is none.
  */
 export const writeSampleScalar = (
-  field: IGoSampleField,
+  field: IGoParamsField,
   value: TestValue,
   goType: string,
 ): GoSampleText => {
@@ -148,7 +148,7 @@ export const qualifySampleType = (
  * @returns the expression, or why there is none.
  */
 export const writeUnknownValue = (
-  field: IGoSampleField,
+  field: IGoParamsField,
   value: TestValue,
   goType: string,
 ): GoSampleText => {

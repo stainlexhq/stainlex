@@ -1,0 +1,145 @@
+# The shapes of the status page's API (F50), in small: every path begins with a page, a list is a bare array,
+# a body is one named object as JSON or as a form, a change takes an Idempotency-Key, and every call can
+# answer with the same Error.
+openapi: 3.1.0
+info: { title: Scoped incidents, version: 1.0.0 }
+servers:
+  - { url: https://status.example.com }
+security:
+  - apiKey: []
+paths:
+  /v1/pages/{page_id}/incidents:
+    get:
+      operationId: listIncidents
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { name: q, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        '200':
+          description: The incidents.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Incident' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      operationId: createIncident
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/RepeatKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: &incident_body
+              type: object
+              required: [incident]
+              properties:
+                incident:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    start_date: { type: [string, 'null'], format: date }
+                    impact_override: { type: [string, 'null'], enum: [none, minor, major, null] }
+                    components:
+                      type: object
+                      additionalProperties: { type: string, enum: [operational, major_outage] }
+                    component_ids: { type: array, items: { type: string } }
+                    metadata:
+                      type: [object, 'null']
+                      additionalProperties: { type: object, additionalProperties: true }
+          application/x-www-form-urlencoded: { schema: *incident_body }
+      responses:
+        '201':
+          description: The incident.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Incident' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/pages/{page_id}/incidents/{incident_id}:
+    get:
+      operationId: getIncident
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Incident' }
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Incident' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateIncident
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Incident' }
+        - { $ref: '#/components/parameters/RepeatKey' }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: *incident_body }
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Incident' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteIncident
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Incident' }
+        - { $ref: '#/components/parameters/RepeatKey' }
+      responses:
+        '204': { description: Deleted. }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/pages/{page_id}/incidents/{incident_id}/cancel:
+    post:
+      operationId: cancelDowntime
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Incident' }
+        - { $ref: '#/components/parameters/RepeatKey' }
+      responses:
+        '200':
+          description: The incident.
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/Incident' } }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    apiKey: { type: http, scheme: bearer }
+  parameters:
+    Page: { name: page_id, in: path, required: true, schema: { type: string } }
+    Incident: { name: incident_id, in: path, required: true, schema: { type: string } }
+    RepeatKey: { name: Idempotency-Key, in: header, schema: { type: string, maxLength: 255 } }
+  responses:
+    Unauthorized:
+      description: There is no key.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: It is not there.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    TooManyRequests:
+      description: Too many calls.
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties: { message: { type: string } }
+    Incident:
+      type: object
+      required: [id, page_id, name, start_date, created_at, impact_override, incident_impacts, metadata]
+      properties:
+        id: { type: string }
+        page_id: { type: string }
+        name: { type: string }
+        start_date: { type: [string, 'null'], format: date }
+        created_at: { type: string, format: date-time }
+        impact_override: { type: [string, 'null'], enum: [none, minor, major, null] }
+        incident_impacts: { type: array, items: { type: object, additionalProperties: true } }
+        metadata:
+          type: object
+          additionalProperties: { type: object, additionalProperties: true }

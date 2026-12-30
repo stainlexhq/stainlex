@@ -18,6 +18,7 @@ export const importDiagnosticCodes = {
   specNotLocal: 'Import/SpecNotLocal',
   /** Note: keys filled from the spec bootstrap, listed once. */
   guessed: 'Import/Guessed',
+  goVersionSet: 'Init/GoVersionSet',
   /** Fatal: the source's API is not OpenAPI. */
   unsupportedSourceFormat: 'Import/UnsupportedSourceFormat',
   /** Warning: mapped with loss. */

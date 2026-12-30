@@ -350,3 +350,50 @@ and U-38 to U-46, U-49 in the [register](../07-implementation/phase-3/m18-python
 - **Debug log (CB-2).** The OAuth2 token request runs through the request's middlewares, so `option.WithDebugLog` shows
   it, and a caller's own middleware sees it too (F18 contract 7). The log hides more: see [F18](f18-escape-hatches.md).
 - **`cursor_id` pages back (R-G).** See [F13 notes](f13-pagination-notes.md).
+
+## Shapes below a named body object, on v2 (2026-12-30)
+
+The status page's API (F50) sends one named object as its body. On v2 the shapes below it are written now, each an
+UNCONFIRMED composition of pinned rules; the spec is `go-nested-body-shapes.process.spec.ts`. v1 still refuses them.
+- **`format: date`** is a `time.Time` tagged `format:"date"` in a response, a JSON body and the query string: v1's rule
+  (L `authrulev2.go:9786@008aeaf`, O `scheduleforroute.go:215@f279718`) in v2's form.
+- **A map of maps** is `map[string]map[string]any` and **a list of maps** `[]map[string]any`, in a response and a JSON body.
+- **A map of an inline enum's values** in a JSON body is `map[string]string`, its values in the field's comment, as a list of
+  them is `[]string` (A `message.go:1039-1040@80df704`).
+- **A nullable inline enum** in a JSON body is written as one that is not nullable. Its Go type holds no null, so `null` is
+  sent with the struct's `SetExtraFields`, and the field's comment says so.
+- **A `date` read back into a params struct** with `json.Unmarshal` is parsed by the field's format tag. Before, the field
+  was left unset without an error. A text that is no date is still left unset, as any value of the wrong type is.
+
+In the query string a map of maps, a map of enum values and a list of maps stay refused.
+
+## Models that hold themselves, inline types in request models, composed answers (2026-12-30)
+
+`init` starts a new Go SDK on v2, so v2 may refuse nothing that v1 writes. Seven fixture specs had more findings on v2; none has now.
+The specs are `go-recursive-models.process.spec.ts` and `go-request-model-shapes.process.spec.ts`.
+- **A model that holds itself** outside a list or a map is held as a pointer: `Next *Node`, `*NodeParam` in v2 params and
+  `param.Field[*NodeParam]` on v1. Both surfaces wrote `Next Node` in answers before, and v1 in params too, which Go does not
+  compile (`invalid recursive type`), so v1's lack of a finding was no support. v2 refused it in params. UNCONFIRMED: no Go pin
+  shows one.
+- **A declared model that a request sends** may hold an inline object, a list of them or, when only requests use it, an
+  inline enum. The struct is `<Model><Field>Param`, as A's `ToolInputSchemaParam`
+  ([observed, part 6](../03-stainless-reference/go-output-observed-v1-6.md)); the enum is `<Model><Field>`, as A's
+  `CacheControlEphemeralTTL`. The items of a list are named by the same rule, UNCONFIRMED.
+- **An answer that composes one declared object model with fields of its own** embeds the model last, as v1 does
+  (O `agency.go:49-53@f279718`), UNCONFIRMED on v2.
+- **`format: float` and `uuid`** are written on v2 as on v1, and a field with a `byte`, `uuid` or date format is written in a
+  JSON body and the query string whether or not it is required (UNCONFIRMED).
+- **An object that says nothing of what it holds** (`type: object` alone) is an unknown value, `any` on v2 and `interface{}`
+  on v1, UNCONFIRMED in Go. Only `x-stainless-empty-object` marks an object as empty
+  ([extensions](../03-stainless-reference/openapi-extensions.md)). A whole answer of that kind stays refused.
+- **An inline type of a request model that has another type's name**, such as `Thing` with an inline `meta` beside a model
+  `ThingMeta` (both `ThingMetaParam`), refuses `Thing` alone and names both, so `--skip-unsupported` leaves out `Thing`
+  and what uses it, not the whole SDK. The members the two types share are not reported again.
+- **A refused property is named once**, whether its response struct, its params form or both cannot hold it.
+
+Still refused on both surfaces: a union of plain values, such as `oneOf: [integer, array of numbers]`, in a request. v2
+needs the `Of…` request unions for it.
+
+**What v1 still refuses of the status page's API** (44 findings before this work, on the surface without `enable_v2`): a path parameter that
+is not positional (20), which CG shows as `AccountID param.Field[string]` with a `path` tag (CG `r2/bucketobject.go:377-395@08b721e2`),
+an inline object in a JSON body (15), a nullable body field (3), the shapes above in responses (5), and one clash of names (1, since closed by `init`). `init` starts a new Go SDK on v2 ([F9](f09-config-bootstrap.md)).

@@ -15,6 +15,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
+import { paramFormSuffix } from '../constants/go-params-scope.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
 import { isSharedModel } from '../constants/go-written-scope.constant.js';
@@ -25,9 +26,6 @@ import type { IGoNamingContext } from '../interfaces/i-go-naming-context.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { GoComposedBodyService } from './go-composed-body.service.js';
 import type { GoNamingService } from './go-naming.service.js';
-
-/** What a declared object model's params form is named with (H:ingress.go:149@8dd4897). */
-const paramFormSuffix = 'Param';
 
 /**
  * The Go type of each primitive the skeleton writes: `int64` and `float64` for numbers, as every
@@ -441,12 +439,13 @@ export class GoTypeService {
    * (`map[string]int64`, H:instance.go:695@8dd4897, L:authrulev2.go:4657@008aeaf), and so are unknown
    * values (`map[string]any`, OG:shared/shared.go:899@a157b3db; `map[string]interface{}`,
    * K:integrationcensus.go:46@4b86a0d; M18 task 1421, `toGoUnknownType`). Nullable values
-   * (`nullable_map_items`), tagged formats, objects and declared models as values, properties beside
-   * the map, and (v1-type) a list of maps have no pin, so they are refused.
+   * (`nullable_map_items`), tagged formats and declared models as values, properties beside the map, and
+   * on v1 a map or a list of maps have no pin, so they are refused.
    *
    * UNCONFIRMED, each written as a composition of pinned rules (controller rule, task 636 fix round 1):
    * - values of `bool`, `float64` (a plain or `double` number), and on v1 `int32` and `float`: the
    *   surface's pinned scalar rule (`goFormats`, the four primitives) inside the pinned map rule;
+   * - a map of maps on v2, `map[string]map[string]any`: the pinned map rule inside itself;
    * - a required or nullable map on v2 (`api:"required"`, `api:"nullable"`): v2's pinned field-tag
    *   rule (H:build.go:115, 123@8dd4897) on L's required and nullable v1 maps (L:transaction.go:449,
    *   authrulev2.go:6281@008aeaf); every H map field is optional;
@@ -462,8 +461,24 @@ export class GoTypeService {
     if (values === null || values.isNullable || this.toFormatTag(values) !== '') {
       return null;
     }
-    const valueType = this.toFormattedType(values, surface);
+    const nestedMapType = surface === GoSurface.v2 ? this.toMapType(values, surface) : null;
+    const valueType = nestedMapType ?? this.toFormattedType(values, surface);
     return valueType === null ? null : `map[string]${valueType}`;
+  }
+
+  /**
+   * Writes a v2 list's item that is no model, enum, list or inline object: a primitive with no format, an
+   * unknown value (`any`) or a map (`map[string]any`), UNCONFIRMED: no pin shows a list of maps.
+   *
+   * @param items - the list's item type, not nullable.
+   * @returns the Go type, or `null` for anything else.
+   */
+  toListItemType(items: TypeReference): string | null {
+    return (
+      toGoUnknownType(items, GoSurface.v2) ??
+      this.toPrimitiveType(items) ??
+      this.toMapType(items, GoSurface.v2)
+    );
   }
 
   /**
@@ -494,26 +509,17 @@ export class GoTypeService {
   }
 
   /**
-   * Writes a v2 params field's primitive: an untagged format in any form (H:resource.go:199,
-   * build.go:253@8dd4897), and a tagged one only as a required, non-nullable string in a JSON body
-   * (`Data string \`json:"data" api:"required" format:"byte"\``, A:message.go:109@80df704). A
-   * `time.Time` in a JSON body, required or not, is v1's `date-time` field
-   * (L:authrulev2backtest.go:206@008aeaf) in v2's form, UNCONFIRMED: no v2 pin shows a `time.Time`
-   * params field (M18 task 1338). No v2 pin shows a query field with a format tag.
+   * Writes a v2 params field's primitive: an untagged format in any encoding (H:resource.go:199,
+   * build.go:253@8dd4897), and a tagged one in a JSON body or the query string (`isWrittenV2TaggedParam`).
    *
    * @param type - the field's type.
-   * @param isRequired - whether the field is required.
    * @param encoding - the params struct's encoding.
    * @returns the Go type, or `null` when v2 does not write it.
    */
-  toParamsPrimitiveType(
-    type: TypeReference,
-    isRequired: boolean,
-    encoding: GoParamsEncoding,
-  ): string | null {
-    const goType = this.toFormattedType(type, GoSurface.v2);
-    const isTagWritten = isWrittenV2TaggedParam(goType, isRequired && !type.isNullable, encoding);
-    return this.toFormatTag(type) === '' || isTagWritten ? goType : null;
+  toParamsPrimitiveType(type: TypeReference, encoding: GoParamsEncoding): string | null {
+    return this.toFormatTag(type) === '' || isWrittenV2TaggedParam(encoding)
+      ? this.toFormattedType(type, GoSurface.v2)
+      : null;
   }
 
   /**

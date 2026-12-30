@@ -2,7 +2,6 @@ import {
   type IEnumTypeReference,
   type IMethodModel,
   type IModelDefinition,
-  type IObjectTypeReference,
   type IPropertyModel,
   type IUnionTypeReference,
   ModelWireUse,
@@ -15,8 +14,9 @@ import {
   findMethodResponseObject,
   findPageItemObject,
 } from '../constants/go-method-result.constant.js';
-import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
+import { toModelFieldGoType } from '../constants/go-self-holding-model.constant.js';
+import { listResponseProperties } from '../constants/go-written-scope.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoMethodResponse } from '../interfaces/i-go-method-response.js';
@@ -142,7 +142,12 @@ export class ResponseTypeService {
       case TypeReferenceKind.constant:
         return this.toConstantFieldType(type, context);
       case TypeReferenceKind.model:
-        return this.toModelTypeName(type.name, context, property);
+        return toModelFieldGoType(
+          this.toModelTypeName(type.name, context, property),
+          type,
+          false,
+          context,
+        );
       case TypeReferenceKind.array:
       case TypeReferenceKind.object:
         return this.toContainerFieldType(property, ownerName, context);
@@ -229,29 +234,9 @@ export class ResponseTypeService {
     }
     if (mapResponse !== null) {
       const mapType = this.goTypeService.toMapType(mapResponse, context.namingContext.surface);
-      return mapType === null ? null : { name, type, mapType };
+      return mapType === null ? null : { name, type, mapType, embeddedTypeName: null };
     }
-    return this.toObjectResponse(type, name, context);
-  }
-
-  /**
-   * Writes an object response as its own struct; a whole nullable response object is refused (task
-   * 1423, ruling R49).
-   *
-   * @param type - the response or page item object.
-   * @param name - the struct's name.
-   * @param context - the SDK model and its naming.
-   * @returns the struct, or `null` when v2 does not write it.
-   */
-  private toObjectResponse(
-    type: IObjectTypeReference,
-    name: string,
-    context: IGoTypeContext,
-  ): IGoMethodResponse | null {
-    const isWritten =
-      !type.isNullable &&
-      this.responseInlineObjectService.toInlineObjectType(type, name, context) !== null;
-    return isWritten ? { name, type, mapType: null } : null;
+    return this.responseInlineObjectService.toMethodStruct(type, name, context);
   }
 
   /**
@@ -450,12 +435,16 @@ export class ResponseTypeService {
     if (type.kind === TypeReferenceKind.array) {
       return this.toListType(type.items, context);
     }
-    return type.kind === TypeReferenceKind.object
-      ? this.goTypeService.toMapType(type, context.namingContext.surface)
-      : null;
+    return (
+      toGoUnknownType(type, GoSurface.v2) ??
+      this.goTypeService.toMapType(type, context.namingContext.surface)
+    );
   }
 
-  /** A list's type: of primitives, unknown values (`[]any`), declared object or union models, or lists of those. */
+  /**
+   * A list's type: of primitives, unknown values (`[]any`), maps (`[]map[string]any`, UNCONFIRMED: the
+   * pinned map inside the pinned list), declared object or union models, or lists of those.
+   */
   private toListType(items: TypeReference, context: IGoTypeContext): string | null {
     if (items.isNullable) {
       return null;
@@ -469,7 +458,7 @@ export class ResponseTypeService {
     const itemType =
       items.kind === TypeReferenceKind.array
         ? this.toListType(items.items, context)
-        : (toGoUnknownType(items, GoSurface.v2) ?? this.goTypeService.toPrimitiveType(items));
+        : this.goTypeService.toListItemType(items);
     return itemType === null ? null : `[]${itemType}`;
   }
 

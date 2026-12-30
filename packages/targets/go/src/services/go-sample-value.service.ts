@@ -35,7 +35,7 @@ import { renderFieldRows } from '../constants/go-test-call-lines.constant.js';
 import { goTestScalarTypes, writeGoTestLiteral } from '../constants/go-test-literal.constant.js';
 import { listRequestProperties } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
-import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSamplePosition } from '../interfaces/i-go-sample-position.js';
 import type { IGoSampleValueParts } from '../interfaces/i-go-sample-value-parts.js';
@@ -52,6 +52,9 @@ const toPlainValue = (value: TestValue): TestValue =>
 
 /** The package of a `$shared` model's Go name. */
 const sharedNamePattern = new RegExp(`^${sharedPackageName}[.]`);
+
+/** What the Go type of a field starts with when its model holds itself (`toModelFieldGoType`). */
+const pointerPrefix = '*';
 
 /**
  * Writes the value of a params field of any shape in a Go sample (R-M, F36): a list literal, an enum's
@@ -82,7 +85,7 @@ export class GoSampleValueService {
    * @returns the expression and the SDK packages it imports, or why it is not written.
    */
   renderField(
-    field: IGoSampleField,
+    field: IGoParamsField,
     value: TestValue,
     owner: IGoSampleOwner,
     context: IGoSdkContext,
@@ -155,6 +158,10 @@ export class GoSampleValueService {
     }
     if (goTestScalarTypes.has(goType)) {
       return writeSampleScalar(field, value, goType);
+    }
+    if (goType.startsWith(pointerPrefix)) {
+      const pointed = this.writeTyped(goType.slice(pointerPrefix.length), position, value);
+      return typeof pointed === 'string' ? `&${pointed}` : pointed;
     }
     const isContainer = goType.startsWith(goListPrefix) || goType.startsWith(goMapPrefix);
     return isContainer
@@ -249,9 +256,11 @@ export class GoSampleValueService {
     if (field.type.kind !== TypeReferenceKind.object) {
       return omitUnwrittenType(field, goType);
     }
-    const scope = { ...owner.scope, inlineEnumOwner: goType, isInlineObject: true };
+    const { inlineObjectSuffix } = owner.scope;
+    const ownerName = goType.slice(0, goType.length - inlineObjectSuffix.length);
+    const scope = { ...owner.scope, inlineEnumOwner: ownerName, isInlineObject: true };
     return this.writeStruct(goType, field.type.properties, entries, {
-      owner: { enumOwnerName: goType, scope },
+      owner: { enumOwnerName: ownerName, scope },
       context,
     });
   }
@@ -285,7 +294,7 @@ export class GoSampleValueService {
   private listStructFields(
     properties: readonly IPropertyModel[],
     { model, namingContext }: IGoSdkContext,
-  ): IGoSampleField[] {
+  ): IGoParamsField[] {
     const isV2 = namingContext.surface === GoSurface.v2;
     const fields = listRequestProperties(properties)
       .filter(({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant))

@@ -129,7 +129,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 
 ## go: shapes not written yet
 
-58 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
+57 shapes are refused, in 3 kinds. The Evidence column says whether a Stainless SDK shows the shape.
 
 ### `go`: Not yet written
 
@@ -174,7 +174,6 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | `method.pageItem` | pagination of items that are not object models is not supported | No Stainless SDK checked yet |
 | `method.pageVerb` | pagination on this HTTP method is not supported | No Stainless SDK checked yet |
 | `method.paginationScheme` | this pagination scheme is not supported | No Stainless SDK checked yet |
-| `method.paramForm` | this model cannot be used in a request yet | No Stainless SDK shows this shape |
 | `method.parameter` | parameters of this type or location are not supported | No Stainless SDK checked yet |
 | `method.paramsOnlyEnum` | a request-only inline enum on a model used in responses too is not supported | No Stainless SDK shows this shape |
 | `method.pathField` | a non-positional path parameter in this position is not supported | No Stainless SDK shows this shape |
@@ -309,7 +308,7 @@ These 4 forms are written. No Stainless SDK we have checked shows them, so a Sta
 | `type.boundName` | its name is taken by a name the SDK already uses | No Stainless SDK shows this shape |
 | `type.composition` | models composed with allOf are not supported | No Stainless SDK checked yet |
 | `type.constValue` | x-stainless-const values are not supported here | No Stainless SDK checked yet |
-| `type.dateFormat` | strings of the date format are not supported here | No Stainless SDK shows this shape |
+| `type.dateFormat` | strings of the date format inside a map or a union are not supported | No Stainless SDK shows this shape |
 | `type.emptyObject` | an object with no properties is not supported | No Stainless SDK checked yet |
 | `type.excludedModel` | it uses a model that is excluded from this SDK | A mistake in the spec or settings, not an SDK shape |
 | `type.fieldName` | a field name that does not become a Python identifier is not supported | No Stainless SDK checked yet |

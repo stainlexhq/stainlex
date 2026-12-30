@@ -7,7 +7,7 @@ import {
 } from '@stainlex/sdk-model';
 import { type ITestObjectValue, TestValueKind } from '@stainlex/writer-kit';
 
-import type { IGoSampleField } from '../interfaces/i-go-sample-field.js';
+import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
@@ -30,7 +30,7 @@ export const toFormOwner = (definition: IModelDefinition): IGoSampleOwner => ({
  * @param modelName - the body's model.
  * @returns the field, a required one of the model's type.
  */
-export const toWholeBodyField = (modelName: string): IGoSampleField => ({
+export const toWholeBodyField = (modelName: string): IGoParamsField => ({
   wireName: modelName,
   name: modelName,
   type: {
@@ -43,6 +43,7 @@ export const toWholeBodyField = (modelName: string): IGoSampleField => ({
   description: null,
   deprecation: null,
   location: ParameterLocation.body,
+  isWholeBody: true,
 });
 
 /**
