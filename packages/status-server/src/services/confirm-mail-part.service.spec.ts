@@ -53,7 +53,7 @@ describe('ConfirmMailPartService (F50, task 1786)', () => {
     expect(await part.hasDueMail()).toBe(false);
     const { id } = await world.readSubscriber();
     expect(world.logLines).toEqual([
-      `A confirmation to the subscriber ${id} was not sent yet: greylisted`,
+      `The link for the subscriber ${id} was not sent yet: greylisted`,
     ]);
 
     world.access.clock.advance(5 * 60_000);

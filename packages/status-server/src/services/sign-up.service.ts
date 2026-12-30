@@ -1,11 +1,7 @@
 import {
   createStatusId,
-  DeliveryState,
-  hashSubscriberAddress,
   type IStatusStatement,
   logLine,
-  NoticeKind,
-  NoticeSubjectKind,
   pageWords,
   signUpFormParts,
   SubscriberChannel,
@@ -13,16 +9,11 @@ import {
 } from '@stainlex/status';
 
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
+import type { IKnownAddress } from '../interfaces/i-known-address.js';
 import type { ISignUpParts } from '../interfaces/i-sign-up-parts.js';
 import type { ISignUpWish } from '../interfaces/i-sign-up-wish.js';
 import { describeError } from './describe-failure.function.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
-
-/** What a sign-up needs of the page. */
-interface ISignUpPageRow {
-  id: string;
-  suppressionKey: string;
-}
 
 /** The person of an address, unless they have confirmed: then nothing that a stranger types changes anything. */
 const openSubscriber = `SELECT id FROM subscriber
@@ -47,16 +38,11 @@ export class SignUpService {
    * @returns the wish; `null` when the address is none, or no component on the page was chosen.
    */
   async readWish(form: FormData): Promise<ISignUpWish | null> {
-    const { addressField, componentField, scopeField, someComponents, wholePage } = signUpFormParts;
-    const typed = form.get(addressField);
+    const typed = form.get(signUpFormParts.addressField);
     const address = typeof typed === 'string' ? toSubscriberAddress(typed) : null;
     if (address === null) return null;
-    const scope = form.get(scopeField);
-    if (scope === wholePage) return { address, isWholePage: true, componentIds: [] };
-    if (scope !== someComponents) return null;
-    const chosenIds = form.getAll(componentField).filter((id) => typeof id === 'string');
-    const componentIds = await this.listOnPage(chosenIds);
-    return componentIds.length === 0 ? null : { address, isWholePage: false, componentIds };
+    const choice = await this.parts.choices.readChoice(form);
+    return choice === null ? null : { address, ...choice };
   }
 
   /**
@@ -74,40 +60,40 @@ export class SignUpService {
     }
   }
 
-  /** @returns those of the ids that are components on the page now. */
-  private async listOnPage(ids: readonly string[]): Promise<string[]> {
-    const rows = await this.parts.store.reader.readAll<Pick<ISignUpPageRow, 'id'>>({
-      sql: `SELECT id FROM component
-        WHERE archivedAt IS NULL AND id IN (SELECT value FROM json_each(?1)) ORDER BY id`,
-      values: [JSON.stringify(ids)],
-    });
-    return rows.map(({ id }) => id);
+  /**
+   * Writes the subscriber, their choice and the mail, all or none. For somebody who has confirmed there is only the mail, by which
+   * they can change their choice themselves.
+   */
+  private async write(wish: ISignUpWish): Promise<void> {
+    const { linkMails, store } = this.parts;
+    const known = await linkMails.findAddress(wish.address);
+    if (known === null) return;
+    const mail = linkMails.buildMail(known);
+    await store.outsideWrites.write(
+      known.state === SubscriberState.active
+        ? mail
+        : [...this.toWishStatements(known, wish), ...mail],
+    );
   }
 
-  /** Writes the subscriber, their choice and the mail, all or none. Before the set-up there is no page, and nothing to do. */
-  private async write(wish: ISignUpWish): Promise<void> {
-    const { clock, store } = this.parts;
-    const [page] = await store.reader.readAll<ISignUpPageRow>({
-      sql: 'SELECT id, suppressionKey FROM page ORDER BY id LIMIT 1',
-      values: [],
-    });
-    if (page === undefined) return;
-    const nowMs = clock.now().getTime();
-    const addressHash = await hashSubscriberAddress(page.suppressionKey, wish.address);
-    await store.outsideWrites.write([
-      this.toSubscriberStatement(page.id, addressHash, wish, nowMs),
+  /** @returns the statements that keep who wants to hear of what. */
+  private toWishStatements(
+    { addressHash, pageId }: IKnownAddress,
+    wish: ISignUpWish,
+  ): IStatusStatement[] {
+    return [
+      this.toSubscriberStatement(pageId, addressHash, wish),
       {
         sql: `DELETE FROM subscriberComponent WHERE subscriberId IN (${openSubscriber})`,
-        values: [page.id, addressHash],
+        values: [pageId, addressHash],
       },
       {
         sql: `INSERT INTO subscriberComponent (subscriberId, componentId)
           SELECT person.id, component.id FROM (${openSubscriber}) AS person, component
           WHERE component.id IN (SELECT value FROM json_each(?3))`,
-        values: [page.id, addressHash, JSON.stringify(wish.componentIds)],
+        values: [pageId, addressHash, JSON.stringify(wish.componentIds)],
       },
-      ...this.toMailStatements(page.id, addressHash, nowMs),
-    ]);
+    ];
   }
 
   /**
@@ -118,9 +104,9 @@ export class SignUpService {
     pageId: string,
     addressHash: string,
     { address, isWholePage }: ISignUpWish,
-    nowMs: number,
   ): IStatusStatement {
-    const { publicUrl, random, secretSource } = this.parts;
+    const { clock, publicUrl, random, secretSource } = this.parts;
+    const nowMs = clock.now().getTime();
     const consent = {
       at: nowMs,
       text: pageWords.signUp.promise,
@@ -138,26 +124,5 @@ export class SignUpService {
         ...[secretSource.createSecret(), nowMs, JSON.stringify(consent)],
       ],
     };
-  }
-
-  /** @returns the statements that queue the mail, a notice with its one delivery; while one still waits there is no second. */
-  private toMailStatements(pageId: string, addressHash: string, nowMs: number): IStatusStatement[] {
-    const noticeId = createStatusId(this.parts.random);
-    return [
-      {
-        sql: `INSERT INTO notice
-            (id, pageId, subjectKind, subjectId, kind, occasion, isByPerson, detailJson, createdAt, fannedOutAt)
-          SELECT ?3, ?1, '${NoticeSubjectKind.subscriber}', id, '${NoticeKind.confirm}', ?3, 1, '{}', ?4, ?4
-          FROM (${openSubscriber}) AS person
-          WHERE NOT EXISTS (SELECT 1 FROM delivery
-            WHERE subscriberId = person.id AND state = '${DeliveryState.waiting}')`,
-        values: [pageId, addressHash, noticeId, nowMs],
-      },
-      {
-        sql: `INSERT INTO delivery (noticeId, subscriberId, state, dueAt)
-          SELECT id, subjectId, '${DeliveryState.waiting}', createdAt FROM notice WHERE id = ?1`,
-        values: [noticeId],
-      },
-    ];
   }
 }

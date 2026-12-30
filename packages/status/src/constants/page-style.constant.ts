@@ -1,3 +1,5 @@
+import { signUpStyle } from './sign-up-style.constant.js';
+
 /** How many days the uptime bars show. */
 const barDays = 90;
 
@@ -134,13 +136,7 @@ ${dayClasses}
 .uptime-month-names { color: var(--status-text-muted); }
 
 /* Get updates */
-.subscribe { display: grid; gap: var(--status-space-4); }
-.subscribe-row { display: flex; gap: var(--status-space-2); }
-.subscribe-row .input { flex: 1; min-width: 0; }
-.subscribe-parts { display: none; grid-template-columns: 1fr 1fr; gap: 0 var(--status-space-4); margin-top: var(--status-space-2); padding-top: var(--status-space-2); border-top: 1px solid var(--status-line); }
-.subscribe:has(#only-parts:checked) .subscribe-parts { display: grid; }
-.subscribe-parts .choice { overflow-wrap: anywhere; }
-.subscribe-sent { display: none; }
+${signUpStyle}.subscribe-sent { display: none; }
 .subscribe-sent:target { display: block; }
 .subscribe-failed { display: flex; gap: var(--status-space-2); }
 .subscribe-failed[hidden] { display: none; }

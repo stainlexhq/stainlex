@@ -1,4 +1,8 @@
+import type { AskForLinkService } from '../services/ask-for-link.service.js';
 import type { ConfirmPageService } from '../services/confirm-page.service.js';
+import type { LeaveService } from '../services/leave.service.js';
+import type { LinkMailService } from '../services/link-mail.service.js';
+import type { ManagePageService } from '../services/manage-page.service.js';
 import type { SignUpService } from '../services/sign-up.service.js';
 import type { SubscriberPageService } from '../services/subscriber-page.service.js';
 import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
@@ -6,12 +10,20 @@ import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.j
 /** What the routes of the subscriber port work with. */
 export interface ISubscriberRoutesParts extends Pick<
   ISubscriberHandlerOptions,
-  'publicUrl' | 'runAfterAnswer'
+  'isMailOn' | 'publicUrl' | 'runAfterAnswer'
 > {
   /** Takes the wish for emails. */
   signUps: SignUpService;
   /** The page behind the link that confirms it. */
   confirmPages: ConfirmPageService;
+  /** The way out. */
+  leaving: LeaveService;
+  /** A subscriber's own page. */
+  managePages: ManagePageService;
+  /** The pages around asking for the link to it. */
+  linkQuestions: AskForLinkService;
+  /** Sends that link. */
+  linkMails: LinkMailService;
   /** Draws the other pages. */
   pages: SubscriberPageService;
 }

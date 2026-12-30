@@ -7,12 +7,14 @@ import { RequestRefusedException } from '../exceptions/request-refused.exception
 import type { IRouteContext } from '../interfaces/i-route-context.js';
 import type { IOpenRoute } from '../interfaces/i-route.js';
 import type { ISubscriberRoutesParts } from '../interfaces/i-subscriber-routes-parts.js';
+import { manageLinkPath } from './ask-for-link.service.js';
+import { toSubscriberAddress } from './subscriber-address.function.js';
 
 const open = { role: 'none', scope: RouteScope.none } as const;
 
 /**
- * The routes by which a reader signs up for emails (F50, design appendix §D). Task 1787 adds the ways to leave and to change.
- * Nobody signs in here: whoever has the token of a link is its person.
+ * The routes by which a reader signs up for emails, changes them and leaves (F50, design appendix §D). Nobody signs in here:
+ * whoever has the token of a link is its person.
  */
 export class SubscriberRoutesService {
   /** @param parts - what the routes work with. */
@@ -20,17 +22,32 @@ export class SubscriberRoutesService {
 
   /** @returns the lines for the route table of the subscriber port. */
   buildRoutes(): readonly IOpenRoute[] {
-    const { confirmPages, publicUrl } = this.parts;
-    const confirm = { path: '/confirm/<token>', limit: RouteLimit.open, ...open } as const;
+    return [
+      ...(this.parts.isMailOn ? this.buildMailingRoutes() : []),
+      ...this.buildConfirmRoutes(),
+      ...this.buildManageRoutes(),
+      ...this.buildLeaveRoutes(),
+    ];
+  }
+
+  /** @returns the routes that have a mail sent to an address somebody typed. */
+  private buildMailingRoutes(): readonly IOpenRoute[] {
+    const mailing = { method: 'POST', limit: RouteLimit.signUp, ...open } as const;
     return [
       {
-        method: 'POST',
+        ...mailing,
         path: signUpFormParts.path,
-        limit: RouteLimit.signUp,
-        ...open,
-        readableFrom: new URL(publicUrl).origin,
+        readableFrom: new URL(this.parts.publicUrl).origin,
         handle: (request) => this.signUp(request),
       },
+      { ...mailing, path: manageLinkPath, handle: (request) => this.askForLink(request) },
+    ];
+  }
+
+  private buildConfirmRoutes(): readonly IOpenRoute[] {
+    const { confirmPages } = this.parts;
+    const confirm = { path: '/confirm/<token>', limit: RouteLimit.open, ...open } as const;
+    return [
       {
         method: 'GET',
         ...confirm,
@@ -40,6 +57,45 @@ export class SubscriberRoutesService {
         method: 'POST',
         ...confirm,
         handle: (request, context) => confirmPages.confirm(readToken(context), request),
+      },
+    ];
+  }
+
+  private buildManageRoutes(): readonly IOpenRoute[] {
+    const { managePages } = this.parts;
+    const manage = { path: '/manage/<token>', limit: RouteLimit.open, ...open } as const;
+    return [
+      {
+        method: 'GET',
+        ...manage,
+        handle: ({ url }, context) =>
+          managePages.show(readToken(context), new URL(url).searchParams.has('download')),
+      },
+      {
+        method: 'POST',
+        ...manage,
+        handle: async (request, context) =>
+          managePages.save(readToken(context), await readForm(request)),
+      },
+    ];
+  }
+
+  /** @returns the way out, which no limit and no check of the sender may block. */
+  private buildLeaveRoutes(): readonly IOpenRoute[] {
+    const { leaving } = this.parts;
+    const leave = {
+      path: '/leave/<token>',
+      limit: RouteLimit.open,
+      ...open,
+      isUncounted: true,
+      isFromAnywhere: true,
+    } as const;
+    return [
+      { method: 'GET', ...leave, handle: () => leaving.show() },
+      {
+        method: 'POST',
+        ...leave,
+        handle: (_request, context) => leaving.leave(readToken(context)),
       },
     ];
   }
@@ -60,6 +116,20 @@ export class SubscriberRoutesService {
     if (isFromScript) return new Response(null, { status: 204 });
     const Location = `${publicUrl.replace(/\/+$/, '')}/#${signUpFormParts.sentAnchor}`;
     return new Response(null, { status: 303, headers: { Location } });
+  }
+
+  /**
+   * Has the link to a subscription sent to its address.
+   *
+   * @returns the same page for every address, before the address is looked up.
+   */
+  private async askForLink(request: Request): Promise<Response> {
+    const { linkMails, linkQuestions, runAfterAnswer } = this.parts;
+    const typed = (await readForm(request)).get(signUpFormParts.addressField);
+    const address = typeof typed === 'string' ? toSubscriberAddress(typed) : null;
+    if (address === null) return linkQuestions.answerRefused();
+    runAfterAnswer(() => linkMails.sendManageLink(address));
+    return linkQuestions.answerAsked();
   }
 
   /** @returns the page that says what is wrong with the form. */

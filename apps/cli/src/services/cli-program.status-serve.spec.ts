@@ -327,12 +327,35 @@ email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
     expect((await fetch(`${signUpPort}/sign-in`)).status).toBe(404);
 
     await vi.waitFor(
-      () => expect(reporter.stderr).toMatch(/A confirmation to the subscriber \w{12} was not sent/),
+      () => expect(reporter.stderr).toMatch(/The link for the subscriber \w{12} was not sent/),
       60_000,
     );
     hostProcess.emit('SIGTERM');
     await exitCode;
     expect(reporter.stderr).not.toContain('ada');
+  });
+
+  it('lets people leave while the login of the mail server is missing', async () => {
+    vi.stubEnv('F50_SMTP', '');
+    await writeFile(
+      join(folder, 'status.yml'),
+      `${smallestFile}subscriberUrl: https://status-mail.example.net
+email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
+`,
+    );
+    const { exitCode, hostProcess, reporter } = await serve();
+    const { subscriberPort } = JSON.parse(reporter.stdout) as IStatusServeJsonReport;
+    const post = (path: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${String(subscriberPort)}${path}`, {
+        method: 'POST',
+        headers: { Origin: 'https://status.example.com' },
+        body: new URLSearchParams({ 'List-Unsubscribe': 'One-Click' }),
+      });
+
+    expect((await post('/leave/an-old-link')).status).toBe(200);
+    expect((await post('/subscribe')).status).toBe(404);
+    hostProcess.emit('SIGTERM');
+    await exitCode;
   });
 
   it('goes on with the admin when the port for sign-ups is taken', async () => {

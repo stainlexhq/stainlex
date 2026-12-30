@@ -14,4 +14,6 @@ export interface ISubscriberHandlerOptions
   publicUrl: string;
   /** `subscriberUrl` of `status.yml`: where this port is reached. */
   subscriberUrl: string;
+  /** Whether mail can be sent. Without it nobody can sign up, but whoever has a link can still change and leave. */
+  isMailOn: boolean;
 }

@@ -126,7 +126,16 @@ export class StatusConfigPartsService {
     if (!this.rightParts(config)) {
       throw new Error('status.yml does not fit its schema after its wrong parts were taken out.');
     }
-    return config;
+    const leaveUrl = this.findLeaveUrl(document);
+    return config.subscriberUrl === undefined && leaveUrl !== undefined
+      ? { ...config, leaveUrl }
+      : config;
+  }
+
+  /** @returns `subscriberUrl` when it is right by itself, whatever else of the file is not. */
+  private findLeaveUrl({ subscriberUrl }: IJsonObject): string | undefined {
+    const alone: unknown = subscriberUrl === undefined ? {} : { subscriberUrl };
+    return this.rightParts(alone) ? alone.subscriberUrl : undefined;
   }
 
   /** Puts the value of its variable in place of a part's `{{env.NAME}}`. */

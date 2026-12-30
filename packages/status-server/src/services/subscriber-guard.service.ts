@@ -1,8 +1,7 @@
 import { forgedRequestWords } from '../constants/refusal-words.constant.js';
-import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRouteCaller } from '../interfaces/i-route-caller.js';
-import type { Route } from '../interfaces/i-route.js';
+import type { IOpenRoute, Route } from '../interfaces/i-route.js';
 import type { IRouteGuard } from '../ports/route-guard.port.js';
 import type { RateLimitService } from './rate-limit.service.js';
 import type { RequestForgeryGuardService } from './request-forgery-guard.service.js';
@@ -15,23 +14,18 @@ const nobody: IRouteCaller = { member: null, apiKey: null };
  *
  * @remarks
  * A sign-up comes from the public page, which is on another host. A site that made its visitors send one would have a new IP
- * address for each, so only the page's own `Origin` passes. Every other form is on a page of this port.
+ * address for each, so only the page's own `Origin` passes. Every other form is on a page of this port. Leaving is the one thing
+ * that may be asked for from anywhere.
  */
 export class SubscriberGuardService implements IRouteGuard {
-  private readonly pageOrigin: string;
-
   /**
-   * @param publicUrl - `publicUrl` of `status.yml`.
    * @param forgeryGuard - knows the port's own pages.
    * @param rateLimits - counts the requests.
    */
   constructor(
-    publicUrl: string,
     private readonly forgeryGuard: RequestForgeryGuardService,
     private readonly rateLimits: Pick<RateLimitService, 'countAddress'>,
-  ) {
-    this.pageOrigin = new URL(publicUrl).origin;
-  }
+  ) {}
 
   /** Lets everything pass: nobody signs in here, so nothing waits for an owner. */
   assertHasOwner(): Promise<void> {
@@ -57,12 +51,15 @@ export class SubscriberGuardService implements IRouteGuard {
   }
 
   /** Refuses what another site makes a browser send, before it is counted. */
-  private assertNotForged(request: Request, { limit, method }: Route): void {
-    if (method === 'GET') {
+  private assertNotForged(request: Request, route: Route): void {
+    const { isFromAnywhere, readableFrom }: Pick<IOpenRoute, 'isFromAnywhere' | 'readableFrom'> =
+      route.role === 'none' ? route : {};
+    if (isFromAnywhere === true) return;
+    if (route.method === 'GET') {
       this.forgeryGuard.assertNotEmbeddedElsewhere(request);
-    } else if (limit !== RouteLimit.signUp) {
+    } else if (readableFrom === undefined) {
       this.forgeryGuard.assertFromOwnPage(request);
-    } else if (request.headers.get('Origin') !== this.pageOrigin) {
+    } else if (request.headers.get('Origin') !== readableFrom) {
       throw new RequestRefusedException(403, new Map(), forgedRequestWords);
     }
   }

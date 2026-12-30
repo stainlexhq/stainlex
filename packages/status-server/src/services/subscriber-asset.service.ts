@@ -1,4 +1,4 @@
-import { statusBaseStyle } from '@stainlex/status';
+import { signUpStyle, statusBaseStyle } from '@stainlex/status';
 
 import { adminDoorStyle } from '../constants/admin-door-style.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
@@ -27,7 +27,7 @@ export class SubscriberAssetService {
    */
   static async create(): Promise<SubscriberAssetService> {
     return new SubscriberAssetService(
-      await createStyleAssets(`${statusBaseStyle}${adminDoorStyle}`),
+      await createStyleAssets(`${statusBaseStyle}${signUpStyle}${adminDoorStyle}`),
     );
   }
 

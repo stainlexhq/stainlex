@@ -204,6 +204,13 @@ Whatever depends on the address is done after the answer. The confirm page sends
 changed since, it asks again. `subscriberUrl` on the host of the page or of the admin is `Status/HostsNotSeparate`. The port's
 own style needs no script, so it serves none.
 
+As built (task 1787, 2026-12-30): one `linkToken` is in all three links. `/leave/<token>` takes a POST from anywhere, counts it for no
+limit, and says 200 for a link of nobody too, with a form (`POST /manage`) that has a new link sent. Its GET does not look the link
+up. The port is also open while `email` is off, without `/subscribe` and `POST /manage`: an old link must still work. Whoever has
+confirmed and signs up again gets the mail with the link to `/manage/<token>`; what was typed changes nothing. A saved choice
+replaces `consentJson`; `confirmedAt` stays. The file of `/manage/<token>?download=json` has all we keep but the token. A mail is
+read from the database just before it goes, so one that waits is not sent after its person has left.
+
 **Delivery:** `waiting` → `sending` → `sent`; `sending` → `waiting` (temporary failure, or a crash); `sending` →
 `refused` (permanent); `waiting` → `replaced` (a newer update of the same incident), or `dropped` (4 hours old).
 

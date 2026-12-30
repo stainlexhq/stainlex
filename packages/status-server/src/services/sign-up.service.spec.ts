@@ -51,7 +51,10 @@ describe('SignUpService (F50, task 1786)', () => {
 
     expect(await world.readSubscriber()).toEqual(before);
     expect(await count('subscriberComponent')).toBe(0);
-    expect(await count('notice')).toBe(1);
+    expect(await world.read('SELECT kind FROM notice ORDER BY createdAt')).toEqual([
+      { kind: 'confirm' },
+      { kind: 'manage' },
+    ]);
   });
 
   it('moves no revision and writes nothing in the change log', async () => {
