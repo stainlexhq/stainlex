@@ -10,7 +10,6 @@ import {
   toFormOwner,
   toWholeBodyField,
   toWholeBodyValue,
-  withRequestForms,
 } from '../constants/go-sample-owner.constant.js';
 import { findRawBody } from '../constants/go-raw-content.constant.js';
 import { isStreamOnly } from '../constants/go-streaming.constant.js';
@@ -325,7 +324,7 @@ export class GoTestCallService {
       toWholeBodyField(modelName),
       toWholeBodyValue(method, source),
       owner,
-      withRequestForms(context),
+      context,
     );
     if ('reason' in argument) {
       omissions.blocking.push(argument);

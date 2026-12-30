@@ -75,5 +75,6 @@ H's own unit tests, run from a scratch directory and never committed, pass on Go
   `K:audience_test.go:17@4b86a0d`) in the method's test and in a usage test that calls it, and wins over
   `disable_mock_tests`. The map key and the usage test are UNCONFIRMED.
 - **`param_model`** is honoured on both versions: a request names the params model, as in TypeScript. Before, Go named the
-  params form of the response model, which it did not declare, so the SDK did not compile. The type keeps Go's own suffix
-  (`CardParam` is `CardParamParam`), and no conversion helper is written; both are UNCONFIRMED.
+  params form of the response model, which it did not declare, so the SDK did not compile. The type has
+  the name the config gives, `CardParam`, and Go's suffix (`CardParamParam`) only when another type takes that name. No
+  conversion helper is written. Both are UNCONFIRMED.

@@ -29,10 +29,8 @@ import {
   streamUnconfiguredEventStreams,
 } from '../constants/go-streaming.constant.js';
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
-import {
-  listWholeBodyModelNames,
-  listWrittenResources,
-} from '../constants/go-written-scope.constant.js';
+import { listWrittenResources } from '../constants/go-written-scope.constant.js';
+import { recordWholeBodyUse } from '../constants/go-whole-body-use.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclarationSource } from '../interfaces/i-go-declaration-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -291,13 +289,7 @@ export class GoWriter implements ISdkTargetWriter {
       ...model.client,
       methods: model.client.methods.map(streamUnconfiguredEventStream),
     };
-    const names = listWholeBodyModelNames(client, resources);
-    const tree = { resources, clientMethods: client.methods };
-    const models =
-      names.length === 0
-        ? model.models
-        : this.parts.modelWireUseService.recordWireUse(tree, model.models, names);
-    return { ...model, client, resources, models };
+    return recordWholeBodyUse({ ...model, client, resources }, this.parts.modelWireUseService);
   }
 
   /**

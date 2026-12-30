@@ -1,3 +1,4 @@
+import { ModelWireUseService } from '@stainlex/sdk-model';
 import {
   type CodeSnippetService,
   createCodeSnippetService,
@@ -43,6 +44,7 @@ export function createGoLanguageProfile(
       modulePathService,
       surfaceSelectionService,
       goReadmeExampleService,
+      new ModelWireUseService(),
     ),
     goApiMdService: new GoApiMdService({
       ...shared,

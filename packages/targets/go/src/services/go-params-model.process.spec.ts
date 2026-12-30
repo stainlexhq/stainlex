@@ -50,7 +50,7 @@ describe('a request names the params model of a model (param_model, F7)', () => 
         'CardNewParamsExtras',
         'CardRenameParams',
         'CardAddTagParams',
-        'CardParamParam',
+        'CardParam',
       ].map(findStruct),
     ).toMatchSnapshot();
   });
@@ -66,8 +66,16 @@ describe('a request names the params model of a model (param_model, F7)', () => 
           });
 
     expect(sample?.defaultSnippet).toContain(
-      '\t\tCard: petstore.CardParamParam{\n\t\t\tToken: "token",\n\t\t},',
+      '\t\tCard: petstore.CardParam{\n\t\t\tToken: "token",\n\t\t},',
     );
+  });
+
+  it('and a test fills the fields of a params model with the models its spec names', () => {
+    expect(
+      createShapeWriter()
+        .inspect(model)
+        .warnings.filter(({ code }) => code === 'Test/ValueOmitted'),
+    ).toEqual([]);
   });
 
   it('in an SDK that vets', { timeout: goColdBuildTimeoutMs }, async () => {
@@ -76,4 +84,86 @@ describe('a request names the params model of a model (param_model, F7)', () => 
       checkShapeSdk(files, 'params_test.go', 'package petstore_test\n'),
     ).resolves.toEqual([]);
   });
+});
+
+/** A body sent whole: as the response model, whose own params form then takes `CardParam`, or as the params model. */
+const wholeBodyCases = [
+  [
+    'Card',
+    'CardParamParam',
+    'Card: petstore.CardParam{\n\t\t\t\tID:     "id",\n\t\t\t\tNumber: "number",\n\t\t\t},',
+  ],
+  ['CardParam', 'CardParam', 'CardParam: petstore.CardParam{\n\t\t\t\tToken: "token",\n\t\t\t},'],
+] as const;
+
+describe('the name of a params model, beside a body sent whole', () => {
+  it.each(wholeBodyCases)(
+    'with a body of %s is %s, in the SDK and in a sample alike',
+    { timeout: goColdBuildTimeoutMs },
+    async (bodyModel, typeName, wholeBody) => {
+      const spec = readFixture('openapi.yml').replace(
+        / {12}schema:\n {14}type: object\n {14}properties:\n {16}reason:\n {18}type: string\n/u,
+        `            schema:\n              $ref: '#/components/schemas/${bodyModel}'\n`,
+      );
+      const model = await buildShapeModel(
+        spec,
+        readFixture('stainless.yml').replace(/^targets:[\s\S]*$/mu, toShapeGoTarget(GoSurface.v2)),
+      );
+      const files = await writeShapeSdk(createShapeWriter(), model);
+      const { codeSnippetService } = createGoModule(new ModelNamingService());
+      const samples = (model.resources[0]?.methods ?? [])
+        .filter(({ name }) => ['create', 'freeze'].includes(name))
+        .map((method) => ({
+          path: `samples/${method.name}/main.go`,
+          content: `${
+            codeSnippetService.renderMethodSnippets(model, { resourcePath: ['cards'], method })
+              ?.defaultSnippet ?? ''
+          }\n`,
+        }));
+
+      const { warnings } = createShapeWriter().inspect(model);
+
+      expect(spec).not.toBe(readFixture('openapi.yml'));
+      expect(warnings.filter(({ code }) => code === 'Test/ValueOmitted')).toEqual([]);
+      expect(files.find(({ path }) => path === 'card.go')?.content).toMatch(
+        new RegExp(`^\\tCard +${typeName} `, 'mu'),
+      );
+      expect(samples.map(({ content }) => content).join('')).toContain(
+        `Card: petstore.${typeName}{\n\t\t\tToken: "token",`,
+      );
+      expect(samples.map(({ content }) => content).join('')).toContain(wholeBody);
+      await expect(
+        checkShapeSdk([...files, ...samples], 'params_test.go', 'package petstore_test\n'),
+      ).resolves.toEqual([]);
+    },
+  );
+
+  it(
+    'takes the suffix when an inline object of another model has the name',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      const spec = readFixture('openapi.yml')
+        .replaceAll('CardParam', 'PersonBadgeParam')
+        .replace(
+          '    PersonParam:\n      type: object\n      required: [fullName]\n      properties:\n',
+          '    PersonParam:\n      type: object\n      properties: {}\n    Unused:\n      type: object\n      properties:\n',
+        )
+        .replace(
+          '    Person:\n      type: object\n      required: [name]\n      properties:\n',
+          '    Person:\n      type: object\n      required: [name]\n      properties:\n        badge:\n          type: object\n          properties:\n            color:\n              type: string\n',
+        );
+      const config = readFixture('stainless.yml')
+        .replaceAll('card_param', 'person_badge_param')
+        .replaceAll('CardParam', 'PersonBadgeParam')
+        .replace(/^targets:[\s\S]*$/mu, toShapeGoTarget(GoSurface.v2));
+      const files = await writeShapeSdk(createShapeWriter(), await buildShapeModel(spec, config));
+
+      expect(files.find(({ path }) => path === 'card.go')?.content).toMatch(
+        /^\tCard +PersonBadgeParamParam /mu,
+      );
+      await expect(
+        checkShapeSdk(files, 'params_test.go', 'package petstore_test\n'),
+      ).resolves.toEqual([]);
+    },
+  );
 });

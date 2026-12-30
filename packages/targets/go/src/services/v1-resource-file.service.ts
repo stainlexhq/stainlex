@@ -305,7 +305,7 @@ export class V1ResourceFileService {
       )
       .map((union) => union.name);
     const paramsForm = {
-      typeName: this.parts.goTypeService.toParamFormName(name),
+      typeName: this.parts.goTypeService.toParamFormName(name, context),
       description: definition.description,
       enumOwnerName: name,
       declaresInlineEnums: !hasResponseForm,

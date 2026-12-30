@@ -72,6 +72,30 @@ const renameClashingParamsFields = (
 };
 
 /**
+ * Names the params models a method's request names (`toMethodWithParamsModels`), but for the fields of a body
+ * v2 holds whole: they are the fields of the declared model, which name what its spec names.
+ */
+const nameParamsModels = (
+  method: IMethodModel,
+  { model, namingContext }: IGoTypeContext,
+  goNamingService: GoNamingService,
+): IMethodModel => {
+  const named = goNamingService.toMethodWithParamsModels(method, model.models);
+  const isHeldWhole =
+    namingContext.surface === GoSurface.v2 && findWholeBodyModelName(method) !== null;
+  return isHeldWhole
+    ? {
+        ...named,
+        parameters: named.parameters.map((parameter, index) =>
+          parameter.location === ParameterLocation.body
+            ? (method.parameters[index] ?? parameter)
+            : parameter,
+        ),
+      }
+    : named;
+};
+
+/**
  * Gives each field of a method's params struct its type, one place and one name: a model with a
  * `param_model` is that params model in a request, as in TypeScript (`toMethodWithParamsModels`; how a
  * pinned Go SDK writes one is UNCONFIRMED), a composed body's redeclared fields are merged (`mergeRedeclaredFields`), then a query parameter and a body field of one Go name are
@@ -84,21 +108,18 @@ const renameClashingParamsFields = (
  */
 export const settleParamsFields = (
   method: IMethodModel,
-  { model, namingContext }: IGoTypeContext,
+  context: IGoTypeContext,
   goNamingService: GoNamingService,
 ): IMethodModel =>
   renameClashingParamsFields(
-    mergeRedeclaredFields(
-      goNamingService.toMethodWithParamsModels(method, model.models),
-      model.models,
-    ),
+    mergeRedeclaredFields(nameParamsModels(method, context, goNamingService), context.model.models),
     goNamingService,
-    namingContext,
+    context.namingContext,
   );
 
 /**
- * Applies `settleParamsFields` to every resource method of an SDK model, whose models then link no params
- * model: each request names its own already, and settling a method again must change nothing.
+ * Applies `settleParamsFields` to every resource method of an SDK model. A params model then links none of its
+ * own, so settling a method again changes nothing.
  *
  * @param context - the SDK model and its naming.
  * @param goNamingService - names a field as Go writes it.
@@ -113,9 +134,13 @@ export const settleModelParamsFields = (
     methods: resource.methods.map((method) => settleParamsFields(method, context, goNamingService)),
     subresources: resource.subresources.map(settleResource),
   });
+  const { models } = context.model;
+  const paramsModelNames = new Set(models.map(({ paramsModelName }) => paramsModelName));
   return {
     ...context.model,
-    models: context.model.models.map((definition) => ({ ...definition, paramsModelName: null })),
+    models: models.map((definition) =>
+      paramsModelNames.has(definition.name) ? { ...definition, paramsModelName: null } : definition,
+    ),
     resources: context.model.resources.map(settleResource),
   };
 };

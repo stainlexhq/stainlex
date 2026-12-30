@@ -1,7 +1,6 @@
 import {
   type IMethodModel,
   type IModelDefinition,
-  ModelWireUse,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -9,7 +8,6 @@ import { type ITestObjectValue, TestValueKind } from '@stainlex/writer-kit';
 
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
-import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import { toParamFormScope } from './go-params-scope.constant.js';
 
@@ -44,26 +42,6 @@ export const toWholeBodyField = (modelName: string): IGoParamsField => ({
   deprecation: null,
   location: ParameterLocation.body,
   isWholeBody: true,
-});
-
-/**
- * Reads the declared models as a v2 SDK writes them where a body is held whole: the SDK model flattens that
- * body, so it counts the body's model and those it holds as used by responses alone, though the SDK declares
- * their params forms (`GoWriter.toWrittenModel`).
- *
- * @param context - the SDK.
- * @returns the SDK, each response model used by requests too.
- */
-export const withRequestForms = (context: IGoSdkContext): IGoSdkContext => ({
-  ...context,
-  model: {
-    ...context.model,
-    models: context.model.models.map((definition) =>
-      definition.wireUse === ModelWireUse.response
-        ? { ...definition, wireUse: ModelWireUse.both }
-        : definition,
-    ),
-  },
 });
 
 /**

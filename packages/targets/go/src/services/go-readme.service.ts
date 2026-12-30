@@ -1,4 +1,4 @@
-import type { ISdkModel } from '@stainlex/sdk-model';
+import type { ISdkModel, ModelWireUseService } from '@stainlex/sdk-model';
 import { type ISnippetParts, type ITargetWarning, ReadmeSectionKind } from '@stainlex/writer-kit';
 
 import { goDocumentationHost } from '../constants/go-api-md-link.constant.js';
@@ -14,6 +14,7 @@ import { goV1ReadmeText } from '../constants/go-v1-readme-text.constant.js';
 import { goV2ReadmeText } from '../constants/go-v2-readme-text.constant.js';
 import { derivedModuleHost } from '../constants/go-target.constant.js';
 import { isTokenScheme } from '../constants/go-written-scope.constant.js';
+import { recordWholeBodyUse } from '../constants/go-whole-body-use.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoModuleIdentity } from '../interfaces/i-go-module-identity.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -50,15 +51,20 @@ const fenceGo = (code: readonly string[]): string => ['```go', ...code, '```'].j
  * UNCONFIRMED against a README.
  */
 export class GoReadmeService {
+  /** The models each SDK model's calls are written with, once per model: every method's sample asks. */
+  private readonly writtenModels = new WeakMap<ISdkModel, ISdkModel>();
+
   /**
    * @param modulePathService - resolves the module path, package name and `go` directive.
    * @param surfaceSelectionService - selects the surface the README is written for.
    * @param goReadmeExampleService - writes the code blocks that call an SDK method.
+   * @param modelWireUseService - counts the bodies a v2 SDK holds whole as uses of their models.
    */
   constructor(
     private readonly modulePathService: ModulePathService,
     private readonly surfaceSelectionService: SurfaceSelectionService,
     private readonly goReadmeExampleService: GoReadmeExampleService,
+    private readonly modelWireUseService: ModelWireUseService,
   ) {}
 
   /**
@@ -93,18 +99,20 @@ export class GoReadmeService {
 
   /**
    * Builds the SDK context the README's calls are written in: no file header, as a README block has
-   * none.
+   * none, and each model used by requests as the SDK writes it (`recordWholeBodyUse`).
    *
    * @param model - the SDK model.
    * @param identity - the module's package, path and `go` directive.
    */
   private buildContext(model: ISdkModel, identity: IGoModuleIdentity): IGoSdkContext {
-    return {
-      model,
-      ...identity,
-      namingContext: this.surfaceSelectionService.resolveNamingContext(model),
-      header: '',
-    };
+    const namingContext = this.surfaceSelectionService.resolveNamingContext(model);
+    const writtenModel =
+      this.writtenModels.get(model) ??
+      (namingContext.surface === GoSurface.v2
+        ? recordWholeBodyUse(model, this.modelWireUseService)
+        : model);
+    this.writtenModels.set(model, writtenModel);
+    return { model: writtenModel, ...identity, namingContext, header: '' };
   }
 
   /**
