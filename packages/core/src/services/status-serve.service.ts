@@ -151,7 +151,7 @@ export class StatusServeService {
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
-      hasTeamAlerts: alerts.hasChannels,
+      ...{ alerts, hasTeamAlerts: alerts.hasChannels },
       hasBackups: config.backupTo !== undefined,
       ...{ reportFailure, catchUpGate, restoreCatchUp },
       doctor: {

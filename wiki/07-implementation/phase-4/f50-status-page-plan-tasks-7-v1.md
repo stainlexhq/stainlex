@@ -100,6 +100,10 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
   `it('holds SMS and webhook people until their channel ships')`; `it('asks a CSV row without proof once and sends it
   nothing else')`; `it('keeps the words of the owner as the proof for a whole file')`; `it('names the line of a bad row
   and takes the rest')`.
+- **Our own export.** `status subscribers export` puts an apostrophe before a cell that begins with `=`, `+`, `-`, `@`, a tab, a
+  carriage return or an apostrophe, so that no spreadsheet runs it. `'+a@example.com` is a valid address of somebody else. So read
+  each cell of a CSV through `readCsvCell` of `V/services/csv.function.ts`, after the quotation marks and before anything else: it takes
+  one apostrophe away when one of these signs follows, and leaves any other.
 - **Done when.** Each row has its consent record.
 - **Risk.** High: a mistake writes to people who said no.
 - **SP rows.** SP-87.

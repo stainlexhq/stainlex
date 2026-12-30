@@ -16,6 +16,8 @@ export const signUpRates = {
   mailOfTheDay: { maxRequests: 1, windowMs: 24 * hourMs },
   /** Sign-ups on the whole page, from however many networks: more than honest readers send, and few enough to keep the sender's name. */
   page: { maxRequests: 500, windowMs: hourMs },
+  /** People whom the API asks to confirm, for the whole page. It is a count of its own: a leaked key must not close the form. */
+  invites: { maxRequests: 500, windowMs: hourMs },
   /** Messages to the team that sign-up is paused, however many are refused. */
   pauseReport: { maxRequests: 1, windowMs: hourMs },
 } as const satisfies Readonly<Record<string, IRequestRate | number>>;

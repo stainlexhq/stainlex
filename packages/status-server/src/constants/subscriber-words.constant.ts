@@ -68,6 +68,11 @@ export const subscriberWords = {
     text: (count: number, until: string): string =>
       `There were ${String(count)} sign-ups within an hour, which looks like abuse. It goes on by itself at ${until}. The links in emails work meanwhile, also those to leave.`,
   },
+  invitePauseAlert: {
+    title: 'Adding subscribers by the API is paused',
+    text: (count: number, until: string): string =>
+      `The API asked ${String(count)} people within an hour to confirm. If no script of yours does this, somebody has an admin key: end it under People. It goes on by itself at ${until}. The form on the status page works meanwhile.`,
+  },
   openPage: 'Open the status page',
   signUpAgain: 'Back to the status page',
 

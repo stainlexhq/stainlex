@@ -20,6 +20,7 @@ import { ApiPreviewService } from './services/api-preview.service.js';
 import { ApiSubscriberService } from './services/api-subscriber.service.js';
 import { LinkMailService } from './services/link-mail.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
+import { SignUpLimitService } from './services/sign-up-limit.service.js';
 import { SubscriberInviteService } from './services/subscriber-invite.service.js';
 import { createSubscriberTools } from './subscriber-screens.module.js';
 import { createSendSwitch } from './test-email.module.js';
@@ -33,10 +34,16 @@ function createSubscriberCalls(
 ): readonly IApiCallLine[] {
   const { reportFailure, store } = options;
   const tools = createSubscriberTools(store, clock);
-  const limits = new AddressMailLimitService(new RateLimitService(store, clock));
+  const rateLimits = new RateLimitService(store, clock);
+  const limits = new AddressMailLimitService(rateLimits);
   const invites = new SubscriberInviteService({
     ...{ store, clock, random, secretSource, sendSwitch: createSendSwitch(options) },
     linkMails: new LinkMailService({ store, clock, random, limits, reportFailure }),
+    limits: new SignUpLimitService({
+      ...{ clock, rateLimits, reportFailure },
+      alerts: options.alerts ?? { tell: (): Promise<boolean> => Promise.resolve(false) },
+      runAfterAnswer: options.mail?.runAfterAnswer ?? ((work): void => void work()),
+    }),
   });
   return new ApiSubscriberService({ ...tools, content, invites, ranges: lists }).listCalls();
 }

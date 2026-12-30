@@ -12,6 +12,7 @@ import { apiSubscriberWords as words } from '../constants/api-subscriber-words.c
 import { signUpRates } from '../constants/sign-up-rates.constant.js';
 import { subscriberActions } from '../constants/subscriber-actions.constant.js';
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
+import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IKnownAddress } from '../interfaces/i-known-address.js';
 import type { ISignUpWish } from '../interfaces/i-sign-up-wish.js';
 import type { ISubscriberInviteParts } from '../interfaces/i-subscriber-invite-parts.js';
@@ -43,7 +44,7 @@ export class SubscriberInviteService {
    * @param wish - the address, and what they are to hear of.
    * @returns the id of the subscriber; for a call that is repeated, that of the first time.
    * @throws {RequestRefusedException} 422 while no mail goes out, and for an address that has confirmed or has left; 429 for one
-   *   that was asked a short while ago.
+   *   that was asked a short while ago, and while the API has asked too many.
    * @throws {ChangeIdReusedException} when an earlier call with the same id was for somebody else or something else.
    */
   async invite({ change }: IContentRequest, wish: ISignUpWish): Promise<string> {
@@ -89,6 +90,7 @@ export class SubscriberInviteService {
     const isMailOn = sendSwitch !== null && (await sendSwitch.isOn());
     if (!isMailOn) throw createApiRefusal(422, words.mailOff);
     const present = await this.findPresent(known.addressHash);
+    await this.countInvite();
     const mail = await linkMails.buildMail(known);
     if (mail.length === 0) {
       const waitSeconds = String(signUpRates.mailGap.windowMs / 1_000);
@@ -97,6 +99,16 @@ export class SubscriberInviteService {
     const id = present?.id ?? newId;
     const seed = { id, linkToken: secretSource.createSecret(), consent: this.createConsent() };
     return [id, [...toWishStatements(known, wish, seed), ...mail]];
+  }
+
+  /** Counts the invitation; rejects with words for a script when there were too many. */
+  private async countInvite(): Promise<void> {
+    try {
+      await this.parts.limits.countInvite();
+    } catch (error) {
+      if (!(error instanceof RequestRefusedException)) throw error;
+      throw createApiRefusal(429, words.tooMany(signUpRates.invites.maxRequests), error.headers);
+    }
   }
 
   /** @returns who waits for a yes at this address; `null` for nobody; rejects for somebody who must not be asked. */

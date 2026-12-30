@@ -7,7 +7,7 @@ import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IAdminMessage } from '../interfaces/i-admin-message.js';
-import type { ISubscriberFilter } from '../interfaces/i-listed-subscriber.js';
+import type { ISubscriberFilter, ISubscriberPlace } from '../interfaces/i-listed-subscriber.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
@@ -22,8 +22,7 @@ import { renderMessage } from './admin-message.function.js';
 import { describeTimes, renderZoneMarker, resolvePersonZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText, requireText } from './sent-form.function.js';
-import { renderSignInAgain } from './sign-in-again.function.js';
-import { subscribersInList, toSubscriberPath } from './subscriber-content.service.js';
+import { subscribersInList } from './subscriber-content.service.js';
 
 /** What the last action did, by the word in the address after it. */
 const doneMessages: ReadonlyMap<string, IAdminMessage> = new Map<string, IAdminMessage>([
@@ -38,6 +37,15 @@ function readWord<TWord extends string>(
   text: string | null,
 ): TWord | undefined {
   return Object.values(words).find((word) => word === text);
+}
+
+/** @returns beside whom a button of the list leads; `undefined` for the beginning, and for what is none of ours. */
+function readPlace(query: URLSearchParams): ISubscriberPlace | undefined {
+  const newer = query.get('newer');
+  const [, createdAt, id] =
+    /^(\d{1,15})-([\w-]{1,64})$/.exec(newer ?? query.get('older') ?? '') ?? [];
+  if (createdAt === undefined || id === undefined) return undefined;
+  return { createdAt: Number(createdAt), id, isNewer: newer !== null };
 }
 
 /** @returns a file to save. */
@@ -105,15 +113,16 @@ export class SubscriberScreenService {
     const view = await this.readView(request, member);
     const done = doneMessages.get(query.get('done') ?? '');
     const message = safeHtml`${renderZoneMarker()}${done === undefined ? '' : renderMessage(done)}`;
-    if (member.role !== MemberRole.owner) return this.answerCounts(view);
+    if (member.role !== MemberRole.owner || !member.hasRecentSignIn) {
+      return this.answerCounts(view, request);
+    }
     const personId = query.get('person');
     if (personId !== null) return this.answerPerson(view, personId, message);
     const filter: ISubscriberFilter = {
       channel: readWord(SubscriberChannel, query.get('channel')),
       state: readWord(SubscriberState, query.get('state')),
     };
-    const pageText = /^[1-9]\d{0,6}$/.exec(query.get('page') ?? '')?.[0] ?? '1';
-    return this.answerList(view, await this.readList(view, filter, Number(pageText)), message);
+    return this.answerList(view, await this.readList(view, filter, readPlace(query)), message);
   }
 
   private async act(request: Request, { member }: IMemberRouteContext): Promise<Response> {
@@ -127,7 +136,7 @@ export class SubscriberScreenService {
 
   /** Looks for an address, or a part of one. When it finds one person alone, it opens their screen. */
   private async find({ form, view }: ISubscriberFormRequest): Promise<Response> {
-    const list = await this.readList(view, { text: readText(form, 'text') }, 1);
+    const list = await this.readList(view, { text: readText(form, 'text') });
     const [only] = list.subscribers;
     return only !== undefined && list.total === 1
       ? this.parts.pages.toRedirect(subscribersPath, { person: only.id })
@@ -190,19 +199,25 @@ export class SubscriberScreenService {
   }
 
   private async readList(
-    { page }: ISubscriberView,
+    { page }: Pick<ISubscriberView, 'page'>,
     filter: ISubscriberFilter,
-    pageNumber: number,
+    place?: ISubscriberPlace,
   ): Promise<ISubscriberListView> {
-    const offset = (pageNumber - 1) * subscribersInList;
-    const part = await this.parts.lists.list(page.id, {
-      ...{ ...filter, offset, count: subscribersInList },
-    });
-    return { ...part, filter, pageNumber };
+    const { lists } = this.parts;
+    const part = await lists.listNewest(page.id, filter, subscribersInList, place);
+    // Everybody beyond the place may have left since the button was drawn.
+    return part.subscribers.length === 0 && place !== undefined
+      ? this.readList({ page }, filter)
+      : { ...part, filter };
   }
 
-  /** Answers with counts, for everybody who is no owner. */
-  private async answerCounts(view: ISubscriberView): Promise<Response> {
+  /**
+   * Answers with counts: for everybody who is no owner, and for an owner whose sign-in is old, with the way to a new one. Nobody
+   * who finds a browser open can turn the pages of all addresses.
+   */
+  private async answerCounts(view: ISubscriberView, { url }: Request): Promise<Response> {
+    const isOwner = view.member.role === MemberRole.owner;
+    const { search } = new URL(url);
     const { content, lists, queue } = this.parts;
     const [counts, mail] = await Promise.all([
       lists.countAll(view.page.id),
@@ -210,7 +225,7 @@ export class SubscriberScreenService {
     ]);
     return this.answer(view, counts, {
       message: safeHtml`${renderZoneMarker()}${queue.renderPause(mail, view)}`,
-      content: safeHtml`<div class="stack">${content.renderCounts(counts, false)}${queue.renderPanel(mail, false)}</div>`,
+      content: safeHtml`<div class="stack">${isOwner ? content.renderSignInAgain(`${subscribersPath}${search}`) : ''}${content.renderCounts(counts, false)}${queue.renderPanel(mail, isOwner)}</div>`,
     });
   }
 
@@ -225,10 +240,9 @@ export class SubscriberScreenService {
       lists.countAll(view.page.id),
       queue.read(view.page.id),
     ]);
-    const isFresh = view.member.hasRecentSignIn;
-    const isUsed = isFresh && counts.length > 0;
+    const isUsed = counts.length > 0;
     return this.answer(view, counts, {
-      message: safeHtml`${message}${queue.renderPause(mail, view)}${isFresh ? '' : renderSignInAgain(subscribersPath)}`,
+      message: safeHtml`${message}${queue.renderPause(mail, view)}`,
       content: safeHtml`<div class="columns"><div class="stack">${isUsed ? content.renderFind(view, list.filter.text ?? '') : ''}${content.renderList(view, list)}</div>
 <div class="stack">${content.renderCounts(counts, true)}${queue.renderPanel(mail, true)}${isUsed ? content.renderExport(view) : ''}</div></div>`,
     });
@@ -261,11 +275,12 @@ export class SubscriberScreenService {
       throw new RequestRefusedException(404);
     }
     const file = await records.collectExport(record);
-    const signInAgain = member.hasRecentSignIn ? '' : renderSignInAgain(toSubscriberPath(id));
     return pages.toResponse(page, {
-      ...{ title: record.address, menuPath: subscribersPath, member, actions: null },
+      // The tab's title stays in the history of the browser, and with it the address would.
+      ...{ title: record.address, tabTitle: words.person.tabTitle },
+      ...{ menuPath: subscribersPath, member, actions: null },
       back: { path: subscribersPath, label: words.title },
-      message: safeHtml`${message}${signInAgain}`,
+      message,
       content: personContent.renderPerson(view, { record, file }),
     });
   }

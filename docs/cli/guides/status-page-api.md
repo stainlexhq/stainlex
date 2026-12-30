@@ -1005,10 +1005,11 @@ curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' \
 
 **Parameters**
 
-- `q` (string, after the ?): Only those with this text in their address or number.
+- `q` (string, after the ?): Only those with this text in their address or number. It is part of the URL, which proxies and servers on the way keep in their logs, so do not send a whole email address in it.
 - `type` (string, after the ?): Only those who are told in this way.
 - `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
 - `page` (integer, after the ?): Which part of the list, from 0. The other lists count from 1, as at Statuspage.
+- `after` (string, after the ?): For reading everybody: the `id` of the last subscriber you have, and empty for the first part. The list is then by `id`, and `page` and the sorting do not count. With `page`, you miss somebody whenever others leave meanwhile.
 - `limit` (integer, after the ?): How many entries at once, 100 at most.
 - `sort_field` (string, after the ?): By what to sort. `primary` is the address, and so is `relevance`.
 - `sort_direction` (string, after the ?): Up or down.
