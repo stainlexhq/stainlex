@@ -256,7 +256,9 @@ describe('DoctorService (F50, task 1774)', () => {
     expect(waiting.problem).toContain('2025-12-31 23:50 UTC: Payments API is archived.');
     expect(waiting.problem).toContain('There are 2 more.');
     expect(waiting.nextStep).toContain(`${doctorAdminUrl}/log`);
-    expect(queries.find((sql) => sql.includes('emergencyEntry'))).toContain("state = 'conflict'");
+    expect(queries.filter((sql) => sql.includes('emergencyEntry'))).toContainEqual(
+      expect.stringContaining("state = 'conflict'"),
+    );
   });
 
   it('warns about a disk that is nearly full, and refuses a network disk', async () => {
@@ -320,6 +322,31 @@ describe('the stores of DoctorService (F50, task 1774)', () => {
 
     world.pageTarget.files.clear();
     expect((await world.findAll()).map(({ code }) => code)).not.toContain('Status/DrillDue');
+  });
+
+  it('counts a real write without the admin that the admin has taken in as a rehearsal', async () => {
+    await world.recordDrill('yesterday');
+    const queries: string[] = [];
+    const takenInAt = Date.UTC(2025, 11, 30, 12, 0);
+    const reader: IStatusReader = {
+      readAll: <TRow>({ sql }: IStatusStatement): Promise<TRow[]> => {
+        queries.push(sql);
+        return Promise.resolve(
+          (sql.includes("state = 'takenIn'") ? [{ seenAt: takenInAt }] : []) as TRow[],
+        );
+      },
+    };
+    world.options = { openReader: (): Promise<IStatusReader> => Promise.resolve(reader) };
+
+    const codes = async (): Promise<Array<IDoctorFinding['code']>> =>
+      (await world.findAll()).map(({ code }) => code);
+
+    expect(await codes()).not.toContain('Status/DrillDue');
+    expect(queries.some((sql) => sql.includes("state = 'takenIn'"))).toBe(true);
+
+    // Taken in long ago, it does not hide that nobody has tried it lately.
+    reader.readAll = <TRow>(): Promise<TRow[]> => Promise.resolve([{ seenAt: 0 }] as TRow[]);
+    expect(await codes()).toContain('Status/DrillDue');
   });
 
   it('says how old the last backup and the last drill are', async () => {
