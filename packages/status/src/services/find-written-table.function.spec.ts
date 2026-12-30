@@ -38,12 +38,22 @@ describe('findWrittenTable (F50, task 1723)', () => {
     'WITH replace AS (SELECT 1) DELETE FROM incident',
     'UPDATE "session SET expiresAt = 0',
     "SELECT 'one",
+    'SELECT [one',
+    'DELETE FROM [incident',
+    'SELECT [',
     'DROP TABLE incident',
     'PRAGMA user_version = 1',
     '',
   ])('is not sure of %s, so it is neither a query nor a write of a table', (sql) => {
     expect(findWrittenTable(sql)).toBeNull();
     expect(isQuery(sql)).toBe(false);
+  });
+
+  it('takes no longer for a statement with many brackets that never end', () => {
+    const startedAt = performance.now();
+
+    expect(isQuery(`SELECT ${'['.repeat(100_000)}`)).toBe(false);
+    expect(performance.now() - startedAt).toBeLessThan(500);
   });
 });
 

@@ -14,6 +14,14 @@ import { findBrowser, HeadlessBrowser } from './headless-browser.ts';
 import { StatusPageReader } from './status-page-reader.ts';
 import { StatusPageStage } from './status-page-stage.ts';
 
+/** @returns the page without its one script. */
+function removeScript(html: string): string {
+  const [before = '', script = '', ...others] = html.split('<script ');
+  expect(script).toContain('</script>');
+  expect(others).toEqual([]);
+  return before + script.slice(script.indexOf('</script>') + '</script>'.length);
+}
+
 /**
  * F50, task 1737: the status page's script in a real browser, on the front page as it is drawn, behind a CDN that is 30 seconds
  * late. Its timing rules by themselves are in `packages/status/src/browser/page-freshness.spec.ts`.
@@ -590,7 +598,7 @@ describe("the status page's script (F50, task 1737)", options, () => {
 
     it('works in full without the script', async () => {
       await reader.forgetClock();
-      stage.publish('page-incident', 8, (html) => html.replace(/<script [^>]*><\/script>/, ''));
+      stage.publish('page-incident', 8, removeScript);
       await browser.goTo('about:blank');
       await browser.goTo(stage.address);
 

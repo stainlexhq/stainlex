@@ -1,8 +1,11 @@
 import type { ISqlToken } from '../interfaces/i-sql-token.js';
 
-/** One piece of SQL after another. White space and comments match without a group. */
+/**
+ * One piece of SQL after another. White space and comments match without a group. A `[` that never ends takes the rest of the
+ * text, so that the search for its end is not made again at each `[` in it.
+ */
 const pieces =
-  /\s+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(?<text>'(?:[^']|'')*')|(?<quoted>"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\])|(?<word>[\w$\u0080-\uffff]+)|(?<other>[\s\S])/g;
+  /\s+|--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|(?<text>'(?:[^']|'')*')|(?<quoted>"(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]?)|(?<word>[\w$\u0080-\uffff]+)|(?<other>[\s\S])/g;
 
 /** The words a statement's own work starts with. */
 const verbs: ReadonlySet<string> = new Set(['SELECT', 'INSERT', 'REPLACE', 'UPDATE', 'DELETE']);
@@ -97,7 +100,14 @@ function createOuterTest(): (token: ISqlToken) => boolean {
 /** @returns the pieces of an SQL text; none when a quote never ends, since then nothing in it is sure. */
 function toTokens(sql: string): ISqlToken[] {
   const tokens = [...sql.matchAll(pieces)].flatMap(toToken);
-  return tokens.some(({ kind, text }) => kind === 'other' && /["'`[]/.test(text)) ? [] : tokens;
+  return tokens.some(isUnendedQuote) ? [] : tokens;
+}
+
+/** @returns whether a token starts a quote that never ends. */
+function isUnendedQuote({ kind, text }: ISqlToken): boolean {
+  return kind === 'quoted'
+    ? text.startsWith('[') && !text.endsWith(']')
+    : kind === 'other' && /["'`]/.test(text);
 }
 
 /** @returns what follows a verb from the table's name on; empty when the words between are not the ones that belong there. */

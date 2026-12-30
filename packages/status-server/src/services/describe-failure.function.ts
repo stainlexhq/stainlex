@@ -1,7 +1,10 @@
 import { DomainException } from '@stainlex/diagnostics';
 
-/** A line of a stack: the function, when it has a name, and the file with its line. */
-const framePattern = /^\s+at (?:(?:async |new )*([\w$.<>#]+) .*\()?.*?([\w.-]+:\d+):\d+\)?$/u;
+/** The start of a line of a stack that says where a call was. */
+const frameStartPattern = /^\s+at /u;
+
+/** What a stack writes before the name of a function. */
+const wordsBeforeName: readonly string[] = ['async', 'new'];
 
 /**
  * Finds where in stainlex an error came from, in the part of its stack that is after its text.
@@ -15,21 +18,46 @@ function findPlace({ message, stack = '' }: Error): string | null {
     return null;
   }
   const lines = stack.slice(textStart + message.length).split('\n');
-  const own = lines.map((line) => framePattern.exec(line)).find((frame) => isOwnFrame(frame));
-  const [, functionName, file = ''] = own ?? [];
-  if (file === '') {
+  const own = lines.find((line) => isOwnFrame(line) && readFileAndLine(line) !== null);
+  if (own === undefined) {
     return null;
   }
-  return functionName === undefined ? file : `${functionName} (${file})`;
+  const [functionName, file] = [readFunctionName(own), readFileAndLine(own) ?? ''];
+  return functionName === null ? file : `${functionName} (${file})`;
 }
 
 /** @returns whether a line is in stainlex, which npm itself installs into a folder `node_modules`. */
-function isOwnFrame(frame: RegExpExecArray | null): boolean {
-  if (frame === null || frame[0].includes('node:')) {
+function isOwnFrame(line: string): boolean {
+  if (!frameStartPattern.test(line) || line.includes('node:')) {
     return false;
   }
-  const packages = frame[0].split(/node_modules[\\/]/u).slice(1);
+  const packages = line.split(/node_modules[\\/]/u).slice(1);
   return packages.at(-1)?.startsWith('@stainlex') ?? true;
+}
+
+/**
+ * Reads the end of a line of a stack, `…/cli.js:210:7)`, by its colons. A pattern that looks for a name before the first of
+ * them would read a long name again from each of its letters (CodeQL `js/polynomial-redos`).
+ *
+ * @returns the file's name with its line, such as `cli.js:210`; `null` when the line does not end so.
+ */
+function readFileAndLine(line: string): string | null {
+  const parts = (line.endsWith(')') ? line.slice(0, -1) : line).split(':');
+  const [path = '', row = '', column = ''] = parts.slice(-3);
+  const name = path.split(/[^\w.-]/u).at(-1) ?? '';
+  const isPlace = name !== '' && [row, column].every((number) => /^\d+$/u.test(number));
+  return isPlace ? `${name}:${row}` : null;
+}
+
+/** @returns the function a line of a stack names before its file in brackets; `null` when it names none. */
+function readFunctionName(line: string): string | null {
+  const words = line
+    .slice(0, line.lastIndexOf('(') + 1)
+    .trimStart()
+    .split(' ')
+    .slice(1);
+  const name = words.find((word) => !wordsBeforeName.includes(word)) ?? '';
+  return /^[\w$.<>#]+$/u.test(name) ? name : null;
 }
 
 /**
