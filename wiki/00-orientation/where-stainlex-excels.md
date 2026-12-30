@@ -30,15 +30,16 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
   - Scalar: [SDK generator](https://scalar.com/products/sdk-generator), [home page](https://scalar.com/)
   - OpenAPI Generator: [generator list](https://openapi-generator.tech/docs/generators), 82 client generators
 
-## How complete stainlex is (2026-12-08)
+## How complete stainlex is (2026-12-30)
 
 | Measure | Done | Basis |
 |---|---|---|
-| Features built | **52%** (24 of 46) | `status: built` on the F-pages: every acceptance criterion passes |
-| Features working | **70%** (32 of 46) | the 24, plus 8 `in-progress` pages (F20, F21, F37, F38, F39, F40, F41, F46) whose leftovers are all owned by phase 3 or by a later target |
-| SDK languages | **3 of 8** | TypeScript (F21), Python (F22), Go (F23); Java, Kotlin, Ruby, PHP and C# are phase 4 |
-| Other targets | **0 of 5** | Terraform, CLI, MCP server and SQL (phase 5), OpenAPI target (phase 4) |
-| Roadmap phases | **2 of 5** | phase 1 signed off (D96); phase 2 closed (D127, signed 2026-12-09) |
+| Features done | **30 of 50** | `status: built` in the [specification index](../02-spec/index.md): every acceptance criterion passes |
+| Features in use, not finished | **11 of 50** | `in-progress` there, such as the MCP server (F31), the monitor (F48) and the status page (F50) |
+| SDK languages | **3 of 8** | TypeScript (F21), Python (F22), Go (F23); Java, Kotlin, Ruby, PHP and C# are not started |
+| Other targets | **3 of 5** | The CLI (F30) and the OpenAPI target (F32) are done, the MCP server (F31) is in use; Terraform (F29) and SQL (F33) are not started |
+
+On 2026-12-08, at the end of phase 2, it was 24 of 46 done and 8 in use.
 
 ## The six strengths
 
@@ -80,7 +81,7 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
   - hypeman-ts: check 1 at 0 failures.
   - lumaai-python: `[0, 10, 0]`, the 10 rows being a measured runtime-version difference (D109).
   - hypeman-go: `[0, 0, 1]`.
-  - 122 language-neutral conformance scenarios run against every target's runtime.
+  - Language-neutral conformance scenarios run against every target's runtime: 122 at the end of phase 2, over 150 today.
   - Runtime matrix: Node 24 and 22 pass 122/122, Node 20 120/122 (the D115 floor); Python 3.9 and 3.14 × Pydantic
     v1 and v2; Go 1.22 and 1.27 × both surfaces.
 - **Against the field.** No alternative publishes a parity check against Stainless's own output. Ferrule diffs the
