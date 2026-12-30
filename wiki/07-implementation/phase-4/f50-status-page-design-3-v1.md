@@ -93,6 +93,13 @@ The steps for a person are on [the move](../../04-migration/from-atlassian-statu
 - Incident text arrives as a few allowed HTML tags and is turned into Markdown. Anything else is kept as visible text.
 - The staging rows hold personal data and are deleted at the end, or after 7 days.
 
+As built (task 1801, 2026-12-30): one request each 1.1 seconds, a minute's wait after a 420 or 429, five tries. An answer, and how far the
+import is, are one write, so a stop costs the one request under way. Uptime is asked for 90 past days at once, and halved only where there
+was downtime: 1,100 components without any take about 20 minutes, not the 27 hours of one request for each day. A maintenance that
+is not over is read by itself, since the list leaves out four of its switches. People who never confirmed are counted, not read. Not read:
+the followers of one incident, audience users and groups, the embed's settings. A list that answers 403 is marked refused. All shapes:
+[raw 18](../../99-method/raw/18-statuspage-import-answers.md).
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

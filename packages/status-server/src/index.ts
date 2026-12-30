@@ -45,6 +45,12 @@ export type { IGuardedRequest } from './interfaces/i-guarded-request.js';
 export type { IGuardedAnswer } from './interfaces/i-guarded-answer.js';
 export { GuardedFetchProblem } from './enums/guarded-fetch-problem.enum.js';
 export { GuardedFetchFailedException } from './exceptions/guarded-fetch-failed.exception.js';
+export { createStatuspageImport } from './statuspage-import.module.js';
+export type {
+  IStatuspageImport,
+  IStatuspageImportParts,
+} from './interfaces/i-statuspage-import.js';
+export type { IImportReading, IImportRequest } from './interfaces/i-import-reading.js';
 export type { ISignInMethod } from './ports/sign-in-method.port.js';
 export type { ISignInAttempt } from './interfaces/i-sign-in-attempt.js';
 export type { ISignInIdentity } from './interfaces/i-sign-in-identity.js';

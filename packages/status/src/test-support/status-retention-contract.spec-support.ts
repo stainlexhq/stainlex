@@ -38,6 +38,7 @@ const tablesWithoutRule: ReadonlyMap<string, string> = new Map([
   ['mailTest', 'one row for each channel; the address goes when the test passes'],
   ['linkedPage', 'the list of the team, until somebody removes a line'],
   ['linkedPageRead', 'goes by its line'],
+  ['importedRow', 'the next import goes by it, however late'],
 ]);
 
 /** Five years after the full database's incidents, so that all its public history is older than any rule. */

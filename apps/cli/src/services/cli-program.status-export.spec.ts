@@ -29,6 +29,8 @@ interface IColumnRow {
 /** What is never exported. A new table or column must join the export or, for a secret, this list. */
 const secretColumns = [
   ...['apiToken.tokenHash', 'mailTest.token', 'page.suppressionKey'],
+  ...['importItem.documentJson', 'importItem.externalId', 'importItem.importId'],
+  ...['importItem.kind', 'importItem.readAt', 'importItem.state', 'importedRow.writtenHash'],
   ...['rateCount.bucket', 'rateCount.count', 'rateCount.windowStart'],
   ...['session.createdAt', 'session.expiresAt', 'session.formToken', 'session.freshAt'],
   ...['session.memberId', 'session.method', 'session.tokenHash'],

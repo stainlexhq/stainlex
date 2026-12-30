@@ -30,6 +30,8 @@ export type { OutsideWriteService } from './services/outside-write.service.js';
 export type { LeaseService } from './services/lease.service.js';
 export type { ILease } from './interfaces/i-lease.js';
 export { leaseTimes } from './constants/lease-times.constant.js';
+export { importKeptMs } from './constants/retention-rules.constant.js';
+export { uptimeDayCount } from './services/site-content.service.js';
 export { LeaseName } from './enums/lease-name.enum.js';
 export type { IContentWrite } from './interfaces/i-content-write.js';
 export type { IContentWriteContext } from './interfaces/i-content-write-context.js';

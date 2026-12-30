@@ -2,6 +2,7 @@ import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
 import type { DeliverySenderService } from './delivery-sender.service.js';
 import type { LinkedPageTroubleService } from './linked-page-trouble.service.js';
+import { pause } from './pause.function.js';
 import type { PublishingPartService } from './publishing-part.service.js';
 import type { TickService } from './tick.service.js';
 
@@ -90,15 +91,6 @@ export class TickLoopService {
 
   /** Waits, but no longer than until the server stops. */
   private pause(durationMs: number): Promise<void> {
-    const { signal } = this.stopping;
-    return new Promise((resolve) => {
-      const end = (): void => {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', end);
-        resolve();
-      };
-      const timer = setTimeout(end, durationMs);
-      signal.addEventListener('abort', end);
-    });
+    return pause(durationMs, this.stopping.signal);
   }
 }

@@ -1,0 +1,99 @@
+import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
+import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { IImportReading } from '../interfaces/i-import-reading.js';
+import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
+import { ImportReaderService } from '../services/import-reader.service.js';
+import { ImportStagingService } from '../services/import-staging.service.js';
+import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
+import { AdminAccess } from './admin-access.spec-support.js';
+import {
+  type IStandInAccount,
+  readRecordedAccount,
+  standInKey,
+  StatuspageStandIn,
+} from './statuspage-stand-in.spec-support.js';
+
+/** The day after the trial page was recorded, so that its days are over. */
+const startMs = Date.parse('2026-12-31T09:00:00Z');
+
+/** Importers over one database file and one stand-in for Statuspage. Waiting moves the clock and takes no time. */
+export class ImportWorld {
+  /** When each request came, by the clock. */
+  readonly requestTimes: number[] = [];
+
+  /** The staging table. */
+  readonly staging: ImportStagingService;
+
+  private constructor(
+    readonly access: AdminAccess,
+    readonly statuspage: StatuspageStandIn,
+  ) {
+    const { clock, server } = access;
+    this.staging = new ImportStagingService(server.store, clock, new CountingRandom());
+    statuspage.onRequest = (path): void => {
+      this.requestTimes.push(clock.now().getTime());
+      this.onRequest(path);
+    };
+  }
+
+  /** @param account - what Statuspage holds; the recorded page unless said otherwise. */
+  static async open(account: IStandInAccount = readRecordedAccount()): Promise<ImportWorld> {
+    const access = await AdminAccess.open([]);
+    access.clock.advance(startMs - access.clock.now().getTime());
+    return new ImportWorld(access, await StatuspageStandIn.start(account));
+  }
+
+  /** What the stand-in does when a request comes, beside noting the time. */
+  onRequest: (path: string) => void = (): void => undefined;
+
+  /** Waits by moving the clock. */
+  readonly pause: Pause = (durationMs) => {
+    this.access.clock.advance(durationMs);
+    return Promise.resolve();
+  };
+
+  async close(): Promise<void> {
+    await this.statuspage.close();
+    await this.access.close();
+  }
+
+  /** A reader as a server that has just started has it. */
+  createReader(): ImportReaderService {
+    const { clock, server } = this.access;
+    const uptimes = new ImportUptimeReaderService(this.staging, clock);
+    return new ImportReaderService(server.store.leases, this.staging, uptimes, {
+      ...{ clock, httpRequester: this.statuspage, pause: this.pause },
+    });
+  }
+
+  /** Reads the account of the stand-in. */
+  read(
+    signal: AbortSignal = new AbortController().signal,
+    apiKey = standInKey,
+  ): Promise<IImportReading> {
+    const pageId = this.statuspage.account.page.id;
+    return this.createReader().read({ pageId, apiKey, signal });
+  }
+
+  /** @returns every row of a kind that an import has read. */
+  async listAll<TKind extends ImportItemKind>(
+    importId: string,
+    kind: TKind,
+  ): Promise<Array<IImportItem<TKind>>> {
+    const all: Array<IImportItem<TKind>> = [];
+    for (;;) {
+      const batch = await this.staging.list(importId, kind, all.at(-1)?.externalId ?? '', 500);
+      if (batch.length === 0) return all;
+      all.push(...batch);
+    }
+  }
+
+  /** @returns the staging table without its times and the import's id, by its key. */
+  readRows(): Promise<object[]> {
+    return this.access.server.store.reader.readAll<object>({
+      sql: 'SELECT kind, externalId, documentJson, state FROM importItem ORDER BY importId, kind, externalId',
+      values: [],
+    });
+  }
+}
