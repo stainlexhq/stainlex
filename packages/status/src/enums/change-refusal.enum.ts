@@ -52,4 +52,10 @@ export enum ChangeRefusal {
   customCssUnusable = 'customCssUnusable',
   /** The page's own header or footer cannot be on the page. */
   customHtmlUnusable = 'customHtmlUnusable',
+  /** The address of a linked page is not `https://` and a host, with nothing but a path after it. */
+  linkedAddressUnusable = 'linkedAddressUnusable',
+  /** The page has a line for this address already. */
+  linkedAddressTaken = 'linkedAddressTaken',
+  /** The list would have more lines than a page may hold. */
+  linkedPagesTooMany = 'linkedPagesTooMany',
 }

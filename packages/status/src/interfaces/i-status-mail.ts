@@ -18,6 +18,8 @@ export interface IStatusMail {
    * it once; without it the mailer makes one.
    */
   messageId?: string;
+  /** The same message as HTML, for mail programs that draw it. Tables and inline styles; it loads nothing but the page's logo. */
+  html?: string;
   /** How a mail program leaves by itself; every mail to a subscriber has it, and no other. */
   headers?: ILeaveHeaders;
 }

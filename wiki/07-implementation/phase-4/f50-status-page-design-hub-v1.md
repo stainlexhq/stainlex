@@ -139,7 +139,7 @@ that a restarted server does not first publish everything as unknown.
 | At once | 10 | |
 | One page, redirects included | 8 seconds | |
 | All of them | 20 seconds; the rest counts as not read this minute | Publishing waits for it |
-| An answer | 2 MB, counted after unpacking | The largest seen has 202 KB |
+| An answer | 2 MB, packed and unpacked | The largest seen has 202 KB |
 | Not answered | **5 minutes** without a good read: unknown | A lost minute is no news. Better Stack waits 15 |
 
 Pages that answered last time are read first, so that dead ones cannot take the time of the others. `If-None-Match` is
@@ -260,7 +260,7 @@ up already, in this same box.
 |---|---|
 | Reaching inside the network, by name, redirect or a DNS answer that changes | H4.2. **The third named exception** to "every address the server calls is in `status.yml`" (part 3 §15). A host behind the firewall cannot be listed, on purpose |
 | Using the server to knock on doors | Only signed-in editors and `write` keys; only port 443 of public addresses; only fixed paths; 30 addresses a look-up, one look-up at a time, and the limit `write`. The answer says "gives no state", never what came back |
-| A huge or endless answer, or one that unpacks to gigabytes | 2 MB after unpacking and 8 seconds, cut while it runs |
+| A huge or endless answer, or one that unpacks to gigabytes | 2 MB and 8 seconds, cut while it runs. The 2 MB hold for the bytes that arrive and for what they unpack to: packed bytes without end can unpack to nothing |
 | Script or HTML in a name | Only the name is taken, once, into a field a person sees; escaped like every text. No other text of a source is kept, logged or shown: `problem` is a sentence of ours |
 | A source that lies, or is taken over | It can make its own line wrong. No word and no link of its making gets on the page; the address stays the one that was saved |
 | A redirect to somebody else after the domain was sold | The state is read there, the link stays. The screen shows where the last read ended |

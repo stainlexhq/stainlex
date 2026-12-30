@@ -43,6 +43,8 @@ const tableNames = [
   ...[
     'incidentUpdate',
     'lease',
+    'linkedPage',
+    'linkedPageRead',
     'mailPause',
     'member',
     'memberIdentity',
@@ -66,6 +68,7 @@ const indexNames = [
     'deliveryDue',
     'incidentByStart',
     'incidentByState',
+    'linkedPageByUrl',
   ],
   ...[
     'memberByEmail',
@@ -146,11 +149,12 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
     expect(await database.readAll({ sql: 'SELECT * FROM schemaStep', values: [] })).toEqual([
       { version: 1, appliedAt: fixedClock.now().getTime() },
       { version: 2, appliedAt: fixedClock.now().getTime() },
+      { version: 3, appliedAt: fixedClock.now().getTime() },
     ]);
   });
 
   it('says that an upgrade is to come only for a database that is in use', async () => {
-    const steps = [...schemaSteps, { version: 3, lastReleaseBefore: '0.9.4', statements: [] }];
+    const steps = [...schemaSteps, { version: 4, lastReleaseBefore: '0.9.4', statements: [] }];
     const isPending = (database: IStatusDatabase, known = steps): Promise<boolean> =>
       new SchemaStepService(database, fixedClock, known).isUpgradePending();
 
@@ -163,9 +167,9 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
   it('rolls back a failed schema step and names the version to return to', async () => {
     const database = await openWithSchema(factory);
     const failingStep: ISchemaStep = {
-      version: 3,
+      version: 4,
       lastReleaseBefore: '0.9.4',
-      statements: ['CREATE TABLE addedByStep3 (id TEXT)', 'CREATE TABLE component (id TEXT)'],
+      statements: ['CREATE TABLE addedByStep4 (id TEXT)', 'CREATE TABLE component (id TEXT)'],
     };
     const upgrade = new SchemaStepService(database, fixedClock, [...schemaSteps, failingStep]);
 
@@ -178,7 +182,7 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
       sql: 'SELECT version FROM schemaStep',
       values: [],
     });
-    expect(versions).toEqual([{ version: 1 }, { version: 2 }]);
+    expect(versions).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }]);
   });
 
   it('refuses to open a database with a newer schema than this release knows', async () => {

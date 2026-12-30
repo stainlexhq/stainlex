@@ -17,6 +17,7 @@ import { IncidentService } from './services/incident.service.js';
 import { IncidentCheckReadingService } from './services/incident-check-reading.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
+import { LinkedPageService } from './services/linked-page.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { NoticeService } from './services/notice.service.js';
 import { PageSettingsService } from './services/page-settings.service.js';
@@ -50,5 +51,6 @@ export function createStatusContentServices(
     downtimes: new DowntimeService(store, records, notices, random),
     downtimeOverlaps: new DowntimeOverlapService(store),
     emergencyConflicts: new EmergencyConflictService(store),
+    linkedPages: new LinkedPageService(store, random),
   };
 }

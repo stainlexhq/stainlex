@@ -146,7 +146,8 @@ function defineRefusedTests(databases: IStatusStoreDatabases): void {
     expect(contentTables).toEqual([
       ...['change', 'component', 'componentCheck', 'componentClaim', 'componentDay'],
       ...['componentGroup', 'componentStatusSpan'],
-      ...['incident', 'incidentComponent', 'incidentUpdate', 'page', 'schemaStep', 'template'],
+      ...['incident', 'incidentComponent', 'incidentUpdate', 'linkedPage', 'page', 'schemaStep'],
+      'template',
     ]);
     for (const table of contentTables) {
       await expect(
