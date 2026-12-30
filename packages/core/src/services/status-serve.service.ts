@@ -146,7 +146,8 @@ export class StatusServeService {
     const { config, offParts, reportFailure } = request;
     const { adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory } = config;
     return this.parts.serverModule.createAdminHandler({
-      ...{ store, publishTarget: target, generator: this.parts.generator },
+      ...{ store, publishTarget: target },
+      ...{ generator: this.parts.generator, guardedFetch: this.parts.guardedFetch },
       ...{ adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },

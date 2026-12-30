@@ -1,26 +1,20 @@
-import { LinkedPageState, LinkedPageStateService, type PageState } from '@stainlex/status';
+import { LinkedPageState, LinkedPageStateService } from '@stainlex/status';
 
 import { linkedPageReading } from '../constants/linked-page-reading.constant.js';
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
 import { renderTroubleRow } from './home-trouble-row.function.js';
-import { renderMark } from './incident-preview.function.js';
 import { formatClockBeside } from './incident-time.function.js';
+import { linkedPageListPath, renderLinkedState } from './linked-page-facts.function.js';
 import { listReadPages } from './list-read-pages.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
-/** The marks of the states that Home names, the worst first. */
-const markByState: ReadonlyMap<LinkedPageState, PageState> = new Map([
-  [LinkedPageState.majorOutage, 'major'],
-  [LinkedPageState.partialOutage, 'partial'],
-  [LinkedPageState.degraded, 'degraded'],
-  [LinkedPageState.openIncident, 'degraded'],
-  [LinkedPageState.unknown, 'unknown'],
-]);
-
 /** The states that Home names, the worst first. */
-const namedStates = [...markByState.keys()];
+const namedStates: readonly LinkedPageState[] = [
+  ...[LinkedPageState.majorOutage, LinkedPageState.partialOutage, LinkedPageState.degraded],
+  ...[LinkedPageState.openIncident, LinkedPageState.unknown],
+];
 
 /** Finds the listed status pages that are in trouble or silent, for Home (F50, hub design H3.4 and H12). */
 export class HomeLinkedPageTroubleService {
@@ -77,6 +71,6 @@ function describeSince(
 }
 
 function renderRow(title: string, text: string, state: LinkedPageState): SafeHtml {
-  const mark = renderMark(markByState.get(state) ?? 'unknown', linkedPageWords.states[state]);
-  return renderTroubleRow(safeHtml`<span class="row-title">${title}</span>`, text, mark);
+  const link = safeHtml`<a class="row-title" href="${linkedPageListPath}">${title}</a>`;
+  return renderTroubleRow(link, text, renderLinkedState(state));
 }

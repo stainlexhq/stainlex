@@ -8,6 +8,7 @@ import {
 } from '@stainlex/status';
 import { vi } from 'vitest';
 
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { AdminHealthService } from '../services/admin-health.service.js';
 import { LinkedPagePartService } from '../services/linked-page-part.service.js';
@@ -31,8 +32,6 @@ const slackWebhook = 'https://slack.example.com/hook';
  * clock and the timers move together, a step at a time, while something is under way.
  */
 export class LinkedPageWorld {
-  readonly guardedFetch = new FakeGuardedFetch();
-
   /** Takes the messages to the team. */
   readonly httpRequester = new FakeHttpRequester();
 
@@ -42,11 +41,21 @@ export class LinkedPageWorld {
   /** The part that tells the team, which lives as long as the server. */
   private troubles: LinkedPageTroubleService | null = null;
 
-  private constructor(readonly screens: ComponentScreens) {}
+  private constructor(
+    readonly screens: ComponentScreens,
+    /** The hosts of the other pages. */
+    readonly guardedFetch: FakeGuardedFetch,
+  ) {}
 
-  /** Opens a page with an empty list; close it after the test. */
-  static async open(): Promise<LinkedPageWorld> {
-    return new LinkedPageWorld(await ComponentScreens.open());
+  /**
+   * Opens a page with an empty list; close it after the test.
+   *
+   * @param options - what the host sets otherwise.
+   */
+  static async open(options: Partial<IAdminHandlerOptions> = {}): Promise<LinkedPageWorld> {
+    const guardedFetch = new FakeGuardedFetch();
+    const screens = await ComponentScreens.open({ guardedFetch, ...options });
+    return new LinkedPageWorld(screens, guardedFetch);
   }
 
   /** Puts pages on the list: `Vendor 0` at `vendor0.example.com`, and so on. */

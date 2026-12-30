@@ -58,6 +58,7 @@ const pageFields: Record<string, IChangeField> = {
   headline: toField('the line above the headline', 'Line above the headline'),
   timeZone: toField('the time zone', 'Time zone'),
   links: toField('the links', 'Links'),
+  linkedPagesTitle: toField('the title of the list of status pages', 'Title of the list'),
   theme: toField('the look', 'Look', theme),
   accentColour: toField('the accent colour', 'Accent colour'),
   logoKey: toField('the logo', 'Logo', image),

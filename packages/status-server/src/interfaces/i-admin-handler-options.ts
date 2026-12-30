@@ -8,6 +8,7 @@ import type {
 } from '@stainlex/status';
 import type { CustomFetch } from 'openid-client';
 
+import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IDoctorSources } from './i-doctor-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
@@ -18,6 +19,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   store: IStatusStore;
   /** The store the page is published to, which also holds the team's logos and icon. */
   publishTarget: IPublishTarget;
+  /** Calls the status pages that somebody pastes into the status hub. */
+  guardedFetch: IGuardedFetch;
   /** `adminUrl` of `status.yml`: the only address whose pages may change anything. */
   adminUrl: string;
   /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */

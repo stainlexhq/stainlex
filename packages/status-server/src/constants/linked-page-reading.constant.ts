@@ -19,4 +19,6 @@ export const linkedPageReading = {
   toldAfterMs: 30 * 60_000,
   /** How many pages one message, one finding or Home names. */
   namedAtMost: 10,
+  /** How many addresses one look-up takes. They are read at the same time, so it lasts no longer than the slowest page may. */
+  lookedUpAtMost: 30,
 } as const;
