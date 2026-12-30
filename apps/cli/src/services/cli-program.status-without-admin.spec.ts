@@ -109,7 +109,7 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     // Without a text it says the usual sentence, with the components the incident names.
     const incident = (await page.readModel()).events.find(({ id }) => id === opened.event?.id);
     expect(incident?.updates[0]?.text).toBe(
-      'This is resolved. Payments API and Webhooks have worked normally.',
+      'This is resolved. Payments API and Webhooks work normally again.',
     );
     expect(listShown(await page.readModel())).toEqual([
       'operational',

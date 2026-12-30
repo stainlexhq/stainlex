@@ -10,7 +10,7 @@ describe('buildUsualResolvedMessage (F50)', () => {
 
   it('names one component as the monitor does', () => {
     expect(buildUsualResolvedMessage(['Payments API'])).toBe(
-      'This is resolved. Payments API has worked normally.',
+      'This is resolved. Payments API works normally again.',
     );
   });
 
@@ -18,7 +18,7 @@ describe('buildUsualResolvedMessage (F50)', () => {
     const names = ['Payments API', 'Webhooks', 'Dashboard'];
 
     expect(buildUsualResolvedMessage(names)).toBe(
-      'This is resolved. Payments API, Webhooks and Dashboard have worked normally.',
+      'This is resolved. Payments API, Webhooks and Dashboard work normally again.',
     );
     expect(draftWords.resolved('Payments API, Webhooks and Dashboard', false, '14:05')).toContain(
       'Payments API, Webhooks and Dashboard have worked normally since 14:05.',
