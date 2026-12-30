@@ -16,7 +16,6 @@ import { buildPageChange } from './build-page-change.function.js';
 interface IRestoreMarkRow {
   restoredAt: number;
   takenInAt: number | null;
-  leavesMissingSince: number | null;
   /** How often it was restored since an owner last confirmed. */
   restoreCount: number;
 }
@@ -84,23 +83,23 @@ export class RestoreMarkService {
    */
   async readMark(pageId: string): Promise<IRestoreMark | null> {
     const [row] = await this.store.reader.readAll<IRestoreMarkRow>({
-      sql: `SELECT restoredAt, takenInAt, leavesMissingSince, (SELECT count(*) FROM change WHERE pageId = ?1 AND action = ?2 AND at >
+      sql: `SELECT restoredAt, takenInAt, (SELECT count(*) FROM change WHERE pageId = ?1 AND action = ?2 AND at >
     COALESCE((SELECT max(at) FROM change WHERE pageId = ?1 AND action = ?3), 0)) AS restoreCount
   FROM publication WHERE pageId = ?1 AND restoredAt IS NOT NULL`,
       values: [pageId, restoreActions.restore, restoreActions.confirm],
     });
     if (row === undefined) return null;
-    const { leavesMissingSince, restoreCount, restoredAt, takenInAt } = row;
+    const { restoreCount, restoredAt, takenInAt } = row;
     return {
       restoredAt,
       isCaughtUp: takenInAt !== null,
-      areLeaversOut: leavesMissingSince === null,
       isRepeated: restoreCount > 1,
     };
   }
 
   /**
-   * Notes that an owner has looked: the clock and email go on. Before the page was caught up, it changes nothing.
+   * Notes that an owner has looked: the clock goes on, and email once the notes about who left are read again. Before the page was
+   * caught up, it changes nothing.
    *
    * @param change - the owner's change, with the id of the form.
    */

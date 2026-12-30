@@ -220,12 +220,8 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     );
     send = await screens.access.openAdmin({ adminUrl: adminOrigin, hasBackups: true });
     expect(readWords((await openHome(MemberRole.owner))[0])).toContain(
-      'No email goes out until it is, whatever you press here.',
+      'After your press it is read once more, and no email goes out before that.',
     );
-    await screens.access.server.store.outsideWrites.write([
-      { sql: 'UPDATE publication SET leavesMissingSince = NULL', values: [] },
-    ]);
-    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain('left the emails');
   });
 
   it('says nothing about a page that was not restored', async () => {

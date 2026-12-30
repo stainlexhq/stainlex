@@ -228,6 +228,95 @@ describe('LeaveRecordService (F50, task 1809)', () => {
     expect(await sendNews('late')).toHaveLength(2);
   });
 
+  it('holds the mail without a private store until an owner has pressed, also when a store is added then', async () => {
+    const token = await world.subscribe(readerAddress);
+    const backup = await backUp();
+    await world.leave(token);
+    await world.finishWork();
+    await restore(backup);
+    await startServer(null).run();
+
+    // The owner does as Home says, and the store does not answer yet.
+    files.fault = PublishTargetFault.refuseAll;
+    await confirmRestored();
+    const server = startServer();
+    await expect(server.run()).rejects.toThrow('No email goes to subscribers after a restore');
+    expect(await sendNews('early')).toEqual([]);
+
+    files.fault = null;
+    await server.run();
+    expect(await listAddresses()).toEqual([]);
+  });
+
+  it('holds the mail and warns while the store is not the one of the backup', async () => {
+    const first = await world.subscribe(readerAddress);
+    const second = await world.subscribe(stayingAddress);
+    await world.leave(first);
+    await world.finishWork();
+    const backup = await backUp();
+    world.access.clock.advance(minuteMs);
+    await world.leave(second);
+    await world.finishWork();
+    await restore(backup);
+    await confirmRestored();
+
+    const wrongStore = new InMemoryPublishTarget();
+    const wrongServer = startServer(wrongStore);
+    for (const time of ['first', 'second']) {
+      await expect(wrongServer.run(), time).rejects.toThrow('that the backup came from');
+      expect(await sendNews(time)).toEqual([]);
+    }
+    expect(wrongStore.files.size).toBe(0);
+
+    await startServer().run();
+    expect(await listAddresses()).toEqual([]);
+  });
+
+  it('does not take a leave made since the restore for a note of the right store', async () => {
+    const [first, second] = [
+      await world.subscribe(readerAddress),
+      await world.subscribe(stayingAddress),
+    ];
+    await world.leave(first);
+    await world.finishWork();
+    const notes = new Map(files.files);
+    world.access.clock.advance(minuteMs);
+    await restore(await backUp());
+    // The server was started with an empty store, and somebody leaves.
+    files.files.clear();
+    world.access.clock.advance(minuteMs);
+    await world.leave(second);
+    await world.finishWork();
+    expect(files.files.size).toBe(1);
+    await expect(startServer().run()).rejects.toThrow('that the backup came from');
+
+    notes.forEach((file, key) => files.files.set(key, file));
+    await expect(startServer().run()).resolves.toBeUndefined();
+  });
+
+  it('takes out whoever leaves at the lost server while the restored one runs, until an owner has pressed', async () => {
+    const token = await world.subscribe(readerAddress);
+    await world.subscribe(stayingAddress);
+    const backup = await backUp();
+    await restore(backup);
+    const server = startServer();
+    await server.run();
+    expect(await listAddresses()).toEqual([readerAddress, stayingAddress]);
+
+    // The old server still answers the links in its emails, and writes to the same store.
+    await world.leave(token);
+    await world.finishWork();
+    await restore(backup);
+    await confirmRestored();
+    expect(await sendNews('early')).toEqual([]);
+    await server.run();
+    expect(await listAddresses()).toEqual([stayingAddress]);
+    expect(await sendNews('late')).toEqual([stayingAddress, stayingAddress]);
+    const readCount = files.calls.filter(({ operation }) => operation === 'list').length;
+    await server.run();
+    expect(files.calls.filter(({ operation }) => operation === 'list')).toHaveLength(readCount);
+  });
+
   it('lets the mail go on without a private store, since then nobody can know', async () => {
     await world.subscribe(stayingAddress);
     await restore(await backUp());
