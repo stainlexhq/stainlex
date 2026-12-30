@@ -5,7 +5,7 @@ import type { RefusalStatus } from './refusal-words.constant.js';
 
 const { signUp } = pageWords;
 
-/** The words of the pages of the subscriber port, and of the mail that asks to confirm (F50, design part 2 §10.1). */
+/** The words of the pages of the subscriber port (F50, design part 2 §10.1). */
 export const subscriberWords = {
   confirm: {
     title: 'Confirm your status updates',

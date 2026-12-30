@@ -104,7 +104,10 @@ ${checkPanelStyle}
 /* Form */
 .form-fold:not([open]) > summary { border-bottom: 0; }
 .form-fold > .panel { border: 0; background: none; }
-.template-picker { margin-bottom: var(--status-space-6); }
+.template-picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--status-space-2) var(--status-space-3); margin-bottom: var(--status-space-5); }
+.template-picker .label { margin: 0; }
+.template-picker .input { flex: 1 1 0; width: auto; min-width: 8rem; max-width: 24rem; }
+.template-picker .hint { flex: 1 0 100%; }
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
 .form-section > * + * { margin-top: var(--status-space-4); }
@@ -261,6 +264,7 @@ ${apiScreenStyle}
 }
 /* On a phone a sentence needs the whole width, so its state stands under it. */
 @media (max-width: 39.99rem) {
+  .template-picker .label { flex: 1 0 100%; }
   .rows > .row-long { flex-wrap: wrap; }
   .rows > .row-long > div { flex: 1 0 100%; }
 }

@@ -46,14 +46,21 @@ export class TemplateScreenService {
     const editing = view.isEditor
       ? templates.find(({ id }) => id === params.get('edit'))
       : undefined;
-    const form =
-      editing === undefined
-        ? this.content.renderAdd(view, this.content.createDetails(), new Map())
-        : this.content.renderEdit(view, editing, this.content.toDetails(editing), new Map());
-    const list = this.content.renderList(view, templates);
     const message = this.renderDone(params.get('done'));
+    if (editing !== undefined) {
+      const form = this.content.renderEdit(
+        view,
+        editing,
+        this.content.toDetails(editing),
+        new Map(),
+      );
+      const content = safeHtml`<div class="stack">${form}${this.content.renderDelete(view, editing)}</div>`;
+      return this.toResponse(view, { content, message }, editing);
+    }
+    const add = this.content.renderAdd(view, this.content.createDetails(), new Map());
+    const list = this.content.renderList(view, templates);
     return this.toResponse(view, {
-      content: safeHtml`<div class="stack">${list}${view.isEditor ? form : ''}</div>`,
+      content: safeHtml`<div class="stack">${list}${view.isEditor ? add : ''}</div>`,
       message,
     });
   }
@@ -62,17 +69,22 @@ export class TemplateScreenService {
     const form = await request.formData();
     const view = await this.tools.views.readView(member);
     const templates = await this.tools.content.templates.list(view.page.id);
-    const sentId = readText(form, 'templateId');
-    if (readText(form, 'action') === 'create') {
+    const action = readText(form, 'action');
+    if (action === 'create') {
       return this.create(form, view, templates);
     }
-    const template = templates.find(({ id }) => id === sentId);
+    const template = templates.find(({ id }) => id === readText(form, 'templateId'));
     if (template === undefined) {
       throw new RequestRefusedException(404);
     }
-    return form.has('delete')
-      ? this.delete(form, view, template)
-      : this.save(form, view, template, templates);
+    switch (action) {
+      case 'save':
+        return this.save(form, view, template);
+      case 'delete':
+        return this.delete(form, view, template);
+      default:
+        throw new RequestRefusedException(400);
+    }
   }
 
   /** Adds the template; or shows the form again with what does not fit. */
@@ -114,17 +126,13 @@ export class TemplateScreenService {
     form: FormData,
     view: IComponentScreenView,
     template: ITemplate,
-    templates: readonly ITemplate[],
   ): Promise<Response> {
     const details = readTemplateDetails(form, view.components, template.kind);
     const errors = checkTemplateTexts(details);
     if (errors.size > 0) {
       const edit = this.content.renderEdit(view, template, details, errors);
-      const list = this.content.renderList(view, templates);
-      return this.toResponse(view, {
-        content: safeHtml`<div class="stack">${list}${edit}</div>`,
-        status: 422,
-      });
+      const content = safeHtml`<div class="stack">${edit}${this.content.renderDelete(view, template)}</div>`;
+      return this.toResponse(view, { content, status: 422 }, template);
     }
     const { changeForms, content, pages } = this.tools;
     const { name, title, body, state, componentIds } = details;
@@ -185,9 +193,12 @@ export class TemplateScreenService {
   private toResponse(
     view: IComponentScreenView,
     { content, message = '', status = 200 }: IScreenBody,
+    template: ITemplate | null = null,
   ): Response {
+    const back = { path, label: templateWords.title };
     const screen = {
-      title: templateWords.title,
+      ...(template === null ? {} : { back }),
+      title: template?.name ?? templateWords.title,
       menuPath: path,
       member: view.member,
       actions: null,

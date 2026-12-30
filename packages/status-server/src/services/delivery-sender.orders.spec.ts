@@ -48,14 +48,18 @@ describe('two senders on one queue (F50, task 1790)', () => {
     // Two messages with a sleep too have more orders than a test has time for.
     { peopleCount: 2, extraMoves: ['kill'] as const, leastPlaces: 1_000 },
     { peopleCount: 1, extraMoves: ['kill', 'sleep'] as const, leastPlaces: 100 },
+    { peopleCount: 2, extraMoves: ['kill', 'recover'] as const, leastPlaces: 1_000 },
+    { peopleCount: 1, extraMoves: ['kill', 'sleep', 'recover'] as const, leastPlaces: 100 },
   ])(
     'loses nobody in any order of their steps, and repeats only what a killed one had sent: $extraMoves',
     async ({ peopleCount, extraMoves, leastPlaces }) => {
       const connections = await openQueue(peopleCount);
       const orders = new SenderOrders(world, connections, extraMoves);
-      await orders.tryAll(({ counts, lostAnswerCount, moves }) => {
-        if (isRight(counts, peopleCount, lostAnswerCount)) return;
-        expect([moves, counts, lostAnswerCount]).toEqual([]);
+      await orders.tryAll(({ attempts, counts, isPaused, lostAnswerCount, moves }) => {
+        // A refusal of everything costs nobody an attempt, and is over once a message was taken.
+        const isQueueRight = !isPaused && attempts.every((count) => count === 1);
+        if (isQueueRight && isRight(counts, peopleCount, lostAnswerCount)) return;
+        expect([moves, counts, lostAnswerCount, attempts, isPaused]).toEqual([]);
       });
       expect(orders.placeCount).toBeGreaterThan(leastPlaces);
     },

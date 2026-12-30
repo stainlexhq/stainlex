@@ -36,10 +36,9 @@ export async function offerTemplates(
     ({ id, name }) =>
       safeHtml`<option value="${id}"${id === pickedId ? ' selected' : ''}>${name}</option>`,
   );
-  const picker = safeHtml`<form class="panel template-picker" method="get" action="${pathname}">
-<div class="panel-header"><h2 class="panel-title">${words.title}</h2></div>
-<div class="form-section"><label class="label" for="template">${words.label}</label><select class="input" id="template" name="template">${options}</select></div>
-<div class="form-send"><p>${words.consequence}</p><button class="button button-secondary">${words.button}</button></div>
+  const picker = safeHtml`<form class="template-picker" method="get" action="${pathname}">
+<label class="label" for="template">${words.label}</label><select class="input" id="template" name="template">${options}</select><button class="button button-secondary">${words.button}</button>
+<p class="hint">${words.consequence[kind]}</p>
 </form>
 `;
   return { picker, filling };

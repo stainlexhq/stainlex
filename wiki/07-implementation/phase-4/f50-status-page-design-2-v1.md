@@ -366,10 +366,10 @@ visitor's data to a third party.
 | Failure | What happens |
 |---|---|
 | The provider refuses our login, or cannot be reached | The **whole queue** pauses and tries again after 1, 2, 5, then every 10 minutes. Nobody's row loses an attempt. The team is told at once |
-| "Slow down" or a daily limit | The same, and the alert names the provider's words |
+| "Slow down" or a daily limit | The same, and the alert names the provider's words. No answer to a whole message does the same; that one may have arrived, so it is not sent again and counts as `uncertain` |
 | A temporary failure for one address | Again after 1, 5, 15 and 60 minutes |
 | A permanent failure for one address | Quarantined, kept 90 days, shown to owners, can be put back |
-| Still unsent after 4 hours | Dropped and counted. The newest text of an open incident is worth sending late; a four-hour-old one is not |
+| Still unsent after 4 hours | Dropped and counted, as `expired`. The newest text of an open incident is worth sending late; a four-hour-old one is not |
 
 - **One-click leaving only works if the provider signs both headers.** Mail programs ignore them unless the DKIM
   signature covers `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058 §4), and only the received message shows
