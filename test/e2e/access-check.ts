@@ -21,7 +21,7 @@ const rules = {
 /** The checker's own script, which runs in the page (axe-core, MPL-2.0; stack decision S29). */
 const checkerPath = fileURLToPath(import.meta.resolve('axe-core/axe.min.js'));
 
-/** How long the focus may take into a frame of another process. */
+/** How long the focus, and the scrolling to it, may take into a frame of another process. */
 const focusLimitMs = 3000;
 
 /** How many presses of the Tab key a page may take. */
@@ -172,16 +172,21 @@ export class AccessCheck {
   }
 
   /**
-   * Reads where the Tab key has stopped.
+   * Reads where the Tab key has stopped, once that is settled.
    *
-   * @param isMoreToCome - whether a control should still follow. A sandboxed frame is a process of its own, and nothing
-   *   has the focus on the way there; so an empty answer counts only when it stays empty.
+   * @remarks
+   * A sandboxed frame is a process of its own: on the way there nothing has the focus, and the page scrolls to the frame
+   * only after it has it. So an empty answer or a fault counts only when it stays.
+   *
+   * @param isMoreToCome - whether a control should still follow; without one, an empty answer is the end of the page.
    * @returns the element with the focus; `null` when it has left the page.
    */
   private async readStop(isMoreToCome: boolean): Promise<IFocusStop | null> {
-    const deadline = Date.now() + (isMoreToCome ? focusLimitMs : 0);
+    const deadline = Date.now() + focusLimitMs;
+    const isUnsettled = (one: IFocusStop | null): boolean =>
+      one === null ? isMoreToCome : one.faults.length > 0;
     let stop = await this.browser.evaluate<IFocusStop | null>(readFocusStop);
-    while (stop === null && Date.now() < deadline) {
+    while (isUnsettled(stop) && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, 20));
       stop = await this.browser.evaluate<IFocusStop | null>(readFocusStop);
     }
