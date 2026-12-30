@@ -18,11 +18,11 @@ Ask your user for these. Do not look for a way around them.
   is let in, so let your user run the command, and never open such a link yourself.
 - **The first publish.** The page's name and components are written in the admin, on the screen behind that link.
 - **Your key.** An owner makes it in the admin, under **People and keys**, **Make a key**. Ask for **Write**, never for
-  **Admin**. It is shown once and ends after 30, 90 or 365 days.
-- **Whether to publish.** Unless you were told that you may publish by yourself, show your user the preview of section 4
-  first.
-
-- **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it.
+  **Admin**. It is shown once and ends after 30, 90 or 365 days. It never does more than the person who made it may.
+- **Whether to publish.** Unless you were told that you may publish by yourself, show your user what `preview` in section 4
+  gives first.
+- **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it. Until
+  then no key works: every call gets a 403 that says so. Wait for your user.
 
 Nobody outside the project has reviewed the security of the admin yet. If your user asks, say so, and never call it secure.
 
@@ -247,6 +247,13 @@ line only if your user agreed to it: everything it writes is public at once. The
 - Keys of Statuspage that this page has no use for, such as those for postmortems and tweets, are in the answers as `null`,
   `false` or empty.
 
+### When readers do not get it
+
+The answer to a call that changes the page has `publishing_problem`. It is `null` when all is well, and readers see the change
+in about a minute. Otherwise your change is saved, but readers do not get it, and the text says why and what helps. Do not send
+the change again. Tell your user what the text says. `DELETE` of a component has no body, and says it in the header
+`Publishing-Problem`.
+
 ### When a call fails
 
 The answer is `{"message": "…"}`, and the message says what to do.
@@ -261,8 +268,8 @@ The answer is `{"message": "…"}`, and the message says what to do.
 | 429 | over 60 calls a minute, or the page is being changed | wait for the seconds of `Retry-After`, then send the same call |
 | 500 | a fault of the admin | send the same call again in a minute |
 
-If the admin does not answer at all, the page is still there for readers. Tell your user at once, because nobody can
-change the page until the admin is back.
+If the admin does not answer at all, the page is still there for readers. Tell your user at once. The page can then be changed
+only [without the admin](../cli/guides/status-page-outage.md#without-the-admin), with the key of its store.
 
 ## 5. What to write
 
@@ -324,12 +331,15 @@ switches off its own part and nothing else.
 | `Status/CheckUnknown` | A component names a check that the monitor does not have or cannot run. |
 | `Status/AlertFailed` | The team could not be told on one channel. Check `teamAlerts` and `email`. |
 | `Status/NotCaughtUp` | Downtime does not start or end by itself just now. The message names what waits. An editor can do it in the admin. |
-| `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. |
+| `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. If the server listens on another port than 8080, give `doctor` that port with `--admin-port`. |
 | `Status/BackupMissing` | There is no good backup of the last day, or no `backupTo`. Set it, or read why the last one failed. |
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
 | `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
+| `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
+| `Status/EmergencyFieldRefused` | A command with `--without-admin` got something that it does not take. The message names it. Nothing was written. |
+| `Status/EmergencyTakenIn` | A note, nothing to do: changes made without the admin are in the database now. |
 | `Status/EmergencyConflict` | A change made without the admin did not fit. A person decides about it in the admin, under `/log`. |
 | `Status/DiskNearlyFull` | Less than 512 MB are free where the database is. Free some space, or your user gets a larger disk. |
 | `Status/ClockWrong` | The server's clock is more than a minute off. Switch on NTP. |

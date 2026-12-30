@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { apiKey, plannedDowntimeName, seededPageId } from './f50-page-seed.ts';
 import { PublicAddress, S3PageStore } from './f50-page-store.ts';
 import { storeSecret } from './f50-s3-store.ts';
-import { fillIn, LaptopTerminal, OutageGuide } from './f50-outage-guide.ts';
+import { CommandGuide, fillIn, LaptopTerminal } from './f50-outage-guide.ts';
 import { expectSuccess, StatusStage } from './f50-support.ts';
 
 /**
@@ -23,7 +23,7 @@ const incidentName = 'Card payments are failing';
 let address: PublicAddress;
 let stage: StatusStage;
 let terminal: LaptopTerminal;
-let guide: OutageGuide;
+let guide: CommandGuide;
 
 /** @returns what a reader puts in place of the guide's endpoint and key. */
 function describeOwnKey(owner: string): Record<string, string> {
@@ -43,7 +43,7 @@ beforeEach(async () => {
   address = await PublicAddress.open();
   stage = await StatusStage.open('an S3 store', address);
   terminal = await LaptopTerminal.open(stage.laptopFolder, (process) => stage.keep(process));
-  guide = new OutageGuide();
+  guide = new CommandGuide('guides/status-page-outage.md');
 });
 
 afterEach(async () => {

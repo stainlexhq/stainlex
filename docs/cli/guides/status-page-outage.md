@@ -172,7 +172,7 @@ Do this on a quiet day, on the computer that you would use, and once every three
 $ npx @stainlex/cli status incident open "Drill" --drill --without-admin --store s3://acme-status
 ```
 
-It does everything but the change. It shows that the key works, and leaves one small file with the time of the drill in the store. Readers see nothing.
+It does everything but the change. It shows that the key works, and leaves one small file with the time of the drill in the store. Readers see nothing. [`status doctor`](../commands/status-doctor.md) reads that file, and reminds you when the last drill is more than 90 days ago.
 
 Before you need it, check that each of these is true:
 

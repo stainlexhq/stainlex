@@ -125,7 +125,7 @@ Open the link, name the page and its components, and press **Publish**. In about
 
 - [Let your team sign in](../guides/status-page-sign-in.md) with Google, GitHub, Microsoft, Okta or a link by email.
 - Add a second owner under **People and keys**, so that you are not the only one who can let people in.
-- Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size.
+- Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size. There is also a place for your own CSS, header and footer.
 - [Connect your monitor](../guides/status-page-monitor.md), so that a failing check prepares an incident.
 - [Get alerts for the team](../guides/status-page-hosting.md#hear-of-trouble-yourself).
 - [Set up backups](../guides/status-page-care.md#set-up-backups). There are none until you do.

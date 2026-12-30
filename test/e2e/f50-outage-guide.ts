@@ -54,11 +54,14 @@ function toCommands(language: string, lines: readonly string[]): string[] {
     .map((command) => command.trimEnd());
 }
 
-/** The runbook for an outage, whose commands a test takes one after the other, so that none is left out unseen. */
-export class OutageGuide {
-  private readonly blocks = readBlocks(
-    readFileSync(join(repositoryRoot, 'docs/cli/guides/status-page-outage.md'), 'utf8'),
-  );
+/** A page of the documents whose commands a test takes one after the other, so that none is left out unseen. */
+export class CommandGuide {
+  private readonly blocks: IGuideBlock[];
+
+  /** @param page - the page, below `docs/cli`. */
+  constructor(page: string) {
+    this.blocks = readBlocks(readFileSync(join(repositoryRoot, 'docs/cli', page), 'utf8'));
+  }
 
   /** Takes the next block under a heading. @throws Error when there is none. */
   take(heading: string, language = 'sh'): string[] {
