@@ -84,8 +84,8 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
    * @param key - the full object key.
    * @param text - the text to keep.
    * @param revision - the ETag read, or `null` when the summary was missing: then the key must still be missing.
-   * @returns whether it was written, not when the object changed since it was read, and its new revision. Other
-   *   failures reject.
+   * @returns whether it was written, not when the object changed since it was read or is written too often, and its new
+   *   revision. Other failures reject.
    */
   protected abstract replaceObject(
     key: string,
@@ -347,6 +347,10 @@ export abstract class ObjectRunHistoryStore implements IRunHistoryStore, IAlertC
   ): Promise<IMonitorStateWriteOutcome> {
     try {
       const replaced = await this.replaceObject(this.toObjectKey(key), text, revision);
+      if (replaced.isThrottled === true) {
+        const problem = `the store takes no more writes of ${key} for now`;
+        return { isWritten: false, problem, isConflict: false, isThrottled: true };
+      }
       return replaced.isWritten
         ? { isWritten: true, problem: null, isConflict: false, revision: replaced.revision }
         : { isWritten: false, problem: `${key} changed since it was read`, isConflict: true };

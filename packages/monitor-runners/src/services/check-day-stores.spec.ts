@@ -1,5 +1,6 @@
 import {
   createRunHistoryProgress,
+  GlobalTimer,
   RunHistoryService,
   type ICheckDay,
   type ICheckDayFigures,
@@ -109,6 +110,7 @@ describe.each(Object.entries(historyStoreBuilders))(
               keepDays: 30,
               failureDetailKept: 100,
               clock: { now: () => new Date(startedAt) },
+              timer: new GlobalTimer(),
               redactionSet: { secrets: [] },
               progress,
               ...(finished === 3 ? {} : { partialSignal: new AbortController().signal }),

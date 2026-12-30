@@ -3,6 +3,7 @@ import {
   FileRunHistoryStore,
   GlobalClock,
   MonitorCheckStatus,
+  GlobalTimer,
   RunHistoryService,
   type IRunHistoryStore,
 } from '@stainlex/monitor';
@@ -122,6 +123,7 @@ describe('a run that writes its history while its checks go (F50 task 1705)', ()
               keepDays: 30,
               failureDetailKept: 100,
               clock: new GlobalClock(),
+              timer: new GlobalTimer(),
               redactionSet: { secrets: [] },
               progress,
               ...(finished === 3 ? {} : { partialSignal: new AbortController().signal }),

@@ -1,6 +1,7 @@
 import { gcsAbsentGeneration } from '../constants/gcp-endpoint.constant.js';
 import type { IGcsLocation } from '../interfaces/i-gcs-location.js';
 import type { IGcsObjectClient } from '../interfaces/i-gcs-object-client.js';
+import type { IGcsWriteResult } from '../interfaces/i-gcs-write-result.js';
 import type { IObjectRead } from '../interfaces/i-object-read.js';
 import type { IObjectReplacement } from '../interfaces/i-object-replacement.js';
 import { parseGcsPath } from './gcs-path.function.js';
@@ -53,12 +54,15 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
   }
 
   /** @inheritdoc */
-  protected replaceObject(
+  protected async replaceObject(
     key: string,
     text: string,
     revision: string | null,
   ): Promise<IObjectReplacement> {
-    return this.write(key, text, revision ?? gcsAbsentGeneration);
+    const result = await this.send(key, text, revision ?? gcsAbsentGeneration);
+    return result.isThrottled === true
+      ? { isWritten: false, revision: null, isThrottled: true }
+      : this.requireAnswer(result);
   }
 
   /** @inheritdoc */
@@ -98,13 +102,26 @@ export class GcsRunHistoryStore extends ObjectRunHistoryStore {
     text: string,
     ifGenerationMatch: string | null,
   ): Promise<IObjectReplacement> {
-    const result = await this.client.write({
+    return this.requireAnswer(await this.send(key, text, ifGenerationMatch));
+  }
+
+  /** Sends the write of an object under a generation precondition, `null` for none. */
+  private send(
+    key: string,
+    text: string,
+    ifGenerationMatch: string | null,
+  ): Promise<IGcsWriteResult> {
+    return this.client.write({
       bucket: this.requireBucket(),
       name: key,
       body: text,
       contentType: jsonContentType,
       ifGenerationMatch,
     });
+  }
+
+  /** What a write came to: written, or its precondition failed; throws the problem of any other. */
+  private requireAnswer(result: IGcsWriteResult): IObjectReplacement {
     if (result.isWritten || result.isPreconditionFailed) {
       return { isWritten: result.isWritten, revision: result.generation };
     }

@@ -271,6 +271,7 @@ export class RunPersistenceService {
       keepDays: scope.settings.history?.keepDays ?? defaultHistoryKeepDays,
       failureDetailKept: scope.settings.history?.failureDetailKept ?? defaultFailureDetailKept,
       clock: this.parts.clock,
+      timer: this.parts.timer,
       redactionSet: scope.links.redactionSet,
       progress: scope.progress?.history ?? createRunHistoryProgress(),
     };
