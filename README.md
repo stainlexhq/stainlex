@@ -12,7 +12,7 @@ monitors your API, and it publishes your status page.** It runs on your machine 
 telemetry.
 
 [![npm version](https://img.shields.io/npm/v/@stainlex/cli.svg)](https://www.npmjs.com/package/@stainlex/cli)
-[![CI](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml)
+[![CI](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml/badge.svg?branch=main&event=workflow_dispatch)](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue.svg)](#licence)
 
 [Website](https://stainlex.dev) · [Docs](https://stainlex.dev/docs) · [Quick start](#quick-start) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/stainlexhq/stainlex/discussions)
