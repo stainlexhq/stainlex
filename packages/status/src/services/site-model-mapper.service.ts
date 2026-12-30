@@ -86,9 +86,7 @@ export class SiteModelMapperService {
     const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
     return {
       ...{ id: row.id, url },
-      ...(signUp !== undefined && signUp.mailSender === provedMailSender
-        ? { subscriberUrl: signUp.subscriberUrl }
-        : {}),
+      ...(signUp?.mailSender === provedMailSender ? { subscriberUrl: signUp.subscriberUrl } : {}),
       ...readPageFields(row),
     };
   }

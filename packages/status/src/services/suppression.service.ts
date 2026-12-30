@@ -1,6 +1,7 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { SuppressionReason } from '../enums/suppression-reason.enum.js';
+import type { IChange } from '../interfaces/i-change.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import { toSubscriberDeletion } from './subscriber-deletion.function.js';
@@ -31,9 +32,33 @@ export class SuppressionService {
     subscribers: IStatusStatement,
     reason: SuppressionReason,
   ): Promise<number> {
+    const counts = await this.store.outsideWrites.write(this.toStatements(subscribers, reason));
+    return counts.at(-1) ?? 0;
+  }
+
+  /**
+   * Does the same as a change of the team, in one batch with its row in the change log.
+   *
+   * @param change - who deletes whom. It names the subscriber by their id alone.
+   * @param subscribers - a query that gives the id of each, as its only column.
+   * @param reason - why.
+   */
+  async deleteLogged(
+    change: IChange,
+    subscribers: IStatusStatement,
+    reason: SuppressionReason,
+  ): Promise<void> {
+    await this.store.outsideWrites.writeLogged(change, this.toStatements(subscribers, reason));
+  }
+
+  /** @returns the statements that keep the hashes and delete the rest. The last one's count is the number of subscribers. */
+  private toStatements(
+    subscribers: IStatusStatement,
+    reason: SuppressionReason,
+  ): IStatusStatement[] {
     const { sql, values } = subscribers;
     const [atPlace, reasonPlace] = [values.length + 1, values.length + 2];
-    const counts = await this.store.outsideWrites.write([
+    return [
       {
         sql: `INSERT INTO suppression (addressHash, at, reason)
           SELECT addressHash, max(?${String(atPlace)}, COALESCE(confirmedAt, createdAt)), ?${String(reasonPlace)}
@@ -43,7 +68,6 @@ export class SuppressionService {
         values: [...values, this.clock.now().getTime(), reason],
       },
       ...toSubscriberDeletion(subscribers),
-    ]);
-    return counts.at(-1) ?? 0;
+    ];
   }
 }

@@ -30,24 +30,47 @@ function readText(failure: Error, field: 'code' | 'command' | 'response'): strin
  * whatever has none counts as temporary, for this message alone.
  *
  * @param failure - what `nodemailer` rejected with.
+ * @param recipient - to whom the message went. A server repeats the address, and it can read like a limit, as `daily@corp.example` does.
  * @param isWholeSent - whether the server had the whole message by then.
  * @returns the verdict; never `accepted`.
  */
-export function resolveSmtpVerdict(failure: unknown, isWholeSent: boolean): StatusMailVerdict {
+export function resolveSmtpVerdict(
+  failure: unknown,
+  recipient: string,
+  isWholeSent: boolean,
+): StatusMailVerdict {
   if (!(failure instanceof Error)) return tryLater;
   const reply = readText(failure, 'response');
-  if (reply !== '') return resolveReplyVerdict(reply, readText(failure, 'command'));
+  if (reply !== '') return resolveReplyVerdict(reply, recipient, readText(failure, 'command'));
   if (isWholeSent) return uncertain;
   return connectionFailureCodes.has(readText(failure, 'code')) ? pause : tryLater;
 }
 
+/** @returns a text without a word, wherever that stands by itself. */
+function removeWord(text: string, word: string): string {
+  if (word === '') return text;
+  const pattern = word.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const wholeWord = String.raw`(?<![\p{L}\p{N}])${pattern}(?![\p{L}\p{N}])`;
+  return text.replace(new RegExp(wholeWord, 'giu'), ' ');
+}
+
+/** @returns a reply without whatever names somebody: addresses, what stands in angle brackets, and hosts. */
+function removeNames(reply: string, recipient: string): string {
+  return removeWord(reply.replace(/<[^>]*>/g, ' '), recipient)
+    .replace(/[^\s@]+@[^\s@]+/g, ' ')
+    .replace(/\b(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*\b/gi, ' ');
+}
+
 /** @returns what follows from a refusal of the server in words. */
-function resolveReplyVerdict(reply: string, command: string): StatusMailVerdict {
+function resolveReplyVerdict(reply: string, recipient: string, command: string): StatusMailVerdict {
   const replyCode = Number.parseInt(reply, 10);
   const isAboutUs = !messageCommands.has(command) || queueReplyCodes.has(replyCode);
-  if (isAboutUs || sendingLimitPattern.test(reply)) return pause;
+  const words = removeNames(reply, recipient);
+  // A person's name can be any word. It is taken out for this one question only: "no such user" must stay whole for `user@corp.example`.
+  const name = recipient.slice(0, recipient.lastIndexOf('@'));
+  if (isAboutUs || sendingLimitPattern.test(removeWord(words, name))) return pause;
   const enhancedCode = enhancedCodePattern.exec(reply)?.[1];
   const isBadAddress =
-    enhancedCode === undefined ? badAddressPattern.test(reply) : badAddressCodes.has(enhancedCode);
+    enhancedCode === undefined ? badAddressPattern.test(words) : badAddressCodes.has(enhancedCode);
   return replyCode >= firstFinalReplyCode && isBadAddress ? never : tryLater;
 }

@@ -60,6 +60,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       'Status hub',
       'Change log',
       'Templates',
+      'Subscribers',
     ]);
     expect(readMenu(MemberRole.owner)).toContain('People and keys');
     expect(page.match(/aria-current="page"/g)).toHaveLength(1);

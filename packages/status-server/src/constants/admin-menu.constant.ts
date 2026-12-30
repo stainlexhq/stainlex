@@ -1,13 +1,13 @@
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
-import { testEmailPath } from './test-email-path.constant.js';
+import { subscribersPath } from './subscribers-path.constant.js';
 
 /**
  * The admin's menu, in its two groups (F50, design appendix §D): what happens on the page and who did it, for everybody, by
  * how often it is looked at; and how it is set up, for the owners.
  *
  * @remarks
- * A screen joins the menu with its route. The screens of Core that are not built yet (subscribers, import) are not here.
+ * A screen joins the menu with its route. The screens of Core that are not built yet (import) are not here.
  */
 export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   [
@@ -21,7 +21,7 @@ export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   ],
   [
     { path: '/templates', label: 'Templates', icon: 'templates', role: MemberRole.viewer },
-    { path: testEmailPath, label: 'Email', icon: 'subscribers', role: MemberRole.owner },
+    { path: subscribersPath, label: 'Subscribers', icon: 'subscribers', role: MemberRole.viewer },
     { path: '/people', label: 'People and keys', icon: 'people', role: MemberRole.owner },
     { path: '/settings', label: 'Look and settings', icon: 'settings', role: MemberRole.owner },
   ],

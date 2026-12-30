@@ -1,10 +1,12 @@
-import { LocalTimeService, toSignUpSettings } from '@stainlex/status';
+import { type IStatusContentServices, LocalTimeService, toSignUpSettings } from '@stainlex/status';
 
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
+import type { IApiCallLine } from './interfaces/i-api-call.js';
 import type { IApiIncidentTools } from './interfaces/i-api-incident-tools.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { IApiRoute } from './interfaces/i-route.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
+import { AddressMailLimitService } from './services/address-mail-limit.service.js';
 import { ApiComponentGroupService } from './services/api-component-group.service.js';
 import { ApiComponentService } from './services/api-component.service.js';
 import { ApiDraftService } from './services/api-draft.service.js';
@@ -15,6 +17,29 @@ import { ApiIncidentUpdateService } from './services/api-incident-update.service
 import { ApiIncidentService } from './services/api-incident.service.js';
 import { ApiListService } from './services/api-list.service.js';
 import { ApiPreviewService } from './services/api-preview.service.js';
+import { ApiSubscriberService } from './services/api-subscriber.service.js';
+import { LinkMailService } from './services/link-mail.service.js';
+import { RateLimitService } from './services/rate-limit.service.js';
+import { SubscriberInviteService } from './services/subscriber-invite.service.js';
+import { createSubscriberTools } from './subscriber-screens.module.js';
+import { createSendSwitch } from './test-email.module.js';
+
+/** @returns the calls for subscribers. */
+function createSubscriberCalls(
+  { clock, random, secretSource }: IStatusServerModuleParts,
+  options: IAdminHandlerOptions,
+  content: Pick<IStatusContentServices, 'components'>,
+  lists: ApiListService,
+): readonly IApiCallLine[] {
+  const { reportFailure, store } = options;
+  const tools = createSubscriberTools(store, clock);
+  const limits = new AddressMailLimitService(new RateLimitService(store, clock));
+  const invites = new SubscriberInviteService({
+    ...{ store, clock, random, secretSource, sendSwitch: createSendSwitch(options) },
+    linkMails: new LinkMailService({ store, clock, random, limits, reportFailure }),
+  });
+  return new ApiSubscriberService({ ...tools, content, invites, ranges: lists }).listCalls();
+}
 
 /**
  * Builds the API (F50, design part 3 §12 and appendix §D). A new resource is one service with `listCalls`, and one line here.
@@ -25,10 +50,11 @@ import { ApiPreviewService } from './services/api-preview.service.js';
  * @returns its lines for the route table.
  */
 export function createApiRoutes(
-  { clock, random, statusModule }: IStatusServerModuleParts,
+  parts: IStatusServerModuleParts,
   options: IAdminHandlerOptions,
   { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
 ): readonly IApiRoute[] {
+  const { clock, random, statusModule } = parts;
   const { generator, publicUrl, publishTarget, store } = options;
   const previews = statusModule.createPagePreview(store);
   const frame = new ApiFrameService(store.reader, random);
@@ -44,6 +70,7 @@ export function createApiRoutes(
     ...new ApiIncidentService(incidentTools, new LocalTimeService(clock)).listCalls(),
     ...new ApiIncidentUpdateService(incidentTools).listCalls(),
     ...new ApiDraftService(incidentTools).listCalls(),
+    ...createSubscriberCalls(parts, options, content, lists),
     ...new ApiPreviewService({
       ...{
         store,

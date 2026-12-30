@@ -143,7 +143,20 @@ describe('the screen "API" (F50, task 1783)', () => {
       ...([
         ['incident_id', incidents.body[0]?.id ?? ''],
         ['q', 'a&b=c#d'],
+        ['subscriber_id', 'somebody'],
       ] as const),
+    ]);
+    const forOwners = new Set(
+      reading
+        .filter(({ operation }) => operation['x-key-scope'] === RouteScope.admin)
+        .map(({ operation }) => operation.operationId),
+    );
+    await api.screens.access.server.store.outsideWrites.write([
+      {
+        sql: `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+          VALUES ('somebody', 'page', 'email', 'ada@example.com', 'hash', 'active', 1, 'token', 1, '{}')`,
+        values: [],
+      },
     ]);
     const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const adminKey = await api.makeKey({ id: 'admin', scope: 'admin' });
@@ -157,7 +170,7 @@ describe('the screen "API" (F50, task 1783)', () => {
       });
       expect(built.address).toMatch(/^\/v1\/pages\/page\/[\w/-]+(?:\?[\w=&%]+)?$/);
       expect(built.address).not.toContain(readKey);
-      const isForOwners = trial.id === 'runDoctor';
+      const isForOwners = forOwners.has(trial.id);
       const status = isForOwners ? 403 : 200;
       expect((await api.send(built.address, built.request)).status, trial.id).toBe(status);
       const headers = { Authorization: `Bearer ${adminKey}` };

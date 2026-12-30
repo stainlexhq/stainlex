@@ -2,4 +2,6 @@
 export enum SuppressionReason {
   /** The person left. */
   left = 'left',
+  /** The team deleted them: an owner on the screen, a key of the API, or a command on the server. */
+  deleted = 'deleted',
 }

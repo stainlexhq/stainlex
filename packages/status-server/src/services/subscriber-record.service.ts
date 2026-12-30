@@ -57,21 +57,18 @@ export class SubscriberRecordService {
    * @param linkToken - the token of the link.
    * @returns what we keep of them; `null` when there is nobody.
    */
-  async find(linkToken: string): Promise<ISubscriberRecord | null> {
-    const [row] = await this.store.reader.readAll<ISubscriberRow>({
-      sql: `SELECT subscriber.id, address, state, isWholePage, createdAt, confirmedAt, consentJson, quarantinedAt,
-          page.name AS pageName
-        FROM subscriber JOIN page ON page.id = pageId WHERE linkToken = ?1`,
-      values: [linkToken],
-    });
-    if (row === undefined) return null;
-    const { consentJson, isWholePage, ...rest } = row;
-    return {
-      ...rest,
-      isWholePage: isWholePage === 1,
-      consent: JSON.parse(consentJson) as ISubscriberConsent,
-      choices: await this.choices.listChoices(row.id),
-    };
+  find(linkToken: string): Promise<ISubscriberRecord | null> {
+    return this.read('linkToken', linkToken);
+  }
+
+  /**
+   * Finds a person for an owner of the page.
+   *
+   * @param id - the id of the subscriber.
+   * @returns what we keep of them; `null` when there is nobody.
+   */
+  findById(id: string): Promise<ISubscriberRecord | null> {
+    return this.read('subscriber.id', id);
   }
 
   /**
@@ -126,6 +123,26 @@ export class SubscriberRecordService {
       refusedSince: quarantinedAt === null ? null : toIsoTime(quarantinedAt),
       agreed: { ...consent, at: toIsoTime(consent.at) },
       emails: await this.listEmails(record.id),
+    };
+  }
+
+  private async read(
+    column: 'linkToken' | 'subscriber.id',
+    value: string,
+  ): Promise<ISubscriberRecord | null> {
+    const [row] = await this.store.reader.readAll<ISubscriberRow>({
+      sql: `SELECT subscriber.id, address, state, isWholePage, createdAt, confirmedAt, consentJson, quarantinedAt,
+          page.name AS pageName
+        FROM subscriber JOIN page ON page.id = pageId WHERE ${column} = ?1`,
+      values: [value],
+    });
+    if (row === undefined) return null;
+    const { consentJson, isWholePage, ...rest } = row;
+    return {
+      ...rest,
+      isWholePage: isWholePage === 1,
+      consent: JSON.parse(consentJson) as ISubscriberConsent,
+      choices: await this.choices.listChoices(row.id),
     };
   }
 

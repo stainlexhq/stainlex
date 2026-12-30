@@ -27,7 +27,7 @@ export const subscriberOrigin = 'https://status-mail.example.net';
 export const readerAddress = 'reader@example.com';
 
 /** The sender of the test. */
-const mailSender = { from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' };
+export const mailSender = { from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' };
 
 /** Notes that a test email of a sender has passed, as its screen does. */
 export async function passMailTest(
@@ -111,6 +111,20 @@ export class SubscriberWorld {
       component('oldreports01', 'Old reports', 1),
     ]);
     await passMailTest(access.server.store, mailSender);
+    return SubscriberWorld.openBeside(access, isMailOn, backupFiles);
+  }
+
+  /**
+   * @param access - a database with a page.
+   * @param isMailOn - whether the server can send mail.
+   * @param backupFiles - the private store of the backups; none when left out.
+   * @returns the port on that database.
+   */
+  static async openBeside(
+    access: AdminAccess,
+    isMailOn = true,
+    backupFiles: IBackupStore | null = null,
+  ): Promise<SubscriberWorld> {
     let handler: RequestHandlerService | null = null;
     const world = new SubscriberWorld(access, () => {
       if (handler === null) throw new Error('The port is not built.');

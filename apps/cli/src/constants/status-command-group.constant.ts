@@ -102,7 +102,7 @@ export const statusCommandGroup: ICliCommandGroup = {
       path: 'status serve',
       effect: CommandEffect.unservable,
       unservedReason: 'it runs until it is stopped',
-      optionEffects: readOptions('--admin-port', '--state'),
+      optionEffects: readOptions('--admin-port', '--subscriber-port', '--state'),
     },
     ...everydayCommands,
     {
@@ -145,6 +145,19 @@ export const statusCommandGroup: ICliCommandGroup = {
       effect: CommandEffect.unservable,
       unservedReason: 'it replaces the database of your status page. Run it on the host',
       optionEffects: readOptions('--state'),
+    },
+    describeGroup('status subscribers'),
+    {
+      path: 'status subscribers export',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it prints the addresses of your subscribers. Run it on the host',
+      optionEffects: readOptions('--state'),
+    },
+    {
+      path: 'status subscribers delete',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it deletes a person for good. Run it on the host',
+      optionEffects: readOptions('--dry-run', '--state'),
     },
     {
       path: 'status export',

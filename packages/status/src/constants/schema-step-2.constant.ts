@@ -56,7 +56,7 @@ export const schemaStep2: ISchemaStep = {
     `CREATE INDEX deliveryDue ON delivery (noticeId, newerNoticeId, dueAt) WHERE state IN ('waiting','sending')`,
     `CREATE INDEX deliveryByNewer ON delivery (newerNoticeId) WHERE newerNoticeId IS NOT NULL`,
     `CREATE INDEX deliveryBySubscriber ON delivery (subscriberId)`,
-    `CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL)`,
+    `CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL, isForAll INTEGER NOT NULL DEFAULT 1)`,
     `CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER)`,
   ],
 };

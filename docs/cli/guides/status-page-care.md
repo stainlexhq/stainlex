@@ -193,7 +193,7 @@ It holds the names and email addresses of your team and of your subscribers, so 
 | Incidents, downtime, their updates, and uptime | For good, until you delete them |
 | The change log: who changed what | 400 days. For longer, run `status export` now and then |
 | Sessions | 7 days from the sign-in |
-| Subscribers | Until they leave. Of somebody who left, only a keyed hash stays, so that neither an old import nor an old backup can bring them back |
+| Subscribers | Until they leave, or you delete them. Of somebody who is gone, only a keyed hash stays, so that neither an old import nor an old backup can bring them back |
 | Sign-ups that nobody confirmed | 7 days |
 | Addresses that refuse mail for good | 90 days |
 | What was sent to whom | 30 days, and then only how many |

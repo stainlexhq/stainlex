@@ -3,7 +3,6 @@ import {
   type IStatusStatement,
   type IStatusStore,
   NoticeSubjectKind,
-  SubscriberChannel,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -17,7 +16,7 @@ import {
   toConditionTimes,
 } from '../constants/delivery-conditions.constant.js';
 import { deliveryRules, droppedReasons } from '../constants/delivery-rules.constant.js';
-import { toStoppingSql } from '../constants/mail-pause.constant.js';
+import { isInDoubtSql, toWaitingForPauseSql } from '../constants/mail-pause.constant.js';
 import { isNoticeOverSql } from '../constants/over-notice.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
@@ -26,13 +25,20 @@ const { sending, dropped } = DeliveryState;
 
 const isOwnLinkSql = `notice.subjectKind = '${NoticeSubjectKind.subscriber}'`;
 
-/** SQL for whether the whole queue waits, since the provider takes nothing. */
-const isPausedSql = `EXISTS (SELECT 1 FROM mailPause WHERE channel = '${SubscriberChannel.email}' AND ${toStoppingSql('?1')})`;
+/** SQL for whether a message waits, since the provider takes nothing, or did not take this one. */
+const isPausedSql = toWaitingForPauseSql('?1');
+
+/**
+ * SQL for the order in which messages go. Whatever has failed before goes last, so that the message with which a trouble began is
+ * never the one that tries whether it is over. A person's own link goes first, but in doubt it goes last: there can be many, and
+ * strangers make them.
+ */
+const orderSql = `delivery.reason IS NOT NULL, isOvertaken, (${isOwnLinkSql}) = ${isInDoubtSql}, dueAt, delivery.rowid`;
 
 /** @returns SQL for the first `?5` messages of a notice whose time fits. Up to row `?6` only a person's own link goes. */
 function toFirstRowsSql(timeSql: string): string {
   return `SELECT id FROM (SELECT delivery.rowid AS id FROM delivery WHERE delivery.noticeId = notice.id
-      AND ${isFreeSql} AND newerNoticeId IS NULL AND ${timeSql} AND (${isOwnLinkSql} OR delivery.rowid > ?6)
+      AND ${isFreeSql} AND newerNoticeId IS NULL AND NOT ${isPausedSql} AND ${timeSql} AND (${isOwnLinkSql} OR delivery.rowid > ?6)
     ORDER BY dueAt LIMIT ?5)`;
 }
 
@@ -81,7 +87,7 @@ export class DeliveryLeaseService {
 
   /**
    * Reads what is due. What one person waits for, such as the mail that asks to confirm, comes before what goes to everybody;
-   * else the oldest comes first.
+   * else the oldest comes first. What has failed before comes last.
    *
    * @param pageId - the page.
    * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
@@ -91,7 +97,7 @@ export class DeliveryLeaseService {
     return this.store.reader.readAll<IDueDelivery>({
       sql: `SELECT noticeId, subscriberId, delivery.state, leaseUntil, ${isOutdatedSql} AS isOutdated,
     EXISTS (SELECT 1 ${newerNoticesSql}) AS isOvertaken
-  ${dueSql} ORDER BY ${isOwnLinkSql} DESC, dueAt, delivery.rowid LIMIT ?5`,
+  ${dueSql} ORDER BY ${orderSql} LIMIT ?5`,
       values: [...this.readTimes(), pageId, deliveryRules.batchSize, heldUpTo],
     });
   }

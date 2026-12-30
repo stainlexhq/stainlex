@@ -9,6 +9,8 @@ export interface ISubscription {
   isChoiceGone: boolean;
   /** When they asked last, in milliseconds since 1970. By it a later choice is told from the one that was shown. */
   createdAt: number;
+  /** Where they were asked for: the form of the page, or the API. */
+  askedSource: string;
   /** The words they agree to by the button. */
   consentText: string;
 }

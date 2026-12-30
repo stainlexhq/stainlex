@@ -25,6 +25,9 @@ interface IDkimResult {
   valueStart: string;
 }
 
+/** Whether the signature that has passed covers the two headers by which one leaves. */
+type Covering = 'both' | 'notBoth' | 'unknown';
+
 /** The two headers of RFC 8058, which the signature has to cover. */
 const leaveHeaderNames = ['list-unsubscribe', 'list-unsubscribe-post'] as const;
 
@@ -88,11 +91,36 @@ function readResults(header: string): IDkimResult[] {
   });
 }
 
-/** @returns whether a result is about this signature. One that names nothing is about every signature. */
+/** @returns whether a result can be about this signature. One that names nothing can be about every signature. */
 function isAbout({ domain, valueStart }: IDkimResult, signature: IDkimSignature): boolean {
   const isDomain =
     domain === '' || domain === signature.domain || domain.endsWith(`.${signature.domain}`);
   return isDomain && signature.value.startsWith(valueStart);
+}
+
+/** @returns whether a signature covers both headers by which one leaves. */
+function isCovering({ signedNames }: IDkimSignature): boolean {
+  return leaveHeaderNames.every((name) => signedNames.has(name));
+}
+
+/**
+ * Tells whether the signature that has passed covers both headers. A mailbox may say no more of it than the domain, of which there
+ * can be two signatures. Then it is known only if the two are alike in this, or if all have passed.
+ *
+ * @returns it; `null` when the result is about no signature of the message.
+ */
+function findCovering(
+  pass: IDkimResult,
+  results: readonly IDkimResult[],
+  signatures: readonly IDkimSignature[],
+): Covering | null {
+  const possible = signatures.filter((signature) => isAbout(pass, signature));
+  if (possible.length === 0) return null;
+  if (possible.every(isCovering)) return 'both';
+  if (!possible.some(isCovering)) return 'notBoth';
+  const related = results.filter((result) => possible.some((one) => isAbout(result, one)));
+  const haveAllPassed = related.length >= possible.length && related.every(({ isPass }) => isPass);
+  return haveAllPassed ? 'both' : 'unknown';
 }
 
 /**
@@ -156,11 +184,14 @@ export class MailHeaderCheckService {
       .map(readResults)
       .find((found) => found.length > 0);
     if (results === undefined) return MailHeaderFault.noVerdict;
-    const passes = results.filter(({ isPass }) => isPass);
-    const valid = signatures.filter((one) => passes.some((result) => isAbout(result, one)));
-    if (valid.length === 0) return MailHeaderFault.signatureInvalid;
-    return valid.some(({ signedNames }) => leaveHeaderNames.every((name) => signedNames.has(name)))
-      ? null
+    const coverings = results
+      .filter(({ isPass }) => isPass)
+      .map((pass) => findCovering(pass, results, signatures))
+      .filter((covering) => covering !== null);
+    if (coverings.includes('both')) return null;
+    if (coverings.includes('unknown')) return MailHeaderFault.noVerdict;
+    return coverings.length === 0
+      ? MailHeaderFault.signatureInvalid
       : MailHeaderFault.leaveHeadersNotSigned;
   }
 }

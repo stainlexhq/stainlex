@@ -54,7 +54,7 @@ export class ApiDocumentCalls {
 
   /** Opens the API; close it after the test. */
   static async open(): Promise<ApiDocumentCalls> {
-    const api = await ApiCalls.open();
+    const api = await ApiCalls.open(true);
     return new ApiDocumentCalls(api, await api.makeKey({ id: 'everything', scope: 'admin' }));
   }
 
@@ -116,6 +116,16 @@ export class ApiDocumentCalls {
     const { updates } = (await screens.content.incidents.read('page', incident.target.id)) ?? {
       updates: [],
     };
+    // Each call finds one subscriber, and nobody who was asked a minute ago.
+    await screens.access.server.store.outsideWrites.write(
+      [
+        'DELETE FROM subscriber',
+        'DELETE FROM suppression',
+        'DELETE FROM rateCount',
+        `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+          VALUES ('subscriber01', 'page', 'email', 'grace@example.com', 'hash', 'active', 1, 'token', 1, '{}')`,
+      ].map((sql) => ({ sql, values: [] })),
+    );
     const isAboutDowntime = operationId.endsWith('Downtime');
     return new Map([
       ['PAGE_ID', 'page'],
@@ -124,6 +134,7 @@ export class ApiDocumentCalls {
       ['INCIDENT_ID', isAboutDowntime ? downtime.target.id : incident.target.id],
       ['UPDATE_ID', updates[0]?.id ?? ''],
       ['DRAFT_ID', draft.target.id],
+      ['SUBSCRIBER_ID', 'subscriber01'],
     ]);
   }
 }
