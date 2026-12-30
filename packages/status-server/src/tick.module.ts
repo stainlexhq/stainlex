@@ -1,11 +1,10 @@
 import {
   ComponentSignalService,
+  type IStatusClockServices,
   mailRules,
-  type NoticeReleaseService,
   type PublishPassService,
   RetentionService,
 } from '@stainlex/status';
-import type { IClock } from '@stainlex/writer-kit';
 
 import { createBackupService } from './backup.module.js';
 import { tickTimes } from './constants/tick-times.constant.js';
@@ -27,6 +26,7 @@ import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
+import { MailPauseService } from './services/mail-pause.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
@@ -35,21 +35,24 @@ import { TimePartService } from './services/time-part.service.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
-  { catchUpGate, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
-  noticeRelease: NoticeReleaseService,
-  clock: IClock,
+  { alerts, catchUpGate, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  { noticeRelease }: Pick<IStatusClockServices, 'noticeRelease'>,
+  { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
   if (subscriberMail === null) return null;
   const { mailer, perSecond, subscriberUrl } = subscriberMail;
+  const pauses = new MailPauseService(store.reader, alerts, clock);
   return new DeliverySenderService({
-    ...{ reader: store.reader, clock, noticeRelease, mailer, reportFailure },
+    ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
     holds: new DeliveryHoldService(store.reader, catchUpGate),
     sweeps: new DeliverySweepService(store, clock),
     leases: new DeliveryLeaseService(store, clock),
     pause: () => new Promise((resolve) => setTimeout(resolve, tickTimes.mailPollMs)),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
-    mails: new DeliveryMailService(store.reader, publicUrl, subscriberUrl),
-    outcomes: new DeliveryOutcomeService(store, clock),
+    mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
+      ...{ publicUrl, subscriberUrl },
+    }),
+    outcomes: new DeliveryOutcomeService(store, pauses, clock),
   });
 }
 
@@ -118,6 +121,6 @@ export function createTickLoop(
     heartbeat,
     reportFailure,
   });
-  const deliveries = createDeliverySender(options, clockServices.noticeRelease, clock);
+  const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
   return new TickLoopService(ticks, publishing, deliveries);
 }

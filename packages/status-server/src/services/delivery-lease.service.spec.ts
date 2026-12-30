@@ -80,7 +80,7 @@ describe('DeliveryLeaseService (F50, task 1790)', () => {
     const scans = steps.filter((step) => /^SCAN (?!CONSTANT|\(subquery|json_each)/.test(step));
     expect(scans).toEqual([]);
     // Of a long queue it reads the first rows only: those that are due, in their order.
-    const dueStep = /deliveryDue \(noticeId=\? AND newerNoticeId=\? AND dueAt<\?\)/;
-    expect(steps.filter((step) => dueStep.test(step)).length).toBeGreaterThanOrEqual(2);
+    const dueStep = 'deliveryDue (noticeId=? AND newerNoticeId=? AND dueAt<?)';
+    expect(steps.filter((step) => step.includes(dueStep)).length).toBeGreaterThanOrEqual(2);
   });
 });

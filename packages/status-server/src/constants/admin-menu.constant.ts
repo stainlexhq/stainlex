@@ -6,7 +6,7 @@ import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
  * how often it is looked at; and how it is set up, for the owners.
  *
  * @remarks
- * A screen joins the menu with its route. The screens of Core (templates, subscribers, import) are not here yet.
+ * A screen joins the menu with its route. The screens of Core that are not built yet (subscribers, import) are not here.
  */
 export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   [
@@ -18,6 +18,7 @@ export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
     { path: '/api', label: 'API', icon: 'api', role: MemberRole.viewer },
   ],
   [
+    { path: '/templates', label: 'Templates', icon: 'templates', role: MemberRole.viewer },
     { path: '/people', label: 'People and keys', icon: 'people', role: MemberRole.owner },
     { path: '/settings', label: 'Look and settings', icon: 'settings', role: MemberRole.owner },
   ],

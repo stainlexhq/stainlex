@@ -1,3 +1,5 @@
+const minuteMs = 60_000;
+
 /** How the queue of emails is worked off (F50, design part 2 §10.2). */
 export const deliveryRules = {
   /** How many deliveries are read at once: all of the queue that is ever in memory. */
@@ -8,19 +10,26 @@ export const deliveryRules = {
    * How long a claimed message is its sender's: five times what one send may take, so that clocks may differ by four minutes.
    * After a crash the message waits this long.
    */
-  leaseMs: 5 * 60_000,
+  leaseMs: 5 * minuteMs,
   /** A claim that ends later than this from now was written by a clock that is wrong, and does not count. */
-  longestBelievedMs: 10 * 60_000,
+  longestBelievedMs: 10 * minuteMs,
   /**
    * A delivery that is due later than this from now was put off by a clock that is wrong, and is due. It is twice the longest wait
    * after a failure, an hour, so that the clocks of two servers may differ.
    */
-  longestWaitMs: 2 * 60 * 60_000,
+  longestDelayMs: 2 * 60 * minuteMs,
   /** How long one run claims messages. With a last send that is waited for it stays within the time of a part of the server. */
   runMs: 45_000,
-  /** How long after a temporary failure a message is tried again. Task 1791 puts its own times in place of this one. */
-  retryAfterMs: 5 * 60_000,
+  /** How long after a temporary failure a message is tried again, by how often it was tried before; then as after the last. */
+  retryAfterMs: [minuteMs, 5 * minuteMs, 15 * minuteMs, 60 * minuteMs],
+  /** How long the whole queue waits after a failure that is about every message, first and each time it fails again; then as the last. */
+  pauseMs: [minuteMs, 2 * minuteMs, 5 * minuteMs, 10 * minuteMs],
+  /** A message whose cause is this old is not worth sending any more. */
+  longestWaitMs: 4 * 60 * minuteMs,
 } as const;
+
+/** What `delivery` keeps of a message that expired. */
+export const expiredReason = 'It could not be sent within four hours.';
 
 /** Why somebody was not told, as `delivery` keeps it. */
 export const droppedReasons = {

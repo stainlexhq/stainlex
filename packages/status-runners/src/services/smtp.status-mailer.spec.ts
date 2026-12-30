@@ -3,7 +3,12 @@ import {
   startLoopbackSmtpRelay,
   testOnlySmtpCertificate,
 } from '@stainlex/monitor-runners/test-support';
-import { type IStatusMail, type IStatusMailOutcome, StatusMailVerdict } from '@stainlex/status';
+import {
+  type IStatusMail,
+  type IStatusMailOutcome,
+  mailRules,
+  StatusMailVerdict,
+} from '@stainlex/status';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ISmtpStatusMailerOptions } from '../interfaces/i-smtp-status-mailer-options.js';
@@ -16,7 +21,7 @@ const mail: IStatusMail = {
   subject: 'Payments are slow',
   text: 'We are looking into it.',
 };
-const { accepted, never, tryLater } = StatusMailVerdict;
+const { accepted, never, pause, tryLater, uncertain } = StatusMailVerdict;
 const relays: ILoopbackSmtpRelay[] = [];
 
 /** Sends the mail once to a new relay that answers as told. */
@@ -84,11 +89,11 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
 
   it('uses TLS or refuses', async () => {
     const withoutTls = await sendTo({ EHLO: '250 loopback', STARTTLS: '502 not here' });
-    expect(withoutTls.outcome.verdict).toBe(tryLater);
+    expect(withoutTls.outcome.verdict).toBe(pause);
     expectNothingInClear(withoutTls.relay);
 
     const untrusted = await sendTo({}, {});
-    expect(untrusted.outcome.verdict).toBe(tryLater);
+    expect(untrusted.outcome.verdict).toBe(pause);
     expect(untrusted.outcome.reason).toContain('certificate');
     expectNothingInClear(untrusted.relay);
   });
@@ -98,19 +103,29 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
 
     const { relay, outcome } = await sendTo({}, {});
 
-    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.verdict).toBe(pause);
     expectNothingInClear(relay);
   });
 
   it.each([
     ['a full mailbox', { RCPT: '452 4.2.2 mailbox full' }, tryLater],
+    ['a mailbox over its quota for good', { RCPT: '552 5.2.2 mailbox quota exceeded' }, tryLater],
+    ['a reader who is made to wait', { RCPT: '450 4.7.1 greylisted' }, tryLater],
     ['an unknown reader', { RCPT: '550 5.1.1 no such user' }, never],
-    ['"slow down" after the message', { message: '454 4.7.0 slow down' }, tryLater],
-    ['a refused message', { message: '554 5.6.0 refused' }, never],
-    ['a refused login', { AUTH: '535 5.7.8 wrong password' }, tryLater],
-    ['a refused sender', { MAIL: '553 5.7.1 sender not verified' }, tryLater],
-    ['a server that is closed', { greeting: '554 no service' }, tryLater],
-  ])('tells later from never: %s', async (_case, replies, verdict) => {
+    ['an unknown reader without an enhanced code', { RCPT: '550 user not found' }, never],
+    ['an unknown reader after the message', { message: '550 5.1.1 no such user' }, never],
+    ['a final refusal in words nobody knows', { RCPT: '550 5.7.1 not permitted' }, tryLater],
+    ['a refused message', { message: '554 5.6.0 refused' }, tryLater],
+    ['"slow down" after the message', { message: '454 4.7.0 slow down' }, pause],
+    ['the rate of Amazon SES', { message: '454 Throttling failure: Maximum sending rate' }, pause],
+    ['the daily limit of Amazon SES', { MAIL: '454 Throttling failure: Daily message' }, pause],
+    ['the daily limit of Gmail', { RCPT: '550 5.4.5 Daily user sending limit exceeded' }, pause],
+    ['a server that hangs up', { RCPT: '421 4.7.0 try again later' }, pause],
+    ['a login that is asked for late', { RCPT: '530 5.7.0 authentication required' }, pause],
+    ['a refused login', { AUTH: '535 5.7.8 wrong password' }, pause],
+    ['a refused sender', { MAIL: '553 5.7.1 sender not verified' }, pause],
+    ['a server that is closed', { greeting: '554 no service' }, pause],
+  ])('tells what a refusal is about: %s', async (_case, replies, verdict) => {
     const { outcome } = await sendTo(replies);
 
     expect(outcome.verdict).toBe(verdict);
@@ -121,7 +136,7 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     const options = { trustedCa: testOnlySmtpCertificate, timeoutMs: 200 };
     const outcomes = [await sendTo({ greeting: '' }, options), await sendTo({ RCPT: '' }, options)];
 
-    expect(outcomes.map(({ outcome }) => outcome.verdict)).toEqual([tryLater, tryLater]);
+    expect(outcomes.map(({ outcome }) => outcome.verdict)).toEqual([pause, pause]);
   });
 
   it('tries later when nobody answers at the address', async () => {
@@ -131,7 +146,7 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
 
     const outcome = await new SmtpStatusMailer({ smtpUrl, from: 'status@example.com' }).send(mail);
 
-    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.verdict).toBe(pause);
     expect(outcome.reason).toContain('ECONNREFUSED');
   });
 
@@ -139,7 +154,7 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     const decoded = decodeURIComponent(password);
     const token = Buffer.from(`\u0000${user}\u0000${decoded}`).toString('base64');
     const { outcome } = await sendTo({
-      RCPT: `550 <ANNA.BERG@example.com> anna.berg unknown; ${user} ${password} ${decoded} ${token} b@example.com`,
+      RCPT: `550 5.1.1 <ANNA.BERG@example.com> anna.berg unknown; ${user} ${password} ${decoded} ${token} b@example.com`,
     });
 
     expect(outcome.verdict).toBe(never);
@@ -172,7 +187,7 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     const smtpUrl = `smtp://${user}:${password}@127.0.0.1:1?requireTLS=false`;
     const outcome = await new SmtpStatusMailer({ smtpUrl, from: 'status@example.com' }).send(mail);
 
-    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.verdict).toBe(pause);
     expect(outcome.reason).toContain('email.smtpUrl');
     expect(outcome.reason).not.toContain(password);
   });
@@ -212,16 +227,30 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     await vi.waitFor(() => expect(relay.messages).toHaveLength(1));
     relay.dropConnections();
 
-    expect((await sending).verdict).toBe(tryLater);
+    // The server had all of it, so it may have been taken.
+    expect((await sending).verdict).toBe(uncertain);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(relay.messages).toHaveLength(1);
+  });
+
+  it('says that a message may have arrived when the server has all of it and does not answer', async () => {
+    const { relay, mailer } = await openMailer({ message: '' }, { sendLimitMs: 1_000 });
+    const outcome = await mailer.send(mail);
+
+    expect(outcome.verdict).toBe(uncertain);
+    expect(relay.messages).toHaveLength(1);
+  });
+
+  it('waits as long as the send limit for a server that is slow to answer', async () => {
+    const { mailer } = await openMailer();
+    expect(mailer).toHaveProperty(['transportOptions', 'socketTimeout'], mailRules.sendLimitMs);
   });
 
   it('is over with a message after its time, and sends nothing of it later', async () => {
     const { relay, mailer } = await openMailer({ RCPT: '' }, { sendLimitMs: 300 });
     const outcome = await mailer.send(mail);
 
-    expect(outcome.verdict).toBe(tryLater);
+    expect(outcome.verdict).toBe(pause);
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(relay.commands.filter((command) => command.startsWith('RCPT'))).toHaveLength(1);
     expect(relay.messages).toEqual([]);

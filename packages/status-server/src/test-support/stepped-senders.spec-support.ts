@@ -1,9 +1,26 @@
-import type { IStatusDatabase, IStatusMail, IStatusStatement } from '@stainlex/status';
+import { createHash } from 'node:crypto';
+
+import {
+  type IStatusDatabase,
+  type IStatusMail,
+  type IStatusMailOutcome,
+  type IStatusStatement,
+  StatusMailVerdict,
+} from '@stainlex/status';
 
 import { accepted, type DeliveryWorld } from './delivery-world.spec-support.js';
 
-/** What happens next: a waiting step of a sender goes on, the first sender is killed, or time goes by. */
-type Move = `${number}:${string}` | 'kill' | 'sleep';
+/** What may happen once besides the steps: the first sender is killed, time goes by, or a provider that refused all takes mail again. */
+export type ExtraMove = 'kill' | 'sleep' | 'recover';
+
+/** What happens next: a waiting step of a sender goes on, or something else. */
+type Move = `${number}:${string}` | ExtraMove;
+
+/** The most places one search may come to: more would take the memory of everybody on the machine. */
+const mostPlaces = 50_000;
+
+/** What a provider says that takes nothing from anybody. */
+const refusal: IStatusMailOutcome = { verdict: StatusMailVerdict.pause, reason: '535 refused' };
 
 /** Something a sender waits for. */
 interface IWaitingStep {
@@ -19,6 +36,31 @@ export interface IOrderEnd {
   counts: ReadonlyMap<string, number>;
   /** How many messages of the killed sender the provider had, without the queue knowing. */
   lostAnswerCount: number;
+  /** How often each message was tried, as the queue knows it. */
+  attempts: readonly number[];
+  /** Whether the queue is still paused, although a message was taken since. */
+  isPaused: boolean;
+}
+
+/** What the provider does with a message. */
+interface IProviderMood {
+  isRefusing: boolean;
+}
+
+/** @returns the name of a write to the queue; `null` for one that changes nothing for anybody. */
+function toWriteLabel(statements: readonly IStatusStatement[]): string | null {
+  const isPause = statements[0]?.sql.startsWith('INSERT INTO mailPause') === true;
+  const statement = statements[isPause ? 1 : 0];
+  // Nothing here is old enough to expire.
+  if (
+    statement?.sql.startsWith('UPDATE delivery') !== true ||
+    statement.sql.includes("'expired'")
+  ) {
+    return null;
+  }
+  const kind = isPause ? 'pause' : statement.sql.includes('leaseUntil IS') ? 'claim' : 'outcome';
+  const person = statement.values.find((value) => /^p\d+$/.test(String(value)));
+  return `write ${kind} ${String(person)}`;
 }
 
 /** A sender that takes each step on the queue only when it is told to, and no other step. */
@@ -41,6 +83,8 @@ class SteppedSender {
   constructor(
     private readonly world: DeliveryWorld,
     connection: IStatusDatabase,
+    private readonly mood: IProviderMood,
+    private readonly canSleep: boolean,
   ) {
     const sender = world.buildSender(this.wrap(connection), {
       mailer: { send: (mail) => this.send(mail) },
@@ -70,13 +114,14 @@ class SteppedSender {
     step.proceed();
   }
 
-  /** The provider has a message at once; only its answer can be late. */
-  private async send(mail: IStatusMail): Promise<typeof accepted> {
-    this.world.provider.mails.push(mail);
-    const label = `answer ${mail.to}`;
+  /** The provider has a message at once, or refuses it at once; only its answer can be late. */
+  private async send(mail: IStatusMail): Promise<IStatusMailOutcome> {
+    const { isRefusing } = this.mood;
+    if (!isRefusing) this.world.provider.mails.push(mail);
+    const label = `${isRefusing ? 'refusal' : 'answer'} ${mail.to}`;
     await this.wait(label);
     this.known.push(label);
-    return accepted;
+    return isRefusing ? refusal : accepted;
   }
 
   private wrap(connection: IStatusDatabase): IStatusDatabase {
@@ -87,18 +132,17 @@ class SteppedSender {
         if (!/AS isOutdated|linkToken/.test(sql)) return connection.readAll<TRow>(statement);
         const label = sql.includes('linkToken') ? `read ${String(values.at(-1))}` : 'read queue';
         // Whatever a later look at the queue finds, a claim asks again. One look for each run is enough to be an old one.
-        const isLaterLook = label === 'read queue' && this.hasLooked;
-        if (!isLaterLook) await this.wait(label);
+        // Between a claim and the text only a sleep makes a difference.
+        const isStep = label === 'read queue' ? !this.hasLooked : this.canSleep;
+        if (isStep) await this.wait(label);
         this.hasLooked ||= label === 'read queue';
         const rows = await connection.readAll<TRow>(statement);
         this.known.push(`${label}: ${JSON.stringify(rows)}`);
         return rows;
       },
       writeBatch: async (statements): Promise<number[]> => {
-        const { sql = '', values = [] } = statements[0] ?? {};
-        // That a notice is finished changes nothing for anybody.
-        if (!sql.startsWith('UPDATE delivery')) return connection.writeBatch(statements);
-        const label = `write ${sql.includes('leaseUntil IS') ? 'claim' : 'outcome'} ${String(values.find((value) => /^p\d+$/.test(String(value))))}`;
+        const label = toWriteLabel(statements);
+        if (label === null) return connection.writeBatch(statements);
         await this.wait(label);
         const counts = await connection.writeBatch(statements);
         this.known.push(`${label}: ${counts.join()}`);
@@ -115,7 +159,10 @@ class SteppedSender {
 
 /** Tries every order of the steps of two senders on one queue, with and without a kill of the first and a long sleep. */
 export class SenderOrders {
+  /** Hashes of the places, since the places themselves are long. */
   private readonly seen = new Set<string>();
+
+  private readonly mood: IProviderMood = { isRefusing: false };
 
   /** @returns how many different places the senders came to. */
   get placeCount(): number {
@@ -128,12 +175,12 @@ export class SenderOrders {
   /**
    * @param world - the page, whose queue is as it is to be at the start.
    * @param connections - one of its own for each sender.
-   * @param extraMoves - what may happen once besides the steps, or not at all.
+   * @param extraMoves - what may happen once besides the steps, or not at all. With `recover` the provider refuses all until then.
    */
   constructor(
     private readonly world: DeliveryWorld,
     private readonly connections: readonly IStatusDatabase[],
-    private readonly extraMoves: ReadonlyArray<'kill' | 'sleep'>,
+    private readonly extraMoves: readonly ExtraMove[],
   ) {}
 
   /**
@@ -155,7 +202,8 @@ export class SenderOrders {
     const senders = await this.begin();
     const moves = await this.play(senders, start);
     if (moves !== null) {
-      // Whoever comes later finds what is left.
+      // Whoever comes later finds what is left, and a provider that works.
+      this.mood.isRefusing = false;
       this.world.passLease();
       await this.world.buildSender().run();
     }
@@ -166,17 +214,28 @@ export class SenderOrders {
     const lostAnswerCount = senders
       .filter(({ isDead }) => isDead)
       .reduce((count, sender) => count + sender.countOnTheirWay(), 0);
-    return { moves, lostAnswerCount, counts: this.world.provider.countByAddress() };
+    const attempts = (await this.world.readQueue()).map((row) => row.attempts);
+    const isPaused = (await this.world.read('SELECT 1 FROM mailPause')).length > 0;
+    return {
+      ...{ attempts, isPaused, lostAnswerCount, moves },
+      counts: this.world.provider.countByAddress(),
+    };
   }
 
   /** Puts the queue back as it was, and starts both senders. */
   private async begin(): Promise<SteppedSender[]> {
     this.world.provider.mails.length = 0;
+    this.mood.isRefusing = this.extraMoves.includes('recover');
     await this.world.run(
-      "UPDATE delivery SET state = 'waiting', leaseUntil = NULL, attempts = 0, reason = NULL",
+      "UPDATE delivery SET state = 'waiting', leaseUntil = NULL, attempts = 0, reason = NULL, dueAt = 0",
+      'DELETE FROM mailPause',
+      'DELETE FROM stoppedPart',
       'UPDATE notice SET finishedAt = NULL, countsJson = NULL',
     );
-    return this.connections.map((connection) => new SteppedSender(this.world, connection));
+    return this.connections.map(
+      (connection) =>
+        new SteppedSender(this.world, connection, this.mood, this.extraMoves.includes('sleep')),
+    );
   }
 
   /** Makes one move after the other until none is left. Gives them; `null` when it comes to a known place. */
@@ -204,6 +263,7 @@ export class SenderOrders {
 
   private make(move: Move, senders: readonly SteppedSender[]): void {
     if (move === 'sleep') this.world.passLease();
+    else if (move === 'recover') this.mood.isRefusing = false;
     else if (move === 'kill') senders.slice(0, 1).forEach((first) => (first.isDead = true));
     else senders[Number(move.slice(0, 1))]?.proceed(move.slice(2));
   }
@@ -218,14 +278,17 @@ export class SenderOrders {
       if (made.includes(move)) return false;
       // A mailer gives a message up long before its claim runs out, so no claim ends while one is on its way. A machine that
       // sleeps through all of a claim right there is as good as killed.
-      return move === 'kill' || living.every((sender) => sender.countOnTheirWay() === 0);
+      return move !== 'sleep' || living.every((sender) => sender.countOnTheirWay() === 0);
     });
     return [...steps, ...extra];
   }
 
   /** @returns whether nobody was here before: with the same queue, and two senders who know the same. */
   private async isNew(senders: readonly SteppedSender[], moves: readonly Move[]): Promise<boolean> {
-    const queue = await this.world.read('SELECT state, leaseUntil FROM delivery ORDER BY rowid');
+    const queue = await this.world.read(
+      'SELECT state, leaseUntil, attempts, dueAt FROM delivery ORDER BY rowid',
+    );
+    const pause = await this.world.read('SELECT since, untilAt FROM mailPause');
     const known = senders.map(({ isDead, known: told, waiting }) => [
       isDead,
       [...(isDead ? [] : told)].sort(),
@@ -233,13 +296,15 @@ export class SenderOrders {
     ]);
     const extra = this.extraMoves.filter((move) => moves.includes(move));
     const place = JSON.stringify([
-      queue,
+      ...[queue, pause],
       known,
       extra,
       [...this.world.provider.countByAddress()].sort(),
     ]);
-    if (this.seen.has(place)) return false;
-    this.seen.add(place);
+    const hash = createHash('sha256').update(place).digest('base64');
+    if (this.seen.has(hash)) return false;
+    this.seen.add(hash);
+    if (this.seen.size > mostPlaces) throw new Error(`There are over ${mostPlaces} places.`);
     return true;
   }
 

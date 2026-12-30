@@ -238,6 +238,15 @@ function describeSettledConflict({ action }: IChangeRecord): IChangeDeed {
   return action === String(ConflictDecision.discard) ? words.discarded : words.settledByHand;
 }
 
+function describeTemplate(change: IChangeRecord): IChangeDeed {
+  if (change.action === 'create') {
+    return words.addedTemplate;
+  }
+  return change.action === 'delete'
+    ? words.deletedTemplate
+    : describeFieldChange(change, words.changedTemplate);
+}
+
 /** What puts the changes of each kind of thing into words. */
 const describers: Record<
   ChangeTargetKind,
@@ -251,6 +260,7 @@ const describers: Record<
   [ChangeTargetKind.apiToken]: describeAccount,
   [ChangeTargetKind.emergencyFile]: describeSettledConflict,
   [ChangeTargetKind.linkedPage]: describeHubPage,
+  [ChangeTargetKind.template]: describeTemplate,
 };
 
 /**

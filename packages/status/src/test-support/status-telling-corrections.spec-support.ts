@@ -122,7 +122,10 @@ function defineReopenTests(databases: IStatusStoreDatabases): void {
   });
 
   it('takes a notice back while nobody was told, though it was refused or dropped for some', async () => {
-    const cases = { waiting: 0, refused: 0, dropped: 0, sending: 1, sent: 1, replaced: 1 };
+    const cases = {
+      ...{ waiting: 0, refused: 0, dropped: 0, expired: 0 },
+      ...{ sending: 1, sent: 1, uncertain: 1, replaced: 1 },
+    };
     for (const [state, keptCount] of Object.entries(cases)) {
       const servers = await openTellingServers(databases);
       await addPerson(servers, 'ada');

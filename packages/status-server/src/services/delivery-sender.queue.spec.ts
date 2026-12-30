@@ -1,4 +1,4 @@
-import type { IStatusDatabase, IStatusMailOutcome } from '@stainlex/status';
+import { type IStatusDatabase, type IStatusMailOutcome, StatusMailVerdict } from '@stainlex/status';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
@@ -109,9 +109,10 @@ describe('a long queue (F50, task 1790)', () => {
     expect(world.provider.mails).toEqual([]);
 
     // What a person asks for goes, and what is new.
+    const now = String(world.access.clock.now().getTime());
     await world.run(
       `INSERT INTO notice (id, pageId, subjectKind, subjectId, kind, occasion, isByPerson, detailJson, createdAt, fannedOutAt)
-        VALUES ('link', 'page', 'subscriber', 'p1', 'manage', 'link', 1, '{}', 0, 0)`,
+        VALUES ('link', 'page', 'subscriber', 'p1', 'manage', 'link', 1, '{}', ${now}, ${now})`,
       "INSERT INTO delivery (noticeId, subscriberId, state, dueAt) VALUES ('link', 'p1', 'waiting', 0)",
       "DELETE FROM subscriber WHERE id = 'p3'",
     );
@@ -195,5 +196,52 @@ describe('a long queue (F50, task 1790)', () => {
     await world.buildSender().run();
 
     expect(await world.readStates()).toEqual(['first to p1: dropped', 'first to p2: sent']);
+  });
+
+  it('claims nothing once the queue is paused, by whomever, and tells the team at once', async () => {
+    world = await DeliveryWorld.open(30);
+    await world.addWaiting('first');
+    let refuse = (): void => undefined;
+    const isRefused = new Promise<IStatusMailOutcome>((resolve) => {
+      refuse = (): void => resolve({ verdict: StatusMailVerdict.pause, reason: '535 refused' });
+    });
+    world.provider.answer = ({ to }): Promise<IStatusMailOutcome> | IStatusMailOutcome =>
+      to === 'p1@example.com' ? isRefused : accepted;
+    let turnCount = 0;
+    const waitForTurn = async (): Promise<void> => {
+      turnCount += 1;
+      if (turnCount === 11) world.access.clock.advance(deliveryRules.runMs);
+      // The run of the message that hangs is over, and the next one has read the queue.
+      if (turnCount !== 12) return;
+      refuse();
+      await until(() => world.team.alerts.length > 0);
+    };
+    const sender = world.buildSender(undefined, { pause, rate: { waitForTurn } });
+    await sender.run();
+    const sentCount = world.provider.mails.length;
+    expect(sentCount).toBeLessThan(12);
+    await sender.run();
+
+    expect(world.provider.mails.length).toBeLessThanOrEqual(sentCount + 1);
+    expect(await sender.hasWork()).toBe(false);
+    expect((await world.readStates()).filter((line) => line.endsWith('sending'))).toEqual([]);
+  });
+
+  it('counts nobody as lost whose newer update is still to be sent', async () => {
+    world = await DeliveryWorld.open(3);
+    await world.addWaiting('first');
+    world.access.clock.advance(3 * 3_600_000);
+    await world.addWaiting('second');
+    world.provider.answerWith({ verdict: StatusMailVerdict.pause, reason: '535 refused' });
+    await world.buildSender().run();
+    // The first is over four hours old now, and the queue is tried again.
+    world.access.clock.advance(3_600_000);
+    world.provider.answerWith(accepted);
+    await world.buildSender().run();
+
+    expect(await world.read('SELECT countsJson FROM notice ORDER BY rowid')).toEqual([
+      { countsJson: '{"replaced":3}' },
+      { countsJson: '{"sent":3}' },
+    ]);
   });
 });

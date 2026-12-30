@@ -3,6 +3,7 @@ import {
   type IStatusStatement,
   type IStatusStore,
   NoticeSubjectKind,
+  SubscriberChannel,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -16,6 +17,7 @@ import {
   toConditionTimes,
 } from '../constants/delivery-conditions.constant.js';
 import { deliveryRules, droppedReasons } from '../constants/delivery-rules.constant.js';
+import { toStoppingSql } from '../constants/mail-pause.constant.js';
 import { isNoticeOverSql } from '../constants/over-notice.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
@@ -23,6 +25,9 @@ import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
 const { sending, dropped } = DeliveryState;
 
 const isOwnLinkSql = `notice.subjectKind = '${NoticeSubjectKind.subscriber}'`;
+
+/** SQL for whether the whole queue waits, since the provider takes nothing. */
+const isPausedSql = `EXISTS (SELECT 1 FROM mailPause WHERE channel = '${SubscriberChannel.email}' AND ${toStoppingSql('?1')})`;
 
 /** @returns SQL for the first `?5` messages of a notice whose time fits. Up to row `?6` only a person's own link goes. */
 function toFirstRowsSql(timeSql: string): string {
@@ -100,7 +105,8 @@ export class DeliveryLeaseService {
   async claim(due: IDueDelivery): Promise<IClaimedDelivery | null> {
     const { noticeId, subscriberId } = due;
     const leaseUntil = this.clock.now().getTime() + deliveryRules.leaseMs;
-    const conditionSql = `NOT ${isOutdatedSql} AND NOT ${isOtherOnItsWaySql}`;
+    // Another server, or a message of the run before, may have paused the queue since it was read.
+    const conditionSql = `NOT ${isOutdatedSql} AND NOT ${isOtherOnItsWaySql} AND NOT ${isPausedSql}`;
     const [claimedCount] = await this.store.outsideWrites.write([
       this.toChange(due, `state = '${sending}', leaseUntil = ?8`, conditionSql, leaseUntil),
     ]);

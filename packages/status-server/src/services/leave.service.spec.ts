@@ -46,7 +46,7 @@ describe('LeaveService (F50, task 1787)', () => {
     expect(answer.status).toBe(200);
     expect(answer.headers.get('Location')).toBeNull();
     expect(answer.headers.get('Set-Cookie')).toBeNull();
-    expect(await answer.text()).toContain('<h1>You get no more emails</h1>');
+    expect(await answer.text()).toContain('<h1>You get no more status updates</h1>');
     expect(await world.listSubscribers()).toEqual([]);
   });
 
@@ -115,7 +115,7 @@ describe('LeaveService (F50, task 1787)', () => {
 
     expect([again.status, never.status]).toEqual([200, 200]);
     const text = await again.text();
-    expect(text).toContain('Nobody gets emails by this link');
+    expect(text).toContain('Nobody gets status updates by this link');
     expect(text).toContain('action="/manage"');
     expect(await never.text()).toBe(text);
     expect(await world.read('SELECT * FROM suppression')).toHaveLength(1);
@@ -166,7 +166,7 @@ describe('LeaveService (F50, task 1787)', () => {
     };
     const page = await world.send({ path: '/leave/any' });
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain('Stop the emails');
+    expect(await page.text()).toContain('Stop these updates');
   });
 
   it('leaves without mail, on a port that signs nobody up', async () => {

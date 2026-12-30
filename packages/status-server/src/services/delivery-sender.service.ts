@@ -16,9 +16,19 @@ import { readPage } from './read-page.function.js';
 interface ISenderRun {
   /** After this it claims nothing more. */
   readonly endsAtMs: number;
-  /** Whether a message could not be sent, so that the rest waits for the next run. */
+  /** Whether nothing can go out for now, so that the rest waits. */
   isHalted: boolean;
+  /** Whether the log has a line of a message that was not sent: one is enough. */
+  isReported: boolean;
+  /** Whether it has ended, with a message still on its way. */
+  isOver: boolean;
 }
+
+/** The answers after which nothing more goes for now. */
+const haltingVerdicts: ReadonlySet<StatusMailVerdict> = new Set([
+  StatusMailVerdict.pause,
+  StatusMailVerdict.uncertain,
+]);
 
 /**
  * Sends the queue of emails, one message to each person (F50, design part 2 §10.2).
@@ -28,6 +38,7 @@ interface ISenderRun {
  *   claimed again when its claim has run out.
  * - **Nothing goes twice,** but for that one case: a message is claimed right before it is sent, so at most
  *   `mailRules.connectionCount` were on their way when a sender died. They keep their `Message-ID`.
+ * - **What is about every message pauses the queue,** and costs nobody an attempt. What is about one address holds up no other.
  * - **The newest text wins.** It is read when the message is claimed, and whoever still waits for an older update of the same
  *   incident gets only the newest.
  * - **Nobody holds up the others.** A message on which the provider hangs keeps one connection busy. The others go on, and so
@@ -55,12 +66,14 @@ export class DeliverySenderService implements ITickPart {
    * @returns whether a run would do something.
    */
   async hasWork(): Promise<boolean> {
-    const { holds, leases, noticeRelease, reader, sweeps } = this.parts;
+    const { holds, leases, noticeRelease, outcomes, pauses, reader, sweeps } = this.parts;
     const page = await readPage(reader);
     if (page === null) return false;
     const heldUpTo = await holds.readHeldUpTo(page.id);
     await noticeRelease.releaseDue(page.id);
-    return (await sweeps.hasWork(page.id)) || leases.hasWork(page.id, heldUpTo);
+    if (await sweeps.hasWork(page.id)) return true;
+    if (await outcomes.hasExpired(page.id)) return true;
+    return !(await pauses.isPaused()) && leases.hasWork(page.id, heldUpTo);
   }
 
   /**
@@ -73,17 +86,19 @@ export class DeliverySenderService implements ITickPart {
     await this.waitForAll();
   }
 
-  /** Sends what is due, until nothing is, its time is over, or a message could not be sent: the provider may be what fails. */
+  /** Sends what is due, until nothing is, its time is over, or the provider takes nothing. Then the whole queue is paused. */
   async run(): Promise<void> {
-    const { clock, reader } = this.parts;
+    const { clock, pauses, reader } = this.parts;
     const page = await readPage(reader);
     if (page === null) return;
     const endsAtMs = clock.now().getTime() + deliveryRules.runMs;
-    const run: ISenderRun = { endsAtMs, isHalted: false };
+    const run: ISenderRun = { endsAtMs, isHalted: false, isReported: false, isOver: false };
     let isMoreLeft = true;
     while (isMoreLeft && this.mayGoOn(run)) isMoreLeft = await this.sendBatch(page.id, run);
     // Only when its time is over does a run leave messages to the next one.
     if (run.isHalted || this.isStopping) await this.waitForAll();
+    run.isOver = true;
+    await pauses.tellTeam();
     const failure = this.failures.shift();
     if (failure !== undefined) throw failure;
   }
@@ -105,6 +120,8 @@ export class DeliverySenderService implements ITickPart {
     // Before each batch, so that an update made meanwhile takes the place of the one that is going out.
     await noticeRelease.releaseDue(pageId);
     const hasSwept = await this.sweep(pageId, run);
+    // What is not to be sent is ended while the queue is paused, too.
+    if (await this.parts.pauses.isPaused()) return hasSwept;
     const due = await this.readBatch(pageId, heldUpTo);
     await this.beginAll(due, run);
     // A batch that is not full was all there is. The next look is worth it once a message is over, or some time has passed.
@@ -129,8 +146,12 @@ export class DeliverySenderService implements ITickPart {
 
   /** Keeps out of the way what is not to be sent, and lets the server answer requests in between. Gives whether there was any. */
   private async sweep(pageId: string, run: ISenderRun): Promise<boolean> {
+    const { outcomes, sweeps } = this.parts;
+    // What a newer update takes the place of comes first, since it is not lost when it is old.
+    const sweepPiece = async (): Promise<boolean> =>
+      (await sweeps.sweepPiece(pageId)) || outcomes.endExpired(pageId);
     let hasSwept = false;
-    while (this.mayGoOn(run) && (await this.parts.sweeps.sweepPiece(pageId))) {
+    while (this.mayGoOn(run) && (await sweepPiece())) {
       hasSwept = true;
       await letOthersGoOn();
     }
@@ -150,6 +171,8 @@ export class DeliverySenderService implements ITickPart {
   /** Begins to send a message, and does not wait for it. */
   private begin(key: string, delivery: IDueDelivery, run: ISenderRun): void {
     const sending = this.sendOne(delivery, run)
+      // The run itself tells the team at its end.
+      .then(() => (run.isOver && run.isHalted ? this.parts.pauses.tellTeam() : undefined))
       .catch((error: unknown) => {
         run.isHalted = true;
         this.failures.push(error instanceof Error ? error : new Error(String(error)));
@@ -177,8 +200,9 @@ export class DeliverySenderService implements ITickPart {
     if (clock.now().getTime() + mailRules.sendLimitMs > claimed.leaseUntil) return;
     const outcome = await mailer.send(mail);
     await outcomes.note(claimed, outcome);
-    if (outcome.verdict !== StatusMailVerdict.tryLater || run.isHalted) return;
-    run.isHalted = true;
+    run.isHalted ||= haltingVerdicts.has(outcome.verdict);
+    if (outcome.verdict !== StatusMailVerdict.tryLater || run.isReported) return;
+    run.isReported = true;
     this.parts.reportFailure(
       logLine`An email to the subscriber ${due.subscriberId} was not sent yet: ${outcome.reason ?? ''}`,
     );

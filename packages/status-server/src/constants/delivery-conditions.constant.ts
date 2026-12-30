@@ -25,7 +25,7 @@ export const newsKindsSql = `('${NoticeKind.update}', '${NoticeKind.reminder}')`
 
 /** @returns the values of `?1`, `?2` and `?3`. */
 export function toConditionTimes(nowMs: number): [number, number, number] {
-  return [nowMs, nowMs + deliveryRules.longestBelievedMs, nowMs + deliveryRules.longestWaitMs];
+  return [nowMs, nowMs + deliveryRules.longestBelievedMs, nowMs + deliveryRules.longestDelayMs];
 }
 
 /** Whether no living sender has a row of `delivery` that is not over. The first condition is that of the index `deliveryDue`. */

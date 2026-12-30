@@ -1,17 +1,17 @@
-import { pageWords } from '@stainlex/status';
+import { pageWords, toServiceName } from '@stainlex/status';
 
 import type { ISubscriberPageWords } from '../interfaces/i-subscriber-page.js';
 import type { RefusalStatus } from './refusal-words.constant.js';
 
 const { signUp } = pageWords;
 
-/** The words of the pages of the subscriber port, and of the mail that asks to confirm (F50, design part 2 §10.1). */
+/** The words of the pages of the subscriber port (F50, design part 2 §10.1). */
 export const subscriberWords = {
   confirm: {
-    title: 'Confirm your emails',
+    title: 'Confirm your status updates',
     button: 'Confirm',
     changed: 'Your choice has changed since you opened this page. Look again, then confirm.',
-    notYou: 'If you did not ask for this, close the page. You get no emails then.',
+    notYou: 'If you did not ask for this, close the page. You get no status updates then.',
   },
   confirmed: { title: 'You are signed up', text: signUp.promise },
   dead: {
@@ -19,32 +19,33 @@ export const subscriberWords = {
     text: 'A link that nobody confirms works for 7 days. You can sign up again on the status page.',
   },
   leave: {
-    title: 'Stop the emails?',
-    text: 'Press the button, and you get no more emails from this status page.',
-    button: 'Stop the emails',
+    title: 'Stop these status updates?',
+    text: 'Press the button, and you get no more status updates from this page.',
+    button: 'Stop these updates',
   },
   left: {
-    title: 'You get no more emails',
+    title: 'You get no more status updates',
     text: 'Your address is deleted. We keep only a code made from it, which does not show the address, so that no old list brings you back.',
   },
   notSubscribed: {
-    title: 'Nobody gets emails by this link',
-    text: 'You have left already, or a part of the link is missing. If emails still come, use the link in the newest one.',
+    title: 'Nobody gets status updates by this link',
+    text: 'You have left already, or a part of the link is missing. If status updates still come, use the link in the newest email.',
   },
   askForLink: {
-    hint: 'To change the emails to an address, or to stop them, have a link sent to it.',
+    hint: 'To change the status updates for an address, or to stop them, have a link sent to it.',
     button: 'Send the link',
   },
   linkAsked: {
-    title: 'Check your mail',
-    text: 'If this address gets our emails, we send it a link to change them or to leave. If no mail comes, try again in ten minutes.',
+    title: 'Check your email',
+    text: 'If this address gets our status updates, we send it a link to change them or to leave. If no email comes, try again in ten minutes.',
   },
   linkRefused: { title: 'That did not work', text: 'Check the address, and try again.' },
   manage: {
-    title: 'Your emails',
-    text: (pageName: string, address: string): string => `${pageName} sends emails to ${address}.`,
+    title: 'Your status updates',
+    text: (pageName: string, address: string): string =>
+      `${address} gets status updates about ${toServiceName(pageName)}.`,
     refusing:
-      'This address refused our emails, so we stopped. To get them again, sign up once more.',
+      'This address refused our emails, so we stopped. To get status updates again, sign up once more.',
     save: 'Save',
     saved: 'Saved.',
     missing: 'Choose the whole page or at least one component.',
@@ -63,7 +64,7 @@ export const subscriberWords = {
   waitFor: (minutes: number): string =>
     `Too much came at once, perhaps from others in your network. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}. The RSS and Atom feeds work meanwhile.`,
   pauseAlert: {
-    title: 'Sign-up by email is paused',
+    title: 'Sign-up for status updates is paused',
     text: (count: number, until: string): string =>
       `There were ${String(count)} sign-ups within an hour, which looks like abuse. It goes on by itself at ${until}. The links in emails work meanwhile, also those to leave.`,
   },
@@ -78,21 +79,7 @@ export const subscriberWords = {
 
   /** Where the person agreed to another choice. */
   changedSource: (publicUrl: string): string =>
-    `The page to change the emails from ${publicUrl}, opened by the link in an email`,
-
-  manageMail: {
-    subject: (pageName: string): string => `Your emails from ${pageName}`,
-    request: (pageName: string): string =>
-      `Somebody asked for the link to your emails about ${pageName}. Open this page to change them, to see what we keep about you, or to leave:`,
-    notYou: 'If it was not you, ignore this mail. Nothing changes.',
-  },
-  mail: {
-    subject: (pageName: string): string => `Confirm your emails from ${pageName}`,
-    request: (pageName: string): string =>
-      `Someone signed this address up for emails about ${pageName}. To get them, open this page and confirm:`,
-    notYou:
-      'If it was not you, ignore this mail. You get no updates, and the address is deleted after 7 days.',
-  },
+    `The page to change the status updates from ${publicUrl}, opened by the link in an email`,
 };
 
 /** What this port says when it does not do what was asked. The admin's words would lead a reader to a sign-in. */

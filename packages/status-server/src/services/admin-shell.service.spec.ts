@@ -57,6 +57,7 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
       'Downtime',
       'Components',
       'Change log',
+      'Templates',
     ]);
     expect(readMenu(MemberRole.owner)).toContain('People and keys');
     expect(page.match(/aria-current="page"/g)).toHaveLength(1);
@@ -92,8 +93,8 @@ describe('AdminShellService and AdminFormService (F50, task 1745)', () => {
 
     expect(render(MemberRole.editor)).toContain('admin-report" href="/incidents/new"');
     expect(render(MemberRole.viewer)).not.toContain('/incidents/new');
-    // A group without an entry would leave its line behind.
-    expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(2);
+    // The menu's two groups, and the lines about the public page and the person.
+    expect(render(MemberRole.editor).match(/<ul>/g)).toHaveLength(3);
   });
 
   it('signs out with a post that carries the token, not with a link', () => {

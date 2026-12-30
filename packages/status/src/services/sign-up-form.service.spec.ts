@@ -39,7 +39,7 @@ describe('SignUpFormService (F50, task 1786)', () => {
     const message = new RegExp(
       `<p class="subscribe-failed[^>]*data-status-sign-up-failure="${String(failure)}" hidden>(.*?)</p>`,
     ).exec(page)?.[1];
-    expect(message).toContain('Sign-up by email does not work right now.');
+    expect(message).toContain('Sign-up for status updates does not work right now.');
     expect(message).toContain('The RSS and Atom feeds work meanwhile.');
     // Without one: said before the browser leaves the page.
     expect(page).toMatch(
