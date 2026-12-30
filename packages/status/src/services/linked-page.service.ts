@@ -73,13 +73,23 @@ export class LinkedPageService {
    *
    * @param request - who asks.
    * @param entries - the lines, in their order. An address is brought to `https://` and its host.
-   * @returns the change as logged; its target is the first new line.
-   * @throws {ChangeRefusedException} when a name is empty or too long, an address cannot be used or is on the list or twice in
+   * @returns the change as logged, its texts with the addresses as they are saved; its target is the first new line. `null`
+   *   for no entries: nothing is written and nothing is logged.
+   * @throws {ChangeRefusedException} when a name or a group is empty or too long, an address cannot be used or is on the list or twice in
    *   these entries, or the list would pass its limit.
    */
-  add(request: IContentRequest, entries: readonly LinkedPageEntry[]): Promise<IChangeRecord> {
+  async add(
+    request: IContentRequest,
+    entries: readonly LinkedPageEntry[],
+  ): Promise<IChangeRecord | null> {
     const { pageId } = request.change;
-    const entriesWithIds = entries.map((entry) => ({ entry, id: createStatusId(this.random) }));
+    const newEntries = entries.map((entry) => ({
+      ...entry,
+      url: toLinkedPageAddress(entry.url),
+      id: createStatusId(this.random),
+    }));
+    const [firstId] = newEntries.map(({ id }) => id);
+    if (firstId === undefined) return null;
     return this.store.contentWrites.write({
       seenRevision: request.seenRevision,
       change: {
@@ -87,20 +97,22 @@ export class LinkedPageService {
         action: 'add',
         target: {
           kind: ChangeTargetKind.linkedPage,
-          id: entriesWithIds[0]?.id ?? createStatusId(this.random),
+          id: firstId,
           isNew: true,
         },
-        writtenTexts: toChangeTexts({ addresses: entries.map(({ url }) => url) }),
+        writtenTexts: toChangeTexts({ addresses: newEntries.map(({ url }) => url) }),
       },
       plan: async ({ reader, atMs }) => {
         const present = await readLinkedPages(reader, pageId);
         if (present.length + entries.length > linkedPageLimits.maximumLines) {
           throw new ChangeRefusedException(ChangeRefusal.linkedPagesTooMany);
         }
-        const lines = entriesWithIds.map(({ entry, id }) => {
-          const fields = mergeFields<ILinkedPageFields>({ ...newLineFields, ...entry }, entry);
+        const lines = newEntries.map((entry) => {
+          const { name, url } = entry;
+          const fields = mergeFields<ILinkedPageFields>({ ...newLineFields, name, url }, entry);
           assertNamed(fields.name);
-          return { ...fields, id, url: toLinkedPageAddress(entry.url) };
+          assertGroupNamed(fields.groupName);
+          return { ...fields, id: entry.id };
         });
         assertAddressesFree(lines, present, null);
         const firstPosition = Math.max(-1, ...present.map(({ position }) => position)) + 1;
@@ -130,26 +142,29 @@ export class LinkedPageService {
    * @throws {ChangeRefusedException} when the name is empty or too long, or the address cannot be used or is on the list.
    * @throws {TargetMissingException} when the line is not there.
    */
-  change(
+  async change(
     request: IContentRequest,
     lineId: string,
     fields: Partial<ILinkedPageFields>,
   ): Promise<IChangeRecord> {
     const { pageId } = request.change;
+    const saved =
+      fields.url === undefined ? fields : { ...fields, url: toLinkedPageAddress(fields.url) };
     return this.store.contentWrites.write({
       seenRevision: request.seenRevision,
       change: {
         ...request.change,
         action: 'change',
         target: { kind: ChangeTargetKind.linkedPage, id: lineId },
-        writtenTexts: toChangeTexts(fields),
+        writtenTexts: toChangeTexts(saved),
       },
       plan: async ({ reader, atMs }) => {
         const present = await readLinkedPages(reader, pageId);
         const line = requireLine(present, lineId);
-        const changed = mergeFields<ILinkedPageFields>(line, fields);
+        const changed = mergeFields<ILinkedPageFields>(line, saved);
         assertNamed(changed.name);
-        const url = toLinkedPageAddress(changed.url);
+        assertGroupNamed(changed.groupName);
+        const { url } = changed;
         assertAddressesFree([{ id: lineId, url }], present, lineId);
         const statements: IStatusStatement[] = [
           {
@@ -172,7 +187,7 @@ export class LinkedPageService {
             values: [lineId],
           });
         }
-        return { statements, replacedTexts: toChangeTexts(line, fields) };
+        return { statements, replacedTexts: toChangeTexts(line, saved) };
       },
     });
   }
@@ -241,7 +256,7 @@ export class LinkedPageService {
         writtenTexts: toChangeTexts({ groupName: newName }),
       },
       plan: async ({ reader, atMs }) => {
-        assertNamed(newName);
+        assertGroupNamed(newName);
         const present = await readLinkedPages(reader, pageId);
         if (!present.some((line) => line.groupName === groupName)) {
           throw new TargetMissingException(ChangeTargetKind.linkedPage);
@@ -299,6 +314,11 @@ export class LinkedPageService {
 function assertNamed(name: string): void {
   if (name.trim() === '') throw new ChangeRefusedException(ChangeRefusal.nameMissing);
   if (name.length > maximumNameLength) throw new ChangeRefusedException(ChangeRefusal.nameTooLong);
+}
+
+/** Refuses a group name that is empty or too long: the rule of a name. A line without a group has `null`. */
+function assertGroupNamed(groupName: string | null): void {
+  if (groupName !== null) assertNamed(groupName);
 }
 
 /** @returns the line; throws when the list has none with the id. */

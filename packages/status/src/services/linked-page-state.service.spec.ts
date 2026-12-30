@@ -49,4 +49,14 @@ describe('LinkedPageStateService (F50, task 1853)', () => {
       stateBefore: null,
     });
   });
+
+  it('takes a read from the future for no proof', () => {
+    const clock = new SettableClock();
+    const states = new LinkedPageStateService(clock);
+    clock.nowMs = readAt - minuteMs;
+    expect(states.resolve(true, goodRead).state).toBe(LinkedPageState.degraded);
+
+    clock.nowMs = readAt - minuteMs - 1;
+    expect(states.resolve(true, goodRead).state).toBe(LinkedPageState.unknown);
+  });
 });

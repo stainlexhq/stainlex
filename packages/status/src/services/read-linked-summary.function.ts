@@ -42,6 +42,26 @@ function toObjects(value: unknown): IForeignFields[] {
     : [];
 }
 
+/** The lists of an answer that are looked at. */
+const lookedAtLists = [
+  'incidents',
+  'scheduled_maintenances',
+  'components',
+  'linked_pages',
+] as const;
+
+/** @returns whether a list that is there is something else than a list of objects; a missing one is excused. */
+function isListOdd(list: unknown): boolean {
+  return (
+    list !== undefined && list !== null && !(Array.isArray(list) && list.every(isFieldsObject))
+  );
+}
+
+/** @returns whether any of the lists that are looked at is odd. */
+function hasOddList(answer: IForeignFields): boolean {
+  return lookedAtLists.some((name) => isListOdd(answer[name]));
+}
+
 /** @returns the state the page's own `status.indicator` says, or why it says none. */
 function readIndicator(answer: IForeignFields): ILinkedSummary {
   const { indicator } = toFields(answer.status);
@@ -80,7 +100,12 @@ function isLiveFileOld(liveText: string, nowMs: number): boolean {
   try {
     const { checkedAt } = toFields(JSON.parse(liveText));
     const checkedAtMs = typeof checkedAt === 'string' ? Date.parse(checkedAt) : Number.NaN;
-    return Number.isNaN(checkedAtMs) || nowMs - checkedAtMs > linkedPageLimits.liveFileOldAfterMs;
+    const age = nowMs - checkedAtMs;
+    return (
+      Number.isNaN(age) ||
+      age > linkedPageLimits.liveFileOldAfterMs ||
+      age < -linkedPageLimits.clockAheadToleranceMs
+    );
   } catch {
     return true;
   }
@@ -125,6 +150,7 @@ export function readLinkedSummary(
 ): ILinkedSummary {
   const answer = parseAnswer(answerText);
   if (answer === null) return { state: null, failure: LinkedReadFailure.notJson };
+  if (hasOddList(answer)) return { state: null, failure: LinkedReadFailure.listUnreadable };
   if (isHub(answer)) return { state: null, failure: LinkedReadFailure.isHub };
   const indicator = readIndicator(answer);
   if (indicator.state === null) return indicator;

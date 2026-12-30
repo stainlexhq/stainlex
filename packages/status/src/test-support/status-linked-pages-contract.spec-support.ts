@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
+import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import { createStatusContentServices } from '../status-content.module.js';
@@ -35,6 +36,25 @@ async function openWorld(databases: IStatusStoreDatabases): Promise<ILinkedPageW
   const servers = await openTwoServers(databases);
   const parts = { clock: servers.firstClock, random: new CountingRandom(5) };
   return { ...servers, ...createStatusContentServices(servers.first, parts) };
+}
+
+/** @returns why a change was refused; `undefined` when it was made. */
+async function readRefusal(change: Promise<unknown>): Promise<ChangeRefusal | undefined> {
+  return change.then(
+    () => undefined,
+    (error: unknown) => (error instanceof ChangeRefusedException ? error.refusal : undefined),
+  );
+}
+
+/** Adds lines that must be added, and gives the change. */
+async function addLines(
+  world: ILinkedPageWorld,
+  changeId: string,
+  entries: Parameters<ILinkedPageWorld['linkedPages']['add']>[1],
+): Promise<IChangeRecord> {
+  const record = await world.linkedPages.add(describeRequest(changeId), entries);
+  if (record === null) throw new Error('nothing was added');
+  return record;
 }
 
 /** @returns the page's revision and how many lines its change log has. */
@@ -78,6 +98,8 @@ export function describeStatusLinkedPagesContract(
   describe(`linked pages on ${adapterName} (F50, task 1851)`, () => {
     defineAddTests(databases);
     defineChangeTests(databases);
+    defineEditTests(databases);
+    defineEntryTests(databases);
     defineReadTests(databases);
   });
 }
@@ -114,9 +136,7 @@ function defineAddTests(databases: IStatusStoreDatabases): void {
     };
 
     expect(await refused('again1', 'STATUS.example.com')).toBe(ChangeRefusal.linkedAddressTaken);
-    expect(await refused('again2', 'http://other.example.com')).toBe(
-      ChangeRefusal.linkedAddressUnusable,
-    );
+    expect(await refused('again2', 'intranet')).toBe(ChangeRefusal.linkedAddressUnusable);
     await world.linkedPages.add(describeRequest('fill'), describeAddresses(99));
     expect(await refused('last', 'https://last.example.com')).toBe(
       ChangeRefusal.linkedPagesTooMany,
@@ -131,7 +151,7 @@ function defineChangeTests(databases: IStatusStoreDatabases): void {
 
   it('deletes a page with what was read of it', async () => {
     const world = await open();
-    const { target } = await world.linkedPages.add(describeRequest('add2'), describeAddresses(2));
+    const { target } = await addLines(world, 'add2', describeAddresses(2));
     const [, second] = await world.linkedPages.list('page');
     await world.first.outsideWrites.write([
       describeRead(target.id, 'operational'),
@@ -179,7 +199,7 @@ function defineReadTests(databases: IStatusStoreDatabases): void {
 
   it('changes no revision when a read is written', async () => {
     const world = await open();
-    const { target } = await world.linkedPages.add(describeRequest('add4'), describeAddresses(1));
+    const { target } = await addLines(world, 'add4', describeAddresses(1));
     const before = await readMarks(world);
 
     await world.first.outsideWrites.write([describeRead(target.id, 'degraded')]);
@@ -193,7 +213,7 @@ function defineReadTests(databases: IStatusStoreDatabases): void {
 
   it('lets a notice be about a linked page', async () => {
     const world = await open();
-    const { target } = await world.linkedPages.add(describeRequest('add5'), describeAddresses(1));
+    const { target } = await addLines(world, 'add5', describeAddresses(1));
 
     await world.first.outsideWrites.write([
       {
@@ -204,5 +224,124 @@ VALUES ('n1', 'page', 'linkedPage', ?1, 'statusChange', 'o1', 0, '{}', 0)`,
     ]);
 
     expect(await count(world, 'notice', "subjectKind = 'linkedPage'")).toBe(1);
+  });
+}
+
+/** The tests of changing, ordering and what is logged. */
+function defineEditTests(databases: IStatusStoreDatabases): void {
+  const open = (): Promise<ILinkedPageWorld> => openWorld(databases);
+  it('drops what was read of the old address when the address changes, and only then', async () => {
+    const world = await open();
+    const { target } = await addLines(world, 'a', describeAddresses(2));
+    await world.first.outsideWrites.write([describeRead(target.id, 'operational')]);
+
+    await world.linkedPages.change(describeRequest('c1'), target.id, { name: 'Renamed' });
+    expect(await world.linkedPages.listReads('page')).toHaveLength(1);
+    await world.linkedPages.change(describeRequest('c2'), target.id, {
+      url: 'https://new.example.com/x',
+    });
+
+    expect(await world.linkedPages.listReads('page')).toEqual([]);
+    const [changed] = await world.linkedPages.list('page');
+    expect(changed).toMatchObject({ name: 'Renamed', url: 'https://new.example.com' });
+  });
+
+  it('refuses a change to an address that another line has, and lets a line keep its own', async () => {
+    const world = await open();
+    const { target } = await addLines(world, 'a', [
+      { name: 'One', url: 'one.example.com' },
+      { name: 'Two', url: 'two.example.com' },
+    ]);
+
+    const taken = world.linkedPages.change(describeRequest('c1'), target.id, {
+      url: 'https://TWO.example.com/path',
+    });
+    expect(await readRefusal(taken)).toBe(ChangeRefusal.linkedAddressTaken);
+    await world.linkedPages.change(describeRequest('c2'), target.id, { url: 'one.example.com' });
+  });
+
+  it('puts the lines in the order given, and the ones it was not told of after them', async () => {
+    const world = await open();
+    await world.linkedPages.add(describeRequest('a'), describeAddresses(4));
+    const ids = (await world.linkedPages.list('page')).map(({ id }) => id);
+    const [a, b, c, d] = ids;
+
+    await world.linkedPages.order(describeRequest('o1'), [d ?? '', b ?? '']);
+
+    const listed = (await world.linkedPages.list('page')).map(({ id }) => id);
+    expect(listed).toEqual([d, b, a, c]);
+    expect(await readRefusal(world.linkedPages.order(describeRequest('o2'), ['gone']))).toBe(
+      ChangeRefusal.orderOutdated,
+    );
+  });
+
+  it('logs the address as it is saved, never as it was typed', async () => {
+    const world = await open();
+    const typed = 'HTTP://Status.Example.com/path?token=secret';
+
+    const added = await addLines(world, 'a', [{ name: 'One', url: typed }]);
+    const changed = await world.linkedPages.change(describeRequest('c'), added.target.id, {
+      url: 'https://other.example.com/?token=secret',
+    });
+
+    expect(JSON.stringify([added, changed])).not.toContain('secret');
+    expect(added.writtenTexts).toEqual([{ name: 'addresses', text: 'https://status.example.com' }]);
+  });
+}
+
+/** The tests of what an entry may say. */
+function defineEntryTests(databases: IStatusStoreDatabases): void {
+  const open = (): Promise<ILinkedPageWorld> => openWorld(databases);
+  it('adds nothing and logs nothing for no entries', async () => {
+    const world = await open();
+    const before = await readMarks(world);
+
+    await expect(world.linkedPages.add(describeRequest('a'), [])).resolves.toBeNull();
+
+    expect(await readMarks(world)).toEqual(before);
+  });
+
+  it('takes an entry whose switch is left undefined as one that is read', async () => {
+    const world = await open();
+
+    await world.linkedPages.add(describeRequest('a'), [
+      { name: 'One', url: 'one.example.com', isRead: undefined, groupName: undefined },
+    ]);
+
+    expect(await world.linkedPages.list('page')).toMatchObject([{ isRead: true, groupName: null }]);
+  });
+
+  it('refuses a group that is blank or too long, on add, change and rename', async () => {
+    const world = await open();
+    const entry = { name: 'One', url: 'one.example.com' };
+    const long = 'g'.repeat(5000);
+    await world.linkedPages.add(describeRequest('a'), [{ ...entry, groupName: 'Suppliers' }]);
+    const [line] = await world.linkedPages.list('page');
+    const id = line?.id ?? '';
+
+    expect(
+      await readRefusal(
+        world.linkedPages.add(describeRequest('b'), [
+          { name: 'Two', url: 'two.example.com', groupName: '  ' },
+        ]),
+      ),
+    ).toBe(ChangeRefusal.nameMissing);
+    expect(
+      await readRefusal(
+        world.linkedPages.add(describeRequest('c'), [
+          { name: 'Two', url: 'two.example.com', groupName: long },
+        ]),
+      ),
+    ).toBe(ChangeRefusal.nameTooLong);
+    expect(
+      await readRefusal(world.linkedPages.change(describeRequest('d'), id, { groupName: '' })),
+    ).toBe(ChangeRefusal.nameMissing);
+    expect(
+      await readRefusal(world.linkedPages.change(describeRequest('e'), id, { groupName: long })),
+    ).toBe(ChangeRefusal.nameTooLong);
+    expect(
+      await readRefusal(world.linkedPages.renameGroup(describeRequest('f'), 'Suppliers', long)),
+    ).toBe(ChangeRefusal.nameTooLong);
+    await world.linkedPages.change(describeRequest('g'), id, { groupName: null });
   });
 }
