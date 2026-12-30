@@ -16,7 +16,7 @@ for it is here.
 |---|---|
 | [Research method](research-method.md) | Sources in order of authority, the three research rounds, the rules every researcher followed, and the known limits. |
 | [Coverage](coverage.md) | Proof that every documented Stainless key, extension, target and workflow feature maps to a reference page, a stainlex feature and a migration row, and the gaps that remain. |
-| [`raw/`](#the-raw-evidence) | Sixteen research records. Immutable. |
+| [`raw/`](#the-raw-evidence) | Seventeen research records. Immutable. |
 
 ---
 
@@ -44,3 +44,4 @@ for it is here.
 | [14-monitor-gap-facts.md](raw/14-monitor-gap-facts.md) | Monitor | Task 1200 of M17 (2026-12-18): provider documentation facts for appendix §G1–G6 (PagerDuty `event_action` and `severity`, Slack webhook errors, R2 create-only write, D1 size limits, Better Stack heartbeat methods), each cited with its URL or UNCONFIRMED |
 | [15-statuspage-atlassian-research.md](raw/15-statuspage-atlassian-research.md) | Status page | Atlassian Statuspage (2026-12-28): 174 numbered features (SP-1 to SP-174) with their lowest plan and limits, prices, the public and Manage APIs with their live shapes, what can be exported, outages and complaints |
 | [16-status-page-market-research.md](raw/16-status-page-market-research.md) | Status page | Other status pages (2026-12-28): hosted products and prices, open-source projects and their health, real outages of status pages, automatic incidents, sign-in libraries, email and SMS rules, privacy, accessibility |
+| [17-status-hubs-research.md](raw/17-status-hubs-research.md) | Status page | Hubs (2026-12-30): one page that shows the state of several status pages. How Atlassian's own is made and what it does when a product does not answer, other vendors, 14 large companies, the public files of 27 pages, requests and complaints |

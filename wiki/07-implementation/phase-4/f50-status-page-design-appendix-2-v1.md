@@ -126,6 +126,7 @@ One row each in the catalogue ([F4](../../02-spec/f04-diagnostics.md)), owner F5
 | `Status/DiskNearlyFull` | Warning | Less than 512 MB are free on the disk of the status database |
 | `Status/ClockWrong` | Warning | The clock of the host is more than a minute from that of the page's server |
 | `Status/CheckNotMade` | Warning, Note | `status doctor` could not make a check. Warning: the check itself failed. Note: it needs something else first, which another finding names, or only the machine itself can open an address |
+| `Status/LinkedPageUnreadable` | Warning | Core: a status page on the list has given no state for 30 minutes; names it and the reason ([hub](f50-status-page-design-hub-v1.md)) |
 | `Status/ImportIncomplete` | Warning | Something could not be carried; the report lists it |
 | `Status/NotYetHonoured` | Warning | An imported setting belongs to a later release; names it |
 
@@ -227,7 +228,7 @@ is not paused. A form with the hidden field `topic` filled gets the usual answer
 | **Preview** | M23 the store, the rules, the page, publishing, `--without-admin` | A page made by a test seed and kept up from the CLI alone. The first page a person makes comes with M24 |
 | | M24 the admin, sign-in, incidents, downtime, the monitor link, RSS, the API for them; **security review by a person** | The first release: a team's page, without email |
 | **Core** | M25 email subscribers, the queue, templates | People are told |
-| | M26 import from Statuspage, postmortems, load and restore proof, **second review** | A Statuspage team can move |
+| | M26 import from Statuspage, postmortems, the hub, load and restore proof, **second review** | A Statuspage team can move |
 | **R2, Cloudflare, channels and comforts** | M27 the embed, calendar, corrections, the rest of the API and the small tools moved out of Core; SMS, webhook, Slack, Teams | |
 | | M28 Cloudflare | The same product on Cloudflare |
 | **R3, integrations and metrics** | M29 | |
@@ -294,3 +295,13 @@ The user kept the names of the first column.
 | `claims` (a component's status held by an incident) | A word in code | `holds` |
 | Preview | The release before Core | `beta`; 0.x numbers only |
 | Conflict, catch up | Words on Home and in messages | `needs you`; `take in` |
+
+**The hub, confirmed 2026-12-30.** The user chose "Status hub" and approved the hub; the others follow from it.
+
+| Name | What it is | Other choices |
+|---|---|---|
+| "Status hub" | The screen: menu, heading and the way back to it; its address `/status-hub` | "Linked pages" |
+| "Status pages" | The title readers see over the list until the team gives one | — |
+| `stainlex status hub` | The commands | `status linked` |
+| `linkedPage`, `linked_pages` | In code, in the API and in the JSON | `hubPage`, `externalPage` |
+| "No information" | The state of a page that does not answer; the word the uptime bars have already | "Unknown" |
