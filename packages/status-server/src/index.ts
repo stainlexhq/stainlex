@@ -37,6 +37,11 @@ export type { IDoctorReport, IDoctorResult } from './interfaces/i-doctor-report.
 export type { IDoctorStore, IDoctorStores } from './interfaces/i-doctor-store.js';
 export type { IHostDisk, IHostDiskState } from './ports/host-disk.port.js';
 export type { IDnsLookup } from './ports/dns-lookup.port.js';
+export type { IGuardedFetch } from './ports/guarded-fetch.port.js';
+export type { IGuardedRequest } from './interfaces/i-guarded-request.js';
+export type { IGuardedAnswer } from './interfaces/i-guarded-answer.js';
+export { GuardedFetchProblem } from './enums/guarded-fetch-problem.enum.js';
+export { GuardedFetchFailedException } from './exceptions/guarded-fetch-failed.exception.js';
 export type { ISignInMethod } from './ports/sign-in-method.port.js';
 export type { ISignInAttempt } from './interfaces/i-sign-in-attempt.js';
 export type { ISignInIdentity } from './interfaces/i-sign-in-identity.js';
