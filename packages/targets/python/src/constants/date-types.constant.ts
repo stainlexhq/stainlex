@@ -1,11 +1,10 @@
 import { PrimitiveKind, type TypeReference, TypeReferenceKind } from '@stainlex/sdk-model';
 
-import { dateFormat } from './formatted-param.constant.js';
+import type { IPythonImport } from '../interfaces/i-python-import.js';
+import { dateFormat, dateTimeFormat } from './formatted-param.constant.js';
 import { toPythonName } from './python-identifier.constant.js';
+import { pythonImports } from './python-imports.constant.js';
 import { pythonTarget } from './python-target.constant.js';
-
-/** The name of a date's type, which a class field of the same name hides. */
-const dateTypeName = 'date';
 
 /**
  * Lists the types a type holds directly: properties, map values, items and variants.
@@ -32,6 +31,15 @@ export function listChildTypes(type: TypeReference): TypeReference[] {
     : [];
 }
 
+/** Whether a type holds a string of a format, as `holdsDate` reads it. */
+function holdsFormat(type: TypeReference, format: string): boolean {
+  const isOfFormat =
+    type.kind === TypeReferenceKind.primitive &&
+    type.primitive === PrimitiveKind.string &&
+    type.format === format;
+  return isOfFormat || listChildTypes(type).some((child) => holdsFormat(child, format));
+}
+
 /**
  * Says whether a type holds a `date` string, through properties, list items, map values and
  * union variants, without following into declared models.
@@ -39,38 +47,41 @@ export function listChildTypes(type: TypeReference): TypeReference[] {
  * @param type - the type.
  * @returns `true` when a `date` string is reached.
  */
-export function holdsDate(type: TypeReference): boolean {
-  const isDate =
-    type.kind === TypeReferenceKind.primitive &&
-    type.primitive === PrimitiveKind.string &&
-    type.format === dateFormat;
-  return isDate || listChildTypes(type).some((child) => holdsDate(child));
-}
+export const holdsDate = (type: TypeReference): boolean => holdsFormat(type, dateFormat);
 
-/** Whether a type holds an inline object with a field named `date`. */
-function holdsDateNamedField(type: TypeReference): boolean {
-  const isHolder =
-    type.kind === TypeReferenceKind.object &&
-    type.properties.some(({ wireName }) => toPythonName(wireName) === dateTypeName);
-  return isHolder || listChildTypes(type).some((child) => holdsDateNamedField(child));
+/** Lists the Python names of the fields of every inline object a type holds. */
+function listHeldFieldNames(type: TypeReference): string[] {
+  const names =
+    type.kind === TypeReferenceKind.object
+      ? type.properties.map(({ wireName }) => toPythonName(wireName))
+      : [];
+  return [...names, ...listChildTypes(type).flatMap(listHeldFieldNames)];
 }
 
 /**
- * Says whether a model module names its dates and date-times through the `datetime` module, imported
- * whole: it holds a date, and one of its classes has a field named `date`, whose `None` default would
- * hide the type of that name. O imports the module whole in a params type with such a field
- * (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`); in a model it is UNCONFIRMED.
+ * Finds the import of the whole `datetime` module that a model module names its dates and date-times
+ * through: when one of its classes has a field named as a type it uses, `date` or `datetime`, whose `None`
+ * default hides the type from every field of the class. O imports the module whole in a params type with
+ * such a field (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`); in a model it is UNCONFIRMED.
+ * A field named `datetime` hides the module too, so the module then has a name no field can have.
  *
  * @param fieldNames - the names of the root class's own fields, none for a root that is no class.
  * @param types - the types the module's root holds.
- * @returns whether the module is imported whole.
+ * @returns the import, or `null` when no field hides a type the module uses.
  */
-export function isDatetimeModuleUsed(
+export function findDatetimeModuleImport(
   fieldNames: readonly string[],
   types: readonly TypeReference[],
-): boolean {
-  const isNameTaken =
-    fieldNames.some((name) => toPythonName(name) === dateTypeName) ||
-    types.some(holdsDateNamedField);
-  return isNameTaken && types.some(holdsDate);
+): IPythonImport | null {
+  const names = [...fieldNames.map(toPythonName), ...types.flatMap(listHeldFieldNames)];
+  const usedTypeNames = [
+    ...(types.some(holdsDate) ? ['date'] : []),
+    ...(types.some((type) => holdsFormat(type, dateTimeFormat)) ? ['datetime'] : []),
+  ];
+  if (!usedTypeNames.some((typeName) => names.includes(typeName))) {
+    return null;
+  }
+  return names.includes('datetime')
+    ? pythonImports.aliasedDatetimeModule
+    : pythonImports.datetimeModule;
 }

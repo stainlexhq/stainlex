@@ -37,6 +37,8 @@ const checkScript = [
   'record = {"id": "c1", "created_at": "2026-06-01T10:00:00Z", "start_date": "2026-06-01", "holiday": {"name": "May Day", "date": "2026-05-01"}}',
   'def answer(request):',
   '    sent.append(request)',
+  '    if request.url.path == "/v1/visits":',
+  '        return httpx.Response(200, json={"id": "v1", "date": "2026-05-01", "datetime": "2026-05-01T10:00:00Z", "ended_at": "2026-05-02T10:00:00Z", "ended_on": "2026-05-02"})',
   '    if request.method == "DELETE":',
   '        return httpx.Response(204)',
   '    return httpx.Response(200, json=[record, {**record, "start_date": None}] if request.method == "GET" else record)',
@@ -53,6 +55,10 @@ const checkScript = [
   'assert "Idempotency-Key" not in sent[1].headers, sent[1].headers',
   'listed = client.components.list(page_id="p1")',
   'assert [entry.start_date for entry in listed] == [date(2026, 6, 1), None], listed',
+  'visit = client.visits.retrieve(x_tags=["a", "b"])',
+  'assert sent[3].headers.get("X-Tags") == "a,b", sent[3].headers',
+  'assert visit.date == date(2026, 5, 1) and visit.ended_on == date(2026, 5, 2), visit',
+  'assert isinstance(visit.datetime, datetime) and isinstance(visit.ended_at, datetime), visit',
   'print("scoped records ok")',
 ].join('\n');
 
@@ -96,6 +102,14 @@ describe('an API whose every path begins with a page, written with Python and ru
     expect(component).toContain('    start_date: Optional[datetime.date] = None\n');
     expect(component).toContain('    date: Optional[datetime.date] = None\n');
     expect(component).toContain('    extra: Optional[object] = None\n');
+  });
+
+  it('names them through the module under a name of its own when a field is named datetime (UNCONFIRMED)', () => {
+    const visit = byPath.get('src/acme/types/visit.py') ?? '';
+
+    expect(visit).toContain('import datetime as _datetime\n');
+    expect(visit).toContain('    datetime: Optional[_datetime.datetime] = None\n');
+    expect(visit).toContain('    ended_on: Optional[_datetime.date] = None\n');
   });
 
   it('sends the header only when given, sends and reads the dates, under Pydantic v2', async () => {

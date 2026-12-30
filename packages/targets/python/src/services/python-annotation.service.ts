@@ -219,29 +219,38 @@ export class PythonAnnotationService {
    * A date-time: `datetime` in a model; in an argument, the bare union (`O resources/arrival_and_departure.py:105@b90fe1f`).
    */
   private toDateTimeAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
-    const { union, datetime, datetimeModule } = pythonImports;
+    const { union, datetime } = pythonImports;
     if (scope.side === PythonTypeSide.model) {
-      return scope.isDatetimeModuleUsed === true
-        ? { text: 'datetime.datetime', imports: [datetimeModule] }
-        : { text: 'datetime', imports: [datetime] };
+      return this.toModelDate('datetime', datetime, scope);
     }
     return { text: 'Union[str, datetime]', imports: [union, datetime] };
   }
 
   /**
    * A date: in an argument, the bare union (see the class remarks). In a model it is `date`, as a date-time is
-   * `datetime` there, or `datetime.date` beside a field named `date`, as O's params write it
+   * `datetime` there, or `datetime.date` where a field hides the name, as O's params write it
    * (`O types/schedule_for_stop_retrieve_params.py:5,15@b90fe1f`). Both are UNCONFIRMED: no pinned SDK
    * shows a date in a model.
    */
   private toDateAnnotation(scope: IPythonTypeScope): IPythonAnnotation {
-    const { union, date, datetimeModule } = pythonImports;
+    const { union, date } = pythonImports;
     if (scope.side === PythonTypeSide.model) {
-      return scope.isDatetimeModuleUsed === true
-        ? { text: 'datetime.date', imports: [datetimeModule] }
-        : { text: 'date', imports: [date] };
+      return this.toModelDate('date', date, scope);
     }
     return { text: 'Union[str, date]', imports: [union, date] };
+  }
+
+  /** A model's date or date-time type: named itself, or through the module (`IPythonTypeScope.datetimeModule`). */
+  private toModelDate(
+    typeName: string,
+    typeImport: IPythonImport,
+    { datetimeModule }: IPythonTypeScope,
+  ): IPythonAnnotation {
+    if (datetimeModule === undefined || datetimeModule === null) {
+      return { text: typeName, imports: [typeImport] };
+    }
+    const moduleName = datetimeModule.name.split(' as ').at(-1) ?? datetimeModule.name;
+    return { text: `${moduleName}.${typeName}`, imports: [datetimeModule] };
   }
 
   /**

@@ -59,7 +59,7 @@ function isStringItem(
 /**
  * Says whether the writer sends a header parameter itself (M5a task 478): the one shape a pinned
  * Python SDK shows, A's `betas` (`A resources/models.py:48,77-80@40155da`). That is an optional list
- * of string items, renamed by `x-stainless-param` (its name is not the header's own, cased),
+ * of string items, renamed by `x-stainless-param` (its name differs from the header's),
  * joined with commas. Any other list (a required one, one not renamed, a list of other items) stays
  * refused as `a header parameter`, re-owned on F22 (task 436); a plain string is `isScalarHeader`'s.
  *
@@ -75,7 +75,7 @@ function isJoinedHeaderList(
   return (
     location === ParameterLocation.header &&
     !isRequired &&
-    name !== toPythonName(wireName) &&
+    name !== wireName &&
     type.kind === TypeReferenceKind.array &&
     !type.isNullable &&
     isStringItem(type.items, modelsByName)
@@ -104,6 +104,19 @@ function isScalarHeader({ location, isRequired, name, wireName, type }: IParamet
     isStringScalar(type)
   );
 }
+
+/**
+ * Says whether a header's argument is named by casing the header: one that no `x-stainless-param` renames
+ * and that is no list. A list keeps its name as it came, which says whether it was renamed
+ * (`isJoinedHeaderList`), though the new name be the header's own in snake_case (`X-Tags`, `x_tags`).
+ *
+ * @param parameter - the parameter, named as in the SDK model.
+ * @returns `true` for such a header parameter.
+ */
+export const isPlainHeader = ({ location, name, wireName, type }: IParameterModel): boolean =>
+  location === ParameterLocation.header &&
+  name === wireName &&
+  type.kind !== TypeReferenceKind.array;
 
 /**
  * Says whether the writer sends a header parameter itself: a list joined as A writes `betas`

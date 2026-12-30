@@ -13,5 +13,9 @@ resources:
       list: get /v1/pages/{page_id}/components
       create: post /v1/pages/{page_id}/components
       delete: delete /v1/pages/{page_id}/components/{component_id}
+  visits:
+    models: { visit: Visit }
+    methods:
+      retrieve: get /v1/visits
 targets:
   python: { package_name: acme }

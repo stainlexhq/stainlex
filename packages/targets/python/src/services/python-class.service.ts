@@ -11,7 +11,7 @@ import {
   renderClassDocstring,
   renderFieldDocstring,
 } from '../constants/python-docstring.constant.js';
-import { isDatetimeModuleUsed } from '../constants/date-types.constant.js';
+import { findDatetimeModuleImport } from '../constants/date-types.constant.js';
 import { findFormattedValue, toAliasedAnnotation } from '../constants/formatted-param.constant.js';
 import { isWritablePythonName } from '../constants/python-identifier.constant.js';
 import { toLibraryName } from '../constants/python-model-import.constant.js';
@@ -121,7 +121,7 @@ export class PythonClassService {
    * Gives a module's scope the names of the classes and aliases it declares for the inline objects its
    * types hold, so a declared model of such a name is imported beside them under another
    * (`PythonAnnotationService`), and says whether its dates are named through the `datetime` module
-   * (`IPythonTypeScope.isDatetimeModuleUsed`).
+   * (`IPythonTypeScope.datetimeModule`).
    *
    * @param types - the types the module's root holds.
    * @param scope - the scope of the root.
@@ -136,7 +136,7 @@ export class PythonClassService {
     return {
       ...scope,
       nestedClassNames: this.listNestedNames(types),
-      isDatetimeModuleUsed: isDatetimeModuleUsed(fieldNames, types),
+      datetimeModule: findDatetimeModuleImport(fieldNames, types),
     };
   }
 

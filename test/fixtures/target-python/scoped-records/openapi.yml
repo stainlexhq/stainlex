@@ -54,6 +54,19 @@ paths:
       responses:
         '204':
           description: Deleted.
+  /v1/visits:
+    get:
+      operationId: getVisit
+      parameters:
+        - name: X-Tags
+          in: header
+          schema: { type: array, items: { type: string }, x-stainless-param: x_tags }
+      responses:
+        '200':
+          description: The visit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Visit' }
 components:
   schemas:
     Component:
@@ -70,6 +83,15 @@ components:
           properties:
             name: { type: string }
             date: { type: string, format: date }
+    Visit:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string }
+        date: { type: string, format: date }
+        datetime: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time }
+        ended_on: { type: string, format: date }
   securitySchemes:
     BearerAuth:
       type: http
