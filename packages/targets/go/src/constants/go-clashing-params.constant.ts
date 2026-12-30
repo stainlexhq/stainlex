@@ -72,8 +72,9 @@ const renameClashingParamsFields = (
 };
 
 /**
- * Gives each field of a method's params struct one place and one name: a composed body's redeclared
- * fields are merged (`mergeRedeclaredFields`), then a query parameter and a body field of one Go name are
+ * Gives each field of a method's params struct its type, one place and one name: a model with a
+ * `param_model` is that params model in a request, as in TypeScript (`toMethodWithParamsModels`; how a
+ * pinned Go SDK writes one is UNCONFIRMED), a composed body's redeclared fields are merged (`mergeRedeclaredFields`), then a query parameter and a body field of one Go name are
  * renamed (`renameClashingParamsFields`).
  *
  * @param method - a method of the SDK model.
@@ -87,13 +88,17 @@ export const settleParamsFields = (
   goNamingService: GoNamingService,
 ): IMethodModel =>
   renameClashingParamsFields(
-    mergeRedeclaredFields(method, model.models),
+    mergeRedeclaredFields(
+      goNamingService.toMethodWithParamsModels(method, model.models),
+      model.models,
+    ),
     goNamingService,
     namingContext,
   );
 
 /**
- * Applies `settleParamsFields` to every resource method of an SDK model.
+ * Applies `settleParamsFields` to every resource method of an SDK model, whose models then link no params
+ * model: each request names its own already, and settling a method again must change nothing.
  *
  * @param context - the SDK model and its naming.
  * @param goNamingService - names a field as Go writes it.
@@ -108,5 +113,9 @@ export const settleModelParamsFields = (
     methods: resource.methods.map((method) => settleParamsFields(method, context, goNamingService)),
     subresources: resource.subresources.map(settleResource),
   });
-  return { ...context.model, resources: context.model.resources.map(settleResource) };
+  return {
+    ...context.model,
+    models: context.model.models.map((definition) => ({ ...definition, paramsModelName: null })),
+    resources: context.model.resources.map(settleResource),
+  };
 };

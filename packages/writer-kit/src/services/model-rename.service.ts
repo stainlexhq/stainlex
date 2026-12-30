@@ -65,6 +65,31 @@ export class ModelRenameService {
     return this.renameAll(model, { renameModelName: respell, renameInferredName: respell });
   }
 
+  /**
+   * Names the params model of each model a method's request names, in its place (`param_model`, F7): in
+   * its parameters, at every depth, and in the models its body composes. A declared model's own fields
+   * and a response name what the spec names, as `ModelWireUseService.recordWireUse` counts them.
+   *
+   * @param method - a method of the SDK model.
+   * @param models - the declared models, which hold the links.
+   * @returns the method, the same object when no model has a params model.
+   */
+  nameParamsModels(method: IMethodModel, models: readonly IModelDefinition[]): IMethodModel {
+    const paramsModelNames = new Map(
+      models.flatMap(({ name, paramsModelName }): Array<[string, string]> =>
+        paramsModelName === null ? [] : [[name, paramsModelName]],
+      ),
+    );
+    if (paramsModelNames.size === 0) {
+      return method;
+    }
+    const { parameters, paramsComposedModels } = this.renameMethod(method, {
+      renameModelName: (name) => paramsModelNames.get(name) ?? name,
+      renameInferredName: keepInferredName,
+    });
+    return { ...method, parameters, paramsComposedModels };
+  }
+
   /** Renames the models, resources and client methods, everywhere a name is held. */
   private renameAll(model: ISdkModel, renamer: ITypeNameRenamer): ISdkModel {
     return {
