@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { LinkedPageState } from '../enums/linked-page-state.enum.js';
@@ -127,6 +129,35 @@ describe('readLinkedSummary (F50, task 1853)', () => {
     expect(readObject({ ...none, incidents: closed }).state).toBe(LinkedPageState.operational);
   });
 
+  it('reads the maintenance that Statuspage and a page of ours say, old or new', () => {
+    const recorded = readFileSync(
+      new URL(
+        '../../../status-server/src/fixtures/statuspage-account/public-summary-in-maintenance.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const underMaintenance = { state: LinkedPageState.underMaintenance, failure: null };
+    const status = { indicator: 'maintenance' };
+
+    expect(readLinkedSummary(recorded, null, nowMs)).toEqual(underMaintenance);
+    // `status.json` has no lists.
+    expect(readObject({ status })).toEqual(underMaintenance);
+    // A page of ours said `none` before 2026-12-30.
+    const running = { scheduled_maintenances: [{ status: 'in_progress' }] };
+    expect(readObject({ status: { indicator: 'none' }, ...running })).toEqual(underMaintenance);
+
+    // Statuspage's own word leaves an open incident out that names no component (raw 18 §2); it counts here.
+    const states = { none: 'openIncident', minor: 'degraded', critical: 'majorOutage' };
+    for (const [impact, state] of Object.entries(states)) {
+      expect(readObject({ status, incidents: [describeOpenIncident(impact)] }).state).toBe(state);
+    }
+    const old = describeLiveFile(new Date(nowMs - 11 * minuteMs));
+    expect(readLinkedSummary(JSON.stringify({ status }), old, nowMs).failure).toBe(
+      LinkedReadFailure.liveFileOld,
+    );
+  });
+
   it('takes HTML, an unknown indicator and a hub for no state', () => {
     const hub = { status: { indicator: 'none' }, components: [], linked_pages: [{ id: 'x' }] };
     const cases: Array<[string, LinkedReadFailure]> = [
@@ -135,7 +166,7 @@ describe('readLinkedSummary (F50, task 1853)', () => {
       ['null', LinkedReadFailure.notJson],
       ['{}', LinkedReadFailure.indicatorMissing],
       ['{"status":{"indicator":3}}', LinkedReadFailure.indicatorMissing],
-      ['{"status":{"indicator":"maintenance"}}', LinkedReadFailure.indicatorUnknown],
+      ['{"status":{"indicator":"notice"}}', LinkedReadFailure.indicatorUnknown],
       [JSON.stringify(hub), LinkedReadFailure.isHub],
     ];
 

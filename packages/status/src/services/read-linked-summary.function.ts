@@ -10,11 +10,21 @@ const worstFirst: readonly LinkedPageState[] = [
   ...[LinkedPageState.openIncident, LinkedPageState.underMaintenance, LinkedPageState.operational],
 ];
 
-/** What `status.indicator` and the `impact` of an incident say, by their word (raw 15 §9.2). `none` is for `indicator` only. */
+/** What `status.indicator` and the `impact` of an incident both say of trouble, by their word (raw 15 §9.2). */
 const stateByLevel: ReadonlyMap<string, LinkedPageState> = new Map([
   ['critical', LinkedPageState.majorOutage],
   ['major', LinkedPageState.partialOutage],
   ['minor', LinkedPageState.degraded],
+]);
+
+/**
+ * What `status.indicator` says, by its word. Statuspage, and a page of ours since 2026-12-30, says `maintenance` (raw 18 §2). An
+ * incident of that impact is still an open incident.
+ */
+const stateByIndicator: ReadonlyMap<string, LinkedPageState> = new Map([
+  ...stateByLevel,
+  ['maintenance', LinkedPageState.underMaintenance],
+  ['none', LinkedPageState.operational],
 ]);
 
 /** The states of an incident that is over. */
@@ -70,7 +80,7 @@ function readIndicator(answer: IForeignFields): ILinkedSummary {
   if (typeof indicator !== 'string') {
     return { state: null, failure: LinkedReadFailure.indicatorMissing };
   }
-  const state = indicator === 'none' ? LinkedPageState.operational : stateByLevel.get(indicator);
+  const state = stateByIndicator.get(indicator);
   return state === undefined
     ? { state: null, failure: LinkedReadFailure.indicatorUnknown }
     : { state, failure: null };

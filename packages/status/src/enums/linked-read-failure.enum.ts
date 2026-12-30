@@ -4,7 +4,7 @@ export enum LinkedReadFailure {
   notJson = 'notJson',
   /** The answer has no `status.indicator` that is text. */
   indicatorMissing = 'indicatorMissing',
-  /** The `status.indicator` is not one of `none`, `minor`, `major` and `critical`. */
+  /** The `status.indicator` is not one of `none`, `maintenance`, `minor`, `major` and `critical`. */
   indicatorUnknown = 'indicatorUnknown',
   /** A list the answer holds (`incidents`, `scheduled_maintenances`, `components`, `linked_pages`) is no list of objects, or is very long. */
   listUnreadable = 'listUnreadable',
