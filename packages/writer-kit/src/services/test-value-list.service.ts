@@ -1,13 +1,19 @@
 import type { IArrayTypeReference } from '@stainlex/sdk-model';
+
+import { listDifferentScalars } from '../constants/different-scalars.constant.js';
 import { TestValueKind } from '../enums/test-value-kind.enum.js';
 import type { TestValue } from '../interfaces/i-test-value.js';
 
 import type { ITestValueParts } from '../interfaces/i-test-value-parts.js';
 import type { ITestValueScope } from '../interfaces/i-test-value-scope.js';
 
+/** Whether a list of some items holds several that must differ. */
+const needsDifferentItems = ({ hasUniqueItems }: IArrayTypeReference, count: number): boolean =>
+  hasUniqueItems === true && count > 1;
+
 /**
  * Derives the value a list takes in a generated endpoint test (F35): `max(minItems, 1)` copies of
- * the element's value, cut to `maxItems`.
+ * the element's value, cut to `maxItems`, or different values where the schema asks for them.
  *
  * @remarks
  * Split out of `TestValueDeriverService` (R33). It holds only list rules; the element's own value comes
@@ -48,9 +54,36 @@ export class TestValueListService {
       );
     }
     const count = Math.min(Math.max(minItems ?? 0, 1), maxItems ?? Infinity);
+    if (needsDifferentItems(type, count)) {
+      return this.deriveDifferentItems(type, count, name, scope);
+    }
     return count === 0
       ? { kind: TestValueKind.list, items: [] }
       : this.deriveListItems(type, count, name, scope);
+  }
+
+  /**
+   * Gives a list whose items must differ (`uniqueItems`) `count` different ones: an enum's members, a plain
+   * string's text with its place after it, or a plain number counted up. Any other item has no valid derivation
+   * (T11, D4), as a list of copies is one the mock refuses.
+   */
+  private deriveDifferentItems(
+    type: IArrayTypeReference,
+    count: number,
+    name: string,
+    scope: ITestValueScope,
+  ): TestValue {
+    const items = listDifferentScalars(type.items, count, name, scope.typeReader);
+    return items.length < count
+      ? this.parts.testValueFindingService.toOmittedValue(
+          name,
+          `a list of ${String(count)} different items, which no test value is derived for`,
+          scope,
+        )
+      : {
+          kind: TestValueKind.list,
+          items: items.slice(0, count).map((value) => ({ kind: TestValueKind.scalar, value })),
+        };
   }
 
   /**
