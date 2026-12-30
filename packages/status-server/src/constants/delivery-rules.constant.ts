@@ -4,6 +4,8 @@ const minuteMs = 60_000;
 export const deliveryRules = {
   /** How many deliveries are read at once: all of the queue that is ever in memory. */
   batchSize: 50,
+  /** How many deliveries one write sets aside or ends: some milliseconds, after which the server does other things. */
+  pieceSize: 1_000,
   /**
    * How long a claimed message is its sender's: five times what one send may take, so that clocks may differ by four minutes.
    * After a crash the message waits this long.
@@ -11,7 +13,12 @@ export const deliveryRules = {
   leaseMs: 5 * minuteMs,
   /** A claim that ends later than this from now was written by a clock that is wrong, and does not count. */
   longestBelievedMs: 10 * minuteMs,
-  /** How long one run claims messages. With the last send it stays within the time of a part of the server. */
+  /**
+   * A delivery that is due later than this from now was put off by a clock that is wrong, and is due. It is twice the longest wait
+   * after a failure, an hour, so that the clocks of two servers may differ.
+   */
+  longestDelayMs: 2 * 60 * minuteMs,
+  /** How long one run claims messages. With a last send that is waited for it stays within the time of a part of the server. */
   runMs: 45_000,
   /** How long after a temporary failure a message is tried again, by how often it was tried before; then as after the last. */
   retryAfterMs: [minuteMs, 5 * minuteMs, 15 * minuteMs, 60 * minuteMs],

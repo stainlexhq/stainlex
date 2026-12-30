@@ -43,9 +43,11 @@ export const schemaStep2: ISchemaStep = {
   noticeId TEXT NOT NULL REFERENCES notice(id) ON DELETE CASCADE,
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE,
   state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, dueAt INTEGER NOT NULL, leaseUntil INTEGER, reason TEXT,
+  newerNoticeId TEXT REFERENCES notice(id) ON DELETE SET NULL,   -- the newer update this person gets in its place, if any
   PRIMARY KEY (noticeId, subscriberId)
 )`,
-    `CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending')`,
+    `CREATE INDEX deliveryDue ON delivery (noticeId, newerNoticeId, dueAt) WHERE state IN ('waiting','sending')`,
+    `CREATE INDEX deliveryByNewer ON delivery (newerNoticeId) WHERE newerNoticeId IS NOT NULL`,
     `CREATE INDEX deliveryBySubscriber ON delivery (subscriberId)`,
     `CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL)`,
   ],

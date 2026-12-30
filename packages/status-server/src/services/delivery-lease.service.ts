@@ -2,77 +2,49 @@ import {
   DeliveryState,
   type IStatusStatement,
   type IStatusStore,
-  isFromBeforeEndSql,
-  newsOrderSql,
-  NoticeKind,
   NoticeSubjectKind,
-  SubscriberState,
+  SubscriberChannel,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import {
+  isFreeSql,
+  isOtherOnItsWaySql,
+  isOutdatedSql,
+  isPageSendingSql,
+  newerNoticesSql,
+  sentKindsSql,
+  toConditionTimes,
+} from '../constants/delivery-conditions.constant.js';
 import { deliveryRules, droppedReasons } from '../constants/delivery-rules.constant.js';
+import { toStoppingSql } from '../constants/mail-pause.constant.js';
 import { isNoticeOverSql } from '../constants/over-notice.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
 
-const { waiting, sending, replaced, dropped } = DeliveryState;
+const { sending, dropped } = DeliveryState;
 
-/** The kinds that `DeliveryMailService` has a text for. Any other waits, unsent, for the release that has one. */
-const sentKindsSql = `('${NoticeKind.confirm}', '${NoticeKind.manage}', '${NoticeKind.update}')`;
+const isOwnLinkSql = `notice.subjectKind = '${NoticeSubjectKind.subscriber}'`;
 
-/** Everything a condition on a delivery looks at. */
-const joinedSql = `delivery JOIN notice ON notice.id = delivery.noticeId
-    JOIN subscriber ON subscriber.id = delivery.subscriberId`;
+/** SQL for whether the whole queue waits, since the provider takes nothing. */
+const isPausedSql = `EXISTS (SELECT 1 FROM mailPause WHERE channel = '${SubscriberChannel.email}' AND ${toStoppingSql('?1')})`;
 
-/**
- * SQL for whether this person gets a newer update of the same incident, which holds the earlier ones. It goes by the person and
- * not by the incident: the newer one may be for others only.
- *
- * @param isOver - whether that one is over for them, or still to be sent.
- */
-function toNewerSql(isOver: boolean): string {
-  return `(notice.subjectKind = '${NoticeSubjectKind.incident}'
-    AND notice.kind IN ('${NoticeKind.update}', '${NoticeKind.reminder}') AND EXISTS (
-      SELECT 1 FROM notice AS newer JOIN incidentUpdate AS newerUpdate ON newerUpdate.id = newer.occasion
-        JOIN delivery AS next ON next.noticeId = newer.id AND next.subscriberId = delivery.subscriberId
-        LEFT JOIN incidentUpdate AS ownUpdate ON ownUpdate.id = notice.occasion
-      WHERE newer.subjectKind = notice.subjectKind AND newer.subjectId = notice.subjectId
-        AND newer.kind = '${NoticeKind.update}'
-        AND (newerUpdate.displayAt, newerUpdate.rowid) > (${newsOrderSql.join(', ')})
-        AND next.state ${isOver ? 'NOT IN' : 'IN'} ('${waiting}', '${sending}')))`;
+/** @returns SQL for the first `?5` messages of a notice whose time fits. Up to row `?6` only a person's own link goes. */
+function toFirstRowsSql(timeSql: string): string {
+  return `SELECT id FROM (SELECT delivery.rowid AS id FROM delivery WHERE delivery.noticeId = notice.id
+      AND ${isFreeSql} AND newerNoticeId IS NULL AND ${timeSql} AND (${isOwnLinkSql} OR delivery.rowid > ?6)
+    ORDER BY dueAt LIMIT ?5)`;
 }
 
 /**
- * SQL for whether the person still gets this. Whoever has left hears of no incident, but does get what somebody with their
- * address asks for, such as the mail to confirm.
+ * SQL for what is due on the page `?4`: of each notice the first messages, by the index `deliveryDue`, so that the length of the
+ * queue does not matter.
  */
-const isForPersonSql = `CASE notice.kind
-    WHEN '${NoticeKind.confirm}' THEN subscriber.state <> '${SubscriberState.active}'
-    ELSE subscriber.state = '${SubscriberState.active}' END
-  AND (notice.subjectKind = '${NoticeSubjectKind.subscriber}'
-    OR NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = subscriber.addressHash))`;
-
-/**
- * SQL for what becomes of a delivery instead of being sent; `NULL` when it is to be sent. It is replaced only once the newer
- * one is over: until then that may be taken back, and this one is news again.
- */
-const endingSql = `CASE WHEN ${toNewerSql(true)} THEN '${replaced}'
-    WHEN (notice.kind = '${NoticeKind.update}' AND ${isFromBeforeEndSql}) OR NOT (${isForPersonSql}) THEN '${dropped}' END`;
-
-/**
- * SQL for whether the page may send at all: not while a restored one waits for its owner, nor while the public page is known to
- * hold changes that are not in this database. Another server may have told people then.
- */
-const isPageSendingSql = `NOT EXISTS (SELECT 1 FROM publication WHERE publication.pageId = notice.pageId
-    AND (restoredAt IS NOT NULL OR behindSince IS NOT NULL))`;
-
-/**
- * SQL for whether a delivery is there for whoever claims it, at `?1`; a claim that ends after `?2` does not count. One whose
- * person is still to get a newer update stands back.
- */
-const isDueSql = `delivery.state IN ('waiting','sending') AND dueAt <= ?1
-    AND (delivery.state = '${waiting}' OR COALESCE(leaseUntil, 0) <= ?1 OR leaseUntil > ?2)
-    AND notice.kind IN ${sentKindsSql} AND ${isPageSendingSql} AND NOT ${toNewerSql(false)}`;
+const dueSql = `FROM notice CROSS JOIN delivery ON delivery.rowid IN (
+    ${toFirstRowsSql('dueAt <= ?1')} UNION ALL ${toFirstRowsSql('dueAt > ?3')})
+  JOIN subscriber ON subscriber.id = delivery.subscriberId
+  WHERE notice.pageId = ?4 AND finishedAt IS NULL AND fannedOutAt IS NOT NULL AND notice.kind IN ${sentKindsSql}
+    AND ${isPageSendingSql} AND NOT ${isOtherOnItsWaySql}`;
 
 /**
  * Finds the messages to send, and gives each to one sender (F50, design part 2 §10.2).
@@ -94,13 +66,15 @@ export class DeliveryLeaseService {
 
   /**
    * @param pageId - the page.
+   * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
    * @returns whether a message is due, or a notice is to be finished. It is asked every second, and costs one small read.
    */
-  async hasWork(pageId: string): Promise<boolean> {
+  async hasWork(pageId: string, heldUpTo: number): Promise<boolean> {
+    const { batchSize } = deliveryRules;
     const rows = await this.store.reader.readAll<object>({
-      sql: `SELECT 1 WHERE EXISTS (SELECT 1 FROM ${joinedSql} WHERE ${isDueSql} AND notice.pageId = ?3)
-    OR EXISTS (SELECT 1 FROM notice WHERE pageId = ?3 AND ${isNoticeOverSql})`,
-      values: [...this.readTimes(), pageId],
+      sql: `SELECT 1 WHERE EXISTS (SELECT 1 ${dueSql})
+    OR EXISTS (SELECT 1 FROM notice WHERE pageId = ?4 AND ${isNoticeOverSql})`,
+      values: [...this.readTimes(), pageId, batchSize, heldUpTo],
     });
     return rows.length > 0;
   }
@@ -110,14 +84,15 @@ export class DeliveryLeaseService {
    * else the oldest comes first.
    *
    * @param pageId - the page.
+   * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
    * @returns one batch; none when nothing is due.
    */
-  listDue(pageId: string): Promise<IDueDelivery[]> {
+  listDue(pageId: string, heldUpTo: number): Promise<IDueDelivery[]> {
     return this.store.reader.readAll<IDueDelivery>({
-      sql: `SELECT noticeId, subscriberId, delivery.state, leaseUntil, ${endingSql} AS ending
-  FROM ${joinedSql} WHERE ${isDueSql} AND notice.pageId = ?3
-  ORDER BY notice.subjectKind = '${NoticeSubjectKind.subscriber}' DESC, dueAt, delivery.rowid LIMIT ?4`,
-      values: [...this.readTimes(), pageId, deliveryRules.batchSize],
+      sql: `SELECT noticeId, subscriberId, delivery.state, leaseUntil, ${isOutdatedSql} AS isOutdated,
+    EXISTS (SELECT 1 ${newerNoticesSql}) AS isOvertaken
+  ${dueSql} ORDER BY ${isOwnLinkSql} DESC, dueAt, delivery.rowid LIMIT ?5`,
+      values: [...this.readTimes(), pageId, deliveryRules.batchSize, heldUpTo],
     });
   }
 
@@ -130,54 +105,44 @@ export class DeliveryLeaseService {
   async claim(due: IDueDelivery): Promise<IClaimedDelivery | null> {
     const { noticeId, subscriberId } = due;
     const leaseUntil = this.clock.now().getTime() + deliveryRules.leaseMs;
+    // Another server, or a message of the run before, may have paused the queue since it was read.
+    const conditionSql = `NOT ${isOutdatedSql} AND NOT ${isOtherOnItsWaySql} AND NOT ${isPausedSql}`;
     const [claimedCount] = await this.store.outsideWrites.write([
-      this.toChange(due, `state = '${sending}', leaseUntil = ?7`, [leaseUntil]),
+      this.toChange(due, `state = '${sending}', leaseUntil = ?8`, conditionSql, leaseUntil),
     ]);
     return claimedCount === 1 ? { noticeId, subscriberId, leaseUntil } : null;
   }
 
   /**
-   * Ends messages that are not to be sent any more, each only if that still holds.
+   * Ends messages that are outdated, each only if that still holds.
    *
-   * @param ended - the messages as they were read, with what becomes of them.
+   * @param outdated - the messages as they were read.
    */
-  async end(ended: readonly IDueDelivery[]): Promise<void> {
-    if (ended.length === 0) return;
+  async end(outdated: readonly IDueDelivery[]): Promise<void> {
+    if (outdated.length === 0) return;
+    const changeSql = `state = '${dropped}', leaseUntil = NULL, reason = ?8`;
     await this.store.outsideWrites.write(
-      ended.map((due) =>
-        this.toChange(due, 'state = ?7, leaseUntil = NULL, reason = ?8', [
-          ...[due.ending, due.ending === dropped ? droppedReasons.outdated : null],
-        ]),
-      ),
+      outdated.map((due) => this.toChange(due, changeSql, isOutdatedSql, droppedReasons.outdated)),
     );
   }
 
-  /** @returns the statement that changes a message if it is as it was read, and still has the ending that was read. */
+  /** @returns the statement that changes a message if it is as it was read, nothing newer takes its place and a condition holds. */
   private toChange(
-    { noticeId, subscriberId, state, leaseUntil, ending }: IDueDelivery,
+    { noticeId, subscriberId, state, leaseUntil }: IDueDelivery,
     changeSql: string,
-    values: IStatusStatement['values'],
+    conditionSql: string,
+    value: string | number,
   ): IStatusStatement {
     return {
       sql: `UPDATE delivery SET ${changeSql}
-  WHERE noticeId = ?1 AND subscriberId = ?2 AND state = ?3 AND leaseUntil IS ?4 AND dueAt <= ?6 AND EXISTS (SELECT 1 FROM notice, subscriber
-    WHERE notice.id = delivery.noticeId AND subscriber.id = delivery.subscriberId AND ${isPageSendingSql}
-      AND NOT ${toNewerSql(false)} AND ${endingSql} IS ?5)`,
-      values: [
-        noticeId,
-        subscriberId,
-        state,
-        leaseUntil,
-        ending,
-        this.clock.now().getTime(),
-        ...values,
-      ],
+  WHERE noticeId = ?4 AND subscriberId = ?5 AND state = ?6 AND leaseUntil IS ?7 AND (dueAt <= ?1 OR dueAt > ?3)
+    AND NOT EXISTS (SELECT 1 ${newerNoticesSql}) AND EXISTS (SELECT 1 FROM notice, subscriber
+      WHERE notice.id = delivery.noticeId AND subscriber.id = delivery.subscriberId AND ${isPageSendingSql} AND ${conditionSql})`,
+      values: [...this.readTimes(), noticeId, subscriberId, state, leaseUntil, value],
     };
   }
 
-  /** @returns now, and the end from which a claim is not believed. */
-  private readTimes(): [number, number] {
-    const nowMs = this.clock.now().getTime();
-    return [nowMs, nowMs + deliveryRules.longestBelievedMs];
+  private readTimes(): [number, number, number] {
+    return toConditionTimes(this.clock.now().getTime());
   }
 }

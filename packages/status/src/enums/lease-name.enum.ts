@@ -4,6 +4,10 @@ export enum LeaseName {
   publish = 'publish',
   /** Reading the monitor's status feed. */
   feed = 'feed',
+  /** Reading the listed status pages. */
+  linkedPages = 'linkedPages',
+  /** Telling the team of listed status pages that give no state. */
+  linkedPageTrouble = 'linkedPageTrouble',
   /** Taking the steps the clock starts. */
   time = 'time',
   /** Sending email. */

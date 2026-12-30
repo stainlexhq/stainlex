@@ -138,6 +138,7 @@ function listFindings({
   components,
   groups,
   incidents,
+  linkedPages,
   ownChanges,
   unknownPageCount,
 }: IRestoreFindings): readonly SafeHtml[] {
@@ -148,6 +149,7 @@ function listFindings({
     })),
     ...groups.map(({ name }) => ({ name, path: '/components' })),
     ...components.map((one) => ({ name: one.name, path: toComponentPath(one) })),
+    ...linkedPages.map(({ id, name }) => ({ name, path: `/status-hub/${id}` })),
   ];
   return [
     ...(links.length === 0 ? [] : [renderLine(words.vanished)]),

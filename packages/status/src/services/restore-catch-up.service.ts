@@ -77,7 +77,8 @@ export class RestoreCatchUpService {
     // The page has gone on since: this is an old copy of a restored database, which the pass refuses.
     if (isOvertaken(published, restored)) return true;
     const found = await this.services.findings.find(pageId, published, restored);
-    const missing = [...found.incidents, ...found.groups, ...found.components];
+    const { components, groups, incidents, linkedPages } = found;
+    const missing = [...incidents, ...groups, ...components, ...linkedPages];
     return missing.length === 0 && found.unknownPageCount === 0;
   }
 

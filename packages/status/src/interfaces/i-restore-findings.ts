@@ -28,6 +28,8 @@ export interface IRestoreFindings {
   groups: readonly IVanishedThing[];
   /** Components of which the same is so. */
   components: readonly IVanishedThing[];
+  /** Lines of the list of other status pages of which the same is so. */
+  linkedPages: readonly IVanishedThing[];
   /** How many old pages of incidents the store has that this database knows nothing of. Publishing deletes them. */
   unknownPageCount: number;
   /** What was changed in an old copy and is not on the page, which wins. The change log has all of it. Nothing waits for it. */

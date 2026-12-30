@@ -155,6 +155,14 @@ export const doctorWords = {
     one: (seenAt: string, reason: string | null): string =>
       reason === null ? `Found ${seenAt}.` : `Found ${seenAt}: ${reason}`,
   },
+  linkedPages: {
+    name: 'The listed status pages',
+    silent: (count: number, described: readonly string[]): IDoctorAdvice => ({
+      problem: `${String(count)} of the listed status pages ${count === 1 ? 'gives' : 'give'} no state. ${described.join(' ')}${count > described.length ? ` There are ${String(count - described.length)} more.` : ''}`,
+      nextStep:
+        'Open the page in a browser. If it has moved, change its address in the list. If it stays without a state, make it a link only.',
+    }),
+  },
   anyStore: {
     halfKey: `Set both variables in .env, ${restartText}`,
     onlyFromGoogle:

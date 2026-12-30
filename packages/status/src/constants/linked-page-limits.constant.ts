@@ -11,4 +11,6 @@ export const linkedPageLimits = {
    * ahead proves nothing, since it would stay "fresh" for as long as the difference lasts.
    */
   clockAheadToleranceMs: 60_000,
+  /** The most entries of one list in the answer of another page: several times what the largest pages have. */
+  maximumForeignEntries: 2_000,
 } as const;

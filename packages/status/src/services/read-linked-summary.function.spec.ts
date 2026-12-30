@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { LinkedPageState } from '../enums/linked-page-state.enum.js';
 import { LinkedReadFailure } from '../enums/linked-read-failure.enum.js';
@@ -79,6 +79,22 @@ describe('readLinkedSummary (F50, task 1853)', () => {
         });
       }
     }
+  });
+
+  it('takes a list of more than two thousand entries for no state, and copies no object of an answer', () => {
+    const read = (count: number): object =>
+      readLinkedSummary(
+        JSON.stringify({ status: { indicator: 'none' }, components: Array(count).fill({}) }),
+        null,
+        0,
+      );
+    expect(read(2_000)).toEqual({ state: LinkedPageState.operational, failure: null });
+    expect(read(2_001)).toEqual({ state: null, failure: LinkedReadFailure.listUnreadable });
+
+    const entries = vi.spyOn(Object, 'entries');
+    readLinkedSummary(statuspageSummary, null, 0);
+    expect(entries).not.toHaveBeenCalled();
+    entries.mockRestore();
   });
 
   it('takes a time ahead of ours by more than a minute for no proof', () => {

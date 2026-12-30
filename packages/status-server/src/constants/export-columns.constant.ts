@@ -136,7 +136,10 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     leftOut: [],
   },
   delivery: {
-    columns: ['noticeId', 'subscriberId', 'state', 'attempts', 'dueAt', 'leaseUntil', 'reason'],
+    columns: [
+      ...['noticeId', 'subscriberId', 'state', 'attempts', 'dueAt', 'leaseUntil', 'reason'],
+      'newerNoticeId',
+    ],
     leftOut: [],
   },
   mailPause: { columns: ['channel', 'since', 'untilAt', 'reason'], leftOut: [] },

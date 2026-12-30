@@ -7,15 +7,18 @@ import {
 } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
+import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { DeliveryHoldService } from './services/delivery-hold.service.js';
 import { DeliveryLeaseService } from './services/delivery-lease.service.js';
 import { DeliveryMailService } from './services/delivery-mail.service.js';
 import { DeliveryOutcomeService } from './services/delivery-outcome.service.js';
 import { DeliveryRateService } from './services/delivery-rate.service.js';
 import { DeliverySenderService } from './services/delivery-sender.service.js';
+import { DeliverySweepService } from './services/delivery-sweep.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -23,6 +26,9 @@ import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
+import { LinkedPagePartService } from './services/linked-page-part.service.js';
+import { LinkedPageReaderService } from './services/linked-page-reader.service.js';
+import { LinkedPageTroubleService } from './services/linked-page-trouble.service.js';
 import { MailPauseService } from './services/mail-pause.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
@@ -32,7 +38,7 @@ import { TimePartService } from './services/time-part.service.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
-  { alerts, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  { alerts, catchUpGate, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
   { noticeRelease }: Pick<IStatusClockServices, 'noticeRelease'>,
   { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
@@ -41,13 +47,44 @@ function createDeliverySender(
   const pauses = new MailPauseService(store.reader, alerts, clock);
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
+    holds: new DeliveryHoldService(store.reader, catchUpGate),
+    sweeps: new DeliverySweepService(store, clock),
     leases: new DeliveryLeaseService(store, clock),
+    pause: () => new Promise((resolve) => setTimeout(resolve, tickTimes.mailPollMs)),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
     mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
       ...{ publicUrl, subscriberUrl },
     }),
     outcomes: new DeliveryOutcomeService(store, pauses, clock),
   });
+}
+
+/** @returns what tells a service outside that the server lives; `null` without an address. */
+function createHeartbeat({
+  alerts,
+  heartbeatUrl,
+  httpRequester,
+  reportFailure,
+}: ITickLoopOptions): HeartbeatService | null {
+  return heartbeatUrl === undefined
+    ? null
+    : new HeartbeatService(heartbeatUrl, httpRequester, alerts, reportFailure);
+}
+
+/** @returns what reads the listed status pages, for the tick, and what tells the team of those that give no state. */
+function createLinkedPageParts(
+  { adminUrl, alerts, guardedFetch, reportFailure, store }: ITickLoopOptions,
+  { clock, statusModule }: IStatusServerModuleParts,
+): readonly [LinkedPagePartService, LinkedPageTroubleService] {
+  const { linkedPages } = statusModule.createContentServices(store);
+  const pageReader = new LinkedPageReaderService(guardedFetch, clock);
+  return [
+    new LinkedPagePartService(store, linkedPages, pageReader, clock),
+    new LinkedPageTroubleService({
+      ...{ store, linkedPages, alerts, clock, reportFailure },
+      adminUrl: adminUrl ?? null,
+    }),
+  ];
 }
 
 /**
@@ -63,9 +100,10 @@ export function createTickLoop(
   options: ITickLoopOptions,
   health: AdminHealthService,
   lastBackup: LastBackupService,
-  { clock, random, statusModule }: IStatusServerModuleParts,
+  parts: IStatusServerModuleParts,
 ): TickLoopService {
-  const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure } = options;
+  const { clock, random, statusModule } = parts;
+  const { alerts, feedStores, generator, publicUrl, reportFailure } = options;
   const { isEmergencyFile, store, subscriberUrl, target } = options;
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
@@ -104,17 +142,15 @@ export function createTickLoop(
     new RetentionService(store, clock),
     clock,
   );
-  const heartbeat =
-    heartbeatUrl === undefined
-      ? null
-      : new HeartbeatService(heartbeatUrl, options.httpRequester, alerts, reportFailure);
-  const ticks = new TickService([publishing, feeds, time, backups, retention], {
+  const [linkedPages, linkedPageTroubles] = createLinkedPageParts(options, parts);
+  const tickParts = [linkedPages, publishing, feeds, time, backups, retention];
+  const ticks = new TickService(tickParts, {
     leases: store.leases,
     alerts,
     health,
-    heartbeat,
+    heartbeat: createHeartbeat(options),
     reportFailure,
   });
   const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
-  return new TickLoopService(ticks, publishing, deliveries);
+  return new TickLoopService(ticks, publishing, deliveries, linkedPageTroubles);
 }
