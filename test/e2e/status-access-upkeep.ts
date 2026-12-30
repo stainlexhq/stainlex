@@ -15,6 +15,7 @@ const findings: IRestoreFindings = {
   ],
   groups: [{ id: 'groupoftwo01', name: 'Front' }],
   components: [{ id: 'component001', name: 'Reports' }],
+  linkedPages: [{ id: 'linkedpage01', name: 'Payments' }],
   unknownPageCount: 3,
   ownChanges: [{ id: 'one', texts: ['Written meanwhile'] }],
 };
