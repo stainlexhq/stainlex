@@ -51,6 +51,8 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the address is not one that can be read. Write it as https:// and the host, such as https://status.example.com; a path after it is dropped.',
   [ChangeRefusal.linkedAddressTaken]: 'the list has a line for this address already.',
   [ChangeRefusal.linkedPagesTooMany]: `the list would have more than ${String(linkedPageLimits.maximumLines)} lines. Remove one before you add another.`,
+  [ChangeRefusal.templateStateUnusable]:
+    'the state is not one this kind of template can have. An incident template starts investigating, identified or monitoring; a downtime template starts scheduled.',
 };
 
 /**
