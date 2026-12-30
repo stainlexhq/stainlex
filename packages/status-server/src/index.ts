@@ -11,6 +11,7 @@ export type { IStatusServerModuleParts } from './interfaces/i-status-server-modu
 export { RequestHandlerService } from './services/request-handler.service.js';
 export type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 export type { IAdminMailOptions } from './interfaces/i-admin-mail-options.js';
+export type { ISubscriberHandlerOptions } from './interfaces/i-subscriber-handler-options.js';
 export type { IRequestHandlerOptions } from './interfaces/i-request-handler-options.js';
 export type { IRequestLimits } from './interfaces/i-request-limits.js';
 export { UpgradeService } from './services/upgrade.service.js';

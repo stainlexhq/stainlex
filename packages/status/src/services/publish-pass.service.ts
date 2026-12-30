@@ -177,8 +177,8 @@ export class PublishPassService {
     emergencyFileIds: readonly string[],
   ): ISiteModel {
     const { days, figures, rows } = content;
-    const { isPlain, publicUrl } = this.settings;
-    const edition = { serial, changedAtMs, publicUrl, emergencyFileIds };
+    const { isPlain, publicUrl, subscriberUrl } = this.settings;
+    const edition = { serial, changedAtMs, publicUrl, subscriberUrl, emergencyFileIds };
     const model = this.services.mapper.mapSiteModel({ rows, days, figures, edition });
     return isPlain === true ? toPlainModel(model) : model;
   }

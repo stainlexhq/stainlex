@@ -2,6 +2,7 @@ import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
+import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
@@ -53,7 +54,7 @@ export class SiteModelMapperService {
       changedAtMs: edition.changedAtMs,
       days: { firstDay: days.firstDay, lastDay: days.lastDay },
       overallStatus: figures.overallStatus,
-      page: this.mapPage(rows.page, edition.publicUrl),
+      page: this.mapPage(rows.page, edition),
       groups: rows.groups.map((group) => ({
         id: group.id,
         name: group.name,
@@ -71,9 +72,16 @@ export class SiteModelMapperService {
   }
 
   /** Makes the page's name and look, with the default of each setting nobody made. */
-  private mapPage(row: ISitePageRow, publicUrl: string): ISitePage {
+  private mapPage(
+    row: ISitePageRow,
+    { publicUrl, subscriberUrl }: Pick<ISiteEdition, 'publicUrl' | 'subscriberUrl'>,
+  ): ISitePage {
     const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
-    return { id: row.id, url, ...readPageFields(row) };
+    return {
+      ...{ id: row.id, url },
+      ...(subscriberUrl === undefined ? {} : { subscriberUrl }),
+      ...readPageFields(row),
+    };
   }
 
   /** Makes one component on the page. */

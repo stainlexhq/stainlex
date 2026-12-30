@@ -1,0 +1,17 @@
+import type { IPublishTarget, IStatusStore } from '@stainlex/status';
+
+import type { IAdminMailOptions } from './i-admin-mail-options.js';
+import type { IRequestHandlerOptions } from './i-request-handler-options.js';
+
+/** What the subscriber port needs to know of the host it runs on (F50, design part 2 §10.1). */
+export interface ISubscriberHandlerOptions
+  extends IRequestHandlerOptions, Pick<IAdminMailOptions, 'runAfterAnswer'> {
+  /** The store of the open status database, which has the schema of this release. */
+  store: IStatusStore;
+  /** The store the page is published to, which also holds the team's logos and icon. */
+  publishTarget: IPublishTarget;
+  /** `publicUrl` of `status.yml`: the only page whose form signs anybody up. */
+  publicUrl: string;
+  /** `subscriberUrl` of `status.yml`: where this port is reached. */
+  subscriberUrl: string;
+}

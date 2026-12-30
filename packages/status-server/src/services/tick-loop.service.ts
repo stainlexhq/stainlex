@@ -1,11 +1,12 @@
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
+import type { ConfirmMailPartService } from './confirm-mail-part.service.js';
 import type { PublishingPartService } from './publishing-part.service.js';
 import type { TickService } from './tick.service.js';
 
 /**
- * Keeps a server at work (F50, design part 1 §1): a tick when it starts and once a minute, and publishing at once after a
- * change.
+ * Keeps a server at work (F50, design part 1 §1): a tick when it starts and once a minute, publishing at once after a
+ * change, and the mail that asks a new subscriber to confirm.
  *
  * @remarks
  * A change is found by its revision in the database and not by a call from whoever made it. So a change of a command on
@@ -22,10 +23,12 @@ export class TickLoopService {
   /**
    * @param ticks - does the work.
    * @param publishing - the part that a change calls for.
+   * @param confirmMails - the part that a sign-up calls for; `null` while nobody can sign up.
    */
   constructor(
     private readonly ticks: TickService,
     private readonly publishing: PublishingPartService,
+    private readonly confirmMails: ConfirmMailPartService | null,
   ) {}
 
   /** Starts the work; the first tick begins now. */
@@ -33,6 +36,7 @@ export class TickLoopService {
     this.loops = Promise.all([
       this.repeat(tickTimes.intervalMs, () => this.ticks.runTick(this.stopping.signal)),
       this.repeat(tickTimes.changePollMs, () => this.publishChange()),
+      ...(this.confirmMails === null ? [] : [this.sendConfirmMails(this.confirmMails)]),
     ]);
   }
 
@@ -56,6 +60,17 @@ export class TickLoopService {
     if ((await this.ticks.runPart(this.publishing)) !== TickPartOutcome.heldElsewhere) {
       this.triedRevision = revision;
     }
+  }
+
+  /** Sends the mails to new subscribers as they sign up. After a failure it waits as long as a tick. */
+  private sendConfirmMails(confirmMails: ConfirmMailPartService): Promise<void> {
+    return this.repeat(tickTimes.mailPollMs, async () => {
+      // A database that cannot be read fails the tick too, which reports it once a minute.
+      const isDue = await confirmMails.hasDueMail().catch(() => false);
+      if (isDue && (await this.ticks.runPart(confirmMails)) === TickPartOutcome.failed) {
+        await this.pause(tickTimes.intervalMs);
+      }
+    });
   }
 
   /** Does some work again and again, never twice at once, until the server stops. */

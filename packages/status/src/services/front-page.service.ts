@@ -43,7 +43,7 @@ export class FrontPageService {
   renderFrontPage(model: ISiteModel, assets: IPageAssetKeys): SafeHtml {
     const events = this.events.sortEvents(model);
     const headline = this.headlines.resolveHeadline(model, events);
-    const { blocks, components, lists } = this.drawings;
+    const { blocks, components, lists, signUp } = this.drawings;
     const { page } = model;
     return this.shell.renderPage({
       model,
@@ -55,7 +55,7 @@ export class FrontPageService {
       content: safeHtml`${renderHeadline(headline, page)}
 <div class="container status-main" data-status-key="page">
 ${events.openIncidents.map((incident) => blocks.renderEvent(incident, page, true))}${renderDowntime(blocks, events, page)}${components.renderComponents(model)}${lists.renderPlanned(events, page)}<div class="columns columns-even" data-status-key="past-and-updates">
-${lists.renderPast(events.pastEvents, page)}${renderFeeds(page)}</div>
+${lists.renderPast(events.pastEvents, page)}${renderUpdates(page, signUp.renderForm(model))}</div>
 </div>
 `,
     });
@@ -92,8 +92,8 @@ function renderHeadline(headline: IPageHeadline, page: ISitePage): SafeHtml {
   });
 }
 
-/** @returns the ways to hear of a change. Sign-up by email joins them with the emails themselves. */
-function renderFeeds(page: ISitePage): SafeHtml {
+/** @returns the ways to hear of a change: by email, when there is a form for that, and by the feeds, which always work. */
+function renderUpdates(page: ISitePage, signUpForm: SafeHtml | null): SafeHtml {
   const feeds = [
     ['history.rss', 'feed', pageWords.feeds.rss],
     ['history.atom', 'feed', pageWords.feeds.atom],
@@ -105,7 +105,7 @@ function renderFeeds(page: ISitePage): SafeHtml {
   );
   return safeHtml`<section class="panel updates-panel" id="get-updates" data-status-key="get-updates" aria-labelledby="updates">
 <div class="panel-header"><h2 class="panel-title" id="updates">${pageWords.shell.getUpdates}</h2></div>
-<div class="panel-body small feeds">${links}</div>
+${signUpForm ?? ''}<div class="${signUpForm === null ? 'panel-body small' : 'panel-footer'} feeds">${links}</div>
 </section>
 `;
 }

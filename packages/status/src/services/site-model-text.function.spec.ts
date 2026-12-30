@@ -55,6 +55,21 @@ describe('site.json as text (F50, task 1729)', () => {
     expect(() => parseSiteModelText(wrong, isSiteModel)).toThrow('wrong form at "/page"');
   });
 
+  it('reads a page that a release without sign-up published, and writes it in the shape of today', () => {
+    const older = JSON.stringify({ ...model, schemaVersion: 1 });
+
+    expect(parseSiteModelText(older, isSiteModel)).toEqual(model);
+  });
+
+  it('keeps the address for sign-up, so that a writer without the admin leaves the form on the page', () => {
+    const signUp = {
+      ...model,
+      page: { ...model.page, subscriberUrl: 'https://status-mail.example.net' },
+    };
+
+    expect(parseSiteModelText(toSiteModelText(signUp), isSiteModel)).toEqual(signUp);
+  });
+
   it('reads back what it wrote', () => {
     expect(parseSiteModelText(toSiteModelText(model), isSiteModel)).toEqual(model);
   });

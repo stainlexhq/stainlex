@@ -6,6 +6,8 @@ export interface ISiteEdition {
   changedAtMs: number;
   /** Where readers open the page: `publicUrl` of `status.yml`. */
   publicUrl: string;
+  /** Where readers sign up for emails: `subscriberUrl` of `status.yml`; without it the page has no form for that. */
+  subscriberUrl?: string | undefined;
   /** The ids of the files the pass found in `emergency/`; without a store, none. */
   emergencyFileIds: readonly string[];
 }

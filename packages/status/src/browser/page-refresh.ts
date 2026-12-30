@@ -1,7 +1,7 @@
 import type { IReusableElements } from './interfaces/i-reusable-elements.js';
 
 /** What the script itself writes, so that a newer page leaves it alone. */
-const ownElements = '[data-status-notice], [data-status-announce]';
+const ownElements = '[data-status-notice], [data-status-announce], [data-status-sign-up-failure]';
 
 /** Whether the server drew a list open. The element does not remember it once the reader has opened or closed it. */
 const drawnOpen = new WeakMap<Element, boolean>();

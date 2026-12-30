@@ -120,7 +120,7 @@ export class StatusPreviewCommandService {
   ): Promise<IStatusPreviewRequest> {
     const { startDirectory } = commandRun;
     const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
-    const { publicUrl, publishTo } = config;
+    const { publicUrl, publishTo, subscriberUrl } = config;
     if (publicUrl === undefined || publishTo === undefined) {
       const faults = diagnostics.map(({ message }) => message).join(' ');
       throw new StatusFileUnusableException(
@@ -131,6 +131,7 @@ export class StatusPreviewCommandService {
     return {
       databasePath: resolve(startDirectory, state),
       publicUrl,
+      subscriberUrl,
       publishTo,
       configDirectory: directory,
       folder: resolve(startDirectory, out),

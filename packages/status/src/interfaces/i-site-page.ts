@@ -9,6 +9,11 @@ export interface ISitePage {
   name: string;
   /** Where readers open it, without a slash at the end. */
   url: string;
+  /**
+   * Where the form posts by which readers sign up for emails, such as `https://status-mail.example.net`. It is left out while
+   * there is no sign-up, as in the models of version 1.
+   */
+  subscriberUrl?: string;
   /** Its IANA time zone, such as `Europe/London`. */
   timeZone: string;
   /** A line of the team's own at the top; `null` when they wrote none. */

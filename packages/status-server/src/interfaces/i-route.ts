@@ -22,6 +22,11 @@ export interface IOpenRoute {
   limit: RouteLimit.open | RouteLimit.signIn | RouteLimit.signUp;
   /** Whether nobody's requests are counted, because the answer comes from memory and counting it would cost more. */
   isUncounted?: boolean;
+  /**
+   * The one other origin whose pages may read the answer, a no included: the public page, whose script sends the sign-up for
+   * emails to another host. No cookie counts there, so it learns nothing that a stranger would not.
+   */
+  readableFrom?: string;
   /** Nothing has to come with the request. */
   scope: RouteScope.none;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */

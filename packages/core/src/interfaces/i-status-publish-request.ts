@@ -12,6 +12,8 @@ export interface IStatusPublishRequest {
   databasePath: string;
   /** Where readers open the page: `publicUrl` of `status.yml`. */
   publicUrl: string;
+  /** Where readers sign up for emails: `subscriberUrl` of `status.yml`; without it the page has no form for that. */
+  subscriberUrl?: string | undefined;
   /** The store to publish to: `publishTo` of `status.yml`, or `--to`. */
   storeAddress: string;
   /** The absolute folder that a store such as `./page` is in. */

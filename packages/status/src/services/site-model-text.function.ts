@@ -20,9 +20,9 @@ export function toSiteModelText(model: ISiteModel): string {
  *
  * @param text - the file's text.
  * @param isSiteModel - the compiled `siteModelSchema`.
- * @returns the model.
+ * @returns the model, in the shape of this version whichever it was written in.
  * @throws {ModelTooNewException} when a newer stainlex wrote it; its version is looked at before anything else.
- * @throws Error when it is not a model of this version.
+ * @throws Error when it is not a model of this version or an older one.
  */
 export function parseSiteModelText(
   text: string,
@@ -39,7 +39,7 @@ export function parseSiteModelText(
       `The page's site.json has the wrong form at "${fault?.instancePath ?? ''}": ${fault?.message ?? 'unknown'}.`,
     );
   }
-  return document;
+  return { ...document, schemaVersion: siteModelVersion };
 }
 
 /** @returns the document's version; 0 when it has none. */

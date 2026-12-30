@@ -29,7 +29,7 @@ export function createApiRoutes(
   options: IAdminHandlerOptions,
   { content, pages }: Pick<IComponentScreenTools, 'content' | 'pages'>,
 ): readonly IApiRoute[] {
-  const { generator, publicUrl, publishTarget, store } = options;
+  const { generator, publicUrl, publishTarget, store, subscriberUrl } = options;
   const previews = statusModule.createPagePreview(store);
   const frame = new ApiFrameService(store.reader, random);
   const lists = new ApiListService();
@@ -45,7 +45,16 @@ export function createApiRoutes(
     ...new ApiIncidentUpdateService(incidentTools).listCalls(),
     ...new ApiDraftService(incidentTools).listCalls(),
     ...new ApiPreviewService({
-      ...{ store, publishTarget, publicUrl, generator, clock, statusModule, previews },
+      ...{
+        store,
+        publishTarget,
+        publicUrl,
+        subscriberUrl,
+        generator,
+        clock,
+        statusModule,
+        previews,
+      },
     }).listCalls(),
   ].map((line) => frame.buildRoute(line));
 }

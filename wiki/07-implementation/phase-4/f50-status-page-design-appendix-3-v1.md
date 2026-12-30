@@ -37,10 +37,12 @@ since an open tab runs yesterday's script on today's page. Times are UTC, like `
 | `data-status-key` | Every child of `<main>`'s grid, each event, update, group, part, tickable part and "Get updates", **and any plain wrapper of these**; the box of the notices | A name unique in the page and the same in every version, such as `part:<id>`. By it an element is kept, with its focus, text and open lists |
 | `data-status-notice="old"`, `"by-hand"` | The two notices, both always there and `hidden`, in a `role="status"` box | Shown by removing `hidden`, so the style must respect `hidden` (and dim the headline by it, not by `:target`). `data-status-time` inside is an empty `<span>` for the time |
 | `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
+| `data-status-sign-up`, `data-status-sign-up-failure` | The form for emails; each message for a sign-up that did not arrive: `refused`, `tooMany`, `unreachable` | The script sends the form and stays on the page. It shows one message by removing `hidden`, and a newer page leaves them alone (task 1786) |
 | `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
 
 The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
-`'self'`, and no `require-trusted-types-for`. There is one `<main>` and one `<h1>`, and no `style` attribute.
+`'self'`, and no `require-trusted-types-for`. The front page with the form for emails also names the origin of `subscriberUrl` in
+`connect-src` and `form-action`; no other page does. There is one `<main>` and one `<h1>`, and no `style` attribute.
 
 ## F. Documents
 
@@ -61,7 +63,7 @@ passes/<serial> { serial, startedAt }        create-only, before a pass writes i
 site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay }, overallStatus,
                   page: { id, name, url, timeZone, headline, description, links: [{ label, url }], theme,
                           accentColour, logoKey, darkLogoKey, isNameInLogo, faviconKey,
-                          isHiddenFromSearch },
+                          isHiddenFromSearch, subscriberUrl },  subscriberUrl since version 2; missing without sign-up
                   groups: [{ id, name, description, position, createdAtMs, updatedAtMs }],
                   components: [{ id, groupId, name, description, position, startDate, createdAtMs, updatedAtMs,
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],

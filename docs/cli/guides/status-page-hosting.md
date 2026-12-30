@@ -174,13 +174,37 @@ email:
 heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 ```
 
-- `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS. **No email goes to readers yet.**
+- `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS.
 - `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
-- `subscriberUrl` is the address, on a host of its own, where subscribers will confirm, change and leave. It needs `email`. Without it there is no sign-up by email.
+- `subscriberUrl` lets readers [sign up for emails](#let-readers-sign-up-for-emails). It needs `email`.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
 - `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
 
 Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.
+
+## Let readers sign up for emails
+
+The page is only files, so the form on it posts to your server, at an address of its own. Give `subscriberUrl` a host that is neither the page's nor the admin's:
+
+```yaml
+subscriberUrl: https://status-mail.example.net
+```
+
+Then let that host reach port 8081 of the server. With the proxy in `compose.yml`, point the name at the server and add this beside the admin's lines:
+
+```text
+https://status-mail.example.net {
+  reverse_proxy status:8081
+}
+```
+
+- This port must be public, also when the admin is behind a VPN. It has no sign-in and nothing of the admin.
+- The form is under **Get updates** while both `subscriberUrl` and `email` are set. A reader chooses the whole page or some components.
+- Everybody gets the same answer, "Check your mail", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
+- With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
+- When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
+
+For now only the mail to confirm goes out. **Mails about incidents do not go to readers yet.**
 
 ## When something is wrong
 

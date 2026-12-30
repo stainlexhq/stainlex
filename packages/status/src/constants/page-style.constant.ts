@@ -15,7 +15,7 @@ const dayClasses = [
  *
  * @remarks
  * Taken over from `status.css` of the approved mockups. What a mockup opens by `:target` follows the script's `hidden` here,
- * and the parts that stand in no group have a list of their own. The sign-up form's style comes with sign-up.
+ * and the parts that stand in no group have a list of their own.
  */
 export const pageStyle = `/* The footer of a short page stands at the foot of the window */
 body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
@@ -134,6 +134,19 @@ ${dayClasses}
 .uptime-month-names { color: var(--status-text-muted); }
 
 /* Get updates */
+.subscribe { display: grid; gap: var(--status-space-4); }
+.subscribe-row { display: flex; gap: var(--status-space-2); }
+.subscribe-row .input { flex: 1; min-width: 0; }
+.subscribe-parts { display: none; grid-template-columns: 1fr 1fr; gap: 0 var(--status-space-4); margin-top: var(--status-space-2); padding-top: var(--status-space-2); border-top: 1px solid var(--status-line); }
+.subscribe:has(#only-parts:checked) .subscribe-parts { display: grid; }
+.subscribe-parts .choice { overflow-wrap: anywhere; }
+.subscribe-sent { display: none; }
+.subscribe-sent:target { display: block; }
+.subscribe-failed { display: flex; gap: var(--status-space-2); }
+.subscribe-failed[hidden] { display: none; }
+.subscribe-failed .icon { flex: none; margin-top: 0.2rem; color: var(--status-degraded); }
+/* A browser that does not know this query shows the line too, which does no harm */
+@media (scripting: enabled) { .subscribe-without-script { display: none; } }
 .feeds { display: flex; flex-wrap: wrap; gap: var(--status-space-1) var(--status-space-5); }
 .feeds a { display: inline-flex; align-items: center; gap: var(--status-space-2); min-height: var(--status-target); color: var(--status-text); }
 

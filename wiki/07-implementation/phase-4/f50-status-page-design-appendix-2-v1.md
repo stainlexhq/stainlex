@@ -198,6 +198,12 @@ What follows from a **state**, looked at each minute, never from the move into i
 **Subscriber:** `unconfirmed` → `active` (own confirmation) → `quarantined` (permanent failure) → `active` (put back, or
 signed up again). `held` → `active` when its channel ships. Leaving deletes the row from any state.
 
+As built (task 1786, 2026-12-30): "signed up again" means confirmed again. `POST /subscribe` takes the form only from the `Origin` of `publicUrl`, and lets that page
+read the answer. Without a script the answer is a 303 to `#check-mail` on the page; to the page's script it is 204, 400 or 429.
+Whatever depends on the address is done after the answer. The confirm page sends back the words it showed; if the choice has
+changed since, it asks again. `subscriberUrl` on the host of the page or of the admin is `Status/HostsNotSeparate`. The port's
+own style needs no script, so it serves none.
+
 **Delivery:** `waiting` → `sending` → `sent`; `sending` → `waiting` (temporary failure, or a crash); `sending` →
 `refused` (permanent); `waiting` → `replaced` (a newer update of the same incident), or `dropped` (4 hours old).
 

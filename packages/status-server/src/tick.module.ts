@@ -3,12 +3,14 @@ import {
   type PublishPassService,
   RetentionService,
 } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
 
 import { createBackupService } from './backup.module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { ConfirmMailPartService } from './services/confirm-mail-part.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -21,6 +23,16 @@ import { RetentionPartService } from './services/retention-part.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
+
+/** @returns what sends the mails to new subscribers; `null` while nobody can sign up. */
+function createConfirmMails(
+  { reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  clock: IClock,
+): ConfirmMailPartService | null {
+  return subscriberMail === null
+    ? null
+    : new ConfirmMailPartService({ store, clock, reportFailure, ...subscriberMail });
+}
 
 /**
  * Builds the work the server does by itself (F50, design part 1 §1). Every part of the tick joins the one list here.
@@ -38,7 +50,7 @@ export function createTickLoop(
   { clock, random, statusModule }: IStatusServerModuleParts,
 ): TickLoopService {
   const { alerts, feedStores, generator, heartbeatUrl, publicUrl, reportFailure } = options;
-  const { isEmergencyFile, store, target } = options;
+  const { isEmergencyFile, store, subscriberUrl, target } = options;
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
   const time = new TimePartService({
@@ -51,7 +63,7 @@ export function createTickLoop(
       createPass: (pageId): PublishPassService =>
         statusModule.createPublishPass({
           ...{ store, target, isEmergencyFile },
-          settings: { pageId, publicUrl, generator },
+          settings: { pageId, publicUrl, subscriberUrl, generator },
         }),
     },
     { clock, random },
@@ -87,5 +99,6 @@ export function createTickLoop(
     heartbeat,
     reportFailure,
   });
-  return new TickLoopService(ticks, publishing);
+  const confirmMails = createConfirmMails(options, clock);
+  return new TickLoopService(ticks, publishing, confirmMails);
 }

@@ -22,8 +22,7 @@ const words = pageWords.shell;
  * `data:` is for the small drawings inside the stylesheet, and for a typeface or a picture inside the team's own (D263).
  */
 const contentPolicy =
-  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; " +
-  "connect-src 'self'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:";
 
 /** The same for a preview, which has its files in itself and loads none. */
 const inlineContentPolicy =
@@ -76,7 +75,7 @@ ${customFooterHtml === null ? this.renderFooter(frame) : this.customHtml.renderH
 <html ${this.renderRootAttributes(frame)}>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${assets.isInline === true ? inlineContentPolicy : contentPolicy}">
+<meta http-equiv="Content-Security-Policy" content="${resolveContentPolicy(frame)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | ${toPageTitle(page.name)}</title>
 ${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toFileAddress(frame, assets.iconKey)}">
@@ -118,6 +117,20 @@ ${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div c
     const changed = this.time.formatFullMoment(changedAtMs, timeZone);
     return safeHtml`<p>${words.lastChanged(changed)} ${words.timeZone(toPlace(timeZone), zone)}</p>\n`;
   }
+}
+
+/**
+ * @returns what a page may load and do. Only the front page has the form for emails, so it alone may send to the subscriber
+ *   port, by a form or by the script. `'self'` is for the way back: browsers hold a redirect after a form to the policy too.
+ */
+function resolveContentPolicy({ assets, model, navigationPath }: IPageFrame): string {
+  if (assets.isInline === true) return inlineContentPolicy;
+  const { subscriberUrl } = model.page;
+  if (subscriberUrl === undefined || navigationPath !== '') {
+    return `${contentPolicy}; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+  }
+  const { origin } = new URL(subscriberUrl);
+  return `${contentPolicy}; connect-src 'self' ${origin}; base-uri 'none'; form-action 'self' ${origin}`;
 }
 
 /** @returns the header: the page's name, the three pages and the way to the feeds. */

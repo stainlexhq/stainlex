@@ -6,4 +6,6 @@ export interface IStatusServeJsonReport {
   adminUrl: string;
   /** The port the admin listens on. */
   adminPort: number;
+  /** The port for subscribers, for the proxy of `subscriberUrl`; left out while nobody can sign up by email. */
+  subscriberPort?: number;
 }

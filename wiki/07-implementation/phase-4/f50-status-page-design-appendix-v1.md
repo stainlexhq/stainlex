@@ -337,7 +337,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | viewer | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
-**Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
+**Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything. As built: appendix 2 §I.
 
 | Route | Limit | From |
 |---|---|---|

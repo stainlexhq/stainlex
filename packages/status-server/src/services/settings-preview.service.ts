@@ -107,7 +107,7 @@ ${frame}
     }
     const { id } = await this.tools.pages.requirePage();
     const { customTextKey, linkLabels, ...look } = preview;
-    const markup = await this.tools.previews.drawFrontPage(id, {
+    const markup = await this.tools.previews.drawFrontPage(id, this.tools.subscriberUrl, {
       ...look,
       ...(await this.readCustomTexts(id, customTextKey)),
       description: null,

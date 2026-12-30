@@ -1,6 +1,7 @@
 import type { ComponentListService } from '../services/component-list.service.js';
 import type { EventBlockService } from '../services/event-block.service.js';
 import type { EventListService } from '../services/event-list.service.js';
+import type { SignUpFormService } from '../services/sign-up-form.service.js';
 
 /** What draws the panels of the front page. */
 export interface IFrontPageDrawings {
@@ -10,4 +11,6 @@ export interface IFrontPageDrawings {
   readonly lists: EventListService;
   /** The parts with their uptime. */
   readonly components: ComponentListService;
+  /** The sign-up for emails. */
+  readonly signUp: SignUpFormService;
 }

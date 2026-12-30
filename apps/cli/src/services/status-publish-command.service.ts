@@ -95,7 +95,7 @@ export class StatusPublishCommandService {
   ): Promise<IStatusPublishRequest> {
     const { startDirectory } = commandRun;
     const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
-    const { publicUrl } = config;
+    const { publicUrl, subscriberUrl } = config;
     const storeAddress = to ?? config.publishTo;
     if (publicUrl === undefined || storeAddress === undefined) {
       const faults = diagnostics.map(({ message }) => message).join(' ');
@@ -107,6 +107,7 @@ export class StatusPublishCommandService {
     return {
       databasePath: resolve(startDirectory, state),
       publicUrl,
+      subscriberUrl,
       storeAddress,
       directory: to === undefined ? directory : startDirectory,
       isOtherStore: to !== undefined,

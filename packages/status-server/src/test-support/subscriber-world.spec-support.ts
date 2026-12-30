@@ -1,0 +1,181 @@
+import {
+  hashSubscriberAddress,
+  type IStatusMail,
+  type IStatusMailer,
+  type IStatusMailOutcome,
+  StatusMailVerdict,
+} from '@stainlex/status';
+
+import type { RequestHandlerService } from '../services/request-handler.service.js';
+import { AdminAccess, createSender, type ITestRequest } from './admin-access.spec-support.js';
+import { testPage } from './screen-browser.spec-support.js';
+
+/** `publicUrl` of the test: the page with the form. */
+export const pageOrigin = 'https://status.example.com';
+
+/** `subscriberUrl` of the test. */
+export const subscriberOrigin = 'https://status-mail.example.net';
+
+/** The address most tests sign up with. */
+export const readerAddress = 'reader@example.com';
+
+/** One subscriber as the database has them. */
+export interface ISubscriberTestRow {
+  id: string;
+  address: string;
+  addressHash: string;
+  state: string;
+  isWholePage: number;
+  linkToken: string;
+  createdAt: number;
+  confirmedAt: number | null;
+  consentJson: string;
+  quarantinedAt: number | null;
+}
+
+/** Keeps the mails instead of sending them. */
+export class FakeMailer implements IStatusMailer {
+  readonly mails: IStatusMail[] = [];
+
+  /** What the provider says next. */
+  outcome: IStatusMailOutcome = { verdict: StatusMailVerdict.accepted, reason: null };
+
+  send(mail: IStatusMail): Promise<IStatusMailOutcome> {
+    this.mails.push(mail);
+    return Promise.resolve(this.outcome);
+  }
+}
+
+/** The subscriber port over a real SQLite file, with a page of three components, one of which is archived. */
+export class SubscriberWorld {
+  /** What the server logged. */
+  readonly logLines: string[] = [];
+
+  /** The work that waits for the answers to leave. */
+  private readonly waitingWork: Array<() => Promise<void>> = [];
+
+  private constructor(
+    readonly access: AdminAccess,
+    private readonly getHandler: () => RequestHandlerService,
+  ) {}
+
+  /** @returns the port of a page that is set up. */
+  static async open(): Promise<SubscriberWorld> {
+    const access = await AdminAccess.open([]);
+    const component = (id: string, name: string, archivedAt: number | null): typeof testPage => ({
+      sql: `INSERT INTO component (id, pageId, name, position, createdAt, updatedAt, archivedAt)
+        VALUES (?1, 'page', ?2, 0, 0, 0, ?3)`,
+      values: [id, name, archivedAt] as never[],
+    });
+    await access.server.database.writeBatch([
+      testPage,
+      component('paymentsapi1', 'Payments API', null),
+      component('webhooks0001', 'Webhooks', null),
+      component('oldreports01', 'Old reports', 1),
+    ]);
+    let handler: RequestHandlerService | null = null;
+    const world = new SubscriberWorld(access, () => {
+      if (handler === null) throw new Error('The port is not built.');
+      return handler;
+    });
+    handler = await access.buildServerModule().createSubscriberHandler({
+      store: access.server.store,
+      publishTarget: access.publishTarget,
+      publicUrl: pageOrigin,
+      subscriberUrl: subscriberOrigin,
+      trustedProxies: 1,
+      runAfterAnswer: (work) => void world.waitingWork.push(work),
+      reportFailure: (line) => void world.logLines.push(line),
+    });
+    return world;
+  }
+
+  /** The handler, to walk its routes. */
+  get handler(): RequestHandlerService {
+    return this.getHandler();
+  }
+
+  /** Sends a request, and leaves what it left for later undone. */
+  send(request: ITestRequest): Promise<Response> {
+    return createSender(this.handler)(request);
+  }
+
+  /** Does what the answers so far left for later. */
+  async finishWork(): Promise<void> {
+    for (const work of this.waitingWork.splice(0)) await work();
+  }
+
+  /**
+   * Signs up as a browser without a script does, from the public page.
+   *
+   * @param email - what was typed.
+   * @param parts - the components that were ticked; none for the whole page.
+   * @param request - what is different about the request.
+   */
+  async signUp(
+    email: string,
+    parts: readonly string[] = [],
+    request: Partial<ITestRequest> = {},
+  ): Promise<Response> {
+    const form = new URLSearchParams({ email, what: parts.length === 0 ? 'all' : 'some' });
+    parts.forEach((part) => form.append('part', part));
+    const response = await this.send({
+      ...{ method: 'POST', path: '/subscribe', form },
+      ...request,
+      headers: { Origin: pageOrigin, 'Sec-Fetch-Site': 'cross-site', ...request.headers },
+    });
+    await this.finishWork();
+    return response;
+  }
+
+  /** Presses the button of the open confirm page. */
+  async confirm(token: string, headers: Record<string, string | null> = {}): Promise<Response> {
+    const page = await (await this.send({ path: `/confirm/${token}` })).text();
+    const agreed = /name="agreed" value="([^"]*)"/.exec(page)?.[1] ?? '';
+    return this.press(token, agreed, headers);
+  }
+
+  /** Sends the form of a confirm page that was opened before. */
+  press(
+    token: string,
+    agreed: string,
+    headers: Record<string, string | null> = {},
+  ): Promise<Response> {
+    return this.send({
+      ...{ method: 'POST', path: `/confirm/${token}`, form: { agreed } },
+      headers: { Origin: subscriberOrigin, ...headers },
+    });
+  }
+
+  /** @returns every subscriber, by when they came. */
+  listSubscribers(): Promise<ISubscriberTestRow[]> {
+    return this.read<ISubscriberTestRow>('SELECT * FROM subscriber ORDER BY rowid');
+  }
+
+  /** @returns one subscriber; throws without exactly one. */
+  async readSubscriber(): Promise<ISubscriberTestRow> {
+    const [subscriber, ...others] = await this.listSubscribers();
+    if (subscriber === undefined || others.length > 0) throw new Error('Not one subscriber.');
+    return subscriber;
+  }
+
+  /** @returns the rows of a query. */
+  read<T extends object>(sql: string): Promise<T[]> {
+    return this.access.server.store.reader.readAll<T>({ sql, values: [] });
+  }
+
+  /** Writes as an import or a leave would. */
+  async write(sql: string): Promise<void> {
+    await this.access.server.store.outsideWrites.write([{ sql, values: [] }]);
+  }
+
+  /** @returns the hash of an address on the test's page. */
+  hash(address: string): Promise<string> {
+    return hashSubscriberAddress('k', address);
+  }
+
+  /** Closes the database. */
+  close(): Promise<void> {
+    return this.access.close();
+  }
+}

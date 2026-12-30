@@ -17,12 +17,15 @@ export interface IStatusServeRequest {
   databasePath: string;
   /** The port of the admin; `0` picks a free one. */
   adminPort: number;
+  /** The port where readers sign up for emails, used only with a `subscriberUrl`; `0` picks a free one. */
+  subscriberPort: number;
   /**
-   * Told once the admin answers.
+   * Told once the server answers.
    *
-   * @param adminPort - the port it listens on.
+   * @param adminPort - the port the admin listens on.
+   * @param subscriberPort - the port for subscribers; `null` without a sign-up, or when that port cannot be used.
    */
-  onListening: (adminPort: number) => void;
+  onListening: (adminPort: number, subscriberPort: number | null) => void;
   /** Told of something about the store that a person should know and that does not stop the server. */
   onDiagnostic: (diagnostic: IDiagnostic) => void;
   /** Told, in one line without a secret, of whatever fails while the server runs. */

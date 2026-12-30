@@ -125,5 +125,5 @@ Open the link, name the page and its components, and press **Publish**. In about
 
 Two things to know before you rely on it:
 
-- No email goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
+- No email about an incident goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
 - Nobody outside the project has reviewed the security of the admin yet. That review is still to come.

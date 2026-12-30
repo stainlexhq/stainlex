@@ -58,6 +58,7 @@ import { TeamAlertService } from './services/team-alert.service.js';
 import { TeamImageService } from './services/team-image.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
+import { createSubscriberHandler } from './subscriber-port.module.js';
 import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
@@ -109,7 +110,7 @@ function createComponentTools(
 /** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
 function createContentRoutes(
   { statusModule, clock, random, secretSource }: IStatusServerModuleParts,
-  { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
+  { store, publicUrl, publishTarget, reportFailure, subscriberUrl, ...host }: IAdminHandlerOptions,
   tools: IIncidentScreenParts &
     Pick<ISetUpScreenParts, 'shell'> &
     IComponentScreenTools &
@@ -139,6 +140,7 @@ function createContentRoutes(
       ...tools,
       settings: pageSettings,
       previews: statusModule.createPagePreview(store),
+      subscriberUrl,
       images: new TeamImageService(publishTarget),
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
@@ -210,6 +212,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const refusals = new RefusalPageService({ shell, forms, sessions, publicUrl, brands });
       return new RequestHandlerService(table, guard, refusals, options);
     },
+    createSubscriberHandler: (options) => createSubscriberHandler(options, health, parts),
     createTeamAlertService: (options) => createTeamAlertService(options, clock),
     createTickLoop: (options) => createTickLoop(options, health, lastBackup, parts),
   };

@@ -18,6 +18,8 @@ export interface IApiPreviewParts {
   previews: Pick<PagePreviewService, 'readModel'>;
   /** Where readers open the page; `null` when `status.yml` does not say. */
   publicUrl: string | null;
+  /** Where readers sign up for emails: `subscriberUrl` of `status.yml`; without it they cannot. */
+  subscriberUrl?: string | undefined;
   /** The version of stainlex. */
   generator: string;
   /** The only source of now. */

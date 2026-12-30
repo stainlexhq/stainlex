@@ -11,6 +11,7 @@ import type {
 } from '@stainlex/status';
 
 import type { IBackupOptions } from './i-backup-options.js';
+import type { IConfirmMailParts } from './i-confirm-mail-parts.js';
 import type { IFeedStore } from './i-feed-store.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 
@@ -29,6 +30,8 @@ export interface ITickLoopOptions
   feedStores: readonly IFeedStore[];
   /** What backups are made from, and the private store; `null` while `backupTo` is empty. */
   backups: IBackupOptions | null;
+  /** What the mails to subscribers go out with; without it nobody can sign up. */
+  subscriberMail?: Pick<IConfirmMailParts, 'mailer' | 'subscriberUrl'> | null;
   /** Catches a restored database up with the public page before it is published. */
   restoreCatchUp: Pick<RestoreCatchUpService, 'prepare'>;
   /** Tells the team of a part that stops or is back. */

@@ -2,13 +2,27 @@ import {
   CatchUpGateService,
   type ICatchUpGate,
   type IPublishTarget,
+  type IStatusMailer,
   type IStatusStore,
+  logLine,
   type RestoreCatchUpService,
   RestoredGateService,
   SchemaStepService,
+  StatusConfigPart,
 } from '@stainlex/status';
-import { AfterAnswerService, NodeHttpServerService } from '@stainlex/status-runners';
-import { type IBackupOptions, type IFeedStore, UpgradeService } from '@stainlex/status-server';
+import {
+  AfterAnswerService,
+  type IRunningHttpServer,
+  NodeHttpServerService,
+} from '@stainlex/status-runners';
+import {
+  type IBackupOptions,
+  type IFeedStore,
+  type RequestHandlerService,
+  type TeamAlertService,
+  type TickLoopService,
+  UpgradeService,
+} from '@stainlex/status-server';
 
 import type { IStatusServeParts } from '../interfaces/i-status-serve-parts.js';
 import type { IStatusServeRequest } from '../interfaces/i-status-serve-request.js';
@@ -24,8 +38,23 @@ interface IServedStores extends Pick<IBackupOptions, 'useCopy'> {
   target: IPublishTarget;
 }
 
+/** What the listeners and the work of the server share. */
+interface ISharedServerParts extends Omit<IServedStores, 'useCopy'> {
+  /** Sends the mail; `null` when none can be sent. */
+  mailer: IStatusMailer | null;
+  /** Does the work that a request leaves for after its answer. */
+  afterAnswer: AfterAnswerService;
+  /** Tells the team. */
+  alerts: TeamAlertService;
+  /** Says whether the clock may change the page now. */
+  catchUpGate: ICatchUpGate;
+  /** Brings a restored database up to the public page. */
+  restoreCatchUp: RestoreCatchUpService;
+}
+
 /**
- * Runs the server of a status page in one process (F50, design part 1 §1): the admin, and the work it does by itself.
+ * Runs the server of a status page in one process (F50, design part 1 §1): the admin, the port where readers sign up for
+ * emails, and the work it does by itself.
  *
  * @remarks
  * Only the database and the public store can keep it from starting. Any other part that is off is left out.
@@ -82,58 +111,115 @@ export class StatusServeService {
     { store, target, useCopy }: IServedStores,
     signal: AbortSignal,
   ): Promise<void> {
-    const { config, offParts, adminPort, onListening, reportFailure } = request;
-    const { serverModule, runnersModule, httpRequester, generator } = this.parts;
-    const { adminUrl, publicUrl, heartbeatUrl, trustedProxies, signIn, email, monitorHistory } =
-      config;
-    const mailer = email === undefined ? null : runnersModule.createStatusMailer(email);
-    const alerts = serverModule.createTeamAlertService({
-      ...{ store, config, httpRequester, mailer, reportFailure },
-    });
-    const catchUpGate = this.createGate(store);
-    const restoreCatchUp = this.createCatchUp(store, target);
-    const afterAnswer = new AfterAnswerService();
-    const handler = await serverModule.createAdminHandler({
-      store,
-      publishTarget: target,
-      adminUrl,
-      publicUrl,
-      generator,
-      trustedProxies,
-      signIn,
-      monitorHistory,
+    const { config, adminPort, onListening, reportFailure } = request;
+    const { serverModule, runnersModule, httpRequester } = this.parts;
+    const mailer =
+      config.email === undefined ? null : runnersModule.createStatusMailer(config.email);
+    const shared: ISharedServerParts = {
+      ...{ store, target, mailer },
+      afterAnswer: new AfterAnswerService(),
+      alerts: serverModule.createTeamAlertService({
+        ...{ store, config, httpRequester, mailer, reportFailure },
+      }),
+      catchUpGate: this.createGate(store),
+      restoreCatchUp: this.createCatchUp(store, target),
+    };
+    const adminHandler = await this.createAdminHandler(request, shared);
+    const subscriberHandler = await this.createSubscriberHandler(request, shared);
+    const loop = this.createTickLoop(request, shared, useCopy);
+    const server = await new NodeHttpServerService(adminHandler, shared.afterAnswer).listen(
+      adminPort,
+      everyAddress,
+    );
+    const subscriberServer = await this.openSubscriberPort(request, subscriberHandler, shared);
+    loop.start();
+    onListening(server.port, subscriberServer?.port ?? null);
+    await this.waitForStop(signal);
+    await Promise.all([server.close(), subscriberServer?.close(), loop.stop()]);
+  }
+
+  /** @returns what answers the team. */
+  private createAdminHandler(
+    request: IStatusServeRequest,
+    { afterAnswer, alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
+  ): Promise<RequestHandlerService> {
+    const { config, offParts, reportFailure } = request;
+    const { adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory } = config;
+    return this.parts.serverModule.createAdminHandler({
+      ...{ store, publishTarget: target, generator: this.parts.generator },
+      ...{ adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
       hasTeamAlerts: alerts.hasChannels,
       hasBackups: config.backupTo !== undefined,
-      reportFailure,
-      catchUpGate,
-      restoreCatchUp,
+      ...{ reportFailure, catchUpGate, restoreCatchUp },
       doctor: {
         ...this.parts.createDoctorSources(request),
         openReader: () => Promise.resolve(store.reader),
       },
     });
-    const loop = serverModule.createTickLoop({
-      store,
-      target,
+  }
+
+  /** @returns the work the server does by itself, not started yet. */
+  private createTickLoop(
+    request: IStatusServeRequest,
+    { alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
+    useCopy: IBackupOptions['useCopy'],
+  ): TickLoopService {
+    const { adminUrl, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
+    const { generator, httpRequester, isEmergencyFile, serverModule } = this.parts;
+    return serverModule.createTickLoop({
+      ...{ store, target, generator, adminUrl, publicUrl, subscriberUrl },
       feedStores: this.openFeedStores(request),
       backups: this.openBackups(request, useCopy),
-      publicUrl,
-      generator,
+      subscriberMail:
+        mailer === null || subscriberUrl === undefined ? null : { mailer, subscriberUrl },
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
-      ...{ adminUrl, alerts, catchUpGate, restoreCatchUp },
-      ...{ isEmergencyFile: this.parts.isEmergencyFile, httpRequester, reportFailure },
+      ...{ alerts, catchUpGate, restoreCatchUp, isEmergencyFile, httpRequester },
+      reportFailure: request.reportFailure,
     });
-    const server = await new NodeHttpServerService(handler, afterAnswer).listen(
-      adminPort,
-      everyAddress,
-    );
-    loop.start();
-    onListening(server.port);
-    await this.waitForStop(signal);
-    await Promise.all([server.close(), loop.stop()]);
+  }
+
+  /** @returns what answers readers who sign up for emails; `null` when `status.yml` has no address for them, or no mail. */
+  private async createSubscriberHandler(
+    { config, reportFailure }: IStatusServeRequest,
+    { afterAnswer, mailer, store, target }: ISharedServerParts,
+  ): Promise<RequestHandlerService | null> {
+    const { publicUrl, subscriberUrl, trustedProxies } = config;
+    if (mailer === null || subscriberUrl === undefined) return null;
+    return this.parts.serverModule.createSubscriberHandler({
+      ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
+      publishTarget: target,
+      runAfterAnswer: (work) => afterAnswer.run(work),
+    });
+  }
+
+  /**
+   * Opens the port for subscribers. One that cannot be used, such as a port that is taken, is one part of many: the log and the
+   * team hear of it, and the rest of the server works.
+   */
+  private async openSubscriberPort(
+    { reportFailure, subscriberPort }: IStatusServeRequest,
+    handler: RequestHandlerService | null,
+    { afterAnswer, alerts }: ISharedServerParts,
+  ): Promise<IRunningHttpServer | null> {
+    if (handler === null) return null;
+    const part = StatusConfigPart.subscriberSignUp;
+    try {
+      const server = await new NodeHttpServerService(handler, afterAnswer).listen(
+        subscriberPort,
+        everyAddress,
+      );
+      await alerts.tellBack(part);
+      return server;
+    } catch (error) {
+      const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+      const reason = `the port ${String(subscriberPort)} cannot be used (${code})`;
+      reportFailure(logLine`Nobody can sign up by email: ${reason}`);
+      await alerts.tellStopped(part, reason);
+      return null;
+    }
   }
 
   /** @returns what brings a restored database up to the public page. */

@@ -1,6 +1,7 @@
 import { Ajv } from 'ajv';
 import { expect, it } from 'vitest';
 
+import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { OverallStatus } from '../enums/overall-status.enum.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
@@ -19,7 +20,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
 
     expect(isSiteModel(model), JSON.stringify(isSiteModel.errors)).toBe(true);
     expect(model).toMatchObject({
-      ...{ schemaVersion: 1, serial: 12, changedAtMs: updateAt },
+      ...{ schemaVersion: siteModelVersion, serial: 12, changedAtMs: updateAt },
       days: { firstDay: '2026-10-01', lastDay: '2026-12-29' },
       overallStatus: OverallStatus.minorServiceOutage,
     });

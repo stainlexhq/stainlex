@@ -56,9 +56,10 @@ function start(args: readonly string[], onOutput: () => void = () => undefined):
   return { reporter, hostProcess, exitCode: program.run(line, folder) };
 }
 
-/** Starts `status serve` on a free port, and waits until its admin answers. */
-async function serve(): Promise<IRunningCommand & { port: number }> {
-  const command = start(['serve', '--admin-port', '0', '--format', 'json']);
+/** Starts `status serve` on free ports, unless that for subscribers is given, and waits until its admin answers. */
+async function serve(subscriberPort = 0): Promise<IRunningCommand & { port: number }> {
+  const ports = ['--admin-port', '0', '--subscriber-port', String(subscriberPort)];
+  const command = start(['serve', ...ports, '--format', 'json']);
   await vi.waitFor(() => expect(command.reporter.stdout).not.toBe(''), 60_000);
   const { adminPort } = JSON.parse(command.reporter.stdout) as IStatusServeJsonReport;
   return { ...command, port: adminPort };
@@ -295,6 +296,65 @@ email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
     await exitCode;
     expect(reporter.stderr).toContain('A sign-in mail was not sent');
     expect(reporter.stderr).not.toContain('ada@example.com');
+  });
+
+  it('opens a second port for sign-ups with subscriberUrl and email, and mails the link', async () => {
+    // Nothing listens on port 1, so a mail that is tried is a line in the log.
+    vi.stubEnv('F50_SMTP', 'smtp://127.0.0.1:1');
+    await writeFile(
+      join(folder, 'status.yml'),
+      `${smallestFile}subscriberUrl: https://status-mail.example.net
+email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
+`,
+    );
+    await setUpPage();
+    const { exitCode, hostProcess, port, reporter } = await serve();
+    const { subscriberPort } = JSON.parse(reporter.stdout) as IStatusServeJsonReport;
+    expect(subscriberPort).not.toBe(port);
+    const signUpPort = `http://127.0.0.1:${String(subscriberPort)}`;
+    await vi.waitFor(
+      async () =>
+        expect(await readFrontPage()).toContain('https://status-mail.example.net/subscribe'),
+      60_000,
+    );
+    const answer = await fetch(`${signUpPort}/subscribe`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { Origin: 'https://status.example.com' },
+      body: new URLSearchParams({ email: 'ada@example.com', what: 'all' }),
+    });
+    expect(answer.headers.get('Location')).toBe('https://status.example.com/#check-mail');
+    expect((await fetch(`${signUpPort}/sign-in`)).status).toBe(404);
+
+    await vi.waitFor(
+      () => expect(reporter.stderr).toMatch(/A confirmation to the subscriber \w{12} was not sent/),
+      60_000,
+    );
+    hostProcess.emit('SIGTERM');
+    await exitCode;
+    expect(reporter.stderr).not.toContain('ada');
+  });
+
+  it('goes on with the admin when the port for sign-ups is taken', async () => {
+    const other = createServer();
+    await new Promise<void>((resolve) => {
+      other.listen(0, '0.0.0.0', resolve);
+    });
+    vi.stubEnv('F50_SMTP', 'smtp://127.0.0.1:1');
+    await writeFile(
+      join(folder, 'status.yml'),
+      `${smallestFile}subscriberUrl: https://status-mail.example.net
+email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
+`,
+    );
+    const { port: takenPort } = other.address() as AddressInfo;
+    const { exitCode, hostProcess, port, reporter } = await serve(takenPort);
+    expect(reporter.stdout).not.toContain('subscriberPort');
+    expect(reporter.stderr).toContain('cannot be used (EADDRINUSE)');
+    expect((await fetch(`http://127.0.0.1:${String(port)}/sign-in`)).status).toBe(401);
+    hostProcess.emit('SIGTERM');
+    expect(await exitCode).toBe(ExitCode.terminated);
+    await new Promise((resolve) => other.close(resolve));
   });
 
   it.each([

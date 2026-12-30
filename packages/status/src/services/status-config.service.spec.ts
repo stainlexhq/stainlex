@@ -327,6 +327,24 @@ email: { smtpUrl: "${secrets[3]}", from: status@example.com }
     expect(loaded.config.backupTo).toBeUndefined();
   });
 
+  it.each([
+    ['https://status.example.com:8443', 'publicUrl'],
+    ['https://STATUS-ADMIN.example.net', 'adminUrl'],
+  ])('refuses sign-up at %s, on the host of %s', (address, key) => {
+    const loaded = load(`publicUrl: https://status.example.com
+adminUrl: https://status-admin.example.net
+publishTo: s3://acme-status
+email: { smtpUrl: "{{env.SMTP_URL}}", from: a@example.com }
+subscriberUrl: ${address}
+`);
+
+    expect(summarize(loaded)).toContain('Status/HostsNotSeparate 5 subscriberUrl');
+    expect(loaded.diagnostics.at(-1)?.message).toContain(`has the same host as ${key}.`);
+    expect(loaded.offParts).toContain(StatusConfigPart.subscriberSignUp);
+    expect(loaded.config.subscriberUrl).toBeUndefined();
+    expect(loaded.config.adminUrl).toBe('https://status-admin.example.net');
+  });
+
   it('refuses a page and an admin on one host with HostsNotSeparate', () => {
     const loaded = load(`publicUrl: https://status.example.com/page
 adminUrl: https://STATUS.example.com:8443

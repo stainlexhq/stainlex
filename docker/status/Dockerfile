@@ -68,7 +68,8 @@ COPY healthcheck.mjs /opt/stainlex/healthcheck.mjs
 USER node
 WORKDIR /work
 VOLUME /state
-EXPOSE 8080
+# The admin, and the port where readers sign up for emails, which is open only with `subscriberUrl` in `status.yml`.
+EXPOSE 8080 8081
 
 # Healthy means that the server finished the work of a minute in the last three minutes, which it first does right after
 # it starts. While it starts, Docker asks every second, so that `docker compose up --wait` goes on at once; Docker before

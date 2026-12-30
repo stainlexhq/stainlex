@@ -38,7 +38,7 @@ function buildListSchema(properties: Readonly<Record<string, SchemaObject>>): Sc
   return { type: 'array', items: buildObjectSchema(properties) };
 }
 
-const pageSchema = buildObjectSchema({
+const pageFields: Readonly<Record<string, SchemaObject>> = {
   id: textSchema,
   name: textSchema,
   url: textSchema,
@@ -56,7 +56,13 @@ const pageSchema = buildObjectSchema({
   customCss: optionalTextSchema,
   customHeaderHtml: optionalTextSchema,
   customFooterHtml: optionalTextSchema,
-});
+};
+
+/** The page, with the one field that may be missing: version 1 had none, and a page without sign-up has none either. */
+const pageSchema: SchemaObject = {
+  ...buildObjectSchema(pageFields),
+  properties: { ...pageFields, subscriberUrl: textSchema },
+};
 
 const uptimeSchema: SchemaObject = {
   ...buildObjectSchema({
@@ -143,7 +149,7 @@ const eventsSchema = buildListSchema({
  * the shape and not the taste: a model the admin wrote must never be refused in an outage because of a team's odd link.
  */
 export const siteModelSchema: SchemaObject = buildObjectSchema({
-  schemaVersion: { const: siteModelVersion },
+  schemaVersion: { type: 'integer', minimum: 1, maximum: siteModelVersion },
   serial: countSchema,
   changedAtMs: timeSchema,
   days: buildObjectSchema({ firstDay: daySchema, lastDay: daySchema }),

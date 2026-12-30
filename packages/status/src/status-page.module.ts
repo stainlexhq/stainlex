@@ -22,6 +22,7 @@ import { PageHeadlineService } from './services/page-headline.service.js';
 import { PageShellService } from './services/page-shell.service.js';
 import { PageTimeService } from './services/page-time.service.js';
 import { RssFeedService } from './services/rss-feed.service.js';
+import { SignUpFormService } from './services/sign-up-form.service.js';
 import { TroubleDaysService } from './services/trouble-days.service.js';
 import { UptimeService } from './services/uptime.service.js';
 import { UptimeBarService } from './services/uptime-bar.service.js';
@@ -56,6 +57,7 @@ export function createStatusPageServices(): IStatusPageServices {
           new UptimeBarService(time),
           new TroubleDaysService(time),
         ),
+        signUp: new SignUpFormService(),
       },
     ),
     historyPage: new HistoryPageService(shell, time, lists),

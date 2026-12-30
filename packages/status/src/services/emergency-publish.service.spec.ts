@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { EmergencyAction } from '../enums/emergency-action.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
@@ -371,7 +372,11 @@ describe('writing without the admin when something is in the way (F50, task 1738
     const key = `site/${manifest.site}.json`;
     const written = JSON.stringify({ ...manifest, generator: '12.1.0' });
     await store.target.write('publish.json', toBody(written), jsonHeaders);
-    await store.target.write(key, toBody('{"schemaVersion":2}'), jsonHeaders);
+    await store.target.write(
+      key,
+      toBody(JSON.stringify({ schemaVersion: siteModelVersion + 1 })),
+      jsonHeaders,
+    );
     const line = 'npx @stainlex/cli@12.1.0 status incident open "Card payments fail"';
 
     const expectStop = async (): Promise<void> => {

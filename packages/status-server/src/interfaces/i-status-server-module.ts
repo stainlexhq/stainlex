@@ -12,6 +12,7 @@ import type { IBackupOptions } from './i-backup-options.js';
 import type { IDoctorOptions } from './i-doctor-options.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
+import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
 import type { ITickLoopOptions } from './i-tick-loop-options.js';
 
 /** What `createStatusServerModule` gives (F50, design part 1 §3). */
@@ -23,6 +24,14 @@ export interface IStatusServerModule {
    * @returns the handler, which a server of the platform calls for each request.
    */
   createAdminHandler(options: IAdminHandlerOptions): Promise<RequestHandlerService>;
+
+  /**
+   * Builds the handler of the subscriber port, where readers sign up for emails. It has no route of the admin.
+   *
+   * @param options - what the host sets.
+   * @returns the handler, for a listener of its own.
+   */
+  createSubscriberHandler(options: ISubscriberHandlerOptions): Promise<RequestHandlerService>;
 
   /**
    * Builds what tells the team, over the channels that `status.yml` switches on.
