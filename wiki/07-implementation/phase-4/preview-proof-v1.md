@@ -27,8 +27,9 @@ The page was written by AI agents. Automated tests check it. Nobody outside has 
   `packages/status-runners/src/services/`, **T** is `packages/status/src/test-support/`, **E** is `test/e2e/`, **C** is
   `apps/cli/src/services/`. A file in `T` is run by the spec of a database in `R`, for example
   `node-sqlite.publish-pass.spec.ts`.
-- **Run.** Pull request #91. `<run>` and `<commit>` are the last run of the full gate and the commit it ran on. They are filled in
-  on the day, and every line shares them. The date of the run goes there too. The date in the lines is the day the test was read.
+- **Run.** Every line shares the last run of the full gate on pull request #91: run 52737526167 on commit `adacf6f46`, green on
+  2026-12-30. The tests of lines 4, 7 and 9 that came after it run on pull request #93, the release branch, on Linux and Windows. The
+  date in the lines is the day the test was read.
 - **Real world.** The [outage drill](preview-drill-v1.md) of 2026-12-30 showed some lines with real providers (Google Cloud,
   Cloudflare R2, GitHub, Gmail). It is [recorded here](preview-drill-record-v1.md). A drill is no test: it was held once, and an agent did
   most of it.
@@ -38,7 +39,7 @@ The page was written by AI agents. Automated tests check it. Nobody outside has 
 
 ## 2. The 22 lines
 
-Run for every line: pull request #91, `<run>`, `<commit>`. Read on 2026-12-30.
+Run for every line: pull request #91, 52737526167, `adacf6f46`; for the newer tests of 4, 7 and 9 pull request #93. Read on 2026-12-30.
 
 | # | Promise | Test | Real world | Result |
 |---|---|---|---|---|
@@ -77,9 +78,3 @@ Run for every line: pull request #91, `<run>`, `<commit>`. Read on 2026-12-30.
    branches and by hand.
 6. **Email.** The page sends no email to subscribers, and imports nothing from Statuspage. Both come with the next release, so
    every claim about them (20 and 21 for email, 24 to 32) is open.
-
-## 4. To fill in on the day of the release
-
-- `<run>`: the last run of the full gate on pull request #91.
-- `<commit>`: the commit it ran on.
-- The date of that run.
