@@ -22,8 +22,9 @@ All files are in a folder `drill` on the server, and nothing of it is in the rep
    be proved, `pnpm install --frozen-lockfile && pnpm build && pnpm pack:cli`. Then build both images as `docker/status/Dockerfile`
    and `docker/monitor/Dockerfile` say, as `stainlex-status:drill` and `stainlex-monitor:drill`, for `linux/amd64`. Bring them over
    with `docker save … | ssh … docker load`.
-2. **Install the tarball on the laptop:** `npm install --global ./apps/cli/release/stainlex-cli-<version>.tgz`. In these pages
-   `stainlex` stands for what `npx @stainlex/cli` will be.
+2. **Install the tarball on the laptop,** in a folder of its own beside `drill.env`, so that a stainlex that is there stays as it is:
+   `npm install --prefix ./cli ./stainlex-cli-<version>.tgz`. In these pages `stainlex` stands for what `npx @stainlex/cli` will be. Here it is
+   `cli/node_modules/.bin/stainlex`: put that folder first in the `PATH` of each terminal of the drill.
 3. **Try the store with many writers at once,** once for `drill-page` and once for `drill-spare`, each with its own key:
    `node tools/try-status-store.mjs drill-page`. All three lines must say `ok`. **If one says FAILED, there is no drill**: publishing
    rests on this. Write a task.
@@ -50,8 +51,15 @@ All files are in a folder `drill` on the server, and nothing of it is in the rep
 
     The address answers nobody, and this key cannot read `drill-page`: so to the command the old page is down. The first line
     must refuse and name `--allow-older`. The second must publish, and warn with `Status/OldPagesMissing`.
+    **If one key reaches all buckets,** as on 2026-12-30, the command can read `drill-page` after all. Then block every call to that bucket for
+    this one process, with a file that `node --import` loads and that ends such a request with `ECONNREFUSED`.
 12. **Start the clock** on the laptop, and leave it running: `node tools/watch-status-page.mjs https://drill-status.example.com | tee
     drill.log`. It prints a line with the time whenever readers see something new. So nobody needs a stopwatch.
+
+**A machine with 1 GB of memory is enough,** if it has swap. Measured on 2026-12-30 on a Google Cloud e2-micro (1 GB, Ubuntu 24.04, Docker 29, with
+2 GB of swap), with a page of three components in a folder: the peaks of the containers, what they read from the disk included, were 194 MB for
+the admin, 164 MB for the monitor and 36 MB for the proxy. All in all 390 to 430 MB stayed free, and with swap off and the doctor running beside them at
+least 310 MB. Nothing was killed. After a restart of the machine the admin was healthy 49 seconds after the boot.
 
 | What the agent measured | Time | Result |
 |---|---|---|

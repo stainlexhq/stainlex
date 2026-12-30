@@ -58,7 +58,11 @@ The store must do four things. `status init` opens the page's address and says w
    ```
 
 3. Show `index.html` at `/` with a [URL rewrite rule](https://developers.cloudflare.com/rules/transform/url-rewrite/create-dashboard/). The request URL is `https://status.example.com/`, the target path is `/`, and it is rewritten to `/index.html`.
-4. Cloudflare does not cache pages and JSON [by itself](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). Add a [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/create-dashboard/) for the hostname: **Eligible for cache**, with the [edge TTL](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/) that uses the cache-control header if present.
+4. Cloudflare does not cache pages and JSON [by itself](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/). Add a [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/create-dashboard/) for the hostname: **Eligible for cache**, with two [settings](https://developers.cloudflare.com/cache/how-to/cache-rules/settings/):
+
+   - **Edge TTL:** use the cache-control header if present, and bypass the cache if not. Otherwise Cloudflare keeps "not found" for three minutes, and somebody who opens a new incident too early does not see it.
+   - **Browser TTL:** respect the origin. Otherwise Cloudflare tells browsers to keep the page for four hours, unless you changed that for the domain, and readers see old news.
+
 5. Switch **Always Online** off for the domain. While it is on, Cloudflare [ignores the part of the header](https://developers.cloudflare.com/cache/concepts/cache-control/) that keeps the last copy when the store is down.
 6. Make an [API token](https://developers.cloudflare.com/r2/api/tokens/) with **Object Read & Write** for this bucket alone. You get an access key ID, a secret access key and an endpoint such as `https://<account id>.r2.cloudflarestorage.com`. `status init` asks for all three.
 
