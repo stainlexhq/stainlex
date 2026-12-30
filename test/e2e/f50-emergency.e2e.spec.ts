@@ -341,7 +341,7 @@ describe(
       await expectTakenInOnce([recorded, second]);
     });
 
-    it('does the same with two CLIs in every order: the first dies among the pages, and its last write lands late', async () => {
+    it('does the same with two CLIs in every order: the first dies among the pages, and its last write comes too late', async () => {
       await openAbandoned('an S3 store');
       const first = await startHeld(
         { owner: 'one', method: 'PUT', target: /^index\.html$/u },
@@ -351,10 +351,8 @@ describe(
       const second = await readChange(stage.startChange('two', ...openOther));
       expect(await stage.fetchText('index.html')).toContain(otherName);
       await first.release();
-      // Readers have the front page of an edition that never was. For a minute it could be a command that is still at work;
-      // after that whoever publishes next puts it right.
-      expect(await stage.fetchText('index.html')).not.toContain(otherName);
-      stage.s3.agePasses('acme-status');
+      // The store refuses it, since it has a newer front page by now: readers never see the edition that was given up.
+      expect(await stage.fetchText('index.html')).toContain(otherName);
       await expectSuccess(
         stage.startOnLaptop(['publish', '--without-admin', '--store', stage.store.address]),
       );
@@ -433,9 +431,9 @@ describe(
 
       const opened = await stage.change(...openIncident);
       expect(await stage.fetchText('index.html')).toContain(incidentName);
-      // The write that was on its way lands now, on top of the page of the laptop.
+      // The write that was on its way arrives now, and the store refuses it: the page of the laptop is newer.
       await hold.release();
-      expect(await stage.fetchText('index.html')).not.toContain(incidentName);
+      expect(await stage.fetchText('index.html')).toContain(incidentName);
       await expectTakenInOnce([opened]);
       expect(await readEvents('Exports are late')).toHaveLength(1);
     });

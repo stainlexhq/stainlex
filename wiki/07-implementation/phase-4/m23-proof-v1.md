@@ -50,7 +50,7 @@ The orders of two command lines:
 | publishes | puts its change on record meanwhile | the first looks again and publishes both |
 | has looked again after publishing | puts its change on record then | the second publishes both |
 | dies with its change on record | publishes | both are on the page |
-| dies among the pages, and its last write lands late | has published | the next to publish puts the front page right |
+| dies among the pages, and its last write comes too late | has published | the store refuses that write: the front page stays right |
 | cancels a downtime | starts it, without having seen that | it stays cancelled; the start waits on Home as a conflict |
 | starts a downtime | cancels it, without having seen that | it is cancelled; nothing waits |
 
