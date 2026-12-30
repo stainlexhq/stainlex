@@ -1,10 +1,12 @@
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import { LinkedPageState } from '../enums/linked-page-state.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
+import type { ISiteLinkedPage } from '../interfaces/i-site-linked-page.js';
 import type { ISiteUptimeRun } from '../interfaces/i-site-uptime-run.js';
 
 /** @returns a component that works, with 90 days without trouble. */
@@ -26,6 +28,19 @@ export function createComponent(
     ownStatus: ComponentStatus.operational,
     isShownOnlyWhenDegraded: false,
     uptime: createUptime(100, []),
+    ...changes,
+  };
+}
+
+/** @returns a line of the list of other status pages, whose page says that all is well. */
+export function createLinkedPage(
+  id: string,
+  changes: Partial<ISiteLinkedPage> = {},
+): ISiteLinkedPage {
+  return {
+    ...{ id, name: id, url: `https://${id}.example.com`, groupName: null, position: 0 },
+    ...{ logoKey: null, createdAtMs: 0, updatedAtMs: 0 },
+    ...{ state: LinkedPageState.operational, sinceMs: 0, stateBefore: null },
     ...changes,
   };
 }

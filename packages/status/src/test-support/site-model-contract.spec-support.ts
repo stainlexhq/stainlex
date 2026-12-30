@@ -3,6 +3,7 @@ import { describe } from 'vitest';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import {
   defineEventTests,
+  defineLinkedPageTests,
   definePageTests,
   defineUptimeTests,
 } from './site-model-contents.spec-support.js';
@@ -27,5 +28,6 @@ export function describeSiteModelContract(
     definePageTests(databases);
     defineUptimeTests(databases);
     defineEventTests(databases);
+    defineLinkedPageTests(databases);
   });
 }

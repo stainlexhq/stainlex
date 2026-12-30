@@ -4,7 +4,7 @@ import { ComponentStatus } from '../enums/component-status.enum.js';
 import { OverallStatus } from '../enums/overall-status.enum.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteFiguresSource } from '../interfaces/i-site-figures-source.js';
 import type { ISiteSpanRow } from '../interfaces/i-site-span-row.js';
 import { OverallStatusService } from './overall-status.service.js';
 import { SiteFiguresService } from './site-figures.service.js';
@@ -50,13 +50,10 @@ function span(
 }
 
 /** @returns the rows of a page with these components. */
-function rowsOf(parts: Pick<ISiteRows, 'components' | 'spans'> & Partial<ISiteRows>): ISiteRows {
-  return {
-    page: { id: 'page', revision: 1, name: 'Acme', timeZone: 'Etc/UTC', settingsJson: '{}' },
-    ...{ groups: [], importedDays: [], events: [], eventComponents: [], updates: [] },
-    heldEmergencyIds: [],
-    ...parts,
-  };
+function rowsOf(
+  parts: Pick<ISiteFiguresSource, 'components' | 'spans'> & Partial<ISiteFiguresSource>,
+): ISiteFiguresSource {
+  return { importedDays: [], linkedStates: [], ...parts };
 }
 
 const service = new SiteFiguresService(

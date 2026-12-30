@@ -53,6 +53,7 @@ export function createBrokenDayModel(): ISiteModel {
       ...{ darkLogoKey: null, isNameInLogo: false },
       ...{ customCss: null, customHeaderHtml: null, customFooterHtml: null },
       isHiddenFromSearch: false,
+      linkedPagesTitle: null,
     },
     groups: [],
     components: [
@@ -89,6 +90,7 @@ export function createBrokenDayModel(): ISiteModel {
         ],
       }),
     ],
+    linkedPages: [],
     emergencyIds: [],
   };
 }

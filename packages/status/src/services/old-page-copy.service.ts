@@ -13,6 +13,7 @@ import { listImageKeys } from './list-image-keys.function.js';
 import { isOldFileKey, readRecordId, toEmergencyKey } from './publish-key.function.js';
 import { parseManifest } from './publish-manifest.service.js';
 import { PublishWriteService } from './publish-write.service.js';
+import { readLinkedPages } from './read-linked-pages.function.js';
 import { readPageFiles } from './read-page-files.function.js';
 import { readPageFields } from './read-page-fields.function.js';
 import { assetFolder } from './to-asset-key.function.js';
@@ -134,7 +135,8 @@ export class OldPageCopyService {
       sql: 'SELECT id, revision, name, timeZone, settingsJson FROM page WHERE id = ?1',
       values: [pageId],
     });
-    return rows.flatMap((row) => listImageKeys(readPageFields(row)));
+    const linkedPages = await readLinkedPages(reader, pageId);
+    return rows.flatMap((row) => listImageKeys({ page: readPageFields(row), linkedPages }));
   }
 
   /** Reads the `publish.json` of the source. A store in which there is none has no old page either. */

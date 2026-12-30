@@ -79,6 +79,7 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
       isNameInLogo: false,
       faviconKey: null,
       isHiddenFromSearch: false,
+      linkedPagesTitle: null,
       customCss: null,
       customHeaderHtml: null,
       customFooterHtml: null,
@@ -93,7 +94,10 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
   it('leaves the settings it does not know as they are', async () => {
     const { store } = screens.access.server;
     await screens.access.server.database.writeBatch([
-      { sql: 'UPDATE page SET settingsJson = \'{"reminderHours":[3]}\'', values: [] },
+      {
+        sql: 'UPDATE page SET settingsJson = \'{"reminderHours":[3],"linkedPagesTitle":"Our suppliers"}\'',
+        values: [],
+      },
     ]);
 
     await save({ headline: 'Hello' });
@@ -104,6 +108,7 @@ describe('the screen "Look and settings" (F50, task 1753)', () => {
     });
     expect(JSON.parse(row?.settingsJson ?? '')).toMatchObject({
       reminderHours: [3],
+      linkedPagesTitle: 'Our suppliers',
       headline: 'Hello',
     });
   });

@@ -38,6 +38,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
       customCss: ':root { --status-radius: 2px; }',
       customHeaderHtml: '<header>Larkmoor</header>',
       customFooterHtml: '<footer>Bye</footer>',
+      linkedPagesTitle: 'Our suppliers',
     });
     expect(model.groups).toEqual([
       {
@@ -59,7 +60,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
       ...{ headline: null, description: null, links: [], theme: 'dark', accentColour: null },
       ...{ logoKey: null, darkLogoKey: null, faviconKey: null, isHiddenFromSearch: false },
       ...{ isNameInLogo: false, customCss: null },
-      ...{ customHeaderHtml: null, customFooterHtml: null },
+      ...{ customHeaderHtml: null, customFooterHtml: null, linkedPagesTitle: null },
     });
   });
 
@@ -67,6 +68,22 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
     const { emergencyIds } = await buildModel(await openFull());
 
     expect(emergencyIds).toEqual(['decided00001', 'joined000001', 'taken0000001']);
+  });
+}
+
+/** What the list of other status pages says (F50, task 1855). */
+export function defineLinkedPageTests({ openFull }: ISiteModelDatabases): void {
+  it('holds the list of other status pages, and what was read last as something that was', async () => {
+    const { linkedPages } = await buildModel(await openFull());
+
+    expect(linkedPages).toEqual([
+      {
+        ...{ id: 'supplier0001', name: 'Supplier', url: 'https://status.example.com' },
+        ...{ groupName: 'Suppliers', position: 0, logoKey: 'assets/supplier1.png' },
+        ...{ createdAtMs: madeAt, updatedAtMs: madeAt },
+        ...{ state: 'unknown', sinceMs: pastEndAt, stateBefore: 'operational' },
+      },
+    ]);
   });
 }
 

@@ -4,6 +4,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteRows } from '../interfaces/i-site-rows.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { LinkedPageStateService } from '../services/linked-page-state.service.js';
 import { SchemaStepService } from '../services/schema-step.service.js';
 import { SiteModelMapperService } from '../services/site-model-mapper.service.js';
 import { SiteRowsService } from '../services/site-rows.service.js';
@@ -71,8 +72,14 @@ function buildFigures(rows: ISiteRows): Map<string, ISiteComponentFigures> {
 export async function buildModel(reader: IStatusReader): Promise<ISiteModel> {
   const rows = await new SiteRowsService(reader).readRows(fullDatabasePageId, fullDatabaseWindow);
   if (rows === null) throw new Error('The test has no page.');
+  const clock = new SettableClock();
+  clock.nowMs = fullDatabaseTimes.updateAt;
+  const states = new LinkedPageStateService(clock);
   return new SiteModelMapperService().mapSiteModel({
     rows,
+    linkedPages: new Map(
+      rows.linkedPages.map((row) => [row.id, states.resolve(row.isRead === 1, row)]),
+    ),
     days: fullDatabaseWindow,
     figures: {
       overallStatus: OverallStatus.minorServiceOutage,
