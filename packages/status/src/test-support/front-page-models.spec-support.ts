@@ -258,7 +258,7 @@ function createDowntimeEvents(): ISiteEvent[] {
           'u-planned',
           scheduled,
           '2026-12-29T14:20Z',
-          'We are doing planned work on Payments API. It may be unavailable during this time.',
+          'We are doing planned work on Payments API, which may be unavailable during this time.',
         ),
       ],
     }),

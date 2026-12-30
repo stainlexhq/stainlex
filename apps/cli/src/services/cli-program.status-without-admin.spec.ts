@@ -109,7 +109,7 @@ describe('stainlex status incident --without-admin (F50, task 1741)', () => {
     // Without a text it says the usual sentence, with the components the incident names.
     const incident = (await page.readModel()).events.find(({ id }) => id === opened.event?.id);
     expect(incident?.updates[0]?.text).toBe(
-      'This is resolved. Payments API and Webhooks work normally again.',
+      'This is resolved. The problem with Payments API and Webhooks is over.',
     );
     expect(listShown(await page.readModel())).toEqual([
       'operational',
@@ -291,7 +291,7 @@ describe('stainlex status downtime --without-admin (F50, task 1741)', () => {
         scheduledUntilMs: Date.parse('2027-01-11T04:00:00.000Z'),
         updates: [
           {
-            text: 'We are doing planned work on Payments API. It may be unavailable during this time.',
+            text: 'We are doing planned work on Payments API, which may be unavailable during this time.',
           },
         ],
       },
