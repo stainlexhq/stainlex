@@ -160,6 +160,34 @@ describe('README examples in the SDK model (F34, G47-I3)', () => {
     });
   });
 
+  it('an unknown key inside an object is ReadmeExample/UnknownProperty and left out, at any depth', async () => {
+    const spec = accountsSpec.replace(
+      'name: { type: string }',
+      'name: { type: string }, address: { type: object, properties: { city: { type: string }, lines: { type: array, items: { type: object, properties: { text: { type: string } } } } } }, labels: { type: object, additionalProperties: { type: string } }',
+    );
+    const { model, diagnostics } = await buildInlineSdkModel(
+      spec,
+      accountsConfig(
+        '{ endpoint: post /accounts, params: { name: Jane, labels: { any: key }, address: { city: Ghent, ctiy: X, lines: [{ text: a, txet: b }] } } }',
+      ),
+    );
+
+    expect(spec).not.toBe(accountsSpec);
+    expect(model.readmeExamples[0]?.params).toEqual({
+      name: 'Jane',
+      labels: { any: 'key' },
+      address: { city: 'Ghent', lines: [{ text: 'a' }] },
+    });
+    expect(
+      diagnostics
+        .filter(({ code }) => code === 'ReadmeExample/UnknownProperty')
+        .map(({ message }) => message),
+    ).toEqual([
+      expect.stringContaining('passes address.lines.txet, which is not a field'),
+      expect.stringContaining('passes address.ctiy, which is not a field'),
+    ]);
+  });
+
   it('calls the method an alias points to, not the alias, when both are bound to the endpoint', async () => {
     const { model } = await buildInlineSdkModel(
       accountsSpec,

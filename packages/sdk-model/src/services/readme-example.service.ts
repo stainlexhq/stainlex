@@ -165,9 +165,10 @@ export class ReadmeExampleService {
   }
 
   /**
-   * Takes the read-only fields of a model used on both sides of the wire out of the example's
-   * params, reporting each as `ReadmeExample/UnknownProperty` (Note), because a read-only field
-   * is not something a caller sends (the shared request type only makes it optional until Task 110).
+   * Takes the fields a request does not take out of the objects in the example's params, reporting each as
+   * `ReadmeExample/UnknownProperty` (Note): a read-only field of a model used on both sides of the wire, which
+   * is not something a caller sends (the shared request type only makes it optional until Task 110), and a
+   * field the object does not declare, such as a misspelled one (P1).
    */
   private dropReadOnlyFields(
     slot: ReadmeExampleName,
@@ -187,7 +188,11 @@ export class ReadmeExampleService {
         [slot, 'params', ...path],
         {
           severity: DiagnosticSeverity.note,
-          message: `The README example passes ${path.join('.')}, which ${modelName} marks read-only, so it is left out of the call: a caller does not send it.`,
+          message: `The README example passes ${path.join('.')}, ${
+            modelName === null
+              ? `which is not a field of ${path.slice(0, -1).join('.')}, so it is left out of the call.`
+              : `which ${modelName} marks read-only, so it is left out of the call: a caller does not send it.`
+          }`,
           fix: `Remove ${path.join('.')} from the example's params.`,
           target: null,
         },
