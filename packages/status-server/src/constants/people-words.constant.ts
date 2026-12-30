@@ -47,7 +47,7 @@ export const peopleWords = {
     email: 'Email',
     emailHint: 'The one they sign in with.',
     emailHintMicrosoft:
-      'The one they sign in with. Microsoft does not vouch for it: who comes in that way is a new reader, and you change the role then.',
+      'The one they sign in with. Microsoft does not vouch for it: who comes in that way is a new viewer, and you change the role then.',
     role: 'What they may do',
     addConsequence: 'No email is sent. Tell them to sign in at',
     addButton: 'Add person',
