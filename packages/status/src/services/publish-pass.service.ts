@@ -10,6 +10,7 @@ import type { IPublishSettings } from '../interfaces/i-publish-settings.js';
 import type { IPublishStart } from '../interfaces/i-publish-start.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
+import { LinkedPageMapperService } from './linked-page-mapper.service.js';
 import { findForeignFiles, isStoreRight } from './store-standing.function.js';
 import { toPlainModel } from './to-plain-model.function.js';
 
@@ -42,6 +43,8 @@ export class PublishPassService {
    * that alone makes no other page: their ids leave the model with the next change.
    */
   private live: ILiveModel | null = null;
+
+  private readonly linkedPages = new LinkedPageMapperService();
 
   /**
    * @param services - do the steps.
@@ -176,22 +179,24 @@ export class PublishPassService {
     { changedAtMs, serial }: Pick<ISiteEdition, 'changedAtMs' | 'serial'>,
     emergencyFileIds: readonly string[],
   ): ISiteModel {
-    const { days, figures, rows } = content;
     const { isPlain, publicUrl, subscriberUrl } = this.settings;
     const edition = { serial, changedAtMs, publicUrl, subscriberUrl, emergencyFileIds };
-    const model = this.services.mapper.mapSiteModel({ rows, days, figures, edition });
+    const model = this.services.mapper.mapSiteModel({ ...content, edition });
     return isPlain === true ? toPlainModel(model) : model;
   }
 
   /**
-   * Works out when the data last changed. It comes from the change log and not from the pass, so a pass that runs again
-   * draws the same page. It never goes back, but for a time that is yet to come, which only a wrong clock can have written.
+   * Works out when the data last changed. It comes from the change log and the reads of other status pages, and not from the
+   * pass, so a pass that runs again draws the same page. It never goes back, but for a time that is yet to come, which only a
+   * wrong clock can have written.
    */
   private resolveChangedAt({ content, state }: IPublishStart): number {
     const publishedMs = state.manifest?.changedAtMs ?? null;
     const nowMs = this.clock.now().getTime();
     const writtenMs = content.lastWrittenAtMs ?? publishedMs ?? nowMs;
-    return Math.min(Math.max(writtenMs, publishedMs ?? 0), nowMs);
+    const isAfterCommand = state.manifest?.writer === 'cli';
+    const linkedMs = this.linkedPages.findNewestChange(content, isAfterCommand);
+    return Math.min(Math.max(writtenMs, linkedMs, publishedMs ?? 0), nowMs);
   }
 }
 

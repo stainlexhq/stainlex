@@ -213,7 +213,7 @@ export class EmergencyPublishService {
         ...{ storedIds: start.listing.emergencyFileIds, nowMs: this.clock.now().getTime() },
       });
       const model = isPlain ? toPlainModel(merge.model) : merge.model;
-      const isChanged = merge.isChanged || model !== merge.model;
+      const isChanged = merge.isChanged || start.isStateForgotten || model !== merge.model;
       waitingFileIds = listWaiting(start, model);
       page = model;
       const isSameDay = model.days.lastDay === start.model.days.lastDay;

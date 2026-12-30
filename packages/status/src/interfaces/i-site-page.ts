@@ -22,6 +22,8 @@ export interface ISitePage {
   description: string | null;
   /** The team's own links, in their order. */
   links: ISiteLink[];
+  /** The title above the list of other status pages; `null` when they gave it none, and readers see "Status pages". */
+  linkedPagesTitle: string | null;
   /** Dark, light or the reader's choice. */
   theme: PageTheme;
   /** The team's own accent colour, `#rrggbb`; `null` for ours. */

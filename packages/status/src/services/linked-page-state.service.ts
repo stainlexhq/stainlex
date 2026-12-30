@@ -5,8 +5,11 @@ import { LinkedPageState } from '../enums/linked-page-state.enum.js';
 import type { ILinkedPageRead } from '../interfaces/i-linked-page-read.js';
 import type { ILinkedPageShown } from '../interfaces/i-linked-page-shown.js';
 
+/** What of the reads decides. */
+type DecidingRead = Pick<ILinkedPageRead, 'state' | 'stateSince' | 'readAt'>;
+
 /** What a line that was never tried has. */
-const neverRead: Pick<ILinkedPageRead, 'state' | 'stateSince' | 'readAt'> = {
+const neverRead: DecidingRead = {
   state: null,
   stateSince: null,
   readAt: null,
@@ -31,7 +34,7 @@ export class LinkedPageStateService {
    * @returns the state with the time it began and, for `unknown`, what the page said before. A page that has had no good read
    *   for five minutes, or none ever, is `unknown`.
    */
-  resolve(isRead: boolean, read: ILinkedPageRead | undefined): ILinkedPageShown {
+  resolve(isRead: boolean, read: DecidingRead | undefined): ILinkedPageShown {
     if (!isRead) return { state: null, sinceMs: null, stateBefore: null };
     const { state, stateSince, readAt } = read ?? neverRead;
     if (state !== null && this.isAnswering(readAt)) {

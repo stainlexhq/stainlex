@@ -227,6 +227,83 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     );
   });
 
+  it('brings back a page added after the backup', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { linkedPages } = live.content;
+    const [bankUrl, mailUrl, mapsUrl, oldUrl] = ['bank', 'mail', 'maps', 'old'].map(
+      (name) => `https://${name}.example.com`,
+    ) as [string, string, string, string];
+    await linkedPages.add(next(), [
+      { name: 'Bank', url: bankUrl },
+      { name: 'Mail', url: mailUrl },
+      { name: 'Gone', url: oldUrl },
+    ]);
+    const [bank, mail, gone] = (await linkedPages.list('page')).map(({ id }) => id);
+    await database.writeBatch([
+      {
+        sql: `INSERT INTO linkedPageRead (linkedPageId, state, stateSince, readAt, triedAt)
+  SELECT id, 'operational', ?1, ?1, ?1 FROM linkedPage`,
+        values: [page.clock.nowMs],
+      },
+    ]);
+    await live.publish();
+    const backup = await page.database.backUp();
+
+    // Two lines change places in what is unique, and a third one's address goes to a new line.
+    await linkedPages.change(next(), bank ?? '', { url: 'https://between.example.com' });
+    await linkedPages.change(next(), mail ?? '', { url: bankUrl, groupName: 'Suppliers' });
+    await linkedPages.change(next(), bank ?? '', { url: mailUrl });
+    await linkedPages.remove(next(), gone ?? '');
+    await linkedPages.add(next(), [
+      { name: 'Old again', url: oldUrl, logoKey: 'assets/old.png' },
+      { name: 'Maps', url: mapsUrl, isRead: false },
+    ]);
+    const [newest = ''] = (await linkedPages.list('page')).map(({ id }) => id).slice(-1);
+    await linkedPages.order(next(), [newest]);
+    await live.content.pageSettings.change(next(), { linkedPagesTitle: 'Our suppliers' });
+    await live.publish();
+    const expected = await linkedPages.list('page');
+
+    const restored = await restore(backup);
+    const admin = openAdmin(restored);
+    await expect(admin.publish()).resolves.toBe(true);
+
+    expect(await admin.content.linkedPages.list('page')).toEqual(expected);
+    const { linkedPages: shown, page: shownPage } = readModel();
+    expect(shownPage.linkedPagesTitle).toBe('Our suppliers');
+    // What the backup had read of a line was read at its old address.
+    expect(await admin.content.linkedPages.listReads('page')).toEqual([]);
+    expect(shown.map(({ name, state }) => [name, state])).toEqual([
+      ...[
+        ['Maps', null],
+        ['Bank', 'unknown'],
+        ['Mail', 'unknown'],
+        ['Old again', 'unknown'],
+      ],
+    ]);
+
+    await admin.content.linkedPages.remove(next(), newest);
+    await admin.publish();
+    expect(readModel().linkedPages.map(({ name }) => name)).not.toContain('Maps');
+  });
+
+  it('leaves a line alone that was removed and not published yet', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    await live.content.linkedPages.add(next(), [{ name: 'Bank', url: 'bank.example.com' }]);
+    await live.publish();
+    const [bank] = await live.content.linkedPages.list('page');
+    await live.content.linkedPages.remove(next(), bank?.id ?? '');
+
+    const admin = openAdmin(await restore(await page.database.backUp()));
+    await admin.publish();
+
+    expect(readModel().linkedPages).toEqual([]);
+  });
+
   it('takes back once, and what the team does afterwards stays', async () => {
     const { backup, ids } = await loseDisk();
     const admin = openAdmin(await restore(backup));

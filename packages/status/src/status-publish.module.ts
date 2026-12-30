@@ -10,6 +10,7 @@ import type { IStatusReader } from './ports/status-reader.port.js';
 import { createEmergencyIntake } from './status-intake.module.js';
 import { CarriedFileService } from './services/carried-file.service.js';
 import { DatabaseStandingService } from './services/database-standing.service.js';
+import { LinkedPageStateService } from './services/linked-page-state.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OldFileService } from './services/old-file.service.js';
 import { OldPageCopyService } from './services/old-page-copy.service.js';
@@ -147,10 +148,8 @@ function createSiteContentService(reader: IStatusReader, clock: IClock): SiteCon
     new UptimeDayService(),
     new UptimeService(),
   );
-  return new SiteContentService(
-    reader,
-    new SiteRowsService(reader),
-    figures,
-    new LocalTimeService(clock),
-  );
+  return new SiteContentService(reader, new SiteRowsService(reader), figures, {
+    localTimes: new LocalTimeService(clock),
+    linkedPageStates: new LinkedPageStateService(clock),
+  });
 }

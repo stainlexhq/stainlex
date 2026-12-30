@@ -12,6 +12,8 @@ export interface IPublicPageSettings {
   description?: string | null;
   /** See `ISitePage.links`. */
   links?: readonly ISiteLink[];
+  /** See `ISitePage.linkedPagesTitle`. */
+  linkedPagesTitle?: string | null;
   /** See `ISitePage.theme`; dark when it is not set. */
   theme?: PageTheme;
   /** See `ISitePage.accentColour`. */

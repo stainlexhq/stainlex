@@ -134,7 +134,10 @@ export class RestoreCatchUpService {
       const { editionRevision, model } = published;
       const { takeBacks } = this.services;
       const isPageRight = editionRevision === null;
-      if (isPageRight) await takeBacks.takeBackSettings(pageId, model);
+      if (isPageRight) {
+        await takeBacks.takeBackSettings(pageId, model);
+        await takeBacks.takeBackLinkedPages(pageId, model);
+      }
       await takeBacks.takeBackComponents(pageId, model, isPageRight);
       await takeBacks.takeBackEvents(pageId, model, isPageRight);
       await this.noteEmergencyFiles(model);
