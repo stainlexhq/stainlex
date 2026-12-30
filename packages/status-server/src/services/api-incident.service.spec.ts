@@ -230,6 +230,11 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     const cancel = { method: 'POST', path: `/incidents/${id}/cancel`, headers };
     const cancelled = await api.call(cancel);
     expect(cancelled.status).toBe(200);
+    // The usual sentence, as for the button of the admin and a command without it, and not twice.
+    expect(cancelled.body).toMatchObject({
+      ...{ status: 'completed' },
+      incident_updates: [{ body: 'This maintenance was cancelled.' }, {}, {}],
+    });
     expect(await api.call(cancel)).toMatchObject({ status: 200, body: cancelled.body });
     expect((await api.call({ ...cancel, headers: {} })).status).toBe(422);
 

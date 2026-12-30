@@ -18,11 +18,15 @@ export function toApiV2Status(state: PublicEventState): ApiV2EventStatus {
  * Writes the text of an update for such a tool.
  *
  * @param update - its state and its text.
- * @returns the text. One that cancels says so first, because its state no longer does.
+ * @returns the text. One that cancels says so first, because its state no longer does. The usual text of a cancelled downtime is
+ *   that sentence already, and so may be the beginning of a text somebody wrote.
  */
 export function toApiV2Body({ state, text }: Pick<ISiteEventUpdate, 'state' | 'text'>): string {
   if (state !== PublicEventState.cancelled) return text;
-  return [pageWords.events.wasCancelled, text].filter((part) => part !== '').join('\n\n');
+  const { maintenanceCancelled } = pageWords.events;
+  const said = text.trim();
+  if (said.startsWith(maintenanceCancelled)) return text;
+  return said === '' ? maintenanceCancelled : `${maintenanceCancelled}\n\n${text}`;
 }
 
 /**
