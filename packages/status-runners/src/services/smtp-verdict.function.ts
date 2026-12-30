@@ -13,6 +13,9 @@ import {
 /** The first SMTP reply code of a final refusal. */
 const firstFinalReplyCode = 500;
 
+/** How much of a reply is read for its words. A line of one has 512 characters at most (RFC 5321 §4.5.3.1.5). */
+const readReplyLength = 2000;
+
 const { never, pause, tryLater, uncertain } = StatusMailVerdict;
 
 /** @returns a field of an error that has it as text; empty when it has not. */
@@ -54,6 +57,18 @@ function removeWord(text: string, word: string): string {
   return text.replace(new RegExp(wholeWord, 'giu'), ' ');
 }
 
+/**
+ * Cuts a reply to what is read for its words: the time of the patterns that take the names out grows with the square of a long
+ * word, and nothing else is sent meanwhile.
+ *
+ * @returns the start of the reply, without a word that the cut goes through: half an address could read like a limit.
+ */
+function cutReply(reply: string): string {
+  if (reply.length <= readReplyLength) return reply;
+  const start = reply.slice(0, readReplyLength);
+  return start.slice(0, Math.max(start.lastIndexOf(' '), 0));
+}
+
 /** @returns a reply without whatever names somebody: addresses, what stands in angle brackets, and hosts. */
 function removeNames(reply: string, recipient: string): string {
   return removeWord(reply.replace(/<[^>]*>/g, ' '), recipient)
@@ -65,7 +80,7 @@ function removeNames(reply: string, recipient: string): string {
 function resolveReplyVerdict(reply: string, recipient: string, command: string): StatusMailVerdict {
   const replyCode = Number.parseInt(reply, 10);
   const isAboutUs = !messageCommands.has(command) || queueReplyCodes.has(replyCode);
-  const words = removeNames(reply, recipient);
+  const words = removeNames(cutReply(reply), recipient);
   // A person's name can be any word. It is taken out for this one question only: "no such user" must stay whole for `user@corp.example`.
   const name = recipient.slice(0, recipient.lastIndexOf('@'));
   if (isAboutUs || sendingLimitPattern.test(removeWord(words, name))) return pause;
