@@ -20,6 +20,15 @@ function describeSilence({ line, read }: IListedPage): string {
   return `${toSafeText(line.name)}: ${since} ${read?.problem ?? ''}`;
 }
 
+/** @returns the lines of the message about some silent pages: the first ones, and how many more there are. */
+function describeAll(silent: readonly IListedPage[]): string[] {
+  const restCount = silent.length - namedAtMost;
+  return [
+    ...silent.slice(0, namedAtMost).map(describeSilence),
+    ...(restCount > 0 ? [linkedPageWords.andMore(restCount)] : []),
+  ];
+}
+
 /**
  * Tells the team of the listed status pages that have given no state for half an hour (F50, hub design H3.4): once until a
  * page answers again, all in one message.
@@ -32,23 +41,25 @@ export class LinkedPageTroubleService implements ITickPart {
 
   readonly configPart = ServerJob.linkedPageTrouble;
 
+  /** The silent pages that the log names already, while nobody has heard of them. */
+  private loggedIds: ReadonlySet<string> = new Set();
+
   /** @param parts - finds what there is to tell, and tells it. */
   constructor(private readonly parts: ILinkedPageTroubleParts) {}
 
   /** Tells what the team does not know yet. What nobody heard is told again a minute later. */
   async run(): Promise<void> {
-    const { alerts, adminUrl, linkedPages, reportFailure, store } = this.parts;
+    const { alerts, adminUrl, linkedPages, store } = this.parts;
     const page = await readPage(store.reader);
     if (page === null) return;
     const silent = (await listReadPages(linkedPages, page.id)).filter((one) => this.isUntold(one));
+    this.logNew(silent);
     if (silent.length === 0) return;
-    const restCount = silent.length - namedAtMost;
-    const lines = [
-      ...silent.slice(0, namedAtMost).map(describeSilence),
-      ...(restCount > 0 ? [linkedPageWords.andMore(restCount)] : []),
-    ];
-    reportFailure(logLine`Status/LinkedPageUnreadable: ${lines.join(' ')}`);
-    const alert = { title: linkedPageWords.silentTitle, text: lines.join('\n'), link: adminUrl };
+    const alert = {
+      title: linkedPageWords.silentTitle,
+      text: describeAll(silent).join('\n'),
+      link: adminUrl,
+    };
     if (alerts.hasChannels && !(await alerts.tell(alert))) return;
     await store.outsideWrites.write([
       {
@@ -58,6 +69,16 @@ export class LinkedPageTroubleService implements ITickPart {
         values: [JSON.stringify(silent.map(({ line }) => line.id))],
       },
     ]);
+  }
+
+  /** Writes to the log what it does not name yet: while no channel takes the message, it is tried again every minute. */
+  private logNew(silent: readonly IListedPage[]): void {
+    const unlogged = silent.filter(({ line }) => !this.loggedIds.has(line.id));
+    this.loggedIds = new Set(silent.map(({ line }) => line.id));
+    if (unlogged.length === 0) return;
+    this.parts.reportFailure(
+      logLine`Status/LinkedPageUnreadable: ${describeAll(unlogged).join(' ')}`,
+    );
   }
 
   /** Keeps nothing: the log and the team have it, and the next minute tries again. */

@@ -39,6 +39,9 @@ export class LinkedPageWorld {
   /** What the server logged. */
   readonly logLines: string[] = [];
 
+  /** The part that tells the team, which lives as long as the server. */
+  private troubles: LinkedPageTroubleService | null = null;
+
   private constructor(readonly screens: ComponentScreens) {}
 
   /** Opens a page with an empty list; close it after the test. */
@@ -78,7 +81,7 @@ export class LinkedPageWorld {
     const alerts = access.buildServerModule().createTeamAlertService({
       ...{ store, config, httpRequester: this.httpRequester, mailer: null, reportFailure },
     });
-    const troubles = new LinkedPageTroubleService({
+    this.troubles ??= new LinkedPageTroubleService({
       ...{ store, linkedPages: content.linkedPages, clock: access.clock },
       ...{ alerts, adminUrl: null, reportFailure },
     });
@@ -88,7 +91,7 @@ export class LinkedPageWorld {
     });
     await this.finish(ticks.runTick(new AbortController().signal));
     // On a server it has a loop of its own.
-    await this.finish(ticks.runPart(troubles));
+    await this.finish(ticks.runPart(this.troubles));
   }
 
   /** Ticks once a minute, `count` times. */

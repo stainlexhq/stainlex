@@ -233,7 +233,9 @@ describe('LinkedPageTroubleService (F50, task 1854)', () => {
     setPages(0, 1, true);
     world.wait(31 * minuteMs);
     world.httpRequester.status = 500;
-    await world.tickMinutes(1);
+    await world.tickMinutes(3);
+    const logged = world.logLines.filter((line) => line.startsWith('Status/LinkedPageUnreadable'));
+    expect(logged).toHaveLength(1);
     expect((await world.findRead('Vendor 0'))?.isTold).toBe(0);
     world.httpRequester.status = 200;
     await world.tickMinutes(1);

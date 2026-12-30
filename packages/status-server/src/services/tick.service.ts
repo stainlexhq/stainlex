@@ -19,8 +19,11 @@ import { withinTime } from './within-time.function.js';
  * here rejects.
  */
 export class TickService {
-  /** The runs that are under way here, by their lease. */
-  private readonly runs = new Map<LeaseName, Promise<TickPartOutcome>>();
+  /** The work that is under way here, by its lease: without the messages about how it ended, which can take minutes. */
+  private readonly work = new Map<LeaseName, Promise<boolean>>();
+
+  /** What a tick has begun and no longer waits for. */
+  private readonly leftBehind = new Set<Promise<TickPartOutcome>>();
 
   /**
    * @param parts - the jobs.
@@ -45,44 +48,55 @@ export class TickService {
   }
 
   /**
-   * Starts every part, one that goes by another as soon as that is over, however it ended. If a change has begun a run of it
-   * meanwhile, that run comes to its end first: it began before there was anything to go by.
+   * Waits for what a tick no longer waited for.
+   *
+   * @returns once nothing of it is under way; the database may be closed then.
    */
+  async waitUntilIdle(): Promise<void> {
+    await Promise.all(this.leftBehind);
+  }
+
+  /** Starts every part, one that goes by another as soon as the work of that is over, however it ended. */
   private startParts(): Array<Promise<TickPartOutcome>> {
     const free = this.parts.filter(({ runsAfter }) => runsAfter === undefined);
-    const runs = new Map(free.map((part) => [part.leaseName, this.runPart(part)]));
+    const outcomes = free.map((part) => this.runPart(part));
     const later = this.parts.filter(({ runsAfter }) => runsAfter !== undefined);
     return [
-      ...runs.values(),
+      ...outcomes,
       ...later.map(async (part) => {
-        if (part.runsAfter !== undefined) await runs.get(part.runsAfter);
-        await this.runs.get(part.leaseName);
-        return this.runPart(part);
+        if (part.runsAfter !== undefined) await this.waitForWork(part.runsAfter);
+        return this.work.has(part.leaseName) ? this.runAgain(part) : this.runPart(part);
       }),
     ];
   }
 
   /**
-   * Runs one part now, unless a run of it is under way.
+   * Runs a part of which a change has begun a run, once that is over: it began before there was anything to go by. The tick
+   * waits only so long for both together, or two slow runs would make the server look dead. The rest gets to its end alone.
+   */
+  private async runAgain(part: ITickPart): Promise<TickPartOutcome> {
+    const run = this.waitForWork(part.leaseName).then(() => this.runPart(part));
+    this.leftBehind.add(run);
+    void run.finally(() => this.leftBehind.delete(run));
+    return withinTime(run, tickTimes.partTimeoutMs, () => new TickPartTimedOutException()).catch(
+      () => TickPartOutcome.heldElsewhere,
+    );
+  }
+
+  /** Waits for the work under a lease that is under way here, however it ends. */
+  private async waitForWork(leaseName: LeaseName): Promise<void> {
+    await this.work.get(leaseName)?.catch(() => false);
+  }
+
+  /**
+   * Runs one part now, unless its work is under way.
    *
    * @param part - the part.
    * @returns how it ended. The log and the team know of a failure by then.
    */
   async runPart(part: ITickPart): Promise<TickPartOutcome> {
-    if (this.runs.has(part.leaseName)) return TickPartOutcome.heldElsewhere;
-    const run = this.runOnce(part);
-    this.runs.set(part.leaseName, run);
     try {
-      return await run;
-    } finally {
-      this.runs.delete(part.leaseName);
-    }
-  }
-
-  /** Runs one part, and tells whoever must know how it ended. */
-  private async runOnce(part: ITickPart): Promise<TickPartOutcome> {
-    try {
-      if (!(await this.runUnderLease(part))) {
+      if (!(await this.runAlone(part))) {
         return TickPartOutcome.heldElsewhere;
       }
     } catch (error) {
@@ -91,6 +105,18 @@ export class TickService {
     }
     await this.services.alerts.tellBack(part.configPart);
     return TickPartOutcome.done;
+  }
+
+  /** @returns whether the part ran, which it does not while its work is under way here or elsewhere; rejects when it failed. */
+  private async runAlone(part: ITickPart): Promise<boolean> {
+    if (this.work.has(part.leaseName)) return false;
+    const work = this.runUnderLease(part);
+    this.work.set(part.leaseName, work);
+    try {
+      return await work;
+    } finally {
+      this.work.delete(part.leaseName);
+    }
   }
 
   /** @returns whether the lease was free and the part ran; rejects when the part failed. */

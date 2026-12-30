@@ -5,6 +5,7 @@ import {
   describeLiveFile,
   describeOpenIncident,
   htmlAnswer,
+  openstatusSummary,
   oracleStatus,
   stainlexSummary,
   statuspageSummary,
@@ -84,7 +85,7 @@ describe('LinkedPageReaderService (F50, task 1854)', () => {
     const answer = await readFiles({ [summaryPath]: { status: 304 } }, previous);
 
     expect(guardedFetch.requests).toHaveLength(1);
-    expect(guardedFetch.requests[0]).toMatchObject({ entityTag: '"v1"', maxBytes: 2 * 1024 ** 2 });
+    expect(guardedFetch.requests[0]).toMatchObject({ entityTag: '"v1"', maxBytes: 512 * 1024 });
     expect(answer).toMatchObject({ state: LinkedPageState.degraded, entityTag: '"v1"' });
   });
 
@@ -126,7 +127,29 @@ describe('LinkedPageReaderService (F50, task 1854)', () => {
     expect(takePaths()).toEqual([summaryPath, '/live.json']);
 
     const unclear = await readFiles({ ...files, '/live.json': GuardedFetchProblem.noAnswer });
-    expect(unclear).toMatchObject({ state: LinkedPageState.operational, isLiveFileThere: null });
+    expect(unclear.isLiveFileThere).toBeNull();
+  });
+
+  it('believes no green of a page while nobody can say whether it has a live.json, and keeps its trouble', async () => {
+    for (const live of [GuardedFetchProblem.noAnswer, { status: 503 }, { status: 429 }]) {
+      const well = await readFiles({
+        [summaryPath]: { text: statuspageSummary },
+        '/live.json': live,
+      });
+      expect(well).toMatchObject({ state: null, isLiveFileThere: null });
+      expect(well.problem).toBe(linkedPageWords.readFailures.liveFileOld);
+      const bad = await readFiles({
+        [summaryPath]: { text: openstatusSummary },
+        '/live.json': live,
+      });
+      expect(bad.state).toBe(LinkedPageState.degraded);
+    }
+    const knownWithout = describeRead({ triedAt: clock.now().getTime() - 24 * 60 * minuteMs });
+    const daily = await readFiles(
+      { [summaryPath]: { text: statuspageSummary }, '/live.json': { status: 503 } },
+      knownWithout,
+    );
+    expect(daily).toMatchObject({ state: LinkedPageState.operational, isLiveFileThere: false });
   });
 
   it('waits as long as Retry-After says, ten minutes at most', async () => {

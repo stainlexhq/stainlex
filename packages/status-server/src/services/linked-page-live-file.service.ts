@@ -23,8 +23,8 @@ function isUndecided(answer: IGuardedAnswer | GuardedFetchProblem): boolean {
  * Reads the `live.json` of a listed status page, which every stainlex page has and no other (F50, hub design H4.3).
  *
  * @remarks
- * Where it was, one that cannot be read counts as an old one, so that no green state is believed. Only the first look of a day
- * can find that a page is no stainlex page any more.
+ * Where it was, or where nobody can say whether there is one, a file that cannot be read counts as an old one, so that no green
+ * state is believed. Only the first look of a day can find that a page is no stainlex page any more.
  */
 export class LinkedPageLiveFileService {
   /** @param clock - the only source of now. */
@@ -66,9 +66,9 @@ export class LinkedPageLiveFileService {
     previous: ILinkedPageRead | undefined,
   ): ILiveFileRead {
     const wasThere = previous?.isLiveFileThere === 1;
-    const isAsBefore = isUndecided(answer) || (wasThere && !this.isAnotherDay(previous));
-    if (!isAsBefore) return noLiveFile;
-    return wasThere ? { text: '', isLiveFileThere: true } : { text: null, isLiveFileThere: null };
+    const isMissing = !isUndecided(answer) && !(wasThere && !this.isAnotherDay(previous));
+    if (isMissing || previous?.isLiveFileThere === 0) return noLiveFile;
+    return { text: '', isLiveFileThere: wasThere ? true : null };
   }
 
   /** @returns the answer, or why there is none. */

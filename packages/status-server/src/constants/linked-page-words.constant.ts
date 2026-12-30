@@ -27,7 +27,7 @@ const readFailures: Readonly<Record<LinkedReadFailure, string>> = {
   [LinkedReadFailure.listUnreadable]: noState,
   [LinkedReadFailure.isHub]: 'It only lists other status pages, so it has no state of its own.',
   [LinkedReadFailure.liveFileOld]:
-    'It says that all is well, but nothing has looked after it for ten minutes.',
+    'It says that all is well, but not that anybody still looks after it.',
 };
 
 /** What each state is called (F50, hub design H4.3). */

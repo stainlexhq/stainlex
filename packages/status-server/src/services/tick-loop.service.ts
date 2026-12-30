@@ -56,6 +56,7 @@ export class TickLoopService {
     this.stopping.abort();
     this.deliveries?.stop();
     await this.loops;
+    await this.ticks.waitUntilIdle();
   }
 
   /** Publishes a change that no run has tried yet. While another run is under way, the next poll looks again. */

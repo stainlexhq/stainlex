@@ -1,4 +1,5 @@
-import { LeaseName, StatusConfigPart } from '@stainlex/status';
+import { type IStatusConfig, LeaseName, StatusConfigPart } from '@stainlex/status';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
@@ -35,12 +36,15 @@ function createPart(
 }
 
 /** @returns a tick over the parts, on a server of its own. */
-async function buildTick(parts: readonly ITickPart[]): Promise<TickService> {
+async function buildTick(
+  parts: readonly ITickPart[],
+  config: Pick<IStatusConfig, 'teamAlerts'> = {},
+): Promise<TickService> {
   const { store } = await access.openServer();
   const reportFailure = (line: string): void => void logLines.push(line);
   const alerts = access
     .buildServerModule()
-    .createTeamAlertService({ store, config: {}, httpRequester, mailer: null, reportFailure });
+    .createTeamAlertService({ store, config, httpRequester, mailer: null, reportFailure });
   return new TickService(parts, {
     leases: store.leases,
     alerts,
@@ -130,6 +134,71 @@ describe('TickService (F50, task 1748)', () => {
     await expect(begun).resolves.toBe(TickPartOutcome.done);
     await ticked;
     expect(ranParts).toEqual([LeaseName.linkedPages, LeaseName.publish, LeaseName.publish]);
+  });
+
+  it('lets a part run again while the team is still being told that it failed', async () => {
+    let isBroken = true;
+    const publishing = createPart(LeaseName.publish, StatusConfigPart.publishing, () =>
+      isBroken ? Promise.reject(new Error('broken')) : Promise.resolve(),
+    );
+    const slackWebhook = 'https://slack.example.com/hook';
+    const tick = await buildTick([], { teamAlerts: { slackWebhook } });
+    let answer: () => void = () => undefined;
+    const send = httpRequester.send.bind(httpRequester);
+    const sending = vi.spyOn(httpRequester, 'send').mockImplementation(async (request) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return send(request);
+    });
+    const failing = tick.runPart(publishing);
+    await until(() => sending.mock.calls.length === 1);
+
+    isBroken = false;
+    const next = tick.runPart(publishing);
+    await until(() => ranParts.includes(LeaseName.publish));
+    answer();
+    await expect(failing).resolves.toBe(TickPartOutcome.failed);
+    // That it is back is told after the next run, since the first message was still on its way.
+    await expect(next).resolves.toBe(TickPartOutcome.done);
+  });
+
+  it('gives waiting for a run and its own run two minutes together, and calls no slow run a failure', async () => {
+    const slowMs = 100_000;
+    const publishing: ITickPart = {
+      ...createPart(
+        LeaseName.publish,
+        StatusConfigPart.publishing,
+        () => new Promise((resolve) => setTimeout(resolve, slowMs)),
+      ),
+      runsAfter: LeaseName.linkedPages,
+    };
+    const tick = await buildTick([
+      createPart(LeaseName.linkedPages, StatusConfigPart.email),
+      publishing,
+    ]);
+    const passUntil = async (durationMs: number): Promise<void> => {
+      for (let passedMs = 0; passedMs < durationMs; passedMs += 1_000) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await nextTurn();
+      }
+    };
+    const begun = tick.runPart(publishing);
+    await passUntil(1_000);
+    let isFinished = false;
+    const ticked = tick.runTick(signal).then(() => (isFinished = true));
+    await passUntil(115_000);
+    expect(isFinished).toBe(false);
+    await passUntil(8_000);
+    expect(isFinished).toBe(true);
+    await Promise.all([begun, ticked]);
+
+    let isIdle = false;
+    const idle = tick.waitUntilIdle().then(() => (isIdle = true));
+    await passUntil(10_000);
+    expect(isIdle).toBe(false);
+    await passUntil(slowMs);
+    await idle;
+    expect(ranParts.filter((name) => name === String(LeaseName.publish))).toHaveLength(2);
+    expect(logLines).toEqual([]);
   });
 
   it('does not wait for ever for a part that hangs, nor lets another begin beside it at once', async () => {

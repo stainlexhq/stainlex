@@ -12,6 +12,6 @@ export type ReadLinkedFile = (path: string, entityTag?: string) => Promise<IGuar
 
 /** What `live.json` says about whether a page is a stainlex page (F50, hub design H4.3). */
 export interface ILiveFileRead extends Pick<ILinkedPageAnswer, 'isLiveFileThere'> {
-  /** Its text; empty when it must be there and cannot be read; `null` when the page has none, as far as is known. */
+  /** Its text; empty when it cannot be read and may be there; `null` when the page has none. */
   text: string | null;
 }
