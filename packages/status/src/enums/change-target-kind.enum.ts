@@ -16,4 +16,6 @@ export enum ChangeTargetKind {
   emergencyFile = 'emergencyFile',
   /** A line of the list of other status pages. */
   linkedPage = 'linkedPage',
+  /** A ready text for incidents or downtime. */
+  template = 'template',
 }

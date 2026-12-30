@@ -74,6 +74,9 @@ export const changeLogWords = {
   }),
   addedGroup: { before: 'added the group' },
   deletedGroup: { before: 'deleted the group' },
+  addedTemplate: { before: 'added the template' },
+  changedTemplate: (what: string): IChangeDeed => ({ before: `changed ${what} of the template` }),
+  deletedTemplate: { before: 'deleted the template' },
   settledByHand: { before: 'did by hand a change to', after: 'that was made without the admin' },
   discarded: { before: 'discarded a change to', after: 'that was made without the admin' },
   /** For a change of which nobody can tell what it was about. */

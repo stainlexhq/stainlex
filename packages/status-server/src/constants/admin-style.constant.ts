@@ -104,6 +104,7 @@ ${checkPanelStyle}
 /* Form */
 .form-fold:not([open]) > summary { border-bottom: 0; }
 .form-fold > .panel { border: 0; background: none; }
+.template-picker { margin-bottom: var(--status-space-6); }
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
 .form-section > * + * { margin-top: var(--status-space-4); }

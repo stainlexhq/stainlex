@@ -21,6 +21,7 @@ import { LinkedPageService } from './services/linked-page.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { NoticeService } from './services/notice.service.js';
 import { PageSettingsService } from './services/page-settings.service.js';
+import { TemplateService } from './services/template.service.js';
 
 /**
  * Builds the services that read and change what the page shows (F50, design part 1 §3).
@@ -52,5 +53,6 @@ export function createStatusContentServices(
     downtimeOverlaps: new DowntimeOverlapService(store),
     emergencyConflicts: new EmergencyConflictService(store),
     linkedPages: new LinkedPageService(store, random),
+    templates: new TemplateService(store, random),
   };
 }
