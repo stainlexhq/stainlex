@@ -13,13 +13,14 @@ import {
   createDowntime,
   createEvent,
 } from '../test-support/site-model-parts.spec-support.js';
+import { HubHeadlineService } from './hub-headline.service.js';
 import { PageEventsService } from './page-events.service.js';
 import { PageHeadlineService } from './page-headline.service.js';
 import { PageTimeService } from './page-time.service.js';
 
 const time = new PageTimeService();
 const events = new PageEventsService(time);
-const headlines = new PageHeadlineService(time);
+const headlines = new PageHeadlineService(time, new HubHeadlineService(time));
 const {
   degradedPerformance: degraded,
   majorOutage: major,

@@ -8,6 +8,7 @@ import {
   createGoodDayModel,
   createIncidentModel,
 } from '../../packages/status/src/test-support/front-page-models.spec-support.js';
+import { hubModels } from '../../packages/status/src/test-support/hub-models.spec-support.js';
 
 /** The approved page with the sign-up form, which the front page draws once there are emails (Core). */
 const signUpMockup = fileURLToPath(
@@ -21,6 +22,7 @@ const models = {
   'page-ok': createGoodDayModel,
   'page-incident': createIncidentModel,
   'page-downtime': createDowntimeModel,
+  ...hubModels,
 };
 
 /** The pages a test can publish: the days of the approved mockups. */

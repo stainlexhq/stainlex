@@ -302,9 +302,9 @@ function defineRealPageTests(openNew: OpenRig): void {
     const frontPage = files.get('index.html') ?? '';
     expect(frontPage).toContain(`data-status-serial="${String(serial)}"`);
     expect(frontPage).toContain('Some card payments are failing');
-    // The full database names a logo and an icon of the team's own, which only the admin puts in the store.
+    // The full database names logos and an icon of the team, which only the admin puts in the store.
     const loadedKeys = [...frontPage.matchAll(/assets\/[\w.]+/g)].map(([key]) => key);
-    const ownKeys = loadedKeys.filter((key) => !/logo1|logo2|icon1/.test(key));
+    const ownKeys = loadedKeys.filter((key) => !/logo1|logo2|icon1|supplier1/.test(key));
     // Our style, the one of the team, and the script.
     expect(ownKeys).toHaveLength(3);
     expect([...files.keys()]).toEqual(

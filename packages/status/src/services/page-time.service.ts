@@ -1,4 +1,5 @@
 import { pageWords } from '../constants/page-words.constant.js';
+import type { ISiteModel } from '../interfaces/i-site-model.js';
 
 const MS_PER_DAY = 86_400_000;
 
@@ -118,6 +119,13 @@ export class PageTimeService {
     const day = this.toDay(moment, timeZone);
     const time = `${this.formatClock(moment, timeZone)} ${this.formatZone(moment, timeZone)}`;
     return day === today ? time : `${this.formatShortDay(day)}, ${time}`;
+  }
+
+  /** @returns `09:41` on the page's clock, and `28 Dec, 09:41` when that was not the page's newest day. */
+  formatPageClock(moment: number, { days, page }: Pick<ISiteModel, 'days' | 'page'>): string {
+    const day = this.toDay(moment, page.timeZone);
+    const time = this.formatClock(moment, page.timeZone);
+    return day === days.lastDay ? time : `${this.formatShortDay(day)}, ${time}`;
   }
 
   /** @returns `09:41` beside a moment of the same day, and `28 Dec, 09:41` beside one of another day. */
