@@ -32,6 +32,7 @@ the status page has pages here so far: a design, reviewed, and a build plan, app
 | [F50 plan, checks](f50-status-page-plan-checks-v1.md) | Which task covers each Statuspage row, creates each table, code, command and route, and tests each failure. |
 | [F50 accessibility proof v1](f50-accessibility-proof-v1.md) | Task 1776: the 20 minutes with a keyboard and a screen reader, to be signed by the person who did them, and what the machine checked on every page and state. |
 | [M22 proof v1](m22-proof-v1.md) | The monitor groundwork (M22): each promise, the test that proves it, and what only a real cloud account can show. |
+| [M23 proof v1](m23-proof-v1.md) | A page that is run without its admin (M23): each promise, the test that proves it, the measured sizes, and what is not proved. |
 
 The decisions are in [decision log, phase 4, F50](../../06-decisions/decision-log-phase-4-f50-v1.md), and the move from
 Atlassian in [from Atlassian Statuspage](../../04-migration/from-atlassian-statuspage-v1.md).

@@ -226,6 +226,9 @@ jobs:
   #      819), alone because it runs about half an hour; it needs Go and the seeded module cache.
   #   8. `mcp-docker`: the two Docker images of a generated MCP server, with and without Deno (M9 task 758). It builds
   #      them with the runner's Docker and the network, and pushes nothing.
+  #   9. `status-page`: the status page and its admin in a browser, and a page that is run without its admin, on a folder and
+  #      on a local S3 store (F50, task 1743). It needs the build and the runner's Chrome, and no seed.
+  #   10. `status-accessibility`: every screen of the status page against WCAG 2.2 AA (F50, task 1776), about ten minutes alone.
   # Every file under `test/e2e` belongs to exactly one shard: `tools/ci-e2e-shards.spec.ts` fails otherwise.
   e2e:
     name: E2E ${{ matrix.shard.name }}
@@ -239,7 +242,7 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud status-page-script status-admin-components status-admin-incidents status-custom-html f50-accessibility cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
           - name: mcp-docker
             files: mcp-docker
           - name: python-go
@@ -252,6 +255,10 @@ jobs:
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball
+          - name: status-page
+            files: status-page-script status-admin-components status-admin-incidents status-custom-html status-api-trial f50-emergency
+          - name: status-accessibility
+            files: f50-accessibility
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.runner && 300 || matrix.shard.timeoutMinutes || 60 }}
     steps:
