@@ -2,6 +2,10 @@
 export enum ServerJob {
   /** Starting and ending downtime, and reminding the team. */
   clock = 'clock',
+  /** Reading the listed status pages. */
+  linkedPages = 'linkedPages',
+  /** Telling the team of listed status pages that give no state. */
+  linkedPageTrouble = 'linkedPageTrouble',
   /** Deleting old rows. */
   retention = 'retention',
 }

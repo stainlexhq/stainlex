@@ -142,6 +142,7 @@ export function createGoodDayModel(): ISiteModel {
       customCss: null,
       customHeaderHtml: null,
       customFooterHtml: null,
+      linkedPagesTitle: null,
     },
     groups: ['Payments', 'Your account', 'Connections'].map((name, position) => ({
       id: ['payments', 'account', 'connections'][position] ?? '',
@@ -153,6 +154,7 @@ export function createGoodDayModel(): ISiteModel {
     })),
     components: createComponents(),
     events: createCalmEvents(),
+    linkedPages: [],
     emergencyIds: [],
   };
 }

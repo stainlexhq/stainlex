@@ -31,12 +31,16 @@ export function readPageFields({
 /** @returns the settings that are words. */
 function readWords(
   settings: IPublicPageSettings,
-): Pick<PageFields, 'headline' | 'description' | 'links' | 'isHiddenFromSearch'> {
+): Pick<
+  PageFields,
+  'headline' | 'description' | 'links' | 'isHiddenFromSearch' | 'linkedPagesTitle'
+> {
   return {
     headline: settings.headline ?? null,
     description: settings.description ?? null,
     links: (settings.links ?? []).map(({ label, url }) => ({ label, url })),
     isHiddenFromSearch: settings.isHiddenFromSearch ?? false,
+    linkedPagesTitle: settings.linkedPagesTitle ?? null,
   };
 }
 

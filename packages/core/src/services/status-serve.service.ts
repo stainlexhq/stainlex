@@ -169,10 +169,11 @@ export class StatusServeService {
     useCopy: IBackupOptions['useCopy'],
   ): TickLoopService {
     const { adminUrl, email, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
-    const { generator, httpRequester, isEmergencyFile, serverModule } = this.parts;
+    const { generator, guardedFetch, httpRequester, isEmergencyFile, serverModule } = this.parts;
     return serverModule.createTickLoop({
       ...{ store, target, generator, adminUrl, publicUrl, subscriberUrl },
       feedStores: this.openFeedStores(request),
+      guardedFetch,
       backups: this.openBackups(request, useCopy),
       subscriberMail:
         mailer === null || email === undefined || subscriberUrl === undefined

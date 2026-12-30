@@ -15,6 +15,7 @@ import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
+import { LinkedPageMapperService } from './linked-page-mapper.service.js';
 import { readPageFields } from './read-page-fields.function.js';
 
 /** The rows of the 90 days by the component they are of, each list in the order of the rows. */
@@ -34,14 +35,17 @@ interface IComponentHistory {
  * It is pure: the same source gives the same model, with every list in the order of the rows.
  */
 export class SiteModelMapperService {
+  private readonly linkedPages = new LinkedPageMapperService();
+
   /**
    * Makes the model.
    *
    * @param source - the rows, what was worked out from them, and what the publishing pass adds.
    * @returns the model.
-   * @throws Error when a component on the page has no figures.
+   * @throws Error when a component on the page has no figures, or a linked page no state.
    */
-  mapSiteModel({ rows, days, figures, edition }: ISiteModelSource): ISiteModel {
+  mapSiteModel(source: ISiteModelSource): ISiteModel {
+    const { rows, days, figures, edition } = source;
     const storedFileIds = new Set(edition.emergencyFileIds);
     // Looked up once for each component, of which there can be 1,100.
     const history: IComponentHistory = {
@@ -67,6 +71,7 @@ export class SiteModelMapperService {
         .filter(({ archivedAtMs }) => archivedAtMs === null)
         .map((component) => this.mapComponent(component, history, figures.components)),
       events: this.mapEvents(rows),
+      linkedPages: this.linkedPages.mapLinkedPages(source),
       emergencyIds: rows.heldEmergencyIds.filter((id) => storedFileIds.has(id)),
     };
   }

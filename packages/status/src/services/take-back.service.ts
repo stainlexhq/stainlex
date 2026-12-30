@@ -22,6 +22,7 @@ import { type EventRecord, isDowntimeRecord } from './site-event-record.function
 import { createStatusId } from './status-id.function.js';
 import { planComponents } from './take-back-component.function.js';
 import { mergePublicEvent } from './take-back-event.function.js';
+import { planLinkedPages } from './take-back-linked-page.function.js';
 
 /** What turns the parts of a model into statements. */
 interface ITakeBackServices {
@@ -89,6 +90,24 @@ export class TakeBackService {
           ...(await planComponents(context, wanted)),
           ...this.services.statuses.toSpanStatements(pageId, context.atMs),
         ],
+        replacedTexts: [],
+      }),
+    });
+  }
+
+  /**
+   * Takes the list of other status pages back.
+   *
+   * @param pageId - the page.
+   * @param model - the public model, which is right about the list. A command without the admin never changes it, so a database
+   *   that knows the published change has the list as new as the page.
+   */
+  async takeBackLinkedPages(pageId: string, { linkedPages }: ISiteModel): Promise<void> {
+    if ((await planLinkedPages(this.store.reader, pageId, linkedPages)).length === 0) return;
+    await this.store.contentWrites.write({
+      ...this.createWrite(pageId, ChangeTargetKind.page, pageId),
+      plan: async ({ reader }) => ({
+        statements: await planLinkedPages(reader, pageId, linkedPages),
         replacedTexts: [],
       }),
     });

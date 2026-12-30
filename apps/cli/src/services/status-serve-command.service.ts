@@ -59,7 +59,7 @@ export class StatusServeCommandService {
       .addOption(
         new Option(
           '--subscriber-port <n>',
-          'the port where readers sign up for emails, change them and leave; it is open only with subscriberUrl in status.yml',
+          'the port where readers sign up for status updates, change them and leave; it is open only with subscriberUrl in status.yml',
         )
           .default(statusDefaultSubscriberPort)
           .argParser(parsePort),
@@ -139,7 +139,7 @@ export class StatusServeCommandService {
     const signUp =
       subscriberPort === null || subscriberUrl === undefined
         ? ''
-        : `Readers sign up for emails on port ${String(subscriberPort)}. It must be reached at ${subscriberUrl}\n`;
+        : `Readers sign up for status updates on port ${String(subscriberPort)}. It must be reached at ${subscriberUrl}\n`;
     this.diagnosticsReporterService.writeOut(
       format === OutputFormat.json
         ? `${JSON.stringify(report, null, 2)}\n`

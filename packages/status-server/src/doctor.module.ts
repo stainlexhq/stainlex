@@ -12,6 +12,7 @@ import { DoctorEmergencyService } from './services/doctor-emergency.service.js';
 import { DoctorFeedService } from './services/doctor-feed.service.js';
 import { DoctorHostService } from './services/doctor-host.service.js';
 import { DoctorMailService } from './services/doctor-mail.service.js';
+import { DoctorLinkedPageService } from './services/doctor-linked-page.service.js';
 import { DoctorPageFileService } from './services/doctor-page-file.service.js';
 import { DoctorProviderService } from './services/doctor-provider.service.js';
 import { DoctorRequestService } from './services/doctor-request.service.js';
@@ -41,6 +42,7 @@ export function createDoctor(
     new DoctorStoreService(options, new StoreConditionCheckService(random), random),
     new DoctorBackupService(options, clock),
     new DoctorEmergencyService(options, clock),
+    new DoctorLinkedPageService(options),
     new DoctorAddressService({ options, requests, pageFiles, clock, random }),
     feeds,
     new DoctorProviderService(options, feeds),

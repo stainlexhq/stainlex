@@ -90,7 +90,7 @@ describe('SignUpLimitService (F50, task 1788)', () => {
     await signUpFromElsewhere(readerAddress, 1);
     await signUpFromElsewhere(readerAddress, 2);
     expect(await countMails()).toBe(2);
-    expect(world.mailer.mails[1]?.subject).toBe('Your emails from Acme');
+    expect(world.mailer.mails[1]?.subject).toBe('Your status updates about Acme');
     await world.leave(token);
     await signUpFromElsewhere(readerAddress, 3);
     expect(await countMails()).toBe(2);
@@ -169,7 +169,7 @@ describe('SignUpLimitService (F50, task 1788)', () => {
     }
     expect(world.alerts).toEqual([
       {
-        title: 'Sign-up by email is paused',
+        title: 'Sign-up for status updates is paused',
         text: 'There were 500 sign-ups within an hour, which looks like abuse. It goes on by itself at 2026-01-01 01:00 UTC. The links in emails work meanwhile, also those to leave.',
         link: null,
       },

@@ -37,10 +37,10 @@ export class PagePreviewService {
     addresses: Pick<ISiteEdition, 'publicUrl' | 'subscriberUrl'>,
   ): Promise<ISiteModel> {
     const nowMs = this.clock.now().getTime();
-    const { rows, days, figures, lastWrittenAtMs } = await this.contents.readContent(pageId, nowMs);
-    const changedAtMs = lastWrittenAtMs ?? nowMs;
+    const content = await this.contents.readContent(pageId, nowMs);
+    const changedAtMs = content.lastWrittenAtMs ?? nowMs;
     const edition = { serial: 0, changedAtMs, ...addresses, emergencyFileIds: [] };
-    return this.mapper.mapSiteModel({ rows, days, figures, edition });
+    return this.mapper.mapSiteModel({ ...content, edition });
   }
 
   /**
@@ -48,13 +48,13 @@ export class PagePreviewService {
    *
    * @param pageId - the page.
    * @param subscriberUrl - where readers sign up for emails; `undefined` while they cannot.
-   * @param fields - its name and settings as they would be. The logos are `data:` addresses, because the page loads nothing.
+   * @param fields - its name and settings as they would be; the title of the list of other status pages is the saved one. The logos are `data:` addresses, because the page loads nothing.
    * @returns the whole document, with its files in it. It has no script.
    */
   async drawFrontPage(
     pageId: string,
     subscriberUrl: string | undefined,
-    fields: PageFields,
+    fields: Omit<PageFields, 'linkedPagesTitle'>,
   ): Promise<string> {
     const model = await this.readModel(pageId, { publicUrl: '', subscriberUrl });
     const page = { ...model.page, ...fields };

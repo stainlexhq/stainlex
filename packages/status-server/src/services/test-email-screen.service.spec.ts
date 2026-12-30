@@ -69,7 +69,7 @@ describe('the test email and the send switch (F50, task 1793)', () => {
     });
     expect(passed.headers.get('Location')).toBe(`${testEmailPath}?done=passed`);
     expect(readWords(await browser.open(`${testEmailPath}?done=passed`))).toContain(
-      'The test has passed. Emails to subscribers are switched on.',
+      'The test has passed. Status updates by email are switched on.',
     );
     await world.sendQueue();
     expect(provider.mails.slice(1).map(({ to }) => to)).toEqual([

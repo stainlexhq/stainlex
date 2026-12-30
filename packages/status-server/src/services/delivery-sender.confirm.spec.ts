@@ -36,7 +36,7 @@ describe('DeliverySenderService and new subscribers (F50, task 1790)', () => {
     expect(mails).toHaveLength(2);
     for (const { address, linkToken } of await signUps.listSubscribers()) {
       const { subject, text = '' } = mails.find(({ to }) => to === address) ?? {};
-      expect(subject).toBe('Confirm your emails from Acme');
+      expect(subject).toBe('Confirm your status updates about Acme');
       expect(text).toContain(`${subscriberOrigin}/confirm/${linkToken}\n`);
       expect(text).toContain('If it was not you, ignore this mail.');
     }

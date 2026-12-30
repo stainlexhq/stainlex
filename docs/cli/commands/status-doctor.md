@@ -49,6 +49,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | The last backup | A last backup that is over a day old, with its time, or none at all. |
 | The last drill | More than 90 days without a rehearsal of writing without the admin, or none at all. It gives you the command. |
 | Changes made without the admin | Changes that did not fit and wait for a decision, with the reason of each. |
+| The listed status pages | A status page on your list whose last read gave no state, and why. |
 | The public address | See below. |
 | The monitor's news, one check for each store | A monitor that has gone quiet, a clock that is ahead, and news that cannot be read. |
 | The monitor's news without a key | News that anybody can read. It names your checks and hosts. |

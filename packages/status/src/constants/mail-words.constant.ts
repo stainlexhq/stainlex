@@ -1,10 +1,10 @@
 import { MailKind } from '../enums/mail-kind.enum.js';
+import { toServiceName } from '../services/page-name.function.js';
 
-/** @returns the names of a choice, such as `the whole page` or `these components: Webhooks, Payments API`. */
-function toScope(componentNames: readonly string[] | null): string {
-  return componentNames === null
-    ? 'the whole page'
-    : `these components: ${componentNames.join(', ')}`;
+/** @returns what a person is told of, such as `Larkmoor` or `Larkmoor: Webhooks, Payments API`. */
+function toTopic(pageName: string, componentNames: readonly string[] | null): string {
+  const service = toServiceName(pageName);
+  return componentNames === null ? service : `${service}: ${componentNames.join(', ')}`;
 }
 
 /**
@@ -48,34 +48,35 @@ export const mailWords = {
 
   footer: {
     reason: (address: string, pageName: string, componentNames: readonly string[] | null): string =>
-      `You get this email because ${address} is signed up for emails from ${pageName} about ${toScope(componentNames)}.`,
+      `You get this because ${address} is signed up for status updates about ${toTopic(pageName, componentNames)}.`,
     manage: 'Change what you get',
-    leave: 'Stop these emails',
+    leave: 'Stop these updates',
   },
 
   confirm: {
-    subject: (pageName: string): string => `Confirm your emails from ${pageName}`,
-    title: 'Confirm your emails',
+    subject: (pageName: string): string =>
+      `Confirm your status updates about ${toServiceName(pageName)}`,
+    title: 'Confirm your status updates',
     request: (pageName: string): string =>
-      `Someone signed this address up for emails about ${pageName}. To get them, open this page and confirm:`,
+      `Someone signed this address up for status updates about ${toServiceName(pageName)}. To get them, open this page and confirm:`,
     button: 'Confirm',
     notYou:
       'If it was not you, ignore this mail. You get no updates, and the address is deleted after 7 days.',
   },
   manage: {
-    subject: (pageName: string): string => `Your emails from ${pageName}`,
-    title: 'Your emails',
+    subject: (pageName: string): string => `Your status updates about ${toServiceName(pageName)}`,
+    title: 'Your status updates',
     request: (pageName: string): string =>
-      `Somebody asked for the link to your emails about ${pageName}. Open this page to change them, to see what we keep about you, or to leave:`,
-    button: 'Open your emails',
+      `Somebody asked for the link to your status updates about ${toServiceName(pageName)}. Open this page to change them, to see what we keep about you, or to leave:`,
+    button: 'Open your status updates',
     notYou: 'If it was not you, ignore this mail. Nothing changes.',
   },
   /** The test email of an owner (task 1793). */
   test: {
-    subject: (pageName: string): string => `Test: status updates about ${pageName}`,
+    subject: (pageName: string): string => `Test: status updates about ${toServiceName(pageName)}`,
     title: 'The test email is here',
     request: (pageName: string): string =>
-      `Nothing is wrong. Copy the headers of this email, and paste them on the page that the button opens. Then ${pageName} can send status updates.`,
+      `Nothing is wrong. Copy the headers of this email, and paste them on the page that the button opens. Then status updates about ${toServiceName(pageName)} can go out.`,
     button: 'Paste the headers',
     notYou: 'If you did not ask for this test, ignore this email. Nothing changes.',
   },

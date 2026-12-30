@@ -40,7 +40,7 @@ const faults: Readonly<Record<MailHeaderFault, FaultAdvice>> = {
 
 /** Every fixed word of the screen "Email to subscribers" (F50, design appendix §D, the test email; look guide §9). */
 export const testEmailWords = {
-  title: 'Email to subscribers',
+  title: 'Status updates by email',
   on: 'On',
   off: 'Off',
   whyOff:
@@ -70,7 +70,7 @@ export const testEmailWords = {
     ],
     field: 'What you copied',
     fieldHint: 'Paste all of it. We look only at the headers, and keep none of it.',
-    consequence: 'When all is right, emails to subscribers are switched on.',
+    consequence: 'When all is right, status updates by email are switched on.',
     button: 'Check it',
   },
   sent: { title: 'The test email is on its way.', text: 'One more step, below.' },
@@ -87,7 +87,7 @@ export const testEmailWords = {
   },
   passed: {
     title: 'The test has passed.',
-    text: 'Emails to subscribers are switched on.',
+    text: 'Status updates by email are switched on.',
     panel: 'All set',
     proof: (time: string): string =>
       `A test email passed on ${time}. You need another test only when you change the sender or the mail server.`,

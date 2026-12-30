@@ -128,7 +128,7 @@ describe('SubscriberMailService (F50, task 1792)', () => {
       address: 'a@example.com',
       linkToken: 'abc',
     });
-    expect(page.subject).toBe('Confirm your emails from Lark moor');
+    expect(page.subject).toBe('Confirm your status updates about Lark moor');
   });
 
   it('loads nothing from outside but the logo of the page', () => {
@@ -165,8 +165,8 @@ describe('SubscriberMailService (F50, task 1792)', () => {
   });
 
   it('says the kind of each mail in its subject, with the page after it', () => {
-    expect(composeSample('confirm').subject).toBe('Confirm your emails from Larkmoor');
-    expect(composeSample('manage-link').subject).toBe('Your emails from Haverstock Pay');
+    expect(composeSample('confirm').subject).toBe('Confirm your status updates about Larkmoor');
+    expect(composeSample('manage-link').subject).toBe('Your status updates about Haverstock Pay');
     expect(composeSample('new-incident').subject).toBe(
       'New incident: Delayed webhook deliveries (Larkmoor)',
     );
@@ -195,7 +195,7 @@ describe('SubscriberMailService (F50, task 1792)', () => {
       expect(part).toContain(`https://status-mail.haverstock.example/leave/${token}`);
       expect(part).toContain('https://status.haverstock.example/incidents/inc_card_declines');
     }
-    expect(mail.text).toContain('about these components: Card payments.');
+    expect(mail.text).toContain('about Haverstock Pay: Card payments.');
     expect(mail.text).toContain('Times are New York time (EST).');
     expect(mail.text).toContain('Card payments (partial outage)');
     expect(haverstockPage.logoUrl).not.toBeNull();
@@ -211,6 +211,23 @@ describe('SubscriberMailService (F50, task 1792)', () => {
         );
       for (const line of ours) expect(line, id).not.toContain('!');
     }
+  });
+
+  it('does not say status twice when the name of the page ends in it', () => {
+    const request = findSample('confirm').request;
+    const mail = service.compose({
+      ...request,
+      page: { ...larkmoorPage, name: 'Larkmoor Status' },
+    });
+    expect(mail.subject).toBe('Confirm your status updates about Larkmoor');
+    expect(mail.text).toContain(
+      'Someone signed this address up for status updates about Larkmoor.',
+    );
+    const manage = service.compose({
+      ...(findSample('update').request as IEventMailRequest),
+      page: { ...haverstockPage, name: 'Haverstock status page' },
+    });
+    expect(manage.text).toContain('status updates about Haverstock: Card payments.');
   });
 
   it('carries the dark colours for both families of mail program', () => {

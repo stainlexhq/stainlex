@@ -6,6 +6,7 @@ import type { ISiteEventComponentRow } from '../interfaces/i-site-event-componen
 import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteGroup } from '../interfaces/i-site-group.js';
 import type { ISiteImportedDayRow } from '../interfaces/i-site-imported-day-row.js';
+import type { ISiteLinkedPageRow } from '../interfaces/i-site-linked-page-row.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
 import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteSpanRow } from '../interfaces/i-site-span-row.js';
@@ -123,16 +124,25 @@ export class SiteRowsService {
   private async readRowsOf(page: ISitePageRow, window: ISiteWindow): Promise<ISiteRows> {
     const events = await this.readEvents(page.id, window.startMs);
     const eventIdsJson = JSON.stringify(events.map(({ id }) => id));
-    const [groups, components, spans, importedDays, eventComponents, updates, heldEmergencyIds] =
-      await Promise.all([
-        this.readGroups(page.id),
-        this.readComponents(page.id),
-        this.readSpans(page.id, window.startMs),
-        this.readImportedDays(page.id, window),
-        this.readEventComponents(eventIdsJson),
-        this.readUpdates(eventIdsJson),
-        this.readHeldEmergencyIds(),
-      ]);
+    const [
+      groups,
+      components,
+      spans,
+      importedDays,
+      eventComponents,
+      updates,
+      linkedPages,
+      heldEmergencyIds,
+    ] = await Promise.all([
+      this.readGroups(page.id),
+      this.readComponents(page.id),
+      this.readSpans(page.id, window.startMs),
+      this.readImportedDays(page.id, window),
+      this.readEventComponents(eventIdsJson),
+      this.readUpdates(eventIdsJson),
+      this.readLinkedPages(page.id),
+      this.readHeldEmergencyIds(),
+    ]);
     return {
       page,
       groups,
@@ -142,6 +152,7 @@ export class SiteRowsService {
       events,
       eventComponents,
       updates,
+      linkedPages,
       heldEmergencyIds,
     };
   }
@@ -229,6 +240,17 @@ export class SiteRowsService {
     AND state IN (SELECT value FROM json_each(?2))
   ORDER BY incidentId, displayAt DESC, rowid DESC`,
       values: [eventIdsJson, publicStatesJson],
+    });
+  }
+
+  /** Reads the list of other status pages, each line with its state and the times of that, and nothing else of the reads. */
+  private readLinkedPages(pageId: string): Promise<ISiteLinkedPageRow[]> {
+    return this.reader.readAll<ISiteLinkedPageRow>({
+      sql: `SELECT id, name, url, groupName, position, logoKey, isRead, createdAt AS createdAtMs, updatedAt AS updatedAtMs,
+    state, stateSince, readAt
+  FROM linkedPage LEFT JOIN linkedPageRead ON linkedPageRead.linkedPageId = linkedPage.id
+  WHERE pageId = ?1 ORDER BY position, id`,
+      values: [pageId],
     });
   }
 

@@ -1,3 +1,4 @@
+import { linkedPageComponentStatuses } from '../constants/linked-page-component-statuses.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
@@ -29,7 +30,7 @@ export class SiteFiguresService {
    * @param rows - the page's rows.
    * @param days - the days its uptime covers, today cut at the moment the figures are for.
    * @returns the figures of every component on the page. One without an open span has none, and the mapper refuses it:
-   *   nobody may guess what is shown to readers.
+   *   nobody may guess what is shown to readers. A page without components has the status of its list of other status pages.
    */
   workOutFigures(rows: ISiteFiguresSource, days: readonly ILocalDay[]): ISiteFigures {
     const spansById = Map.groupBy(rows.spans, ({ componentId }) => componentId);
@@ -55,7 +56,12 @@ export class SiteFiguresService {
         runs: joinDays(uptimeDays),
       });
     }
-    const shownStatuses = [...components.values()].map(({ shownStatus }) => shownStatus);
+    const isWithoutComponents = rows.components.every(({ archivedAtMs }) => archivedAtMs !== null);
+    const shownStatuses = isWithoutComponents
+      ? rows.linkedStates
+          .filter((state) => state !== null)
+          .map((state) => linkedPageComponentStatuses[state])
+      : [...components.values()].map(({ shownStatus }) => shownStatus);
     return { overallStatus: this.overallStatuses.resolveOverallStatus(shownStatuses), components };
   }
 }

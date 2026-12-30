@@ -24,7 +24,7 @@ stainlex status serve [flags]
 
 - `--subscriber-port <n>`
 
-  the port where readers sign up for emails, change them and leave; it is open only with subscriberUrl in status.yml (default: `8081`)
+  the port where readers sign up for status updates, change them and leave; it is open only with subscriberUrl in status.yml (default: `8081`)
 
 - `--state <file>`
 
