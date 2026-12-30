@@ -101,8 +101,13 @@ There is no key for Cloud Storage. The admin uses the credentials that Google gi
 With `--store ./page` and your two names, the proxy in `compose.yml` serves both the page and the admin, and gets the certificates for both:
 
 ```sh
-$ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init \
-    --page status.example.com --admin status-admin.example.net --store ./page
+$ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store ./page
 ```
 
 One server is then all there is. When it is down, so is the page.

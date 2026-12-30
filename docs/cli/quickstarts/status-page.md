@@ -15,10 +15,16 @@ You need Docker with Compose 2.23.1 or newer. You do not need Node, and there is
 
 ### 1. Write the files
 
-Make an empty folder, and run this in it:
+Make an empty folder:
 
 ```sh
-$ mkdir status-page && cd status-page
+$ mkdir status-page
+$ cd status-page
+```
+
+Run this in it:
+
+```sh
 $ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
 Wrote status.yml
 Wrote compose.yml
@@ -84,8 +90,7 @@ Take none of them from a provider that your product runs on. Otherwise the page 
 On the server, in an empty folder:
 
 ```sh
-$ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init \
-    --page status.example.com --admin status-admin.example.net --store s3://acme-status
+$ docker run --rm -it --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 Endpoint of the store (press Enter for Amazon S3):
 Access key ID (press Enter to use the standard AWS credentials of this server): AKIDEXAMPLE
 Secret access key (it is not shown while you type):
@@ -93,6 +98,12 @@ Wrote status.yml
 Wrote compose.yml
 Wrote .env
 Wrote monitors/status-page.monitor.yml
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -it -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 ```
 
 It asks for the store's key and tries the store. If the store cannot be used, it says why and writes nothing, so you can run it again. A warning about the page's address does not stop you: a new name can take an hour to work.

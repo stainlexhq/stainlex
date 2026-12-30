@@ -36,14 +36,23 @@ Do this only when your user asks for a new page. Run it in an empty folder. It a
 docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
 ```
 
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" ghcr.io/stainlexhq/stainlex-status init --store ./page
+```
+
 That is a page on this machine alone. For a real one, name the page, the admin and a store, and pass the store's key on
 from your environment, by name:
 
 ```sh
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
-  -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY \
-  ghcr.io/stainlexhq/stainlex-status --format json init \
-  --page status.example.com --admin status-admin.example.net --store s3://acme-status
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY ghcr.io/stainlexhq/stainlex-status --format json init --page status.example.com --admin status-admin.example.net --store s3://acme-status
+```
+
+In PowerShell:
+
+```powershell
+docker run --rm -v "${PWD}:/work" -e STAINLEX_STATUS_S3_ENDPOINT -e STAINLEX_STATUS_S3_ACCESS_KEY_ID -e STAINLEX_STATUS_S3_SECRET_ACCESS_KEY ghcr.io/stainlexhq/stainlex-status --format json init --page status.example.com --admin status-admin.example.net --store s3://acme-status
 ```
 
 It writes `status.yml`, `compose.yml`, `.env` and `monitors/status-page.monitor.yml`, and never over a file. With
@@ -68,6 +77,12 @@ The public files need no key. They have the shapes of Statuspage's `/api/v2`, an
 curl -sS https://status.example.com/api/v2/summary.json
 ```
 
+In PowerShell:
+
+```powershell
+Invoke-RestMethod https://status.example.com/api/v2/summary.json
+```
+
 | File | Holds |
 |---|---|
 | `/api/v2/summary.json` | the page, its components, open incidents and downtime to come |
@@ -89,6 +104,14 @@ export STATUS_KEY=the-key-you-were-given
 curl -sS "$STATUS_API/components" -H "Authorization: OAuth $STATUS_KEY"
 ```
 
+In PowerShell:
+
+```powershell
+$env:STATUS_API = "https://status-admin.example.net/v1/pages/9l78h2ynr3qs"
+$env:STATUS_KEY = "the-key-you-were-given"
+Invoke-RestMethod "$env:STATUS_API/components" -Headers @{ Authorization = "OAuth $env:STATUS_KEY" }
+```
+
 Each component has an `id`, a `name` and a `status`. The examples below use the id `65osv1ztfn5c`. `Bearer` works in
 place of `OAuth`.
 
@@ -101,20 +124,25 @@ has every call and field, and somebody who is signed in to the admin can downloa
 `preview` takes what a new incident takes, and writes nothing. `html` in its answer is what readers would see:
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents/preview" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -d '{"incident": {"name": "Some card payments are failing", "status": "investigating",
-       "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+curl -sS -X POST "$STATUS_API/incidents/preview" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -d '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents/preview" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY" } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
 ```
 
 ### Open an incident
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29' \
-  -d '{"incident": {"name": "Some card payments are failing", "status": "investigating",
-       "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+curl -sS -X POST "$STATUS_API/incidents" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29' -d '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29' } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "status": "investigating", "body": "We are looking into it.", "components": {"65osv1ztfn5c": "partial_outage"}}}'
 ```
 
 It answers 201 with the incident. Keep its `id`. `shortlink` is its public address.
@@ -126,14 +154,15 @@ new thing.
 ### Write updates, and resolve it
 
 ```sh
-curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29-found' \
-  -d '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
-curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: card-payments-2026-12-29-over' \
-  -d '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
+curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29-found' -d '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
+curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: card-payments-2026-12-29-over' -d '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents/ie8t5zes5dch" -Method PATCH -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29-found' } -ContentType 'application/json' -Body '{"incident": {"status": "identified", "body": "A provider is down. We are switching to another one."}}'
+Invoke-RestMethod "$env:STATUS_API/incidents/ie8t5zes5dch" -Method PATCH -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'card-payments-2026-12-29-over' } -ContentType 'application/json' -Body '{"incident": {"status": "resolved", "body": "Card payments work again."}}'
 ```
 
 - `status` is `investigating`, `identified`, `monitoring` or `resolved`.
@@ -146,12 +175,13 @@ curl -sS -X PATCH "$STATUS_API/incidents/ie8t5zes5dch" \
 Planned downtime is an incident with a start and an end. Give both with their offset from UTC:
 
 ```sh
-curl -sS -X POST "$STATUS_API/incidents" \
-  -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' \
-  -H 'Idempotency-Key: database-2027-01-10' \
-  -d '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.",
-       "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z",
-       "component_ids": ["65osv1ztfn5c"]}}'
+curl -sS -X POST "$STATUS_API/incidents" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: database-2027-01-10' -d '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.", "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z", "component_ids": ["65osv1ztfn5c"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/incidents" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'database-2027-01-10' } -ContentType 'application/json' -Body '{"incident": {"name": "Database upgrade", "body": "Payments stop for up to an hour.", "scheduled_for": "2027-01-10T22:00:00Z", "scheduled_until": "2027-01-10T23:00:00Z", "component_ids": ["65osv1ztfn5c"]}}'
 ```
 
 - It starts and ends by itself. With `"scheduled_auto_in_progress": false` or `"scheduled_auto_completed": false` it does
@@ -167,7 +197,14 @@ incident of your own, and publish that one:
 
 ```sh
 curl -sS "$STATUS_API/drafts" -H "Authorization: OAuth $STATUS_KEY"
-curl -sS -X POST "$STATUS_API/drafts/q7n4c1x8r2vd/publish"   -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json'   -H 'Idempotency-Key: draft-q7n4c1x8r2vd'   -d '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
+curl -sS -X POST "$STATUS_API/drafts/q7n4c1x8r2vd/publish" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: draft-q7n4c1x8r2vd' -d '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/drafts" -Headers @{ Authorization = "OAuth $env:STATUS_KEY" }
+Invoke-RestMethod "$env:STATUS_API/drafts/q7n4c1x8r2vd/publish" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'draft-q7n4c1x8r2vd' } -ContentType 'application/json' -Body '{"incident": {"name": "Some card payments are failing", "body": "We are looking into it."}}'
 ```
 
 Without a body it is published with its own text. `POST …/drafts/<id>/dismiss` keeps it off the page. That is a decision

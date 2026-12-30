@@ -19,7 +19,7 @@ const { apiScreenWords: words } = await load('constants/api-screen-words.constan
 const { requestLimits } = await load('constants/request-limits.constant.ts');
 const { requestRates } = await load('constants/request-rates.constant.ts');
 const { apiRules } = await load('constants/api-rules.constant.ts');
-const { buildApiCommand, describeApiType, listApiFields, listReferenceCalls } = await load(
+const { buildApiCommandLines, describeApiType, listApiFields, listReferenceCalls } = await load(
   'services/api-reference.function.ts',
 );
 
@@ -66,7 +66,10 @@ const isWithoutShape = (type) => !/list of [A-Z]/.test(type);
 function renderCommands(call) {
   const { requestBody } = call.operation;
   const examples = Object.values(requestBody?.content['application/json'].examples ?? {});
-  const toCommand = (body) => toBlock('sh', buildApiCommand(call, address, 'PAGE_ID', body));
+  const toCommand = (body) => {
+    const { powerShell, unix } = buildApiCommandLines(call, address, 'PAGE_ID', body);
+    return `${toBlock('sh', unix)}\n\nIn PowerShell:\n\n${toBlock('powershell', powerShell)}`;
+  };
   const alone = requestBody?.required === true ? [] : [['', toCommand()]];
   const all = [
     ...alone,

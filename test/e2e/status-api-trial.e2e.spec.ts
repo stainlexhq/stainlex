@@ -84,8 +84,10 @@ describe('trying a call of the API in the admin (F50, task 1783)', options, () =
     await openTrial();
     await send(api.key);
 
-    const [request] = requests;
-    expect(requests).toHaveLength(1);
+    // The browser may still fetch a file of the screen itself, such as its icon.
+    const calls = requests.filter(({ url }) => new URL(url).pathname.startsWith('/v1/'));
+    const [request] = calls;
+    expect(calls).toHaveLength(1);
     expect(request?.method).toBe('GET');
     expect(new URL(request?.url ?? '').pathname).toBe('/v1/pages/page/components');
     expect(request?.headers.get('Authorization')).toBe(`Bearer ${api.key}`);
