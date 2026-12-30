@@ -14,6 +14,8 @@ export interface ISiteModelSource {
   figures: ISiteFigures;
   /** What each line of the list of other status pages shows at this moment, by its id. */
   linkedPages: ReadonlyMap<string, ILinkedPageShown>;
+  /** The sender whose test email has passed; `null` while none has. */
+  provedMailSender: string | null;
   /** What the publishing pass adds. */
   edition: ISiteEdition;
 }

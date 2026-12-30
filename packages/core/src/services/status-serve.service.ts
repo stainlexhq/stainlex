@@ -171,7 +171,7 @@ export class StatusServeService {
     const { adminUrl, email, heartbeatUrl, publicUrl, subscriberUrl } = request.config;
     const { generator, guardedFetch, httpRequester, isEmergencyFile, serverModule } = this.parts;
     return serverModule.createTickLoop({
-      ...{ store, target, generator, adminUrl, publicUrl, subscriberUrl },
+      ...{ store, target, generator, adminUrl, publicUrl },
       feedStores: this.openFeedStores(request),
       guardedFetch,
       backups: this.openBackups(request, useCopy),
@@ -200,7 +200,7 @@ export class StatusServeService {
       ...{ store, publicUrl, subscriberUrl, trustedProxies, reportFailure },
       publishTarget: target,
       alerts,
-      isMailOn: mailer !== null && config.subscriberUrl !== undefined,
+      email: config.subscriberUrl === undefined ? null : (config.email ?? null),
       runAfterAnswer: (work) => afterAnswer.run(work),
     });
   }

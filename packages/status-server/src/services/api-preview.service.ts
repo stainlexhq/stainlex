@@ -53,7 +53,7 @@ export class ApiPreviewService {
   }
 
   private async preview({ pageId, query }: IApiCall): Promise<Response> {
-    const { generator, previews, publicUrl, subscriberUrl } = this.parts;
+    const { generator, previews, publicUrl, signUp } = this.parts;
     const wanted = query.get('files') ?? 'true';
     if (wanted !== 'true' && wanted !== 'false') {
       throw createApiRefusal(400, '`files` must be true or false.');
@@ -68,7 +68,7 @@ export class ApiPreviewService {
       wanted === 'true'
         ? await this.drawAlone(publicUrl)
         : {
-            model: await previews.readModel(pageId, { publicUrl, subscriberUrl }),
+            model: await previews.readModel(pageId, { publicUrl, signUp }),
             files: [],
             missing_keys: [],
           };
@@ -96,10 +96,10 @@ export class ApiPreviewService {
   private async draw(
     publicUrl: string,
   ): Promise<Pick<IApiPreview, 'model' | 'files' | 'missing_keys'>> {
-    const { clock, generator, publishTarget, statusModule, store, subscriberUrl } = this.parts;
+    const { clock, generator, publishTarget, statusModule, store, signUp } = this.parts;
     const target = new DryRunPublishTarget(emptyTarget, clock);
     const { missingKeys } = await statusModule.createStorePublish().publish({
-      ...{ store, target, settings: { publicUrl, subscriberUrl, generator }, isDryRun: false },
+      ...{ store, target, settings: { publicUrl, signUp, generator }, isDryRun: false },
       source: { address: publicUrl, readBytes: (key) => publishTarget.readBytes(key) },
       ...{ oldStore: null, isEmergencyFile: null, isOlderAllowed: false },
     });

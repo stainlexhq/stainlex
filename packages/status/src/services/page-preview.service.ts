@@ -1,6 +1,7 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import type { PageFields } from '../interfaces/i-page-fields.js';
+import type { ISignUpSettings } from '../interfaces/i-sign-up-settings.js';
 import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IStatusPageServices } from '../interfaces/i-status-page-services.js';
@@ -34,7 +35,7 @@ export class PagePreviewService {
    */
   async readModel(
     pageId: string,
-    addresses: Pick<ISiteEdition, 'publicUrl' | 'subscriberUrl'>,
+    addresses: Pick<ISiteEdition, 'publicUrl' | 'signUp'>,
   ): Promise<ISiteModel> {
     const nowMs = this.clock.now().getTime();
     const content = await this.contents.readContent(pageId, nowMs);
@@ -47,16 +48,16 @@ export class PagePreviewService {
    * Draws the page.
    *
    * @param pageId - the page.
-   * @param subscriberUrl - where readers sign up for emails; `undefined` while they cannot.
+   * @param signUp - where readers sign up for emails; `undefined` while they cannot.
    * @param fields - its name and settings as they would be; the title of the list of other status pages is the saved one. The logos are `data:` addresses, because the page loads nothing.
    * @returns the whole document, with its files in it. It has no script.
    */
   async drawFrontPage(
     pageId: string,
-    subscriberUrl: string | undefined,
+    signUp: ISignUpSettings | undefined,
     fields: Omit<PageFields, 'linkedPagesTitle'>,
   ): Promise<string> {
-    const model = await this.readModel(pageId, { publicUrl: '', subscriberUrl });
+    const model = await this.readModel(pageId, { publicUrl: '', signUp });
     const page = { ...model.page, ...fields };
     const { assets, frontPage } = this.pages;
     const inlineAssets = assets.createInlineAssets(page);

@@ -3,7 +3,9 @@ import {
   type IStatusMail,
   type IStatusMailer,
   type IStatusMailOutcome,
+  type IStatusStore,
   StatusMailVerdict,
+  toMailSender,
 } from '@stainlex/status';
 
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
@@ -22,6 +24,23 @@ export const subscriberOrigin = 'https://status-mail.example.net';
 
 /** The address most tests sign up with. */
 export const readerAddress = 'reader@example.com';
+
+/** The sender of the test. */
+const mailSender = { from: 'status@example.com', smtpUrl: 'smtps://smtp.example.com' };
+
+/** Notes that a test email of a sender has passed, as its screen does. */
+export async function passMailTest(
+  store: Pick<IStatusStore, 'outsideWrites'>,
+  sender: Parameters<typeof toMailSender>[0],
+): Promise<void> {
+  await store.outsideWrites.write([
+    {
+      sql: `INSERT INTO mailTest (channel, passedSender, passedAt) VALUES ('email', ?1, 1)
+  ON CONFLICT (channel) DO UPDATE SET passedSender = excluded.passedSender, passedAt = excluded.passedAt`,
+      values: [toMailSender(sender)],
+    },
+  ]);
+}
 
 /** One subscriber as the database has them. */
 export interface ISubscriberTestRow {
@@ -86,6 +105,7 @@ export class SubscriberWorld {
       component('webhooks0001', 'Webhooks', null),
       component('oldreports01', 'Old reports', 1),
     ]);
+    await passMailTest(access.server.store, mailSender);
     let handler: RequestHandlerService | null = null;
     const world = new SubscriberWorld(access, () => {
       if (handler === null) throw new Error('The port is not built.');
@@ -97,7 +117,7 @@ export class SubscriberWorld {
       publicUrl: pageOrigin,
       subscriberUrl: subscriberOrigin,
       trustedProxies: 1,
-      isMailOn,
+      email: isMailOn ? mailSender : null,
       alerts: { tell: (alert) => Promise.resolve(world.alerts.push(alert) > 0) },
       runAfterAnswer: (work) => void world.waitingWork.push(work),
       reportFailure: (line) => void world.logLines.push(line),
@@ -108,6 +128,11 @@ export class SubscriberWorld {
   /** The handler, to walk its routes. */
   get handler(): RequestHandlerService {
     return this.getHandler();
+  }
+
+  /** Makes the server one whose test email has not passed. */
+  switchOff(): Promise<void> {
+    return this.write('DELETE FROM mailTest');
   }
 
   /** Sends a request, and leaves what it left for later undone. */

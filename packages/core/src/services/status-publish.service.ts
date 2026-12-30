@@ -46,7 +46,7 @@ export class StatusPublishService {
    */
   async publish(request: IStatusPublishRequest): Promise<IStorePublishOutcome> {
     const { directory, isDryRun, isOlderAllowed, isOtherStore, isPlain, publicUrl } = request;
-    const { storeAddress, subscriberUrl } = request;
+    const { storeAddress, signUp } = request;
     const { generator, httpRequester, isEmergencyFile, pageStoreService } = this.parts;
     const notes: IDiagnostic[] = [];
     const target = pageStoreService.open(storeAddress, directory, (note) => notes.push(note));
@@ -61,7 +61,7 @@ export class StatusPublishService {
       return this.parts.statusModule.createStorePublish().publish({
         ...{ store, target, source, isDryRun, isOlderAllowed, isEmergencyFile },
         oldStore: isOtherStore ? this.openOldStore(request) : null,
-        settings: { publicUrl, subscriberUrl, generator, isPlain },
+        settings: { publicUrl, signUp, generator, isPlain },
       });
     };
     const outcome = await this.withStore(request.databasePath, (store) =>
@@ -79,13 +79,13 @@ export class StatusPublishService {
    * @throws {StatusPageMissingException} before the set-up.
    */
   async preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome> {
-    const { databasePath, folder, publicUrl, subscriberUrl } = request;
+    const { databasePath, folder, publicUrl, signUp } = request;
     await assertPreviewFolder(request);
     return this.withStore(databasePath, (store) =>
       this.parts.statusModule.createStorePublish().publish({
         store,
         target: new FolderPublishTarget(folder),
-        settings: { publicUrl, subscriberUrl, generator: this.parts.generator },
+        settings: { publicUrl, signUp, generator: this.parts.generator },
         source: this.openOwnStore(request),
         oldStore: null,
         ...{ isDryRun: false, isOlderAllowed: false },

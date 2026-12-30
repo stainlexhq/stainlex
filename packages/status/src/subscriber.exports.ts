@@ -29,6 +29,8 @@ export { toSubscriberDeletion } from './services/subscriber-deletion.function.js
 export { SuppressionService } from './services/suppression.service.js';
 export { mailWords } from './constants/mail-words.constant.js';
 export { MailHtmlService } from './services/mail-html.service.js';
+export type { ISignUpSettings } from './interfaces/i-sign-up-settings.js';
+export { toMailSender, toPlainAddress, toSignUpSettings } from './services/mail-sender.function.js';
 export { MailTextService } from './services/mail-text.service.js';
 export { SubscriberMailService } from './services/subscriber-mail.service.js';
 export type { IEventMailRequest } from './interfaces/i-event-mail-request.js';

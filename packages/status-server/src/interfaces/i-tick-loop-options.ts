@@ -18,7 +18,9 @@ import type { TeamAlertService } from '../services/team-alert.service.js';
 
 /** What the host gives to have the work of the server done (F50, design part 1 §1). */
 export interface ITickLoopOptions
-  extends Omit<IPublishSettings, 'pageId'>, Pick<IStatusConfig, 'adminUrl' | 'heartbeatUrl'> {
+  extends
+    Omit<IPublishSettings, 'pageId' | 'signUp'>,
+    Pick<IStatusConfig, 'adminUrl' | 'heartbeatUrl'> {
   /** The store of the open status database, which has the schema of this release. */
   store: IStatusStore;
   /** The public store: `publishTo` of `status.yml`. */

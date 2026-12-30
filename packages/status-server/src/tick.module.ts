@@ -4,6 +4,7 @@ import {
   mailRules,
   type PublishPassService,
   RetentionService,
+  toSignUpSettings,
 } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
@@ -100,7 +101,11 @@ export function createTickLoop(
 ): TickLoopService {
   const { clock, random, statusModule } = parts;
   const { alerts, feedStores, generator, publicUrl, reportFailure } = options;
-  const { isEmergencyFile, store, subscriberUrl, target } = options;
+  const { isEmergencyFile, store, subscriberMail = null, target } = options;
+  const signUp =
+    subscriberMail === null
+      ? undefined
+      : toSignUpSettings({ subscriberUrl: subscriberMail.subscriberUrl, email: subscriberMail });
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
   const time = new TimePartService({
@@ -113,7 +118,7 @@ export function createTickLoop(
       createPass: (pageId): PublishPassService =>
         statusModule.createPublishPass({
           ...{ store, target, isEmergencyFile },
-          settings: { pageId, publicUrl, subscriberUrl, generator },
+          settings: { pageId, publicUrl, signUp, generator },
         }),
     },
     { clock, random },

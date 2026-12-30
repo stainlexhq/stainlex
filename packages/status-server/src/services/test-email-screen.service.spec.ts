@@ -41,7 +41,7 @@ describe('the test email and the send switch (F50, task 1793)', () => {
     expect(provider.mails).toEqual([]);
 
     const browser = await world.openScreen();
-    expect(readWords(browser.html)).toContain('Nobody gets an email before one test has passed');
+    expect(readWords(browser.html)).toContain('Readers can sign up as soon as this has passed.');
     expect((await sendTest(browser)).status).toBe(303);
     const [test] = provider.mails;
     expect(provider.mails).toHaveLength(1);

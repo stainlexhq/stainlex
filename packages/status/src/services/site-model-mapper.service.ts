@@ -58,7 +58,7 @@ export class SiteModelMapperService {
       changedAtMs: edition.changedAtMs,
       days: { firstDay: days.firstDay, lastDay: days.lastDay },
       overallStatus: figures.overallStatus,
-      page: this.mapPage(rows.page, edition),
+      page: this.mapPage(rows.page, edition, source.provedMailSender),
       groups: rows.groups.map((group) => ({
         id: group.id,
         name: group.name,
@@ -79,12 +79,15 @@ export class SiteModelMapperService {
   /** Makes the page's name and look, with the default of each setting nobody made. */
   private mapPage(
     row: ISitePageRow,
-    { publicUrl, subscriberUrl }: Pick<ISiteEdition, 'publicUrl' | 'subscriberUrl'>,
+    { publicUrl, signUp }: Pick<ISiteEdition, 'publicUrl' | 'signUp'>,
+    provedMailSender: string | null,
   ): ISitePage {
     const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
     return {
       ...{ id: row.id, url },
-      ...(subscriberUrl === undefined ? {} : { subscriberUrl }),
+      ...(signUp !== undefined && signUp.mailSender === provedMailSender
+        ? { subscriberUrl: signUp.subscriberUrl }
+        : {}),
       ...readPageFields(row),
     };
   }

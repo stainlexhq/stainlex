@@ -85,6 +85,7 @@ export async function buildModel(reader: IStatusReader): Promise<ISiteModel> {
       overallStatus: OverallStatus.minorServiceOutage,
       components: buildFigures(rows),
     },
+    provedMailSender: null,
     edition: {
       serial: 12,
       changedAtMs: fullDatabaseTimes.updateAt,

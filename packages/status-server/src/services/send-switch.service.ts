@@ -1,7 +1,11 @@
-import { type IStatusEmailConfig, type IStatusReader, SubscriberChannel } from '@stainlex/status';
+import {
+  type IStatusEmailConfig,
+  type IStatusReader,
+  SubscriberChannel,
+  toMailSender,
+} from '@stainlex/status';
 
 import type { IMailTestState, ISentMailTest } from '../interfaces/i-mail-test-state.js';
-import { toMailSender } from './mail-sender.function.js';
 
 /** The row of `mailTest`. */
 interface IMailTestRow {

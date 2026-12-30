@@ -44,7 +44,7 @@ export const doctorMailWords = {
     name: 'The test email',
     nextStep: 'First do what is said about the database, then run doctor again.',
     notPassed: (screenUrl: string): IDoctorAdvice => ({
-      problem: 'No test email has passed yet, so nobody is sent anything.',
+      problem: 'No test email has passed yet, so nobody can sign up or is sent anything.',
       nextStep: `Send one, and paste its headers: ${screenUrl}`,
     }),
   },

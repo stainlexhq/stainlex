@@ -13,6 +13,7 @@ import { RateLimitService } from './services/rate-limit.service.js';
 import { RequestForgeryGuardService } from './services/request-forgery-guard.service.js';
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
+import { SendSwitchService } from './services/send-switch.service.js';
 import { SignUpLimitService } from './services/sign-up-limit.service.js';
 import { SignUpService } from './services/sign-up.service.js';
 import { SubscriberAssetService } from './services/subscriber-asset.service.js';
@@ -38,7 +39,7 @@ export async function createSubscriberHandler(
   health: AdminHealthService,
   { clock, random, secretSource }: IStatusServerModuleParts,
 ): Promise<RequestHandlerService> {
-  const { isMailOn, publicUrl, reportFailure, runAfterAnswer, store, subscriberUrl } = options;
+  const { email, publicUrl, reportFailure, runAfterAnswer, store, subscriberUrl } = options;
   const assets = await SubscriberAssetService.create();
   const pages = new SubscriberPageService(assets, new PageBrandService(store.reader), publicUrl);
   const choices = new SubscriberChoiceService(store.reader);
@@ -47,9 +48,10 @@ export async function createSubscriberHandler(
     ...{ alerts: options.alerts, clock, rateLimits, reportFailure, runAfterAnswer },
   });
   const linkMails = new LinkMailService({ store, clock, random, limits, reportFailure });
-  const linkQuestions = new AskForLinkService(pages, isMailOn);
+  const sendSwitch = email === null ? null : new SendSwitchService(store.reader, email);
+  const linkQuestions = new AskForLinkService(pages, sendSwitch);
   const routes = new SubscriberRoutesService({
-    ...{ isMailOn, limits, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
+    ...{ sendSwitch, limits, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
     signUps: new SignUpService({
       ...{ store, clock, random, secretSource, publicUrl, reportFailure },
       ...{ choices, linkMails },

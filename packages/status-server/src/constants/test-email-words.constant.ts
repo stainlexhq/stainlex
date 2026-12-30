@@ -43,8 +43,7 @@ export const testEmailWords = {
   title: 'Status updates by email',
   on: 'On',
   off: 'Off',
-  whyOff:
-    'Nobody gets an email before one test has passed, not even the one that confirms a sign-up.',
+  whyOff: 'No status updates go out by email yet. Readers can sign up as soon as this has passed.',
   notSetUp: {
     title: 'Email is not set up yet.',
     text: 'Write email and subscriberUrl into status.yml on the server, then start it again.',
@@ -87,7 +86,7 @@ export const testEmailWords = {
   },
   passed: {
     title: 'The test has passed.',
-    text: 'Status updates by email are switched on.',
+    text: 'Status updates by email are switched on. The page has the sign-up in about a minute.',
     panel: 'All set',
     proof: (time: string): string =>
       `A test email passed on ${time}. You need another test only when you change the sender or the mail server.`,

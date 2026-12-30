@@ -1,4 +1,5 @@
 import type {
+  ISignUpSettings,
   IStatusContentServices,
   LogLine,
   PageFields,
@@ -22,8 +23,8 @@ export interface ISettingsScreenTools {
   settings: IStatusContentServices['pageSettings'];
   /** Draws the page as it would be. */
   previews: PagePreviewService;
-  /** Where readers sign up for emails, for the preview: `subscriberUrl` of `status.yml`; `undefined` while they cannot. */
-  subscriberUrl: string | undefined;
+  /** Where readers sign up for emails, for the preview, from `status.yml`; `undefined` while they cannot. */
+  signUp: ISignUpSettings | undefined;
   /** Keeps the logos and the icon. */
   images: TeamImageService;
   /** Keeps the team's own CSS and HTML for a preview. */

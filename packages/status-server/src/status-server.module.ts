@@ -1,5 +1,5 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
-import type { IStatusStore } from '@stainlex/status';
+import { type IStatusStore, toSignUpSettings } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
@@ -119,7 +119,7 @@ function createContentRoutes(
     Pick<IHomeScreenParts, 'lastBackup'>,
 ): readonly Route[] {
   const { statusModule, clock, random, secretSource } = parts;
-  const { store, publicUrl, publishTarget, reportFailure, subscriberUrl, ...host } = options;
+  const { store, publicUrl, publishTarget, reportFailure, ...host } = options;
   const sendSwitch = createSendSwitch(options);
   const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
   const dues = new DowntimeDueService(waitingSteps);
@@ -146,7 +146,7 @@ function createContentRoutes(
       ...tools,
       settings: pageSettings,
       previews: statusModule.createPagePreview(store),
-      subscriberUrl,
+      signUp: toSignUpSettings(options),
       images: new TeamImageService(publishTarget),
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
