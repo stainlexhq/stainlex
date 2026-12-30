@@ -1,12 +1,12 @@
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
-import type { ConfirmMailPartService } from './confirm-mail-part.service.js';
+import type { DeliverySenderService } from './delivery-sender.service.js';
 import type { PublishingPartService } from './publishing-part.service.js';
 import type { TickService } from './tick.service.js';
 
 /**
  * Keeps a server at work (F50, design part 1 §1): a tick when it starts and once a minute, publishing at once after a
- * change, and the mail that asks a new subscriber to confirm.
+ * change, and the emails to subscribers.
  *
  * @remarks
  * A change is found by its revision in the database and not by a call from whoever made it. So a change of a command on
@@ -23,12 +23,12 @@ export class TickLoopService {
   /**
    * @param ticks - does the work.
    * @param publishing - the part that a change calls for.
-   * @param confirmMails - the part that a sign-up calls for; `null` while nobody can sign up.
+   * @param deliveries - the part that sends the emails to subscribers; `null` while nobody can sign up.
    */
   constructor(
     private readonly ticks: TickService,
     private readonly publishing: PublishingPartService,
-    private readonly confirmMails: ConfirmMailPartService | null,
+    private readonly deliveries: DeliverySenderService | null,
   ) {}
 
   /** Starts the work; the first tick begins now. */
@@ -36,7 +36,7 @@ export class TickLoopService {
     this.loops = Promise.all([
       this.repeat(tickTimes.intervalMs, () => this.ticks.runTick(this.stopping.signal)),
       this.repeat(tickTimes.changePollMs, () => this.publishChange()),
-      ...(this.confirmMails === null ? [] : [this.sendConfirmMails(this.confirmMails)]),
+      ...(this.deliveries === null ? [] : [this.sendDeliveries(this.deliveries)]),
     ]);
   }
 
@@ -47,6 +47,7 @@ export class TickLoopService {
    */
   async stop(): Promise<void> {
     this.stopping.abort();
+    this.deliveries?.stop();
     await this.loops;
   }
 
@@ -62,12 +63,12 @@ export class TickLoopService {
     }
   }
 
-  /** Sends the mails to new subscribers as they sign up. After a failure it waits as long as a tick. */
-  private sendConfirmMails(confirmMails: ConfirmMailPartService): Promise<void> {
+  /** Sends the emails to subscribers as they come up. After a failure it waits as long as a tick. */
+  private sendDeliveries(deliveries: DeliverySenderService): Promise<void> {
     return this.repeat(tickTimes.mailPollMs, async () => {
-      // A database that cannot be read fails the tick too, which reports it once a minute.
-      const isDue = await confirmMails.hasDueMail().catch(() => false);
-      if (isDue && (await this.ticks.runPart(confirmMails)) === TickPartOutcome.failed) {
+      // A look that fails is followed by a run, which fails too and is reported: else nobody would learn of it.
+      const hasWork = await deliveries.hasWork().catch(() => true);
+      if (hasWork && (await this.ticks.runPart(deliveries)) === TickPartOutcome.failed) {
         await this.pause(tickTimes.intervalMs);
       }
     });

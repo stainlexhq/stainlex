@@ -11,4 +11,9 @@ export interface IStatusMail {
   subject: string;
   /** The plain-text body. */
   text: string;
+  /**
+   * The `Message-ID`, as `name@host`. A message that may go twice has the same one both times, so that a mail program can show
+   * it once; without it the mailer makes one.
+   */
+  messageId?: string;
 }

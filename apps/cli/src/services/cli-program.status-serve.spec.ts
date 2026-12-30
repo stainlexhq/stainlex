@@ -327,7 +327,7 @@ email: { smtpUrl: "{{env.F50_SMTP}}", from: "status@example.com" }
     expect((await fetch(`${signUpPort}/sign-in`)).status).toBe(404);
 
     await vi.waitFor(
-      () => expect(reporter.stderr).toMatch(/A confirmation to the subscriber \w{12} was not sent/),
+      () => expect(reporter.stderr).toMatch(/An email to the subscriber \w{12} was not sent/),
       60_000,
     );
     hostProcess.emit('SIGTERM');

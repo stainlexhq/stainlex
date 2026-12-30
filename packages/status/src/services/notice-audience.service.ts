@@ -1,12 +1,7 @@
-import { finalDowntimeStates } from '../constants/downtime-moves.constant.js';
-import { IncidentState } from '../enums/incident-state.enum.js';
+import { isFromBeforeEndSql } from '../constants/ended-incident.constant.js';
 import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
 import type { INotice } from '../interfaces/i-notice.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
-
-const finalStatesSql = [IncidentState.resolved, ...finalDowntimeStates]
-  .map((state) => `'${state}'`)
-  .join(', ');
 
 /**
  * Whom a notice is for, by what it is about, as a condition on a row of `subscriber`. The components of an incident are those
@@ -28,9 +23,7 @@ const audienceSql: Readonly<Record<NoticeSubjectKind, string>> = {
 const isOvertakenSql = `(notice.subjectKind = 'incident' AND notice.kind IN ('update', 'reminder') AND (
     EXISTS (SELECT 1 FROM notice AS newer WHERE newer.subjectKind = 'incident' AND newer.subjectId = notice.subjectId
       AND newer.kind = 'update' AND newer.rowid > notice.rowid AND newer.fannedOutAt IS NOT NULL)
-    OR EXISTS (SELECT 1 FROM incidentUpdate JOIN incident ON incident.id = incidentUpdate.incidentId
-      WHERE incidentUpdate.id = notice.occasion AND incident.state IN (${finalStatesSql})
-        AND incidentUpdate.state NOT IN (${finalStatesSql}))))`;
+    OR ${isFromBeforeEndSql}))`;
 
 /**
  * Says who is told what (F50, design part 2 §10.3): only people who have confirmed, whose address takes mail, and who have not

@@ -162,4 +162,54 @@ describe('SmtpStatusMailer (F50, task 1755)', () => {
     expect(outcome.reason).toContain('email.smtpUrl');
     expect(outcome.reason).not.toContain(password);
   });
+
+  /** Starts a relay, and gives it with a mailer that is used again and again. */
+  async function openMailer(
+    replies: Record<string, string> = {},
+    options: ISmtpStatusMailerOptions = {},
+  ): Promise<{ relay: ILoopbackSmtpRelay; mailer: SmtpStatusMailer }> {
+    const relay = await startLoopbackSmtpRelay(replies);
+    relays.push(relay);
+    const smtpUrl = `smtp://${user}:${password}@127.0.0.1:${String(relay.port)}`;
+    const email = { smtpUrl, from: 'status@example.com' };
+    return {
+      relay,
+      mailer: new SmtpStatusMailer(email, { trustedCa: testOnlySmtpCertificate, ...options }),
+    };
+  }
+
+  it('sends many messages over at most five connections, each with the id it was given', async () => {
+    const { relay, mailer } = await openMailer();
+    const mails = Array.from({ length: 40 }, (_, number) => ({
+      ...mail,
+      messageId: `first.p${String(number)}@status-mail.example.net`,
+    }));
+    const outcomes = await Promise.all(mails.map((one) => mailer.send(one)));
+
+    expect(outcomes.every(({ verdict }) => verdict === accepted)).toBe(true);
+    const ids = relay.messages.map((text) => /^Message-ID: <(.+)>$/im.exec(text)?.[1]);
+    expect(ids.sort()).toEqual(mails.map(({ messageId }) => messageId).sort());
+    expect(relay.commands.filter((command) => command === 'AUTH').length).toBeLessThanOrEqual(5);
+  });
+
+  it('never sends a message again by itself when its connection breaks', async () => {
+    const { relay, mailer } = await openMailer({ message: '' });
+    const sending = mailer.send(mail);
+    await vi.waitFor(() => expect(relay.messages).toHaveLength(1));
+    relay.dropConnections();
+
+    expect((await sending).verdict).toBe(tryLater);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(relay.messages).toHaveLength(1);
+  });
+
+  it('is over with a message after its time, and sends nothing of it later', async () => {
+    const { relay, mailer } = await openMailer({ RCPT: '' }, { sendLimitMs: 300 });
+    const outcome = await mailer.send(mail);
+
+    expect(outcome.verdict).toBe(tryLater);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(relay.commands.filter((command) => command.startsWith('RCPT'))).toHaveLength(1);
+    expect(relay.messages).toEqual([]);
+  });
 });
