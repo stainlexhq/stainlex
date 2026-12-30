@@ -165,8 +165,9 @@ DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-
 server. Always Online is asked about each time: there is no place yet to keep the answer. A server counts as running only when
 it answers, at `adminUrl` or at its own port on the host; what it last wrote to the store proves nothing about now
 (corrected 2026-12-30). A full disk, a wrong clock and a check that could not be made have codes of their own (ruled
-2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. Mail (1793) and the
-check names of components are not in it yet.
+2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. The
+check names of components are not in it yet. Mail came with task 1793 (2026-12-30): the login, SPF and DMARC, the daily limit, and
+whether a test email has passed. A missing record is an Error and does not hold the mail back; only the test does.
 
 ### 16.2 Backup and restore
 

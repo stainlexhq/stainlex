@@ -25,6 +25,15 @@ import { resolveSmtpVerdict } from './smtp-verdict.function.js';
  */
 const idleTimeoutMs = 5_000;
 
+/** How long the server may be silent while only the login is tried: the doctor waits for no check much longer. */
+const loginTimeoutMs = 8_000;
+
+/** What there is to say of a `smtpUrl` that names no server. */
+const unusableAddress: IStatusMailOutcome = {
+  verdict: StatusMailVerdict.pause,
+  reason: 'email.smtpUrl is not a plain smtp:// or smtps:// address without a query string',
+};
+
 /** One plain address and nothing beside it: a list, a name or a comment could turn one message into several. */
 const oneAddressPattern = /^[^\s<>()[\],;:"@]+@[^\s<>()[\],;:"@]+$/u;
 
@@ -71,10 +80,7 @@ export class SmtpStatusMailer implements IStatusMailer {
     }
     const { transportOptions } = this;
     if (transportOptions === null) {
-      return {
-        verdict: StatusMailVerdict.pause,
-        reason: 'email.smtpUrl is not a plain smtp:// or smtps:// address without a query string',
-      };
+      return unusableAddress;
     }
     this.transport ??= this.openTransport(transportOptions);
     const signal = AbortSignal.timeout(this.sendLimitMs);
@@ -94,8 +100,35 @@ export class SmtpStatusMailer implements IStatusMailer {
     } catch (failure) {
       return {
         verdict: resolveSmtpVerdict(failure, this.wholeSends.has(signal)),
-        reason: this.describeFailure(failure, mail, transportOptions),
+        reason: this.describeFailure(failure, mail.to, transportOptions),
       };
+    }
+  }
+
+  /**
+   * Signs in to the server, and sends nothing, for `status doctor`.
+   *
+   * @returns whether the server takes our login; a refusal or a network error is the outcome, never a rejection.
+   */
+  async checkLogin(): Promise<IStatusMailOutcome> {
+    const { transportOptions } = this;
+    if (transportOptions === null) return unusableAddress;
+    const transport = createTransport({
+      ...transportOptions,
+      connectionTimeout: loginTimeoutMs,
+      greetingTimeout: loginTimeoutMs,
+      socketTimeout: loginTimeoutMs,
+    });
+    try {
+      await transport.verify();
+      return { verdict: StatusMailVerdict.accepted, reason: null };
+    } catch (failure) {
+      return {
+        verdict: StatusMailVerdict.pause,
+        reason: this.describeFailure(failure, null, transportOptions),
+      };
+    } finally {
+      transport.close();
     }
   }
 
@@ -146,10 +179,10 @@ export class SmtpStatusMailer implements IStatusMailer {
         };
   }
 
-  /** @returns the failure's words, without any address, the login in any form it travels in, or the reader's name. */
+  /** @returns the failure's words, without any address, the login in any form it travels in, or the reader's name; there is none when only the login was tried. */
   private describeFailure(
     failure: unknown,
-    { to }: IStatusMail,
+    to: string | null,
     { auth }: SMTPTransportOptions,
   ): string {
     if (!(failure instanceof Error)) {
@@ -159,16 +192,25 @@ export class SmtpStatusMailer implements IStatusMailer {
     const user = auth?.user ?? '';
     const password = auth?.pass ?? '';
     const secrets = [
-      ...[this.email.smtpUrl, url.username, url.password, user, password, to],
+      ...[
+        this.email.smtpUrl,
+        url.username,
+        url.password,
+        user,
+        password,
+        ...(to === null ? [] : [to]),
+      ],
       ...[user, password, `\u0000${user}\u0000${password}`].map((text) =>
         Buffer.from(text).toString('base64'),
       ),
     ];
+    const reason = toSafeText(failure.message, secrets);
+    if (to === null) return reason;
     const readerName = to.slice(0, to.lastIndexOf('@')).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const readerNamePattern = new RegExp(
       `(?<![\\p{L}\\p{N}])${readerName}(?![\\p{L}\\p{N}])`,
       'giu',
     );
-    return toSafeText(toSafeText(failure.message, secrets).replace(readerNamePattern, '[address]'));
+    return toSafeText(reason.replace(readerNamePattern, '[address]'));
   }
 }

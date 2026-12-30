@@ -209,7 +209,15 @@ https://status-mail.example.net {
 - **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network.
 - When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
 
-For now only the mails with such a link go out. **Mails about incidents do not go to readers yet.**
+### Switch the emails on
+
+Nobody gets an email before one test has passed, not even the one that confirms a sign-up. An owner does it once, in the admin under **Email**:
+
+1. Send a test email to your own address. Gmail and Outlook show what is needed.
+2. Copy the headers of the email that arrives. The screen says where your mail program has them.
+3. Paste them, and press **Check it**. If something is wrong, the screen says what, and what to do.
+
+The test shows that your provider signs the two headers by which people leave with one click. Gmail and other mail programs ignore them without that signature (DKIM). When you change `from` or the mail server, send another test.
 
 ## When something is wrong
 

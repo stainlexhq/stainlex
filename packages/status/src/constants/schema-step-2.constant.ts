@@ -7,7 +7,8 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
  * One text for SQLite and D1, as step 1, which it only adds to. Once a release has shipped it, it never changes.
  *
  * What the appendix says beside a statement: a notice is one thing to tell people. Its subject has no key, so whoever
- * deletes the subject deletes its notices by hand; a delivery is one person and one notice.
+ * deletes the subject deletes its notices by hand; a delivery is one person and one notice. `mailTest` keeps the last test
+ * email until it passes, and then which sender passed: the address and the mail server.
  */
 export const schemaStep2: ISchemaStep = {
   version: 2,
@@ -48,5 +49,6 @@ export const schemaStep2: ISchemaStep = {
     `CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending')`,
     `CREATE INDEX deliveryBySubscriber ON delivery (subscriberId)`,
     `CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL)`,
+    `CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER)`,
   ],
 };

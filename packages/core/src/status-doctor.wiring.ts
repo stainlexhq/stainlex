@@ -2,12 +2,13 @@ import { dirname } from 'node:path';
 
 import type { IHttpRequester } from '@stainlex/monitor';
 import { s3StoreVariables } from '@stainlex/monitor-runners';
-import type { IStatusModule } from '@stainlex/status';
+import type { IStatusMailOutcome, IStatusModule } from '@stainlex/status';
 import {
   createStatusRunnersModule,
   NodeDnsLookup,
   NodeHostDisk,
   RoutingPublishTarget,
+  SmtpStatusMailer,
   StoreCredentialsService,
   type StoreRole,
   toKeylessAddress,
@@ -59,7 +60,7 @@ export function createDoctorSourcesFactory(
       toKeylessAddress: (key) =>
         toKeylessAddress(address, key, variables[s3StoreVariables[role].endpoint]),
     });
-    const { backupTo, monitorHistory = [], publishTo } = config;
+    const { backupTo, email, monitorHistory = [], publishTo } = config;
     return {
       ...{ config, configDiagnostics, offParts, httpRequester },
       serverUrl: `http://127.0.0.1:${String(adminPort)}`,
@@ -68,6 +69,10 @@ export function createDoctorSourcesFactory(
         backup: backupTo === undefined ? null : toStore('backup', backupTo),
         monitorHistory: monitorHistory.map((address) => toStore('monitorHistory', address)),
       },
+      checkMailLogin:
+        email === undefined
+          ? undefined
+          : (): Promise<IStatusMailOutcome> => new SmtpStatusMailer(email).checkLogin(),
       dnsLookup: new NodeDnsLookup(),
       hostDisk: new NodeHostDisk(dirname(databasePath)),
     };

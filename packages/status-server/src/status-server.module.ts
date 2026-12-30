@@ -60,6 +60,7 @@ import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
 import { createTemplateRoutes } from './template-screens.module.js';
+import { createSendSwitch, createTestEmailRoutes } from './test-email.module.js';
 import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
@@ -108,15 +109,18 @@ function createComponentTools(
   };
 }
 
-/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings, its mail. */
 function createContentRoutes(
-  { statusModule, clock, random, secretSource }: IStatusServerModuleParts,
-  { store, publicUrl, publishTarget, reportFailure, subscriberUrl, ...host }: IAdminHandlerOptions,
+  parts: IStatusServerModuleParts,
+  options: IAdminHandlerOptions,
   tools: IIncidentScreenParts &
     Pick<ISetUpScreenParts, 'shell'> &
     IComponentScreenTools &
     Pick<IHomeScreenParts, 'lastBackup'>,
 ): readonly Route[] {
+  const { statusModule, clock, random, secretSource } = parts;
+  const { store, publicUrl, publishTarget, reportFailure, subscriberUrl, ...host } = options;
+  const sendSwitch = createSendSwitch(options);
   const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
   const dues = new DowntimeDueService(waitingSteps);
   const { pageSettings } = tools.content;
@@ -128,7 +132,7 @@ function createContentRoutes(
   return [
     ...createHomeRoutes({
       ...tools,
-      ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups },
+      ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups, sendSwitch },
       keys: new ApiKeyService(store, { clock, random, secretSource }),
       restoreMarks: new RestoreMarkService(store, clock, random),
       restoreCatchUp: host.restoreCatchUp ?? null,
@@ -147,6 +151,7 @@ function createContentRoutes(
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),
+    ...createTestEmailRoutes(options, sendSwitch, tools, parts),
   ];
 }
 

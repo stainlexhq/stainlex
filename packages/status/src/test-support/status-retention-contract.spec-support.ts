@@ -35,6 +35,7 @@ const tablesWithoutRule: ReadonlyMap<string, string> = new Map([
   ['subscriberComponent', 'goes by its subscriber'],
   ['suppression', 'without it, an old import would bring back whoever has left'],
   ['mailPause', 'one row for each channel, and it goes when mail is sent again'],
+  ['mailTest', 'one row for each channel; the address goes when the test passes'],
   ['linkedPage', 'the list of the team, until somebody removes a line'],
   ['linkedPageRead', 'goes by its line'],
 ]);

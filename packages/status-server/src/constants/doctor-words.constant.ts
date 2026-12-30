@@ -4,7 +4,7 @@ import type { IDoctorAdvice } from '../interfaces/i-doctor-finding.js';
 const startCommand = '`docker compose up -d`';
 
 /** How a change of `status.yml` or `.env` gets to the server. */
-const restartText = `then start the server again with ${startCommand}.`;
+export const restartText = `then start the server again with ${startCommand}.`;
 
 /** The words of `status doctor` about the host, the admin and the stores (F50, design part 3 §16.1). */
 export const doctorWords = {

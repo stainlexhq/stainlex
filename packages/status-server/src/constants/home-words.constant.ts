@@ -70,6 +70,9 @@ export const homeWords = {
     backupsText:
       'There is no copy of your drafts, people and subscribers. Write backupTo into status.yml on the server, then start it again.',
     backupsDone: 'Backups',
+    testEmail: 'Send a test email',
+    testEmailText: 'Email to subscribers stays off until it has passed once.',
+    testEmailDone: 'Email to subscribers',
   },
   system: {
     title: 'System',

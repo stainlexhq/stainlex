@@ -144,10 +144,11 @@ export class StatusServeService {
     { afterAnswer, alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
   ): Promise<RequestHandlerService> {
     const { config, offParts, reportFailure } = request;
-    const { adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory } = config;
+    const { adminUrl, email, publicUrl, subscriberUrl, trustedProxies } = config;
+    const { signIn, monitorHistory } = config;
     return this.parts.serverModule.createAdminHandler({
       ...{ store, publishTarget: target, generator: this.parts.generator },
-      ...{ adminUrl, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
+      ...{ adminUrl, email, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:
         mailer === null ? null : { mailer, runAfterAnswer: (work): void => afterAnswer.run(work) },
       offParts,
@@ -176,7 +177,7 @@ export class StatusServeService {
       subscriberMail:
         mailer === null || email === undefined || subscriberUrl === undefined
           ? null
-          : { mailer, subscriberUrl, perSecond: email.perSecond },
+          : { ...email, mailer, subscriberUrl },
       ...(heartbeatUrl === undefined ? {} : { heartbeatUrl }),
       ...{ alerts, catchUpGate, restoreCatchUp, isEmergencyFile, httpRequester },
       reportFailure: request.reportFailure,

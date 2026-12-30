@@ -46,6 +46,7 @@ const tableNames = [
     'linkedPage',
     'linkedPageRead',
     'mailPause',
+    'mailTest',
     'member',
     'memberIdentity',
     'notice',

@@ -34,4 +34,5 @@ export type { IEventMailRequest } from './interfaces/i-event-mail-request.js';
 export type { ILinkMailRequest } from './interfaces/i-link-mail-request.js';
 export type { IMailPage } from './interfaces/i-mail-page.js';
 export type { IMailSubscriber } from './interfaces/i-mail-subscriber.js';
+export type { ITestMailRequest } from './interfaces/i-test-mail-request.js';
 export type { ISubscriberMailRequest } from './interfaces/i-subscriber-mail-request.js';

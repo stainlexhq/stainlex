@@ -26,6 +26,7 @@ import type { LastBackupService } from './services/last-backup.service.js';
 import { MailPauseService } from './services/mail-pause.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
+import { SendSwitchService } from './services/send-switch.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
@@ -37,10 +38,11 @@ function createDeliverySender(
   { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
   if (subscriberMail === null) return null;
-  const { mailer, perSecond, subscriberUrl } = subscriberMail;
+  const { from, mailer, perSecond, smtpUrl, subscriberUrl } = subscriberMail;
   const pauses = new MailPauseService(store.reader, alerts, clock);
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
+    sendSwitch: new SendSwitchService(store.reader, { from, smtpUrl }),
     leases: new DeliveryLeaseService(store, clock),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
     mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {

@@ -37,6 +37,7 @@ const haltingVerdicts: ReadonlySet<StatusMailVerdict> = new Set([
  * - **Nothing goes twice,** but for that one case: a message is claimed right before it is sent, so at most
  *   `mailRules.connectionCount` were on their way when a sender died. They keep their `Message-ID`.
  * - **What is about every message pauses the queue,** and costs nobody an attempt. What is about one address holds up no other.
+ * - **Nothing goes before a test email has passed,** not even the mail that asks to confirm: `sendSwitch` says so.
  * - **The newest text wins.** It is read when the message is claimed, and whoever still waits for an older update of the same
  *   incident gets only the newest.
  */
@@ -56,12 +57,12 @@ export class DeliverySenderService implements ITickPart {
    * @returns whether a run would do something.
    */
   async hasWork(): Promise<boolean> {
-    const { leases, noticeRelease, outcomes, pauses, reader } = this.parts;
+    const { leases, noticeRelease, outcomes, pauses, reader, sendSwitch } = this.parts;
     const page = await readPage(reader);
     if (page === null) return false;
     await noticeRelease.releaseDue(page.id);
     if (await outcomes.hasExpired(page.id)) return true;
-    return !(await pauses.isPaused()) && leases.hasWork(page.id);
+    return !(await pauses.isPaused()) && (await sendSwitch.isOn()) && leases.hasWork(page.id);
   }
 
   /** Claims nothing more. A run that is under way ends once the messages on their way are noted, so that none goes twice. */
@@ -71,13 +72,13 @@ export class DeliverySenderService implements ITickPart {
 
   /** Sends what is due, until nothing is, its time is over, or the provider takes nothing. Then the whole queue is paused. */
   async run(): Promise<void> {
-    const { clock, leases, noticeRelease, outcomes, pauses, reader } = this.parts;
+    const { clock, leases, noticeRelease, outcomes, pauses, reader, sendSwitch } = this.parts;
     const page = await readPage(reader);
     if (page === null) return;
     const endsAtMs = clock.now().getTime() + deliveryRules.runMs;
     const run = { endsAtMs, isHalted: false, isReported: false };
     await outcomes.endExpired(page.id);
-    let isMoreLeft = !(await pauses.isPaused());
+    let isMoreLeft = !(await pauses.isPaused()) && (await sendSwitch.isOn());
     while (isMoreLeft && this.mayGoOn(run)) {
       // Before each batch, so that an update made meanwhile takes the place of the one that is going out.
       await noticeRelease.releaseDue(page.id);
@@ -117,6 +118,7 @@ export class DeliverySenderService implements ITickPart {
     for (const due of rest) {
       // The wait comes before the claim, so that a message is claimed for no longer than it takes to send.
       await this.parts.rate.waitForTurn();
+      if (!(await this.parts.sendSwitch.isOn())) run.isHalted = true;
       if (!this.mayGoOn(run)) return;
       await this.sendOne(due, run);
     }
