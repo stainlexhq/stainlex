@@ -19,6 +19,8 @@ const audienceSql: Readonly<Record<NoticeSubjectKind, string>> = {
   // A status without an incident is told to nobody by email (design part 2 §10.3).
   [NoticeSubjectKind.component]: '0',
   [NoticeSubjectKind.subscriber]: 'subscriber.id = notice.subjectId',
+  // Nobody is mailed about another page's state in Core (hub design H9).
+  [NoticeSubjectKind.linkedPage]: '0',
 };
 
 /**

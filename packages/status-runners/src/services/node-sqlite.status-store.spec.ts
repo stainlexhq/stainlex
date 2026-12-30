@@ -9,6 +9,7 @@ import { describeStatusComponentsContract } from '@stainlex/status/test-support/
 import { describeStatusDowntimesContract } from '@stainlex/status/test-support/status-downtimes-contract';
 import { describeStatusDraftsContract } from '@stainlex/status/test-support/status-drafts-contract';
 import { describeStatusIncidentsContract } from '@stainlex/status/test-support/status-incidents-contract';
+import { describeStatusLinkedPagesContract } from '@stainlex/status/test-support/status-linked-pages-contract';
 import { describeStatusNoticesContract } from '@stainlex/status/test-support/status-notices-contract';
 import { describeStatusRetentionContract } from '@stainlex/status/test-support/status-retention-contract';
 import { describeStatusStoreContract } from '@stainlex/status/test-support/status-store-contract';
@@ -55,5 +56,6 @@ describeStatusDowntimesContract('NodeSqliteStatusDatabase', databases);
 describeStatusClockContract('NodeSqliteStatusDatabase', databases);
 describeStatusDraftsContract('NodeSqliteStatusDatabase', databases);
 describeStatusNoticesContract('NodeSqliteStatusDatabase', databases);
+describeStatusLinkedPagesContract('NodeSqliteStatusDatabase', databases);
 describeStatusRetentionContract('NodeSqliteStatusDatabase', databases);
 describeStatusTellingContract('NodeSqliteStatusDatabase', databases);

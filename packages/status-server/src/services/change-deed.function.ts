@@ -44,6 +44,8 @@ const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IC
 const pageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
   ['create', words.setUp],
   ['order', words.ordered],
+  ['orderLinkedPages', words.orderedHubPages],
+  ['renameLinkedPageGroup', words.renamedHubGroup],
   [restoreActions.restore, words.restored],
   [restoreActions.takeBack, words.tookPageBack],
   [restoreActions.confirm, words.lookedAt],
@@ -207,6 +209,16 @@ function describePage(change: IChangeRecord): IChangeDeed {
   );
 }
 
+/** What was done to a line of the status hub: its fields are not shown in the log. */
+const hubPageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  ['add', words.addedHubPages],
+  ['remove', words.removedHubPage],
+]);
+
+function describeHubPage({ action }: IChangeRecord): IChangeDeed {
+  return hubPageDeeds.get(action) ?? words.changedHubPage;
+}
+
 function describeAccount(change: IChangeRecord): IChangeDeed {
   const role = readWritten(change, 'role') as MemberRole;
   if (change.action === memberActions.add) {
@@ -238,6 +250,7 @@ const describers: Record<
   [ChangeTargetKind.member]: describeAccount,
   [ChangeTargetKind.apiToken]: describeAccount,
   [ChangeTargetKind.emergencyFile]: describeSettledConflict,
+  [ChangeTargetKind.linkedPage]: describeHubPage,
 };
 
 /**

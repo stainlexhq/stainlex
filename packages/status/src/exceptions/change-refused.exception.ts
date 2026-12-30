@@ -1,5 +1,6 @@
 import { DomainException } from '@stainlex/diagnostics';
 
+import { linkedPageLimits } from '../constants/linked-page-limits.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 
 /** What a person is told for each reason. */
@@ -46,6 +47,10 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'your own CSS is longer than 100 KB, has a tag of HTML in it, or loads a file from another host.',
   [ChangeRefusal.customHtmlUnusable]:
     'your own header or footer is longer than 20 KB, or has something in it that cannot be there, such as a script, a form or a tag that is never closed.',
+  [ChangeRefusal.linkedAddressUnusable]:
+    'the address is not one that can be read. Write it as https:// and the host, such as https://status.example.com; a path after it is dropped.',
+  [ChangeRefusal.linkedAddressTaken]: 'the list has a line for this address already.',
+  [ChangeRefusal.linkedPagesTooMany]: `the list would have more than ${String(linkedPageLimits.maximumLines)} lines. Remove one before you add another.`,
 };
 
 /**

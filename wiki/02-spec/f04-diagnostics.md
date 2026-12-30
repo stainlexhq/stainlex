@@ -348,6 +348,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Status/SenderNotVerified` | Error | No SPF or DMARC record, or the test email's DKIM signature is missing or leaves out an unsubscribe header. Sending is off | [F50](f50-status-page.md) |
 | `Status/ImportIncomplete` | Warning | Something could not be carried; the report lists it | [F50](f50-status-page.md) |
 | `Status/NotYetHonoured` | Warning | An imported setting belongs to a later release; names it | [F50](f50-status-page.md) |
+| `Status/LinkedPageUnreadable` | Warning | A status page on the list of other status pages has given no state for 30 minutes; names it and the reason | [F50](f50-status-page.md) |
 | `Import/AmbiguousSource` | Fatal | `init` / `migrate`: the markers of more than one import source were found; lists each source with its markers; fix "Pass `--from <source>`." (M19 design appendix §6.2) | [F46](f46-stainless-migration.md) |
 | `Import/UnsupportedSourceFormat` | Fatal | the import source's API is not OpenAPI (a Fern Definition, AsyncAPI, proto, OpenRPC or Conjure); names the vendor's export command | [F46](f46-stainless-migration.md) |
 | `Import/SpecNotLocal` | Error | the import source's spec is hosted or in a registry; fix "Export the spec into the repository and re-run with `--spec`." | [F46](f46-stainless-migration.md) |

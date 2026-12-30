@@ -32,7 +32,7 @@ export const schemaStep2: ISchemaStep = {
     `CREATE TABLE suppression (addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL)`,
     `CREATE TABLE notice (                    -- one thing to tell people. The subject has no key, so deleting it deletes its notices by hand
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL,
-  subjectKind TEXT NOT NULL CHECK (subjectKind IN ('incident','component','subscriber')), subjectId TEXT NOT NULL,
+  subjectKind TEXT NOT NULL CHECK (subjectKind IN ('incident','component','subscriber','linkedPage')), subjectId TEXT NOT NULL,
   kind TEXT NOT NULL,                    -- update, reminder, postmortem | statusChange | confirm, manage, welcomeTest
   occasion TEXT NOT NULL,                -- the update's id; a reminder's own due time; the change's id
   isByPerson INTEGER NOT NULL, detailJson TEXT NOT NULL, createdAt INTEGER NOT NULL, fannedOutAt INTEGER,

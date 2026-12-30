@@ -95,4 +95,5 @@ export const changeLogFields: Record<ChangeTargetKind, ReadonlyMap<string, IChan
   [ChangeTargetKind.member]: new Map(),
   [ChangeTargetKind.apiToken]: new Map(),
   [ChangeTargetKind.emergencyFile]: new Map(),
+  [ChangeTargetKind.linkedPage]: new Map(),
 };

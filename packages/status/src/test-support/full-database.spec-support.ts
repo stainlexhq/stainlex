@@ -271,9 +271,22 @@ const subscriberRows: readonly ITestRow[] = [
   { table: 'delivery', values: { noticeId, subscriberId } },
 ];
 
+/** A line of the list of other status pages, and what its reads found: the read's columns are private, the line's are not. */
+const linkedPageRows: readonly ITestRow[] = [
+  {
+    table: 'linkedPage',
+    values: {
+      ...{ id: 'supplier0001', pageId, name: 'Supplier', url: 'https://status.example.com' },
+      ...{ groupName: 'Suppliers', position: 0, logoKey: null, isRead: 1 },
+      ...{ createdAt: madeAt, updatedAt: madeAt },
+    },
+  },
+  { table: 'linkedPageRead', values: { linkedPageId: 'supplier0001' } },
+];
+
 /**
  * Fills a database with a page that uses everything: an open incident, a past one and a planned downtime that are public,
- * incidents that are not, an archived component, notes, people, keys and a subscriber. Every private value is marked.
+ * incidents that are not, an archived component, notes, people, keys, a subscriber and a linked page. Every private value is marked.
  *
  * @param database - a database with its tables and no rows.
  * @returns the marks.
@@ -284,5 +297,6 @@ export function fillFullDatabase(database: IStatusDatabase): Promise<string[]> {
     ...eventRows,
     ...adminRows,
     ...subscriberRows,
+    ...linkedPageRows,
   ]);
 }
