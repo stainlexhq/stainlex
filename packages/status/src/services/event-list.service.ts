@@ -1,3 +1,4 @@
+import { linkedPageWords } from '../constants/linked-page-words.constant.js';
 import { pageWords } from '../constants/page-words.constant.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
@@ -35,13 +36,15 @@ export class EventListService {
   /**
    * @param events - the page's events by place.
    * @param page - the page.
+   * @param isOnHub - whether the page has only a list of other status pages: what those plan it does not know, so it never
+   *   says that nothing is planned (hub design H6).
    * @returns the panel of downtime planned for later; nothing when all there is stands above it in full.
    */
-  renderPlanned(events: IPageEvents, page: ISitePage): SafeHtml | string {
+  renderPlanned(events: IPageEvents, page: ISitePage, isOnHub = false): SafeHtml | string {
     const { laterDowntime, runningDowntime, soonDowntime } = events;
     const isShownAbove = runningDowntime.length + soonDowntime.length > 0;
-    if (isShownAbove && laterDowntime.length === 0) return '';
-    const note = soonDowntime.length > 0 ? words.later : words.nothingSoon;
+    if ((isShownAbove || isOnHub) && laterDowntime.length === 0) return '';
+    const note = soonDowntime.length > 0 || isOnHub ? words.later : words.nothingSoon;
     const list =
       laterDowntime.length === 0
         ? safeHtml`<p class="panel-body small muted">${words.nothingPlanned}</p>\n`
@@ -56,13 +59,15 @@ ${list}</section>
   /**
    * @param pastEvents - what ended in the last 14 days, the newest first.
    * @param page - the page.
-   * @returns the panel, which says so when nothing did.
+   * @param isOnHub - whether the page has only a list of other status pages, whose past it does not know.
+   * @returns the panel, which says so when nothing did, and on a hub that this is news of the page alone.
    */
-  renderPast(pastEvents: readonly ISiteEvent[], page: ISitePage): SafeHtml {
+  renderPast(pastEvents: readonly ISiteEvent[], page: ISitePage, isOnHub = false): SafeHtml {
+    const { onlyThisPage } = linkedPageWords;
     const list =
       pastEvents.length === 0
-        ? safeHtml`<p class="panel-body small muted">${words.nothingHappened}</p>\n`
-        : safeHtml`${pastEvents.map((event) => this.renderListed(event, page))}<p class="panel-footer">${words.nothingElse}</p>\n`;
+        ? safeHtml`<p class="panel-body small muted">${isOnHub ? onlyThisPage : words.nothingHappened}</p>\n`
+        : safeHtml`${pastEvents.map((event) => this.renderListed(event, page))}<p class="panel-footer">${isOnHub ? onlyThisPage : words.nothingElse}</p>\n`;
     return safeHtml`<section class="panel past-panel" data-status-key="past" aria-labelledby="past">
 <div class="panel-header"><h2 class="panel-title" id="past">${words.pastDays}</h2><a class="panel-link" href="${toPageAddress(page, 'history')}">${words.fullHistory}</a></div>
 ${list}</section>

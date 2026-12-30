@@ -56,7 +56,7 @@ body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100
 .is-degraded { --status-highlight-from: var(--status-degraded); --status-highlight-to: var(--status-degraded); }
 .is-partial { --status-highlight-from: var(--status-degraded); --status-highlight-to: var(--status-partial); }
 .is-major { --status-highlight-from: var(--status-partial); --status-highlight-to: var(--status-major); }
-.is-maintenance { --status-highlight-from: var(--status-text-muted); --status-highlight-to: var(--status-text); }
+.is-maintenance, .is-unknown.status-hero, [data-status-when='old'] .highlight { --status-highlight-from: var(--status-text-muted); --status-highlight-to: var(--status-text); }
 body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: var(--status-text-muted); --status-highlight-to: var(--status-text-muted); }
 
 /* Page grid */
@@ -80,7 +80,7 @@ body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: va
 .event-wide > .timeline { border-top: 0; }
 
 /* Parts and uptime */
-.part-group + .part-group, .part-list + .part-group { border-top: 1px solid var(--status-line); }
+.part-group + .part-group, .part-list + .part-group, .linked-list + .part-group { border-top: 1px solid var(--status-line); }
 .part-group > summary { padding: 0.5rem var(--status-space-5); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .part-group > summary:has(small) { padding-block: 0.5rem; }
 .part-group > summary h3 { font-size: inherit; font-weight: 400; }
@@ -115,6 +115,19 @@ body:has([data-status-notice='old']:not([hidden])) { --status-highlight-from: va
 
 /* Which day a bar stands on, and how many days it covers. Classes, so that no page needs an inline style. */
 ${dayClasses}
+
+/* A list of other status pages */
+.linked-page { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--status-space-3); }
+.linked-page:not(:has(.linked-logo)) { grid-template-columns: minmax(0, 1fr) auto; }
+.linked-logo { display: block; width: 1.5rem; height: 1.5rem; border-radius: var(--status-radius); object-fit: contain; }
+.linked-page .part-name a { color: var(--status-text); text-decoration: none; }
+.linked-page .part-name a:hover { text-decoration: underline; text-decoration-thickness: 1px; }
+.group-sum { display: inline-flex; margin-left: auto; }
+/* Beside a long name on a small phone the sum takes two lines */
+.group-sum .state { white-space: normal; }
+.panel-header + .linked-list > .part:first-child { border-top: 0; }
+/* What holds only while the page is up to date, and what the script shows in its place */
+[data-status-when][hidden] { display: none; }
 
 /* Past events and plans */
 .past { display: grid; align-content: start; gap: var(--status-space-1); padding: var(--status-space-4) var(--status-space-5); }
@@ -162,6 +175,7 @@ ${signUpStyle}/* For programs that fill every field */
 /* A title that is a link takes a finger too, without moving a line */
 @media (max-width: 47.99rem), (pointer: coarse) {
   .event-title a, .past h3 a { padding-block: 0.75rem; }
+  .linked-page .part-name a { padding-block: 0.875rem; }
 }
 
 @media (max-width: 47.99rem) {
@@ -176,6 +190,11 @@ ${signUpStyle}/* For programs that fill every field */
   .part-with-months .uptime-months { grid-auto-columns: 1fr; text-align: left; }
   .uptime-month { position: static; display: block; width: auto; height: auto; clip-path: none; color: var(--status-text-muted); }
   .uptime-month-names { display: none; }
+  /* A long sentence about a page stands above its state, which keeps its whole line */
+  .linked-page.has-news { grid-template-areas: 'logo name' '. state'; grid-template-columns: auto minmax(0, 1fr); row-gap: var(--status-space-1); }
+  .has-news .linked-logo { grid-area: logo; align-self: start; }
+  .has-news .part-name { grid-area: name; }
+  .has-news .state { grid-area: state; }
 }
 
 /* The line over the parts is the header's own where the dates over the bars are not shown */
@@ -203,6 +222,9 @@ ${signUpStyle}/* For programs that fill every field */
   .part-with-uptime { grid-template-columns: minmax(0, 1fr) 11rem 537px 3.5rem; grid-template-areas: 'name state bars figure'; column-gap: var(--status-space-6); }
   .part-with-uptime .state { justify-self: start; }
   .uptime-head ~ * .part:not(.part-with-uptime) { grid-template-columns: minmax(0, 1fr) 11rem 537px 3.5rem; column-gap: var(--status-space-6); }
+  .linked-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .linked-list > .part:nth-child(odd):not(:last-child) { border-right: 1px solid var(--status-line); }
+  .panel-header + .linked-list > .part:nth-child(2) { border-top: 0; }
   .uptime-head { display: grid; padding-block: var(--status-space-2); border-top: 0; color: var(--status-text-muted); }
 }
 `;

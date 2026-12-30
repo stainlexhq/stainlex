@@ -39,6 +39,7 @@ since an open tab runs yesterday's script on today's page. Times are UTC, like `
 | `data-status-announce="Page updated."` | An empty `.hidden-text` with its own `role="status"` | The words read before the `<h1>` after a change |
 | `data-status-sign-up`, `data-status-sign-up-failure` | The form for emails; each message for a sign-up that did not arrive: `refused`, `tooMany`, `unreachable` | The script sends the form and stays on the page. It shows one message by removing `hidden`, and a newer page leaves them alone (task 1786) |
 | `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
+| `data-status-when="current"`, `"old"` | What rests on the states of other status pages; what is said in its place, `hidden` | While the notice `old` is shown, the script hides every `current` one and shows every `old` one (task 1856) |
 
 The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
 `'self'`, and no `require-trusted-types-for`. The front page with the form for emails also names the origin of `subscriberUrl` in

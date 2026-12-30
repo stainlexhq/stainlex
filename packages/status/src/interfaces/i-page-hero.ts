@@ -16,4 +16,6 @@ export interface IPageHero {
   lede?: SafeHtml | string | null;
   /** The facts under that. */
   facts?: readonly IPageFact[];
+  /** Attributes of the facts for the page's script. */
+  factAttributes?: SafeHtml | string;
 }
