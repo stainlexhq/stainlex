@@ -2,72 +2,43 @@
 
 ## [0.5.0](https://github.com/stainlexhq/stainlex/compare/v0.4.4...v0.5.0) (2026-12-30)
 
+Stainlex now writes a status page that you host yourself. The CLI starts faster, `init` shares models and starts new Go SDKs correctly, and the Python and Go SDKs write more API shapes.
 
-### Features
+### ⚠️ Read this before you put the status page online
 
-* **go:** dates, maps of maps, lists of maps and nullable enums on version 2 ([ac77280](https://github.com/stainlexhq/stainlex/commit/ac772805b4d93218aae48c8f700b69a03f8702d5))
-* **go:** version 2 refuses nothing that version 1 writes ([2d2f4eb](https://github.com/stainlexhq/stainlex/commit/2d2f4eb23a42e43dd897d3aaaee61b005c4b8b2c))
-* **python:** an object with no described fields is an object value ([fe6f4b6](https://github.com/stainlexhq/stainlex/commit/fe6f4b68907107c8871a011a1f1dfe8add9b44bb))
-* **python:** an optional header whose name has a hyphen is a method argument ([7225622](https://github.com/stainlexhq/stainlex/commit/722562204a4afec56638f2787e8ab9d1e82acac0))
-* **python:** dates in models, and a nullable date in a request is sent as its day ([e0d06fb](https://github.com/stainlexhq/stainlex/commit/e0d06fb23ab0108ba27b5abf3064a15dd37c6e8a))
-* **status:** a component may publish and resolve its incidents by itself, with a brake (F50, task 1765) ([886f7b9](https://github.com/stainlexhq/stainlex/commit/886f7b9aa8fdd53e059baed369d5384e30c7770c))
-* **status:** a failure that the monitor confirms prepares one draft, tells the team, and is withdrawn when it recovers (F50, task 1764) ([2d7a047](https://github.com/stainlexhq/stainlex/commit/2d7a0478ddcb980eb3c0f8b6f6485d96a8885134))
-* **status:** a ready sentence for Resolved; look guide headline contrast 3:1 (F50) ([156becb](https://github.com/stainlexhq/stainlex/commit/156becbaf3d68ad4af946f45ac230df63c503421))
-* **status:** backups every hour in which something changed, to a private store of their own, sent in pieces (F50, task 1769) ([81db236](https://github.com/stainlexhq/stainlex/commit/81db236edf8792582bc849bb708657b03723f513))
-* **status:** changing the page without the admin, first part (F50, task 1741) ([1d6d6ea](https://github.com/stainlexhq/stainlex/commit/1d6d6ea4be8b35ed55e039bef1125ae9964d0294))
-* **status:** everyone can use the page and its admin, checked against WCAG 2.2 AA on every screen (F50, task 1776) ([600dfb9](https://github.com/stainlexhq/stainlex/commit/600dfb95fdfb5b734d147f28df9f157d16ab425f))
-* **status:** incident, downtime, component and publish with --without-admin (F50, task 1741) ([8f95fdb](https://github.com/stainlexhq/stainlex/commit/8f95fdbc235301f0d01f9ec96d035d2f96e159dc))
-* **status:** old rows go in small batches, and a failed upgrade leaves the page and the database as they were (F50, task 1770) ([3e11c1a](https://github.com/stainlexhq/stainlex/commit/3e11c1aeeacd0376787835c7cdb2a933177f3852))
-* **status:** publish --plain also without the admin (F50, task 1741) ([508a3bb](https://github.com/stainlexhq/stainlex/commit/508a3bb908bac544c85dfde319e7a9104833b2cf))
-* **status:** status doctor knows the last drill and waiting conflicts, codes for disk, clock and checks not made, and asks the server itself whether it runs (F50, task 1774) ([f8de874](https://github.com/stainlexhq/stainlex/commit/f8de87453695512a18836ec87fb5f36d4e907d17))
-* **status:** status doctor says how old the last backup is (F50, tasks 1769 and 1774) ([2a35f32](https://github.com/stainlexhq/stainlex/commit/2a35f32acc015395f07b551c0d31d6abc9bc2790))
-* **status:** status doctor, one command says what is wrong and what to do (F50, task 1774) ([3794ed9](https://github.com/stainlexhq/stainlex/commit/3794ed9b8a9faad47d6331e120e6b110e61f9ede))
-* **status:** status publish --plain leaves out the team's own CSS, header and footer (F50, D263) ([8a80f60](https://github.com/stainlexhq/stainlex/commit/8a80f606132af1eec9f81881205f74c22b8502cb))
-* **status:** status restore, which takes back from the public page what the backup lacks, and keeps the clock off until an owner has looked (F50, task 1769) ([a59b5da](https://github.com/stainlexhq/stainlex/commit/a59b5da037658761c74f4dd6c923cf39eac3b913))
-* **status:** taking in what was written without the admin (F50, task 1742) ([2303d20](https://github.com/stainlexhq/stainlex/commit/2303d209cb7dadb4d06e7baa0b541a74cfe3a8d5))
-* **status:** the API's documentation in the admin, from one OpenAPI document, with reading calls to try (F50, task 1783) ([0450776](https://github.com/stainlexhq/stainlex/commit/04507761350be72729673f7f7ca7c9d90385e5a9))
-* **status:** the everyday commands work through the admin, with the line to run when it does not answer (F50, task 1762) ([7576931](https://github.com/stainlexhq/stainlex/commit/75769314e87083eca25389dd00f4ac14f2c3e7d6))
+AI agents wrote the status page, and automated tests check it. **No outside person has reviewed its security yet.** The review follows this release. Until it is done, let only your team reach the admin, through a VPN or an identity proxy. Your readers never need it. [What to do](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
+Automated tests check the page against WCAG 2.2 AA. No person has tried it with a screen reader.
+
+It sends no email to subscribers, and it imports nothing from Statuspage. Both come with the next release.
+
+### ✨ New
+
+- 📟 **A status page that you host yourself.** The page is plain files in a bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, so it stays up when its admin is down. The monitor drafts an incident when a check fails, and you publish it with one click. You can also post from any computer with the store's key, with `--without-admin`. Your team signs in with Google, GitHub, Microsoft, Okta, any OpenID Connect provider, or a link from the server. There is an API in the shapes of the Statuspage API, and backups and restore are commands. Try it on your laptop in five minutes with Docker. [Quickstart](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/quickstarts/status-page.md)
+  - On 2026-12-30 we held an outage drill with real providers (Google Cloud, Cloudflare R2, GitHub and Gmail). While the server was off, the page answered 340 of 340 requests. A server that was lost was back from its backup in 95 seconds. It was one drill, in a short version.
+- 🐍 **Python SDK:** dates in models, responses and body fields, an optional header with a hyphen in its name such as `Idempotency-Key`, and a field of `type: object` with nothing else. Each was refused before ([e0d06fb](https://github.com/stainlexhq/stainlex/commit/e0d06fb23ab0108ba27b5abf3064a15dd37c6e8a)) ([7225622](https://github.com/stainlexhq/stainlex/commit/722562204a4afec56638f2787e8ab9d1e82acac0)) ([fe6f4b6](https://github.com/stainlexhq/stainlex/commit/fe6f4b68907107c8871a011a1f1dfe8add9b44bb))
+- 🐹 **Go SDK:** a model that holds itself, an answer that combines a model with fields of its own, `float` and `uuid` formats, optional byte fields, and on version 2 dates, maps of maps, lists of maps and nullable enums ([2d2f4eb](https://github.com/stainlexhq/stainlex/commit/2d2f4eb23a42e43dd897d3aaaee61b005c4b8b2c)) ([ac77280](https://github.com/stainlexhq/stainlex/commit/ac772805b4d93218aae48c8f700b69a03f8702d5))
+
+### ⚡ Faster
+
+- **The CLI starts in 0.4 seconds, not 2.8.** `stainlex --version` now uses 50 MB of memory, not 290 MB. A command loads only the parts it needs ([3cf3b65](https://github.com/stainlexhq/stainlex/commit/3cf3b65f37f1f2e6e78696c29252f6cd948e9171))
 
 ### Bug Fixes
 
-* **cli:** a project imported from Fern or Speakeasy starts its Go SDK on version 2 too ([1b55737](https://github.com/stainlexhq/stainlex/commit/1b55737b29d689d34d14aa3181ed2e8860cc28f3))
-* **cli:** init gives no model a name that the Go SDK uses itself ([6c8cff1](https://github.com/stainlexhq/stainlex/commit/6c8cff10aaabfdbf9f7223cd7c0b678736bcbe2d))
-* **cli:** init shares every model that a shared model uses ([22c3789](https://github.com/stainlexhq/stainlex/commit/22c37899b7ac9ffd973a9e2323ec126d8149ed6e))
-* **cli:** init starts a new Go SDK on version 2 ([0ba6b36](https://github.com/stainlexhq/stainlex/commit/0ba6b36dda0a0f56f6f2ddcdfef67ef64b601331))
-* **cli:** say that stainlex was replaced when an upgrade takes a file from under it ([b709856](https://github.com/stainlexhq/stainlex/commit/b709856f6482536e9dd0b1f789f235859f4926f5))
-* **go:** recursive inline objects, dates read back into params, and a name clash that leaves out one model ([ff9036f](https://github.com/stainlexhq/stainlex/commit/ff9036f1bbb67bbd47d09e860475ce72d722657d))
-* **init:** the Go version is always shown, and no guessed model name is written twice ([5ccd102](https://github.com/stainlexhq/stainlex/commit/5ccd10284e88d0e7740f95af65cdf6cf88338463))
-* **monitor:** count every run that overlaps another in the daily files: a Cloud Storage object replaced during a read is read again, and a store that takes no more writes for now is waited for (F50, task 1708) ([b44ce10](https://github.com/stainlexhq/stainlex/commit/b44ce10304a3654945b0ab43668e7dddc3c19bf8))
-* **python:** models with a field named datetime import, and a renamed list header is written again ([206d44f](https://github.com/stainlexhq/stainlex/commit/206d44ff8200024f08a79de024a5b02087e6584b))
-* **status:** a downtime without components has no usual message (F50) ([5a8bf5a](https://github.com/stainlexhq/stainlex/commit/5a8bf5a2ad1177baebaedc81d5ac3e835f7b44db))
-* **status:** a mistyped year is refused before it is written without the admin, and a key over plain http is warned of (F50, task 1762) ([77eec6e](https://github.com/stainlexhq/stainlex/commit/77eec6ef7b58e3393e4014d345f2f8dc3f6d5c0d))
-* **status:** a person who comes in with Microsoft is a new viewer (F50) ([4b1d8b1](https://github.com/stainlexhq/stainlex/commit/4b1d8b14ef9b0496366fa36984df7dc2b0b27ee3))
-* **status:** a refused write asks the file itself for its version, not a listing that may be late (F50, 1743) ([190844a](https://github.com/stainlexhq/stainlex/commit/190844adf6a6f532784bbfce99caf4fc10ff56a2))
-* **status:** a typed year below 1000 is refused beside the field, and no longer ends in an error page (F50, tasks 1751 and 1761) ([2bdae5c](https://github.com/stainlexhq/stainlex/commit/2bdae5cc6c3476972b43861666a6a25bc183d150))
-* **status:** after a restore only owners come in and no key works until one has looked, and a key never does more than the role of its maker (F50, tasks 1759, 1769 and 1775) ([c14e333](https://github.com/stainlexhq/stainlex/commit/c14e3332fa43be2e1f4fac27a8abcbc4a9c1415b))
-* **status:** keep an old copy of the database from publishing, and harden emergency/ (F50, 1738, 1742) ([574f37f](https://github.com/stainlexhq/stainlex/commit/574f37f8ad5079bfdb33b6d4f5a3ba78c7b9aeda))
-* **status:** move the page while its address is down, give up on a silent store, and leave a record of a drill (F50, task 1741) ([90a7967](https://github.com/stainlexhq/stainlex/commit/90a796746ee4eb1d0d8f976dbb896b702ba53121))
-* **status:** name a change by a mark of the server, and let a restore go by it (F50, 1738, 1742, 1769) ([99c3beb](https://github.com/stainlexhq/stainlex/commit/99c3bebf888b61daf3ccf2155501ce30da4a9214))
-* **status:** refuse writes that land late, and hold nobody up with the lease of another file (F50, 1743) ([da8de9a](https://github.com/stainlexhq/stainlex/commit/da8de9ade9af88e29ad70900246abc861bb80303))
-* **status:** say once that a downtime was cancelled, in /api/v2 and in the API (F50) ([adacf6f](https://github.com/stainlexhq/stainlex/commit/adacf6f46889cd52cdeddcff7c3cf9cb0bd0248e))
-* **status:** say why a saved change is not published, and prove the change log against planted files (F50, 1742, 1775) ([ffaddcd](https://github.com/stainlexhq/stainlex/commit/ffaddcddfd5b7a570d259ec8932543b887cca79d))
-* **status:** text patterns take linear time, and the tests CodeQL named compare hosts, tags and paths exactly (F50) ([0910fff](https://github.com/stainlexhq/stainlex/commit/0910fffee59da573ec2c3c09ecd7a51043e11ab6))
-* **status:** the admin's own style, script and typefaces do not count towards the limit of an address (F50) ([355a5bf](https://github.com/stainlexhq/stainlex/commit/355a5bf36063b21a208e38c9a40bee3167df91f7))
-* **status:** the API writes the usual message for downtime without a text, and for a check of it (F50) ([a395301](https://github.com/stainlexhq/stainlex/commit/a3953010b621c96a29ca5da8450e11c947b8b2b4))
-* **status:** the API's document says that the previewed page is free-form (F50, tasks 1762, 1783) ([779d1a3](https://github.com/stainlexhq/stainlex/commit/779d1a3976a99cd6c0db7b7f5ff2c73287094295))
-* **status:** the doctor compares the name of a stopped part as text (F50, task 1774) ([d169dba](https://github.com/stainlexhq/stainlex/commit/d169dbacfa3fe18a837f36cec76c37744e4e9578))
-* **status:** the proxy of status init lets nobody keep an error (F50) ([59f0d7f](https://github.com/stainlexhq/stainlex/commit/59f0d7f6e61490d278ad65408fd4087d11bfb674))
-* **status:** the ready text of Resolved says that the components work normally again (F50, task 1751) ([72142b1](https://github.com/stainlexhq/stainlex/commit/72142b17b6086f3639fa1b58d9ea39dcddc791b5))
-* **status:** the usual sentences fit a name of one thing or many (F50, tasks 1751, 1752) ([fe9f45d](https://github.com/stainlexhq/stainlex/commit/fe9f45defd23ee2de6265922c5c1a73aacf7f44f))
-* **status:** the walk by keyboard waits for a frame of another process, and covers the API, conflicts, a restored page and a viewer; row titles take a finger (F50, task 1776) ([5e6bdea](https://github.com/stainlexhq/stainlex/commit/5e6bdea8859ae0e090564573d5a70ceb77843350))
+* **init, shared models:** `init` moves every model that a shared model uses into `$shared`. The next build refused the config with `Model/SharedUsesUnshared` ([22c3789](https://github.com/stainlexhq/stainlex/commit/22c37899b7ac9ffd973a9e2323ec126d8149ed6e))
+* **init, Go version 2:** a new Go SDK starts on version 2, with `enable_v2: true` and a note. An SDK that starts on version 1 can leave it only by breaking its users. A project that `init` or `migrate` imports from Fern or Speakeasy starts there too. An existing config, and an import from Stainless, stay as they are ([0ba6b36](https://github.com/stainlexhq/stainlex/commit/0ba6b36dda0a0f56f6f2ddcdfef67ef64b601331)) ([1b55737](https://github.com/stainlexhq/stainlex/commit/1b55737b29d689d34d14aa3181ed2e8860cc28f3))
+* **init, model names:** with a Go target, a schema called `Error`, `File` or `Client` is named `error_model`, `file_model` and so on. It clashed with the Go SDK's own names, so the Go SDK and the CLI did not build ([6c8cff1](https://github.com/stainlexhq/stainlex/commit/6c8cff10aaabfdbf9f7223cd7c0b678736bcbe2d))
+* **Go SDK:** a model that holds itself, and an object that holds itself inline, now compile. Two models with clashing names are both written. Before, one was left out ([ff9036f](https://github.com/stainlexhq/stainlex/commit/ff9036f1bbb67bbd47d09e860475ce72d722657d))
+* **Python SDK:** a nullable date or date-time in a request keeps `None` inside its annotation, and is sent as its day ([e0d06fb](https://github.com/stainlexhq/stainlex/commit/e0d06fb23ab0108ba27b5abf3064a15dd37c6e8a))
+* **upgrade while running:** if stainlex is replaced while `stainlex mcp` or another long-running command is up, the command says "stainlex was replaced while it was running. Restart it." and exits with code 3. Before, it ended with "internal error: Cannot find module" ([b709856](https://github.com/stainlexhq/stainlex/commit/b709856f6482536e9dd0b1f789f235859f4926f5))
 
+### What changes in your SDKs
 
-### Performance Improvements
+Nothing changes until you build again. Then the next build may change generated Python and Go code in the places above. Read the diff before you publish. Nothing in your `stainlex.yml` has to change. To start an existing Go SDK on version 2, set `targets.go.options.enable_v2: true`. Code that uses the SDK then has to change.
 
-* **cli:** make and load the generators and other rarely used parts on call ([beee47a](https://github.com/stainlexhq/stainlex/commit/beee47a58b0fc5e5f65cd55c7734ad772e45296a))
-* **cli:** split the bundle, so a command loads only what it needs ([3cf3b65](https://github.com/stainlexhq/stainlex/commit/3cf3b65f37f1f2e6e78696c29252f6cd948e9171))
-* **status:** load the status page only for the commands that need it (F50) ([5dae9d8](https://github.com/stainlexhq/stainlex/commit/5dae9d87d8712db97b935befb32ac7831f172c9f))
+Everything that is new, with the rest of what to do: [What's new in stainlex 0.5](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/whats-new-0.5.md).
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
 
 ## [0.4.4](https://github.com/stainlexhq/stainlex/compare/v0.4.3...v0.4.4) (2026-12-29)
 
