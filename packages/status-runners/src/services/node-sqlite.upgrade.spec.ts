@@ -75,6 +75,7 @@ describe('the upgrade from Preview (F50, task 1785)', () => {
     expect(await database.readAll(query('SELECT version FROM schemaStep'))).toEqual([
       { version: 1 },
       { version: 2 },
+      { version: 3 },
     ]);
     expect(await database.readAll(query('PRAGMA foreign_key_check'))).toEqual([]);
     expect(await database.readAll(query('PRAGMA integrity_check'))).toEqual([

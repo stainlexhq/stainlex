@@ -140,6 +140,20 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     leftOut: [],
   },
   mailPause: { columns: ['channel', 'since', 'untilAt', 'reason'], leftOut: [] },
+  linkedPage: {
+    columns: [
+      ...['id', 'pageId', 'name', 'url', 'groupName', 'position', 'logoKey', 'isRead'],
+      ...['createdAt', 'updatedAt'],
+    ],
+    leftOut: [],
+  },
+  linkedPageRead: {
+    columns: [
+      ...['linkedPageId', 'state', 'stateSince', 'readAt', 'triedAt', 'retryAt', 'problem'],
+      ...['isLiveFileThere', 'entityTag', 'isTold'],
+    ],
+    leftOut: [],
+  },
   lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
   stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
   session: {

@@ -9,9 +9,9 @@ import { UpgradeService } from './upgrade.service.js';
 
 /** What the next release does to the database. */
 const goodStep: ISchemaStep = {
-  version: 3,
+  version: 4,
   lastReleaseBefore: '0.9.4',
-  statements: ["UPDATE page SET name = 'Upgraded'", 'CREATE TABLE addedByStep3 (id TEXT)'],
+  statements: ["UPDATE page SET name = 'Upgraded'", 'CREATE TABLE addedByStep4 (id TEXT)'],
 };
 
 /** The same, and then something that cannot be done. */
@@ -63,11 +63,11 @@ describe('UpgradeService (F50, task 1770)', () => {
     await upgrade.upgrade();
 
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Upgraded', version: 3 },
+      { name: 'Upgraded', version: 4 },
     ]);
     const copy = await NodeSqliteStatusDatabase.open(copyPath);
     try {
-      expect(await readPage(copy)).toEqual([{ name: 'Larkmoor', version: 2 }]);
+      expect(await readPage(copy)).toEqual([{ name: 'Larkmoor', version: 3 }]);
     } finally {
       copy.close();
     }
@@ -90,7 +90,7 @@ describe('UpgradeService (F50, task 1770)', () => {
     );
 
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Larkmoor', version: 2 },
+      { name: 'Larkmoor', version: 3 },
     ]);
   });
 
@@ -109,14 +109,14 @@ describe('UpgradeService (F50, task 1770)', () => {
     const message = String(failure);
     expect(message).toContain('Return to stainlex 0.9.4, which runs on the database as it is.');
     expect(message).toContain('Readers still get the page as it was.');
-    const copyPath = /at (\S+status\.sqlite\.schema-2)\./.exec(message)?.[1] ?? '';
+    const copyPath = /at (\S+status\.sqlite\.schema-3)\./.exec(message)?.[1] ?? '';
     expect((await readFile(copyPath)).subarray(0, 15).toString()).toBe('SQLite format 3');
     expect(target.calls).toHaveLength(callCount);
     expect(target.files).toEqual(publicBefore);
 
     // The release before goes on where it was: on the database, and on the page.
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Larkmoor', version: 2 },
+      { name: 'Larkmoor', version: 3 },
     ]);
     await world.renameComponent('After the way back');
     await publish(await world.buildServer());
