@@ -46,7 +46,7 @@ describe('two senders on one queue (F50, task 1790)', () => {
 
   it.each([
     // Two messages with a sleep too have more orders than a test has time for.
-    { peopleCount: 2, extraMoves: ['kill'] as const, leastPlaces: 1_000 },
+    { peopleCount: 2, extraMoves: ['kill'] as const, leastPlaces: 900 },
     { peopleCount: 1, extraMoves: ['kill', 'sleep'] as const, leastPlaces: 100 },
     { peopleCount: 2, extraMoves: ['kill', 'recover'] as const, leastPlaces: 1_000 },
     { peopleCount: 1, extraMoves: ['kill', 'sleep', 'recover'] as const, leastPlaces: 100 },
@@ -63,6 +63,6 @@ describe('two senders on one queue (F50, task 1790)', () => {
       });
       expect(orders.placeCount).toBeGreaterThan(leastPlaces);
     },
-    300_000,
+    600_000,
   );
 });

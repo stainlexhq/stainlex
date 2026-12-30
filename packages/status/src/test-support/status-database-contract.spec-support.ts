@@ -65,6 +65,7 @@ const indexNames = [
     'changeByTime',
     'claimByMaker',
     'claimByTime',
+    'deliveryByNewer',
     'deliveryBySubscriber',
     'deliveryDue',
     'incidentByStart',

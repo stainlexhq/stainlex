@@ -38,11 +38,11 @@ const retryAfterSql = `CASE attempts ${deliveryRules.retryAfterMs
 
 /**
  * SQL for whether a delivery of the page `?1` has waited for too long at `?2`. One that a sender has is left to it, unless the claim
- * has run out, or was written by a clock that is wrong.
+ * has run out, or was written by a clock that is wrong. One that is set aside is not lost: its person gets a newer update.
  */
 const isExpiredSql = `(state = '${waiting}' OR (state = '${sending}'
     AND (COALESCE(leaseUntil, 0) <= ?2 OR leaseUntil > ?2 + ${String(deliveryRules.longestBelievedMs)})))
-  AND noticeId IN (SELECT id FROM notice
+  AND newerNoticeId IS NULL AND noticeId IN (SELECT id FROM notice
     WHERE pageId = ?1 AND finishedAt IS NULL AND createdAt <= ?2 - ${String(deliveryRules.longestWaitMs)})`;
 
 /** SQL for whether the claim that ends at `?3` still stands. */
@@ -103,19 +103,23 @@ export class DeliveryOutcomeService {
   }
 
   /**
-   * Ends every message that has waited for too long, and finishes the notices of which nothing is left.
+   * Ends messages that have waited for too long, one piece of them, and finishes the notices of which nothing is left. Let the
+   * server do other things before the next piece.
    *
    * @param pageId - the page.
+   * @returns whether there were any.
    */
-  async endExpired(pageId: string): Promise<void> {
-    if (!(await this.hasExpired(pageId))) return;
+  async endExpired(pageId: string): Promise<boolean> {
+    if (!(await this.hasExpired(pageId))) return false;
     await this.store.outsideWrites.write([
       {
-        sql: `UPDATE delivery SET state = '${expired}', leaseUntil = NULL, reason = ?3 WHERE ${isExpiredSql}`,
-        values: [pageId, this.clock.now().getTime(), expiredReason],
+        sql: `UPDATE delivery SET state = '${expired}', leaseUntil = NULL, reason = ?3 WHERE rowid IN (
+    SELECT rowid FROM delivery WHERE ${isExpiredSql} LIMIT ?4)`,
+        values: [pageId, this.clock.now().getTime(), expiredReason, deliveryRules.pieceSize],
       },
       this.toFinished(pageId),
     ]);
+    return true;
   }
 
   /**

@@ -269,7 +269,7 @@ const subscriberRows: readonly ITestRow[] = [
     table: 'notice',
     values: { id: noticeId, pageId, subjectKind: 'incident', subjectId: 'outage000001' },
   },
-  { table: 'delivery', values: { noticeId, subscriberId } },
+  { table: 'delivery', values: { noticeId, subscriberId, newerNoticeId: null } },
   { table: 'mailTest', values: { channel: 'email' } },
 ];
 

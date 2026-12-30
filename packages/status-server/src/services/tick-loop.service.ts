@@ -54,8 +54,7 @@ export class TickLoopService {
    */
   async stop(): Promise<void> {
     this.stopping.abort();
-    this.deliveries?.stop();
-    await this.loops;
+    await Promise.all([this.loops, this.deliveries?.stop()]);
     await this.ticks.waitUntilIdle();
   }
 

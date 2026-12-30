@@ -1,5 +1,6 @@
 import {
   ComponentSignalService,
+  type ISignUpSettings,
   type IStatusClockServices,
   mailRules,
   type PublishPassService,
@@ -8,15 +9,18 @@ import {
 } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
+import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { DeliveryHoldService } from './services/delivery-hold.service.js';
 import { DeliveryLeaseService } from './services/delivery-lease.service.js';
 import { DeliveryMailService } from './services/delivery-mail.service.js';
 import { DeliveryOutcomeService } from './services/delivery-outcome.service.js';
 import { DeliveryRateService } from './services/delivery-rate.service.js';
 import { DeliverySenderService } from './services/delivery-sender.service.js';
+import { DeliverySweepService } from './services/delivery-sweep.service.js';
 import { DraftAlertService } from './services/draft-alert.service.js';
 import { FeedPartService } from './services/feed-part.service.js';
 import { FeedReaderService } from './services/feed-reader.service.js';
@@ -37,7 +41,7 @@ import { TimePartService } from './services/time-part.service.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
-  { alerts, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
+  { alerts, catchUpGate, publicUrl, reportFailure, store, subscriberMail = null }: ITickLoopOptions,
   { noticeRelease }: Pick<IStatusClockServices, 'noticeRelease'>,
   { clock, statusModule }: Pick<IStatusServerModuleParts, 'clock' | 'statusModule'>,
 ): DeliverySenderService | null {
@@ -47,13 +51,23 @@ function createDeliverySender(
   return new DeliverySenderService({
     ...{ reader: store.reader, clock, noticeRelease, mailer, pauses, reportFailure },
     sendSwitch: new SendSwitchService(store.reader, { from, smtpUrl }),
+    holds: new DeliveryHoldService(store.reader, catchUpGate),
+    sweeps: new DeliverySweepService(store, clock),
     leases: new DeliveryLeaseService(store, clock),
+    pause: () => new Promise((resolve) => setTimeout(resolve, tickTimes.mailPollMs)),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
     mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {
       ...{ publicUrl, subscriberUrl },
     }),
     outcomes: new DeliveryOutcomeService(store, pauses, clock),
   });
+}
+
+/** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */
+function findSignUp({ subscriberMail = null }: ITickLoopOptions): ISignUpSettings | undefined {
+  return subscriberMail === null
+    ? undefined
+    : toSignUpSettings({ subscriberUrl: subscriberMail.subscriberUrl, email: subscriberMail });
 }
 
 /** @returns what tells a service outside that the server lives; `null` without an address. */
@@ -101,11 +115,7 @@ export function createTickLoop(
 ): TickLoopService {
   const { clock, random, statusModule } = parts;
   const { alerts, feedStores, generator, publicUrl, reportFailure } = options;
-  const { isEmergencyFile, store, subscriberMail = null, target } = options;
-  const signUp =
-    subscriberMail === null
-      ? undefined
-      : toSignUpSettings({ subscriberUrl: subscriberMail.subscriberUrl, email: subscriberMail });
+  const { isEmergencyFile, store, target } = options;
   const clockServices = statusModule.createClockServices(store, options.catchUpGate);
   const adminUrl = options.adminUrl ?? null;
   const time = new TimePartService({
@@ -118,7 +128,7 @@ export function createTickLoop(
       createPass: (pageId): PublishPassService =>
         statusModule.createPublishPass({
           ...{ store, target, isEmergencyFile },
-          settings: { pageId, publicUrl, signUp, generator },
+          settings: { pageId, publicUrl, signUp: findSignUp(options), generator },
         }),
     },
     { clock, random },

@@ -121,6 +121,26 @@ function defineReopenTests(databases: IStatusStoreDatabases): void {
     expect(await release(servers)).toEqual(['one1 to ada']);
   });
 
+  it('takes a notice back while nobody was told, though it was refused or dropped for some', async () => {
+    const cases = {
+      ...{ waiting: 0, refused: 0, dropped: 0, expired: 0 },
+      ...{ sending: 1, sent: 1, uncertain: 1, replaced: 1 },
+    };
+    for (const [state, keptCount] of Object.entries(cases)) {
+      const servers = await openTellingServers(databases);
+      await addPerson(servers, 'ada');
+      await addPerson(servers, 'ben');
+      const id = await openIncident(servers, 'one');
+      await release(servers);
+      const sql = `UPDATE delivery SET state = '${state}' WHERE subscriberId = 'ada'`;
+      await servers.database.writeBatch([{ sql, values: [] }]);
+
+      await switchTelling(servers, id, 'one1', false);
+
+      expect([state, (await readNotices(servers)).length]).toEqual([state, keptCount]);
+    }
+  });
+
   it('does not tell of an earlier update again that had gone out, or that had nobody to tell', async () => {
     const servers = await openTellingServers(databases);
     const id = await openIncident(servers, 'one');

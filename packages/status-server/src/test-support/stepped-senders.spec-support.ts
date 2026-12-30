@@ -59,7 +59,8 @@ function toWriteLabel(statements: readonly IStatusStatement[]): string | null {
     return null;
   }
   const kind = isPause ? 'pause' : statement.sql.includes('leaseUntil IS') ? 'claim' : 'outcome';
-  return `write ${kind} ${String(statement.values[1])}`;
+  const person = statement.values.find((value) => /^p\d+$/.test(String(value)));
+  return `write ${kind} ${String(person)}`;
 }
 
 /** A sender that takes each step on the queue only when it is told to, and no other step. */
@@ -74,12 +75,16 @@ class SteppedSender {
 
   isDead = false;
 
+  /** Whether it has read the queue in this run. */
+  private hasLooked = false;
+
   isDone = false;
 
   constructor(
     private readonly world: DeliveryWorld,
     connection: IStatusDatabase,
     private readonly mood: IProviderMood,
+    private readonly canSleep: boolean,
   ) {
     const sender = world.buildSender(this.wrap(connection), {
       mailer: { send: (mail) => this.send(mail) },
@@ -89,7 +94,10 @@ class SteppedSender {
     // A run ends when its time is over, as a sleep makes it. A server then begins the next one.
     void sender
       .run()
-      .then(() => (clock.now().getTime() === startMs ? undefined : sender.run()))
+      .then(() => {
+        this.hasLooked = false;
+        return clock.now().getTime() === startMs ? undefined : sender.run();
+      })
       .then(() => (this.isDone = true));
   }
 
@@ -121,9 +129,13 @@ class SteppedSender {
       readAll: async <TRow>(statement: IStatusStatement): Promise<TRow[]> => {
         const { sql, values } = statement;
         // The queue is read, and the text behind a claim: there the sender may sleep. Everything else stands still.
-        if (!/AS ending|linkToken/.test(sql)) return connection.readAll<TRow>(statement);
-        const label = `read ${String(values.at(-1))}`;
-        await this.wait(label);
+        if (!/AS isOutdated|linkToken/.test(sql)) return connection.readAll<TRow>(statement);
+        const label = sql.includes('linkToken') ? `read ${String(values.at(-1))}` : 'read queue';
+        // Whatever a later look at the queue finds, a claim asks again. One look for each run is enough to be an old one.
+        // Between a claim and the text only a sleep makes a difference.
+        const isStep = label === 'read queue' ? !this.hasLooked : this.canSleep;
+        if (isStep) await this.wait(label);
+        this.hasLooked ||= label === 'read queue';
         const rows = await connection.readAll<TRow>(statement);
         this.known.push(`${label}: ${JSON.stringify(rows)}`);
         return rows;
@@ -221,7 +233,8 @@ export class SenderOrders {
       'UPDATE notice SET finishedAt = NULL, countsJson = NULL',
     );
     return this.connections.map(
-      (connection) => new SteppedSender(this.world, connection, this.mood),
+      (connection) =>
+        new SteppedSender(this.world, connection, this.mood, this.extraMoves.includes('sleep')),
     );
   }
 
