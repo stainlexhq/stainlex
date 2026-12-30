@@ -16,7 +16,7 @@ export const requestRates: Readonly<Record<RouteLimit, IRequestRate>> = {
    * {@link accountSignInRate} is the one for an account.
    */
   [RouteLimit.signIn]: { maxRequests: 60, windowMs: 10 * minuteMs },
-  /** For an IP address. */
+  /** For an IP address and a form, and only for whole ones; `SignUpLimitService` counts them. */
   [RouteLimit.signUp]: { maxRequests: 10, windowMs: 60 * minuteMs },
   /** For an API key. */
   [RouteLimit.api]: { maxRequests: 60, windowMs: minuteMs },

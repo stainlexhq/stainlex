@@ -15,10 +15,10 @@ import type { ISignUpWish } from '../interfaces/i-sign-up-wish.js';
 import { describeError } from './describe-failure.function.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
 
-/** The person of an address, unless they have confirmed: then nothing that a stranger types changes anything. */
+/** The person of an address, while they have never confirmed: after that nothing that a stranger types changes anything. */
 const openSubscriber = `SELECT id FROM subscriber
   WHERE pageId = ?1 AND channel = '${SubscriberChannel.email}' AND addressHash = ?2
-    AND state <> '${SubscriberState.active}'`;
+    AND state = '${SubscriberState.unconfirmed}'`;
 
 /**
  * Takes the wish for emails, and asks the person of the address to confirm it (F50, design part 2 §10.1).
@@ -70,14 +70,15 @@ export class SignUpService {
   }
 
   /**
-   * Writes the subscriber, their choice and the mail, all or none. For somebody who has confirmed there is only the mail, by which
-   * they can change their choice themselves. An address that has had its mails gets no more, but the newest choice counts.
+   * Writes the subscriber, their choice and the mail, all or none. For somebody who has ever confirmed there is only the mail,
+   * by which they can change their choice themselves; so too when their address refused mail since. An address that has had its mails gets no more, but the newest choice counts.
    */
   private async write(wish: ISignUpWish): Promise<void> {
     const { linkMails, store } = this.parts;
     const known = await linkMails.findAddress(wish.address);
     if (known === null) return;
-    if (known.state === SubscriberState.active) return linkMails.queueMail(known);
+    const isNew = known.state === null || known.state === SubscriberState.unconfirmed;
+    if (!isNew) return linkMails.queueMail(known);
     const mail = await linkMails.buildMail(known);
     await store.outsideWrites.write([...this.toWishStatements(known, wish), ...mail]);
   }
@@ -124,7 +125,7 @@ export class SignUpService {
         VALUES (?1, ?2, '${SubscriberChannel.email}', ?3, ?4, '${SubscriberState.unconfirmed}', ?5, ?6, ?7, ?8)
         ON CONFLICT (pageId, channel, addressHash) DO UPDATE SET
           isWholePage = excluded.isWholePage, createdAt = excluded.createdAt, consentJson = excluded.consentJson
-        WHERE state <> '${SubscriberState.active}'`,
+        WHERE state = '${SubscriberState.unconfirmed}'`,
       values: [
         ...[createStatusId(random), pageId, address, addressHash, isWholePage ? 1 : 0],
         ...[secretSource.createSecret(), nowMs, JSON.stringify(consent)],

@@ -46,12 +46,31 @@ export class SubscriberChoiceService {
    * @param subscriberId - the person.
    * @returns each with its name, and whether the person chose it.
    */
-  async listChoices(subscriberId: string): Promise<ISubscriberChoice[]> {
+  listChoices(subscriberId: string): Promise<ISubscriberChoice[]> {
+    return this.readComponents(subscriberId, 'archivedAt IS NULL');
+  }
+
+  /**
+   * Lists everything a person chose, also what has left the page since: we still keep it.
+   *
+   * @param subscriberId - the person.
+   * @returns the names, in the order of the page.
+   */
+  async listChosenNames(subscriberId: string): Promise<string[]> {
+    const chosen = await this.readComponents(subscriberId, 'isChosen = 1');
+    return chosen.map(({ label }) => label);
+  }
+
+  /** @returns the components of a condition, each with its name and whether the person chose it. */
+  private async readComponents(
+    subscriberId: string,
+    condition: 'archivedAt IS NULL' | 'isChosen = 1',
+  ): Promise<ISubscriberChoice[]> {
     const [components, groups] = await Promise.all([
       this.reader.readAll<IChosenComponentRow>({
         sql: `SELECT id, name, groupId, EXISTS (SELECT 1 FROM subscriberComponent
             WHERE subscriberId = ?1 AND componentId = component.id) AS isChosen
-          FROM component WHERE archivedAt IS NULL ORDER BY position, id`,
+          FROM component WHERE ${condition} ORDER BY position, id`,
         values: [subscriberId],
       }),
       this.reader.readAll<IGroupRow>({ sql: 'SELECT id, name FROM componentGroup', values: [] }),

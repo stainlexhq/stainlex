@@ -1,9 +1,12 @@
 import { logLine, type NoticeKind } from '@stainlex/status';
 
+import { requestRates } from '../constants/request-rates.constant.js';
 import { signUpRates } from '../constants/sign-up-rates.constant.js';
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
+import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { ISignUpLimitParts } from '../interfaces/i-sign-up-limit-parts.js';
+import { toAddressBlock } from './address-block.function.js';
 import { formatMoment } from './format-moment.function.js';
 
 /**
@@ -16,6 +19,23 @@ import { formatMoment } from './format-moment.function.js';
 export class SignUpLimitService {
   /** @param parts - what it works with. */
   constructor(private readonly parts: ISignUpLimitParts) {}
+
+  /**
+   * Counts a form that has a mail sent, for the network it comes from. Ask once the form is known to be a whole one.
+   *
+   * @param form - which one. Each has a count of its own, so that whoever cannot sign up any more can still have their link sent.
+   * @param clientAddress - the client's IP address.
+   * @throws {RequestRefusedException} 429 with `Retry-After` when the limit is reached.
+   * @remarks
+   * A form with a mistyped address is not counted, or ten slips would lock a whole office out. It needs no other bound: it sends
+   * no mail and writes nothing, so it costs less than counting it would.
+   */
+  async countForm(form: 'signUp' | 'manageLink', clientAddress: string): Promise<void> {
+    await this.parts.rateLimits.count(requestRates[RouteLimit.signUp], [
+      form,
+      toAddressBlock(clientAddress),
+    ]);
+  }
 
   /**
    * Counts a sign-up on the page, whoever it is for, and tells the team when there are too many. Ask before the answer.

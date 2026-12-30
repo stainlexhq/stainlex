@@ -1,4 +1,5 @@
 import { forgedRequestWords } from '../constants/refusal-words.constant.js';
+import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IRouteCaller } from '../interfaces/i-route-caller.js';
 import type { IOpenRoute, Route } from '../interfaces/i-route.js';
@@ -44,7 +45,9 @@ export class SubscriberGuardService implements IRouteGuard {
     clientAddress: string,
   ): Promise<IRouteCaller> {
     this.assertNotForged(request, route);
-    if (route.role === 'none' && route.isUncounted !== true) {
+    // A form that has a mail sent is counted by its route, once it is known to be a whole one.
+    const isCountedByRoute = route.limit === RouteLimit.signUp;
+    if (route.role === 'none' && route.isUncounted !== true && !isCountedByRoute) {
       await this.rateLimits.countAddress(route.limit, clientAddress);
     }
     return nobody;

@@ -1,6 +1,7 @@
-import { RetentionService } from '@stainlex/status';
+import { pageWords, RetentionService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import {
   pageOrigin,
   readerAddress,
@@ -18,6 +19,13 @@ function signUpFromElsewhere(email: string, index: number): Promise<Response> {
   return world.signUp(email, [], {
     address: `10.${String(index >> 16)}.${String((index >> 8) & 255)}.${String(index & 255)}`,
   });
+}
+
+/** Asks for the link to a subscription, and gives the status of the answer. */
+async function askForLink(email: string, address: string): Promise<number> {
+  const headers = { Origin: subscriberOrigin };
+  return (await world.send({ method: 'POST', path: '/manage', form: { email }, headers, address }))
+    .status;
 }
 
 /** Sends what waits, and counts the mails so far. */
@@ -118,19 +126,28 @@ describe('SignUpLimitService (F50, task 1788)', () => {
     expect((await world.signUp('later@example.com', [], { address })).status).toBe(303);
   });
 
-  it('counts an IPv6 network as one, and the question for a link with the sign-ups', async () => {
-    for (let host = 1; host <= 9; host += 1) {
+  it('locks nobody out for mistyped addresses, and says what to do when no mail comes', async () => {
+    for (let index = 0; index < 12; index += 1) {
+      expect((await world.signUp('no address')).status).toBe(400);
+      expect(await askForLink('no address', '192.0.2.1')).toBe(400);
+    }
+    expect((await world.signUp(readerAddress)).status).toBe(303);
+    expect(pageWords.signUp.sent).toContain('try again in ten minutes');
+    expect(subscriberWords.linkAsked.text).toContain('try again in ten minutes');
+  });
+
+  it('counts an IPv6 network as one, and the questions for a link apart from the sign-ups', async () => {
+    for (let host = 1; host <= 10; host += 1) {
       const address = `2001:db8:0:1::${String(host)}`;
       await world.signUp(`p${String(host)}@example.com`, [], { address });
     }
-    const ask = async (address: string): Promise<number> => {
-      const headers = { Origin: subscriberOrigin };
-      const form = { email: readerAddress };
-      return (await world.send({ method: 'POST', path: '/manage', form, headers, address })).status;
-    };
-    expect(await ask('2001:db8:0:1:ffff::1')).toBe(200);
-    expect(await ask('2001:db8:0:1:eeee::1')).toBe(429);
-    expect(await ask('2001:db8:0:2::1')).toBe(200);
+    const address = '2001:db8:0:1:ffff::1';
+    expect((await world.signUp('last@example.com', [], { address })).status).toBe(429);
+    for (let host = 1; host <= 10; host += 1) {
+      expect(await askForLink(readerAddress, `2001:db8:0:1:eeee::${String(host)}`)).toBe(200);
+    }
+    expect(await askForLink(readerAddress, address)).toBe(429);
+    expect(await askForLink(readerAddress, '2001:db8:0:2::1')).toBe(200);
   });
 
   it('pauses sign-up after 500 confirmations an hour and tells the team', async () => {

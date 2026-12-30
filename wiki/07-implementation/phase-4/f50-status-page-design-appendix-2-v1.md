@@ -214,8 +214,8 @@ read from the database just before it goes, so one that waits is not sent after 
 
 As built (task 1788, 2026-12-30): every sign-up counts for the limit of the whole page, whether a mail follows or not, so the count
 tells nothing of an address; over it `/subscribe` answers 429 and the team hears of it once an hour. The limit for an address holds
-in any 24 hours, for the links to confirm and to change apart, and never shows. `POST /manage` shares the ten of an IP address, but
-is not paused. A form with the hidden field `topic` filled gets the usual answer, and nothing is kept.
+in any 24 hours, for the links to confirm and to change apart, and never shows. `POST /manage` has ten of its own for an IP address, and
+is not paused. Only whole forms count: a mistyped address costs nothing and locks nobody out. A form with the hidden field `topic` filled gets the usual answer, and nothing is kept.
 
 **Delivery:** `waiting` → `sending` → `sent`; `sending` → `waiting` (temporary failure, or a crash); `sending` →
 `refused` (permanent); `waiting` → `replaced` (a newer update of the same incident), or `dropped` (4 hours old).

@@ -38,9 +38,13 @@ export class SubscriberRoutesService {
         ...mailing,
         path: signUpFormParts.path,
         readableFrom: new URL(this.parts.publicUrl).origin,
-        handle: (request) => this.signUp(request),
+        handle: (request, context) => this.signUp(request, context),
       },
-      { ...mailing, path: manageLinkPath, handle: (request) => this.askForLink(request) },
+      {
+        ...mailing,
+        path: manageLinkPath,
+        handle: (request, context) => this.askForLink(request, context),
+      },
     ];
   }
 
@@ -105,7 +109,7 @@ export class SubscriberRoutesService {
    *
    * @returns for the page's script no more than a status; for a browser without it the way back to the message on the page.
    */
-  private async signUp(request: Request): Promise<Response> {
+  private async signUp(request: Request, { clientAddress }: IRouteContext): Promise<Response> {
     const { limits, publicUrl, runAfterAnswer, signUps } = this.parts;
     const form = await readForm(request);
     const wish = await signUps.readWish(form);
@@ -113,6 +117,7 @@ export class SubscriberRoutesService {
     if (wish === null) {
       return isFromScript ? new Response(null, { status: 400 }) : this.answerRefused();
     }
+    await limits.countForm('signUp', clientAddress);
     // A program is told the same as a person, so it learns nothing to do better.
     if (!signUps.isFromProgram(form)) {
       await limits.countSignUp();
@@ -128,11 +133,12 @@ export class SubscriberRoutesService {
    *
    * @returns the same page for every address, before the address is looked up.
    */
-  private async askForLink(request: Request): Promise<Response> {
-    const { linkMails, linkQuestions, runAfterAnswer } = this.parts;
+  private async askForLink(request: Request, { clientAddress }: IRouteContext): Promise<Response> {
+    const { limits, linkMails, linkQuestions, runAfterAnswer } = this.parts;
     const typed = (await readForm(request)).get(signUpFormParts.addressField);
     const address = typeof typed === 'string' ? toSubscriberAddress(typed) : null;
     if (address === null) return linkQuestions.answerRefused();
+    await limits.countForm('manageLink', clientAddress);
     runAfterAnswer(() => linkMails.sendManageLink(address));
     return linkQuestions.answerAsked();
   }

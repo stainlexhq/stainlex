@@ -13,7 +13,7 @@ export const signUpWords = {
   someComponents: 'Only these components',
   promise,
   sentTitle: 'Check your mail.',
-  sent: 'Open the link we sent to confirm your address.',
+  sent: 'Open the link we sent to confirm your address. If no mail comes, try again in ten minutes.',
   refusedTitle: 'That did not work.',
   refused: 'Check the address, and choose the whole page or at least one component.',
   tooManyTitle: 'Too many sign-ups for now.',
