@@ -37,6 +37,9 @@ several tasks is built in steps; the first task is in the row's release. The num
 - 8 new environment variables, each created by one task. The rest are the monitor's own, the standard AWS ones, or named
   by the user in `status.yml`.
 - 67 failure cases, each with a named test that is in the brief of its task.
+- *Added by hand 2026-12-30 with the hub (1851 to 1859), and not in the counts above:* 9 tasks, 2 tables, 1 code, 3 commands, 11
+  failure cases, 8 acceptance lines. The dependency table was read by a script again: no unknown dependency, no circle, and the
+  longest chain through Core still has 25 tasks.
 - Every route of appendix §D is created by one task. Public files were compared with appendix §E by eye.
 
 ## 3. What creates each shape
@@ -52,6 +55,7 @@ Each name has one task that creates it. Others may use or extend it.
 | 1785 | `template`, `subscriber`, `subscriberComponent`, `suppression`, `notice`, `delivery`, `mailPause` |
 | 1755 | `stoppedPart` |
 | 1801 | `importItem`, `importedRow` |
+| 1851 | `linkedPage`, `linkedPageRead` ([hub, H3.1][dh]) |
 | 1708 | `_stainlex_monitor_day`, in the monitor's D1 schema |
 
 ### Keys of `status.yml`
@@ -76,6 +80,7 @@ Each name has one task that creates it. Others may use or extend it.
 | Task | Ports |
 |---|---|
 | 1720 | `IStatusDatabase`, `IPublishTarget`, `IStatusMailer`, `ISignInMethod`, `ITeamAlerter`, `IDnsLookup` |
+| 1852 | `IGuardedFetch` |
 
 ### Diagnostic codes
 
@@ -88,6 +93,7 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 | 1724 | `Status/TargetMissing` (1724), `Status/ChangeRefused` (1724) |
 | 1774 | `Status/DiskNearlyFull` (1774), `Status/ClockWrong` (1774), `Status/CheckNotMade` (1774) |
 | 1785 | `Status/MailPaused` (1791), `Status/MailLimitLow` (1793), `Status/SenderNotVerified` (1793), `Status/ImportIncomplete` (1802), `Status/NotYetHonoured` (1802) |
+| 1851 | `Status/LinkedPageUnreadable` (1854) |
 
 ### Commands
 
@@ -106,6 +112,7 @@ The first column adds the row to the catalogue; the task in brackets raises the 
 | 1794 | `status subscribers export\|delete` |
 | 1806 | `status subscribers import` |
 | 1808 | `status import statuspage` |
+| 1859 | `status hub list\|add\|remove` |
 
 ### Routes
 
@@ -116,6 +123,7 @@ Each has its role, limit and scope in [appendix §D][a1].
 | 1768, 1751, 1752, 1750 | Screens 1 and 9; 2 and 3; 4 and 5; 6 |
 | 1759, 1753 | Screens 7; 8 with `/settings/preview/<key>` |
 | 1794, 1808, 1797 | Screens 10; 11; 12 |
+| 1857, 1858 | Screen 13: `/status-hub`; `/status-hub/<id>` |
 | 1749 | `/set-up` |
 | 1745 | `/assets/<hash>.<ext>` and `/favicon.ico` on the admin port |
 | 1747 | `/sign-in/link/<token>`, `/sign-out` |
@@ -125,6 +133,7 @@ Each has its role, limit and scope in [appendix §D][a1].
 | 1787 | `/leave/<token>`, `/manage`, `/manage/<token>` |
 | 1760, 1761, 1795 | API: components and groups; incidents, maintenances, drafts and what theirs lacks; subscribers |
 | 1762, 1774 | API: `preview`; `doctor` |
+| 1859 | API: linked pages |
 | 1824, 1825 | API: page, uptime, metadata; templates, postmortems, the other subscriber calls, the log |
 | 1860, 1867, 1899 | API: `alerts`; `metrics`; `page_access_*` |
 
@@ -205,6 +214,17 @@ from the design; the script checked that each test is in the brief it names.
 | Threat: a made-up client address | 1745 | `believes X-Forwarded-For for the trusted number of proxies only` |
 | Threat: reaching inside the network | 1801 | `calls no host but the one of the Statuspage API` |
 | Threat: an image inside the network | 1803 | `fetches no image from a private address, nor after a redirect to one` |
+| Threat: a typed address inside the network | 1852 | `refuses a name with one private address among public ones` |
+| Threat: a DNS answer that changes | 1852 | `connects to the address it checked when the DNS answers differently the second time` |
+| Threat: an answer without end | 1852 | `cuts an answer that unpacks to more than its limit` |
+| A linked page answers with something else | 1853 | `takes HTML, an unknown indicator and a hub for no state` |
+| A linked page stops answering | 1853 | `is unknown after five minutes without a good read` |
+| A linked page has died and is still green | 1853 | `gives a stainlex page that is older than ten minutes no green state, and keeps its trouble` |
+| Many linked pages are dead at once | 1854 | `gives those that answered the first turn when thirty are dead` |
+| The admin of a hub is down | 1856 | `takes every linked state away when the page is out of date` |
+| Somebody writes on a hub without the admin | 1855 | `publishes every linked state as unknown without the admin and calls no other host` |
+| Two hubs list each other | 1853 | `takes HTML, an unknown indicator and a hub for no state` |
+| A hub says that all is well and it is not | 1856 | `says all only when every page was read and is well` |
 | Threat: the monitor's feed is public | 1774 | `finds a monitor feed that can be read without a key` |
 | Threat: a forgotten check | 1745 | `fails the build for a route with no role` |
 | Threat: a second account | 1756 | `makes no second person for a known email from a second provider` |
@@ -238,6 +258,14 @@ brief of 1886.
 | 29, 30 | 1807 and 1803; 1806 |
 | 31 | 1810 |
 | 32 | 1813 |
+| 33 | 1857, 1859 |
+| 34 | 1855, 1856 |
+| 35 | 1854, 1859 |
+| 36, 37 | 1852, 1853 |
+| 38 | 1853, 1857 |
+| 39 | 1856 |
+| 40 | 1808, 1859 |
 
 [f50]: ../../02-spec/f50-status-page.md [d1]: f50-status-page-design-v1.md [a1]: f50-status-page-design-appendix-v1.md
 [a2]: f50-status-page-design-appendix-2-v1.md [cv]: f50-status-page-coverage-v1.md [pl]: f50-status-page-plan-v1.md
+[dh]: f50-status-page-design-hub-v1.md

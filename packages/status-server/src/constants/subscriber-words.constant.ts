@@ -18,7 +18,55 @@ export const subscriberWords = {
     title: 'This link does not work any more',
     text: 'A link that nobody confirms works for 7 days. You can sign up again on the status page.',
   },
+  leave: {
+    title: 'Stop the emails?',
+    text: 'Press the button, and you get no more emails from this status page.',
+    button: 'Stop the emails',
+  },
+  left: {
+    title: 'You get no more emails',
+    text: 'Your address is deleted. We keep only a code made from it, which does not show the address, so that no old list brings you back.',
+  },
+  notSubscribed: {
+    title: 'Nobody gets emails by this link',
+    text: 'You have left already, or a part of the link is missing. If emails still come, use the link in the newest one.',
+  },
+  askForLink: {
+    hint: 'To change the emails to an address, or to stop them, have a link sent to it.',
+    button: 'Send the link',
+  },
+  linkAsked: {
+    title: 'Check your mail',
+    text: 'If this address gets our emails, we send it a link to change them or to leave. If no mail comes, try again in ten minutes.',
+  },
+  linkRefused: { title: 'That did not work', text: 'Check the address, and try again.' },
+  manage: {
+    title: 'Your emails',
+    text: (pageName: string, address: string): string => `${pageName} sends emails to ${address}.`,
+    refusing:
+      'This address refused our emails, so we stopped. To get them again, sign up once more.',
+    save: 'Save',
+    saved: 'Saved.',
+    missing: 'Choose the whole page or at least one component.',
+    kept: 'What we keep about you',
+    address: 'Address',
+    signedUp: 'Signed up',
+    confirmed: 'Confirmed',
+    agreed: 'You agreed to this',
+    source: 'Where you agreed',
+    download: 'Download all of it',
+    downloadNote: 'The file also lists the emails to you of the last 30 days.',
+    leaveNote: 'This deletes your address and all of the above at once.',
+  },
   refused: { title: 'That did not work', text: signUp.refused },
+  /** What helps whoever has met a limit: when it is over, and what works until then. */
+  waitFor: (minutes: number): string =>
+    `Too much came at once, perhaps from others in your network. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}. The RSS and Atom feeds work meanwhile.`,
+  pauseAlert: {
+    title: 'Sign-up by email is paused',
+    text: (count: number, until: string): string =>
+      `There were ${String(count)} sign-ups within an hour, which looks like abuse. It goes on by itself at ${until}. The links in emails work meanwhile, also those to leave.`,
+  },
   openPage: 'Open the status page',
   signUpAgain: 'Back to the status page',
 
@@ -28,6 +76,16 @@ export const subscriberWords = {
   confirmedSource: (publicUrl: string): string =>
     `The form on ${publicUrl}, confirmed by the link in the email`,
 
+  /** Where the person agreed to another choice. */
+  changedSource: (publicUrl: string): string =>
+    `The page to change the emails from ${publicUrl}, opened by the link in an email`,
+
+  manageMail: {
+    subject: (pageName: string): string => `Your emails from ${pageName}`,
+    request: (pageName: string): string =>
+      `Somebody asked for the link to your emails about ${pageName}. Open this page to change them, to see what we keep about you, or to leave:`,
+    notYou: 'If it was not you, ignore this mail. Nothing changes.',
+  },
   mail: {
     subject: (pageName: string): string => `Confirm your emails from ${pageName}`,
     request: (pageName: string): string =>

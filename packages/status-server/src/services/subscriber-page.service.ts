@@ -55,14 +55,23 @@ export class SubscriberPageService {
    * @param refusal - the refusal.
    * @returns the whole page.
    */
-  async render({ status }: Pick<RequestRefusedException, 'status'>): Promise<string> {
+  async render({
+    headers,
+    status,
+  }: Pick<RequestRefusedException, 'headers' | 'status'>): Promise<string> {
     const content = this.renderPageLink(subscriberWords.openPage);
-    return (await this.renderPage({ ...subscriberRefusalWords[status], content })).toString();
+    const { title, text } = subscriberRefusalWords[status];
+    const waitSeconds = Number(headers.get('Retry-After') ?? 0);
+    const words = {
+      title,
+      text: waitSeconds === 0 ? text : subscriberWords.waitFor(Math.ceil(waitSeconds / 60)),
+    };
+    return (await this.renderPage({ ...words, content })).toString();
   }
 
   /** @returns the page that says that something went wrong inside, for when {@link render} did not end in time. */
   renderPlain(): Promise<string> {
-    return this.render({ status: 500 });
+    return this.render({ headers: new Map(), status: 500 });
   }
 
   private async renderPage({ title, text, content }: ISubscriberPage): Promise<SafeHtml> {

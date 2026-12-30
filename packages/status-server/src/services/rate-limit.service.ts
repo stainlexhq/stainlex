@@ -93,7 +93,7 @@ export class RateLimitService {
    * @returns whether it may go out. Do not show a no to whoever asked: it tells that the address is known.
    */
   async countSignInMail(memberId: string): Promise<boolean> {
-    return this.isWithinRate(signInMailRate, await this.toBucket(['signInMail', memberId]));
+    return this.isWithinRate(signInMailRate, ['signInMail', memberId]);
   }
 
   /**
@@ -103,19 +103,21 @@ export class RateLimitService {
    * @returns whether it is the first in an hour, so that a flood does not fill the log.
    */
   async countFullMailboxReport(memberId: string): Promise<boolean> {
-    return this.isWithinRate(fullMailboxReportRate, await this.toBucket(['fullMailbox', memberId]));
+    return this.isWithinRate(fullMailboxReportRate, ['fullMailbox', memberId]);
   }
 
-  /** @returns the key of a count: a hash, so that no address can be read in the database. */
-  private toBucket(bucketParts: readonly string[]): Promise<string> {
-    return hashText(JSON.stringify(bucketParts));
-  }
-
-  /** @returns whether one more request, which it counts, is within the limit. */
-  private async isWithinRate(
+  /**
+   * Counts one more of anything.
+   *
+   * @param rate - the limit.
+   * @param bucketParts - what names the count.
+   * @returns whether it is within the limit.
+   */
+  async isWithinRate(
     { maxRequests, windowMs }: IRequestRate,
-    bucket: string,
+    bucketParts: readonly string[],
   ): Promise<boolean> {
+    const bucket = await this.toBucket(bucketParts);
     const nowMs = this.clock.now().getTime();
     const [countedRequests] = await this.store.outsideWrites.write([
       {
@@ -126,12 +128,18 @@ export class RateLimitService {
     return countedRequests === 1;
   }
 
-  /** Counts one request, or refuses it. */
-  private async count(rate: IRequestRate, bucketParts: readonly string[]): Promise<void> {
-    const bucket = await this.toBucket(bucketParts);
-    if (await this.isWithinRate(rate, bucket)) {
+  /**
+   * Counts one more of anything, or refuses it.
+   *
+   * @param rate - the limit.
+   * @param bucketParts - what names the count.
+   * @throws {RequestRefusedException} 429 with `Retry-After` when the limit is reached.
+   */
+  async count(rate: IRequestRate, bucketParts: readonly string[]): Promise<void> {
+    if (await this.isWithinRate(rate, bucketParts)) {
       return;
     }
+    const bucket = await this.toBucket(bucketParts);
     const { windowMs } = rate;
     const nowMs = this.clock.now().getTime();
     const [row] = await this.store.reader.readAll<IRateWindowRow>({
@@ -141,5 +149,10 @@ export class RateLimitService {
     const waitMs = (row?.windowStart ?? nowMs) + windowMs - nowMs;
     const waitSeconds = Math.max(1, Math.ceil(waitMs / 1000));
     throw new RequestRefusedException(429, new Map([['Retry-After', String(waitSeconds)]]));
+  }
+
+  /** @returns the key of a count: a hash, so that no address can be read in the database. */
+  private toBucket(bucketParts: readonly string[]): Promise<string> {
+    return hashText(JSON.stringify(bucketParts));
   }
 }

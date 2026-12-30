@@ -173,6 +173,14 @@ describe('StatusConfigService.load (F50, task 1739)', () => {
     expect(loaded.config.publishTo).toBe('s3://acme-status');
   });
 
+  it('still knows where the links to leave lead while email is off', () => {
+    const { config } = load(coreFile, { ...fullEnvironment, SMTP_URL: '' });
+    expect(config.leaveUrl).toBe('https://status-mail.example.net');
+    expect(load(coreFile).config.leaveUrl).toBeUndefined();
+    const wrong = load(`${smallestFile}subscriberUrl: status-mail\n`);
+    expect(wrong.config.leaveUrl).toBeUndefined();
+  });
+
   it('names the line and key of an unknown setting', () => {
     const loaded = load(`${smallestFile}bakupTo: s3://acme-private\nsignIn:\n  gogle: {}\n`);
 

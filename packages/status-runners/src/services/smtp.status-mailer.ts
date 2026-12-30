@@ -59,6 +59,7 @@ export class SmtpStatusMailer implements IStatusMailer {
         to: { name: '', address: mail.to },
         subject: mail.subject,
         text: mail.text,
+        headers: { ...mail.headers },
       });
       return { verdict: StatusMailVerdict.accepted, reason: null };
     } catch (failure) {
