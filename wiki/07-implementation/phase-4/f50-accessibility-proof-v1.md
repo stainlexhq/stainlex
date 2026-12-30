@@ -1,7 +1,7 @@
 ---
 title: The F50 accessibility proof (v1)
 version: 1
-status: machine part passed 2026-12-29; waiting for a person with a screen reader
+status: machine part passed 2026-12-29; walk rewritten and tried by keyboard 2026-12-30; waiting for a person with a screen reader
 milestone: M24
 ---
 
@@ -10,78 +10,139 @@ milestone: M24
 This page is for the person who tries the **stainlex status page** ([F50](../../02-spec/f50-status-page.md)) with a
 keyboard and a screen reader. It is the self-hosted page on which a team tells its readers what is broken, with an admin to
 write it in; stainlex itself is an open-source SDK generator. A machine has checked every screen against WCAG 2.2 AA (§4).
-It cannot tell whether what a screen reader says makes sense. **That takes you 20 minutes:** §1 is for whoever prepares it, §2
-is yours, and you sign in §3.
+It cannot tell whether what a screen reader says makes sense.
 
-## 1. Prepare it (whoever built it, 10 minutes)
+**You need never have used a screen reader.** The walk of §2 takes 20 minutes, after 5 minutes of practice. The quick look at other browsers
+and at a phone (§2.8) takes 10 more. Somebody else prepares it (§1) and sits beside you. You sign in §3.
+
+## 1. Prepare it (whoever sits beside the walker, 5 minutes)
 
 In the root of the repository, on the branch to be proved, with Node.js 24.15 or newer:
 
 ```sh
 pnpm install --frozen-lockfile && pnpm build
-stainlex="node $PWD/apps/cli/dist/main.js"
-mkdir ../access-proof && cd ../access-proof
-$stainlex status init --store ./page
-$stainlex status serve --state ./status.sqlite --admin-port 8480
+node tools/prepare-status-walk.mjs
 ```
 
-In a second terminal in `access-proof`, with the same `stainlex` line first:
+The script makes a page called Larkmoor on this machine, with all that the list goes through, and prints the addresses. Open the
+public page in one tab. In another open the link that signs in, and press "Sign in". Leave the terminal open: before part 2.7 you
+press Enter in it, and once more at the end. It then deletes everything it made.
 
-```sh
-$stainlex status sign-in-link --email you@example.com --state ./status.sqlite
-python -m http.server 8490 --bind 127.0.0.1 --directory page
-```
+Read out one step after the other, and write down what the walker says. Do not help before they are stuck.
 
-1. Open the link, press "Sign in", and fill in the set-up: the name `Larkmoor`, and the components `Website`, `Payments API`
-   and `Webhooks`, one on each line. Press "Publish".
-2. Wait a minute, and see that `http://localhost:8490` shows "All systems operational".
-3. Leave two tabs open, `http://localhost:8480` and `http://localhost:8490`, and both terminals running.
+## 2. Try it
 
-Delete the folder `access-proof` afterwards.
+### 2.1 Switch the screen reader on (5 minutes, with practice)
 
-## 2. Try it (20 minutes)
+A screen reader reads aloud what is on the screen, and is steered by the keyboard. Many blind people work with one. Take one of the two:
 
-**Use** NVDA with Firefox or Chrome on Windows, or VoiceOver with Safari on a Mac. Put the mouse away. Keep the screen in sight
-if you can see it, since some steps are about what is on it. Note "yes" or what happened instead. Do not repair anything, and do
-not look for a way around: where you are stuck is what we need to know.
-
-| Key | NVDA | VoiceOver |
+| | NVDA (better: many people use it) | Narrator (nothing to install) |
 |---|---|---|
-| Next heading | H | Control+Option+Command+H |
-| Next landmark | D | Control+Option+U, then the arrow keys |
-| Read on from here | Insert+Down | Control+Option+A |
-| Stop talking | Control | Control |
+| Get it | Free, from [nvaccess.org](https://www.nvaccess.org/download/). In its first window you can choose to run it without installing it | It is part of Windows |
+| Browser | Chrome or Firefox | Edge |
+| **On** | Ctrl+Alt+N, or the icon | Windows+Ctrl+Enter |
+| **Off** | Insert+Q, then Enter | Windows+Ctrl+Enter |
 
-### 2.1 The public page (6 minutes), `http://localhost:8490`
+It talks fast and much. That is normal. **Ctrl makes it silent**, and it goes on with your next key. Put the mouse away, but keep looking at the screen:
+some steps are about what is on it.
 
-| # | Do | It is right when | Yes, or what happened |
+**Five keys are enough:**
+
+| Key | What it does |
+|---|---|
+| **Tab** (back: Shift+Tab) | Goes to the next thing that you can press or fill in |
+| **Down arrow** (back: Up arrow) | Reads the next line, also text that you cannot press |
+| **H** (back: Shift+H) | Goes to the next heading |
+| **Enter** | Opens a link, presses a button |
+| **Space** | Ticks a box, opens a list or a folded part. In an open list go with the Down arrow, and choose with Enter |
+
+**H and the Down arrow read the page only while you are not in a field.** In a field they type, or change what is in it. To come out, press Tab until you are on a
+button or a link; in NVDA Escape does it too. If Narrator does not react to H, press Caps Lock+Space once.
+
+Practise on the public page: H a few times, then the Down arrow, then Tab, then Ctrl. When you have found out what the third heading is, begin.
+
+**Note "yes", or what you heard instead.** Do not look for a way around: where you are stuck is what we need to know. The words need not be the same as
+in the list, and the order of "button" and its name may differ. Their sense must be.
+
+### 2.2 The public page (3 minutes), `http://localhost:8490`
+
+| # | Do | You should hear | Yes, or what happened |
 |---|---|---|---|
-| 1 | Load the page again, and press Tab once | "Skip to content" is read and seen. Enter goes past the menu: the next Tab is on nothing in the header | |
-| 2 | Go through the headings | One heading of level 1 says how things are, "All systems operational". Each part of the page has its own heading below it | |
-| 3 | Go to the components and read them | Each has its name, then its state as a word. Its uptime is one sentence, not 90 bars | |
-| 4 | Open "History" and "Uptime" with Tab and Enter, and come back with "Now" | Each page says its name first. The menu says which page is open | |
-| 5 | Go on with Tab to the end of the page | You always see where you are, nothing is skipped, and you are never caught | |
+| 1 | Load the page again (F5), and press Tab once | "Skip to content", link. You see it too, at the top. Press Enter, then Tab: you are past the menu, and hear "Days with trouble, in words" | |
+| 2 | Load it again. Press H until there are no more headings | First "All systems operational", heading level 1. Then "Components", the three names, "Planned maintenance", "Past 14 days", "Get updates" | |
+| 3 | Go back to "Website" with Shift+H. Press the Down arrow four or five times | One sentence about 90 days, such as "no trouble in the last 90 days", **not 90 bars**. Then a percentage, then "Operational" | |
+| 4 | Press Tab until you hear "History", and Enter. Do the same with "Uptime", and with "Now" | Each time the name of the new page. In the menu, the one that is open is said to be the current page | |
+| 5 | Press Tab, on and on, to the end of the page | You always **see** a ring around the place where you are. You are never caught | |
 
-### 2.2 Downtime (8 minutes), `http://localhost:8480`
+### 2.3 Plan a downtime (5 minutes), `http://localhost:8480`
 
-| # | Do | It is right when | Yes, or what happened |
+| # | Do | You should hear | Yes, or what happened |
 |---|---|---|---|
-| 6 | Open "Downtime" in the menu, then "Add downtime" | The title of the screen is read | |
-| 7 | Type the title `Database upgrade`. Leave the components alone. As the date type `next week`, then go on to the next field | "is not a date we can read" is heard, at once or when you go back to the field | |
-| 8 | Press "Schedule downtime" | You hear that nothing is saved yet. The focus is on the first thing to repair: the components, with "Tick at least one component." | |
-| 9 | Tick "Payments API" with Space. Correct the date to a day of next month such as `10 Jan 2027`, and the start to `22:00` | What was understood is read once, such as "Sunday 10 January 2027, 22:00 to 23:00". It is not read again while you do something else | |
-| 10 | Open "Message and other options", and read what is in it | Each box and field says what it is for, and whether it is ticked | |
-| 11 | Press "Schedule downtime" | "Scheduled. It is on the page in about a minute." is read first, without looking for it | |
-| 12 | Open "Cancel this downtime" on the same screen, read it, and choose "Keep it" | You hear the whole question before the buttons. "Keep it" closes it, and you are back where you opened it | |
+| 6 | Press Tab until "Downtime", Enter. Then Tab until "Add downtime", Enter | "Add downtime", the name of the screen | |
+| 7 | Tab to "What are you doing?", and type `Database upgrade`. Tab on, past the components, to "Date". Type `next week` in place of what is there. Press Tab, then Shift+Tab | Back in the field: that it is invalid, and "next week is not a date we can read. Write it like 10 Jan 2027." | |
+| 8 | Press Tab until "Schedule downtime", and Enter | "Nothing is saved yet. Look at what is marked below". You are now on the first component, "Website, check box, not checked". You see beside it: "Tick at least one component." **Do you also hear that sentence?** | |
+| 9 | Tab to "Payments API", and press Space. Tab to the date, and type a day of next month such as `10 Jan 2027`. Tab, and type `22:00` as the start. Tab again | "checked". After each of the two fields, once, how it was understood: at last "Sunday 10 January 2027, 22:00 to 23:00" | |
+| 10 | Tab to "Message and other options", and press Space. Tab through what has opened | "expanded". Then a message that is written already, and three boxes, each with its name and "checked" | |
+| 11 | Tab to "Schedule downtime", and press Enter | **First of all, without looking for it:** "Scheduled. It is on the page in about a minute." | |
+| 12 | Tab to "Cancel this downtime", and press Enter. **Read on with the Down arrow.** Then Tab to "Keep it", and Enter | "Cancel Database upgrade? The page then says that it was cancelled. It cannot be brought back." After "Keep it" you are on "Cancel this downtime" again, "collapsed" | |
 
-### 2.3 An incident, and what readers hear of it (6 minutes)
+### 2.4 Report a problem, and end it (5 minutes)
 
-| # | Do | It is right when | Yes, or what happened |
+| # | Do | You should hear | Yes, or what happened |
 |---|---|---|---|
-| 13 | Choose "Report a problem". Type a title and a message, and set "Payments API" to "Partial outage" | Each list says which component it belongs to. The preview does not talk while you type | |
-| 14 | Press "Publish", and go to the tab with the public page at once. Do not load it again. Wait up to two minutes | "Page updated." is read with the new headline, and does not cut off what is being read | |
-| 15 | Read the incident on the public page | Its state, its title, its components and its update come in an order that makes sense | |
-| 16 | Go back to the admin, choose "Resolved", write a line and send it | The message about what was done is read first | |
+| 13 | Tab to "Report a problem" in the menu, Enter. You are in the title at once: type `Card payments are failing` | "Title", with an example, and that it is required | |
+| 14 | Tab to "Payments API", and press Space. Go down to "Partial outage", and press Enter. Tab to "Message", and type a sentence | The name of the component, "Not affected"; then each status; then "Partial outage" as the choice. **It does not talk while you type,** though the preview beside it changes | |
+| 15 | Tab to "Publish", Enter. **At once** go to the tab of the public page (Ctrl+Tab). Press nothing, and wait up to two minutes | "Page updated. Payments API: partial outage" | |
+| 16 | Press H until "Card payments are failing", then the Down arrow | The title, "Payments API, partial outage", "Investigating", the time, your sentence. The order makes sense | |
+| 17 | Go back to the admin. Press Tab until "Investigating", and there the Down arrow until "Resolved". Press Tab once | "Resolved, checked". Then the message, **with a text that is ready**: "This is resolved. Payments API works normally again." | |
+| 18 | Tab to "Resolve incident", Enter | "Resolved. It is on the page in about a minute." first of all | |
+
+### 2.5 "Publish without asking", and the page for programmers (4 minutes)
+
+| # | Do | You should hear | Yes, or what happened |
+|---|---|---|---|
+| 19 | Tab to "Components", Enter. Tab to "Website", Enter. Tab to the box "status-page", press Space, then Tab to "Save the checks", Enter | The box is about a check, and is checked. Then "The checks are saved." | |
+| 20 | Tab to "Publish without asking". **Before you press anything, read on with the Down arrow** | The name, "not checked". Then what it does: that a failure goes on the public page **before anybody has read it** | |
+| 21 | Go back to the box, press Space, Tab to "Save", Enter. Then take it back in the same way | "It publishes without asking." The second time: "It asks first." | |
+| 22 | Tab to "API" in the menu, Enter. Press H a few times | "API", "Start here", "Your first call", then groups such as "Components" | |
+| 23 | Tab to "Copy", Enter | "Copied" | |
+| 24 | Tab to "Try it on this page", Enter. Tab to "Your key", type `wrong`. Tab to "Send", Enter | At the field: that the key stays there until you leave the page. After "Send": "401 Unauthorized". One Tab further: "The answer" | |
+
+### 2.6 A change that did not fit (1 minute)
+
+While the admin was away, somebody wrote something that does not fit. It waits for a person.
+
+| # | Do | You should hear | Yes, or what happened |
+|---|---|---|---|
+| 25 | Tab to "Change log" in the menu, Enter. Press H once or twice, then read with the Down arrow | "An update to something that is gone", "Conflict", why it was not added, and whether readers see it | |
+| 26 | Tab to the two buttons. Press "Discard" | "I did it by hand" and "Discard", after you have heard what they are about. Then "Settled. It does not wait any more." | |
+
+### 2.7 After a restore (2 minutes)
+
+**The person beside you** now presses Enter in the terminal, waits for the new link, opens it in the tab of the admin, and presses "Sign in".
+
+| # | Do | You should hear | Yes, or what happened |
+|---|---|---|---|
+| 27 | On Home, press H until "This page was restored from a backup". Read on with the Down arrow | What is switched off until you decide, and what to look at | |
+| 28 | Go on with H | "People, as the backup has them", and "API keys, as the backup has them" | |
+| 29 | Tab to "I have looked. Go on", Enter | You are on Home. The panel is gone | |
+
+Switch the screen reader off (§2.1).
+
+### 2.8 A quick look elsewhere (10 minutes, without a screen reader but for the last row)
+
+A machine has looked at Chrome and Edge only. **For a phone and for Safari the page must have an address with `https`,** so do these rows on the page of the
+[outage drill](preview-drill-v1.md), while it is online.
+
+| # | Where | Do | It is right when | Yes, or what happened |
+|---|---|---|---|---|
+| 30 | Firefox | Open the public page and the admin. Report a problem with the keyboard alone, steps 13, 14 and 18 | Nothing is cut off or on top of something else. The lists open, and look a little different from Chrome's | |
+| 31 | Safari, on a Mac if you have one | The same. If Tab leaves out links, use Option+Tab; that is a setting of Safari | The same | |
+| 32 | Your phone | Open both. Turn the phone sideways. Open and close the menu of the admin. Report a problem | Nothing to push sideways. Every button is easy to hit with a thumb | |
+| 33 | iPhone with VoiceOver | Say to Siri "Turn on VoiceOver". Open the public page. Swipe right with one finger, again and again. At the end say "Turn off VoiceOver" | The same as in steps 2 and 3, in the same order | |
+
+With VoiceOver on, one tap only reads. **Two quick taps** press. Two fingers, one tap: silence. On Android the screen reader is called TalkBack, and works in the same way for these
+steps: Settings, Accessibility.
 
 ## 3. Sign
 
@@ -96,6 +157,7 @@ Only the person who did §2 fills this in. An empty table means that nobody has.
 | System | |
 | Commit (`git rev-parse HEAD`) | |
 | Steps that were not right, by number | |
+| The quick look: which browsers and which phone | |
 | Everyone can use the public page (yes or no) | |
 | Everyone can use the downtime form (yes or no) | |
 
@@ -105,7 +167,7 @@ Task 1776 is done when the last two say yes. A step that was not right becomes a
 
 Two specs, on 2026-12-29: `test/e2e/f50-accessibility.e2e.spec.ts` looks at every page below, and
 `f50-accessibility-forms.e2e.spec.ts` at the focus and the announcements. Run them with
-`npx vitest run --project e2e --maxWorkers=1 test/e2e/f50-accessibility`. CI runs them in its shard `rest`.
+`npx vitest run --project e2e --maxWorkers=1 test/e2e/f50-accessibility`. CI runs them in its shard `status-accessibility`.
 
 | Pages | States |
 |---|---|
@@ -129,6 +191,10 @@ Two specs, on 2026-12-29: `test/e2e/f50-accessibility.e2e.spec.ts` looks at ever
 | Forced colours, less motion | What is chosen differs from what is not; nothing moves |
 | Focus | On the message after an act, on the first error after a refusal; back on the button when the menu closes with Escape |
 | Announcements | A date is read back once, and only when it changed. The public page's own are in `status-page-script.e2e.spec.ts` |
+
+**What an agent tried on 2026-12-30.** Every step of §2.2 to §2.7 with the keys alone, in Chrome on Windows, on a local page: what gets the focus, by
+which name and state the browser gives it to a screen reader, and which messages it announces. The words in the column "You should hear" come from that. No screen
+reader was running, so the order of the words and the keys H and Down arrow were not tried. Nor was §2.8.
 
 **What no machine here showed.** How a screen reader says it (§2); another browser than Chrome or Edge; a real phone; speech
 input; the zoom of the browser itself, for which a window of half the width stands in.
