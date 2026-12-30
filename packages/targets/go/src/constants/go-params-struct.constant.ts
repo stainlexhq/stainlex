@@ -273,6 +273,18 @@ export function toDocumentedEnumType(type: TypeReference): TypeReference {
 }
 
 /**
+ * Says in a nullable enum field's doc how `null` is sent: the field's Go type is a string type, which holds
+ * none (`isUnwrittenV2Nullable`), so it is set as an extra field of the struct.
+ *
+ * @param field - the field.
+ * @returns the sentence after its values, or `''` for any other field.
+ */
+export const toEnumNullNote = ({ type, wireName }: IGoParamsField): string =>
+  type.kind === TypeReferenceKind.enum && type.isNullable
+    ? ` To send null, call SetExtraFields(map[string]any{${toGoStringLiteral(wireName)}: nil}) on this struct.`
+    : '';
+
+/**
  * A params map of a declared model, `map[string]<Model>Param`, on either surface (M18 task 1425):
  * pinned on v2 as a params field (`Configs map[string]BetaMCPToolConfigParam`,
  * A:betamessage.go:4164@80df704), and on v1 by the analogy of K's named map of params forms

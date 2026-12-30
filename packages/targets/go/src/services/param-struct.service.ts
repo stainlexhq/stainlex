@@ -36,6 +36,7 @@ import {
   orderParamsFields,
   toConstantValue,
   toDocumentedEnumType,
+  toEnumNullNote,
   toParamsFieldTag,
   toParamsStructFields,
   toRequiredFieldsLine,
@@ -352,7 +353,7 @@ export class ParamStructService {
     const enumLine =
       enumValues.length === 0
         ? null
-        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.`;
+        : `Any of ${enumValues.map((value) => toGoStringLiteral(value)).join(', ')}.${toEnumNullNote(field)}`;
     return {
       description: joinGoDoc([field.description, valueLine ?? enumLine], field.deprecation),
       cells: [

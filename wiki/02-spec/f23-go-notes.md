@@ -361,7 +361,9 @@ UNCONFIRMED composition of pinned rules; the spec is `go-nested-body-shapes.proc
 - **A map of an inline enum's values** in a JSON body is `map[string]string`, its values in the field's comment, as a list of
   them is `[]string` (A `message.go:1039-1040@80df704`).
 - **A nullable inline enum** in a JSON body is written as one that is not nullable. Its Go type holds no null, so `null` is
-  sent with the struct's `SetExtraFields`.
+  sent with the struct's `SetExtraFields`, and the field's comment says so.
+- **A `date` read back into a params struct** with `json.Unmarshal` is parsed by the field's format tag. Before, the field
+  was left unset without an error. A text that is no date is still left unset, as any value of the wrong type is.
 
 In the query string a map of maps, a map of enum values and a list of maps stay refused.
 
@@ -384,6 +386,9 @@ The specs are `go-recursive-models.process.spec.ts` and `go-request-model-shapes
 - **An object that says nothing of what it holds** (`type: object` alone) is an unknown value, `any` on v2 and `interface{}`
   on v1, UNCONFIRMED in Go. Only `x-stainless-empty-object` marks an object as empty
   ([extensions](../03-stainless-reference/openapi-extensions.md)). A whole answer of that kind stays refused.
+- **An inline type of a request model that has another type's name**, such as `Thing` with an inline `meta` beside a model
+  `ThingMeta` (both `ThingMetaParam`), refuses `Thing` alone and names both, so `--skip-unsupported` leaves out `Thing`
+  and what uses it, not the whole SDK. The members the two types share are not reported again.
 - **A refused property is named once**, whether its response struct, its params form or both cannot hold it.
 
 Still refused on both surfaces: a union of plain values, such as `oneOf: [integer, array of numbers]`, in a request. v2

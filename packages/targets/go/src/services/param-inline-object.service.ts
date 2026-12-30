@@ -67,12 +67,14 @@ export class ParamInlineObjectService {
    * @param field - the field.
    * @param scope - its struct's scope.
    * @param context - the SDK model and its naming.
+   * @param seen - the params forms already on the path, so a model that holds itself here ends.
    * @returns the inline object, or `null` when the field holds none or v2 does not write it.
    */
   findInlineObject(
     field: IGoParamsField,
     scope: IGoParamsScope,
     context: IGoTypeContext,
+    seen: readonly string[] = [],
   ): IGoInlineObject | null {
     const isDeclared = scope.encoding === GoParamsEncoding.json && scope.inlineEnumOwner !== null;
     const held = isDeclared ? this.findHeldObject(field.type) : null;
@@ -92,6 +94,7 @@ export class ParamInlineObjectService {
           { ...property, name: property.wireName, location: ParameterLocation.body },
           nestedScope,
           context,
+          seen,
         ) !== null,
     );
     return isWritten ? { ...held, name, ownerName } : null;

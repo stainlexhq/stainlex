@@ -138,3 +138,54 @@ describe.each([GoSurface.v1, GoSurface.v2])('a model that holds itself, on %s', 
     },
   );
 });
+
+/** The node of `nodesSpec`, which holds itself through an inline object and through a list of them too. */
+const inlineNodesSpec = `${nodesSpec}        wrap:
+          type: object
+          properties: { deep: { $ref: '#/components/schemas/Node' } }
+        links:
+          type: array
+          items: { type: object, properties: { to: { $ref: '#/components/schemas/Node' } } }
+`;
+
+/** The SDK's own test: the nodes below the inline objects are sent, each as deep as the caller goes. */
+const inlineNodesTest = `package petstore_test
+
+import (
+	"encoding/json"
+	"testing"
+
+	"example.invalid/petstore-go"
+)
+
+func TestInlineRecursion(t *testing.T) {
+	sent, err := json.Marshal(petstore.NodeParam{
+		Name:  "a",
+		Next:  &petstore.NodeParam{Name: "b"},
+		Wrap:  petstore.NodeWrapParam{Deep: &petstore.NodeParam{Name: "c"}},
+		Links: []petstore.NodeLinkParam{{To: &petstore.NodeParam{Name: "d"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := \`{"name":"a","next":{"name":"b"},"links":[{"to":{"name":"d"}}],"wrap":{"deep":{"name":"c"}}}\`
+	if string(sent) != want {
+		t.Errorf("sent %s", sent)
+	}
+}
+`;
+
+describe('a model that holds itself through an inline object, on v2', () => {
+  it(
+    'is written with a pointer below the inline object, gofmt- and vet-clean',
+    { timeout: goColdBuildTimeoutMs },
+    async () => {
+      const goWriter = createShapeWriter();
+      const model = await buildShapeModel(inlineNodesSpec, toNodesConfig(GoSurface.v2));
+
+      expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([]);
+      const files = await writeShapeSdk(goWriter, model);
+      await expect(checkShapeSdk(files, 'inline_test.go', inlineNodesTest)).resolves.toEqual([]);
+    },
+  );
+});

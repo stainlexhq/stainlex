@@ -318,8 +318,14 @@ export class ParamTypeService {
     field: IGoParamsField,
     scope: IGoParamsScope,
     context: IGoTypeContext,
+    seen: readonly string[],
   ): string | null {
-    const inlineObject = this.paramInlineObjectService.findInlineObject(field, scope, context);
+    const inlineObject = this.paramInlineObjectService.findInlineObject(
+      field,
+      scope,
+      context,
+      seen,
+    );
     return inlineObject === null ? null : `${inlineObject.typePrefix}${inlineObject.name}`;
   }
 
@@ -347,7 +353,7 @@ export class ParamTypeService {
     }
     return (
       this.paramContainerTypeService.toContainerType(type, scope.encoding, context, seen) ??
-      this.toInlineObjectFieldType(field, scope, context)
+      this.toInlineObjectFieldType(field, scope, context, seen)
     );
   }
 

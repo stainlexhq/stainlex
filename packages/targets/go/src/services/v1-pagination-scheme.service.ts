@@ -44,6 +44,7 @@ import { listPageDeclaredNames } from '../constants/go-pagination.constant.js';
 import { describeNameCollisions } from '../constants/go-name-collision.constant.js';
 import { GoModelKind } from '../enums/go-model-kind.enum.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoNameCollision } from '../interfaces/i-go-name-collision.js';
 import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import type { IGoPageField, IGoPageScheme, IGoPageStruct } from '../interfaces/i-go-page-scheme.js';
 import type { IGoWrittenResource } from '../interfaces/i-go-written-resource.js';
@@ -202,7 +203,7 @@ export class V1PaginationSchemeService {
    * @param context - the SDK model and its naming, on v1.
    * @returns one description per clashing name, in first-declaration order.
    */
-  listCollisions(context: IGoTypeContext): string[] {
+  listCollisions(context: IGoTypeContext): IGoNameCollision[] {
     return describeNameCollisions(listPageDeclaredNames(this.listPages(context)));
   }
 

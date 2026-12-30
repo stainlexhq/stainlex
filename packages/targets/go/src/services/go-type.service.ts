@@ -27,8 +27,6 @@ import type { IGoTypeContext } from '../interfaces/i-go-type-context.js';
 import { GoComposedBodyService } from './go-composed-body.service.js';
 import type { GoNamingService } from './go-naming.service.js';
 
-/** What a declared object model's params form is named with (H:ingress.go:149@8dd4897). */
-
 /**
  * The Go type of each primitive the skeleton writes: `int64` and `float64` for numbers, as every
  * observed v2 field is (H:image.go:104@8dd4897, `QueuePosition int64`).

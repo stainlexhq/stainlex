@@ -85,6 +85,7 @@ const incidentsGoTest = `package petstore_test
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -143,6 +144,28 @@ func TestNestedBodyShapes(t *testing.T) {
 		}
 	}
 }
+
+func TestReadsDatesBackIntoParams(t *testing.T) {
+	for sent, want := range map[string]string{
+		"2026-06-01":           "2026-06-01T00:00:00Z",
+		"2026-06-01T12:30:00Z": "2026-06-01T12:30:00Z",
+	} {
+		var read petstore.IncidentNewParamsIncident
+		if err := json.Unmarshal([]byte("{\\"name\\":\\"n\\",\\"day\\":\\""+sent+"\\"}"), &read); err != nil {
+			t.Fatalf("read %s: %v", sent, err)
+		}
+		if got := read.Day.Value.Format(time.RFC3339); !read.Day.Valid() || got != want {
+			t.Errorf("day %s was read as %s", sent, got)
+		}
+	}
+	var cleared petstore.IncidentNewParamsIncident
+	if err := json.Unmarshal([]byte(\`{"name":"n","day":null}\`), &cleared); err != nil {
+		t.Fatalf("read null: %v", err)
+	}
+	if !param.IsNull(cleared.Day) {
+		t.Errorf("null was read as %#v", cleared.Day)
+	}
+}
 `;
 
 describe('the shapes below a named body object, on v2 (UNCONFIRMED compositions of pinned rules)', () => {
@@ -167,7 +190,7 @@ describe('the shapes below a named body object, on v2 (UNCONFIRMED compositions 
       /Impacts +\[\]map\[string\]any +`json:"impacts" api:"required"`/,
       /Metadata +map\[string\]map\[string\]any +`json:"metadata" api:"required"`/,
       /Day +param\.Opt\[time\.Time\] +`json:"day,omitzero" format:"date"`/,
-      /\/\/ Any of "minor", "major"\.\n\tImpact +string +`json:"impact,omitzero"`/,
+      /\/\/ Any of "minor", "major"\. To send null, call\n\t\/\/ SetExtraFields\(map\[string\]any\{"impact": nil\}\) on this struct\.\n\tImpact +string +`json:"impact,omitzero"`/,
       /\/\/ Any of "operational", "major_outage"\.\n\tComponents +map\[string\]string +`json:"components,omitzero"`/,
       /Links +\[\]map\[string\]any +`json:"links,omitzero"`/,
       /Metadata +map\[string\]map\[string\]any +`json:"metadata,omitzero"`/,

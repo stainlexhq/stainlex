@@ -34,7 +34,10 @@ import { isGoUnknownType } from './go-unknown-type.constant.js';
 export const isQueryField = (field: IParameterModel | IPropertyModel | IGoParamsField): boolean =>
   'location' in field && field.location === ParameterLocation.query;
 
-/** What a declared model's params form, and each inline object's struct in it, is named with at the end. */
+/**
+ * What a declared model's params form (H:ingress.go:149@8dd4897), and each inline object's struct in it, is
+ * named with at the end.
+ */
 export const paramFormSuffix = 'Param';
 
 /** How the v2 params forms of a struct are written, for a params form's own fields. */
