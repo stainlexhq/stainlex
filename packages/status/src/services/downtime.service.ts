@@ -40,6 +40,7 @@ import type { IncidentRecordService } from './incident-record.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { applyUpdateEdit } from './incident-update.function.js';
 import { assertMomentsInRange } from './moment-range.function.js';
+import type { NoticeService } from './notice.service.js';
 import { readDowntime } from './read-downtime.function.js';
 import { readDowntimeList } from './read-downtime-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
@@ -62,11 +63,13 @@ export class DowntimeService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns a downtime as it is to be into statements.
+   * @param notices - writes down what people are to be told.
    * @param random - for the ids of downtime and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
+    private readonly notices: NoticeService,
     private readonly random: IRandom,
   ) {}
 
@@ -123,7 +126,8 @@ export class DowntimeService {
       downtime.updates.forEach(assertUpdateText);
       orderDowntimeUpdates(downtime.updates, atMs, opening.displayAt);
       const statements = await this.records.planDowntime(context, pageId, downtime, null);
-      return { statements, replacedTexts: [] };
+      const notices = this.notices.planUpdateNotice({ maker: actor.kind, updateId, atMs });
+      return { statements: [...statements, ...notices], replacedTexts: [] };
     });
   }
 
@@ -222,7 +226,14 @@ export class DowntimeService {
         changed.updates = addDowntimeUpdate(actor.kind, present, update, context.atMs);
       }
       return {
-        statements: await this.records.planDowntime(context, pageId, changed, present),
+        statements: [
+          ...(await this.records.planDowntime(context, pageId, changed, present)),
+          ...this.notices.planUpdateNotice({
+            maker: actor.kind,
+            updateId: newUpdateId,
+            atMs: context.atMs,
+          }),
+        ],
         replacedTexts: [
           ...toReplacedTexts(toDowntimeFields(present), parts),
           ...toChangeTexts(present, { metadataJson }),
@@ -250,7 +261,7 @@ export class DowntimeService {
     updateId: string,
     edit: Partial<IIncidentUpdateEdit>,
   ): Promise<IChangeRecord> {
-    const { pageId } = request.change;
+    const { pageId, actor } = request.change;
     const change = {
       ...{ action: 'editUpdate', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
       writtenTexts: toIncidentTexts({ updateId, ...edit }),
@@ -263,7 +274,12 @@ export class DowntimeService {
       updates.forEach(assertUpdateText);
       const changed = { ...present, updates: orderDowntimeUpdates(updates, atMs, edit.displayAt) };
       const statements = await this.records.planDowntime(context, pageId, changed, present);
-      return { statements, replacedTexts: toIncidentTexts(replaced) };
+      const cause = { maker: actor.kind, updateId, atMs };
+      const notices = this.notices.planEditedNotice(cause, edit, replaced);
+      return {
+        statements: [...statements, ...notices],
+        replacedTexts: toIncidentTexts(replaced),
+      };
     });
   }
 
@@ -304,7 +320,9 @@ export class DowntimeService {
       const updates = addDowntimeUpdate(actor.kind, present, fields, context.atMs);
       const changed = { ...present, updates };
       const statements = await this.records.planDowntime(context, pageId, changed, present);
-      return { statements, replacedTexts: [], conditions };
+      const cause = { maker: actor.kind, updateId: fields.updateId, atMs: context.atMs };
+      const notices = this.notices.planUpdateNotice(cause);
+      return { statements: [...statements, ...notices], replacedTexts: [], conditions };
     });
   }
 

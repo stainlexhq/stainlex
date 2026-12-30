@@ -14,6 +14,6 @@ export interface IDelivery {
   dueAt: number;
   /** Until when a sender has it; `null` while none has. */
   leaseUntil: number | null;
-  /** What the provider said last, without any address; `null` when it said nothing. */
+  /** What the provider said last, or why it was dropped, without any address; `null` for neither. */
   reason: string | null;
 }

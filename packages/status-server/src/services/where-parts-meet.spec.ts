@@ -117,6 +117,22 @@ describe('where the parts of the status page meet (F50, task 1775)', () => {
     expect((await send({ path: linkPath })).status).toBe(404);
   });
 
+  it('leaves nothing for a sender in a restored backup, since the lost server has sent it', async () => {
+    const { store } = full.access.server;
+    await run('UPDATE notice SET fannedOutAt = 1, finishedAt = NULL, countsJson = NULL');
+    await run("UPDATE delivery SET state = 'sending', leaseUntil = 1");
+
+    await restore();
+
+    const read = (sql: string): Promise<object[]> => store.reader.readAll({ sql, values: [] });
+    expect(await read('SELECT state, leaseUntil FROM delivery')).toEqual([
+      { state: 'dropped', leaseUntil: null },
+    ]);
+    expect(await read('SELECT countsJson FROM notice WHERE finishedAt IS NOT NULL')).toEqual([
+      { countsJson: '{"dropped":1}' },
+    ]);
+  });
+
   it('gives whoever steals a backup no session, no link and no key that opens something', async () => {
     const { access } = full;
     const cookie = await access.signIn('owner');

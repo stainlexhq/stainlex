@@ -19,7 +19,10 @@ export interface INotice {
   occasion: string;
   /** Whether a person started it. What the clock or the monitor started waits for the catch-up. */
   isByPerson: boolean;
-  /** What its text needs besides the subject, as JSON. It never holds an address, since it outlives the subscriber. */
+  /**
+   * What is needed besides the subject, as JSON. For an update that is `{ revision, componentIds }`: the page revision that shows
+   * it, and the incident's components with it. It never holds an address, since it outlives the subscriber.
+   */
   detailJson: string;
   /** When its cause was saved, in milliseconds since 1970. Its deliveries go 30 days later. */
   createdAt: number;

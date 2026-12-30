@@ -34,6 +34,7 @@ import {
 import { assertMoveAllowed } from './incident-move.function.js';
 import { describeNewIncident } from './incident-opening.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
+import type { NoticeService } from './notice.service.js';
 import { applyUpdateEdit, describeNextUpdate } from './incident-update.function.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { assertMomentsInRange } from './moment-range.function.js';
@@ -64,11 +65,13 @@ export class IncidentService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns an incident as it is to be into statements.
+   * @param notices - writes down what people are to be told.
    * @param random - for the ids of incidents and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
+    private readonly notices: NoticeService,
     private readonly random: IRandom,
   ) {}
 
@@ -111,7 +114,7 @@ export class IncidentService {
   ): Promise<IChangeRecord> {
     const id = opening.id ?? createStatusId(this.random);
     const updateId = opening.updateId ?? createStatusId(this.random);
-    const { pageId } = request.change;
+    const { pageId, actor } = request.change;
     // A chosen id must be the same in a repeat; one that is made here never is.
     const target = { kind: ChangeTargetKind.incident, id, isNew: opening.id === undefined };
     const change = { action: 'create', target, writtenTexts: toIncidentTexts(opening) };
@@ -119,7 +122,8 @@ export class IncidentService {
       const { statements: added, conditions } = await decide(context);
       const incident = await describeOpened(context, request, { ...opening, id, updateId });
       const statements = await this.records.planIncident(context, pageId, incident, null);
-      return { statements: [...statements, ...added], replacedTexts: [], conditions };
+      const notices = this.planNotice(context, actor.kind, updateId);
+      return { statements: [...statements, ...added, ...notices], replacedTexts: [], conditions };
     });
   }
 
@@ -168,7 +172,7 @@ export class IncidentService {
     decide = addNothing,
   ): Promise<IChangeRecord> {
     const updateId = fields.updateId ?? createStatusId(this.random);
-    const { pageId } = request.change;
+    const { pageId, actor } = request.change;
     const change = toIncidentChange(incidentId, 'addUpdate', toIncidentTexts(fields));
     return this.write(request, change, async (context) => {
       const { statements: added, conditions } = await decide(context);
@@ -176,7 +180,8 @@ export class IncidentService {
       const updates = await addUpdate(context, request, present, { ...fields, updateId });
       const changed = { ...present, updates };
       const statements = await this.planChange(context, request, present, changed);
-      return { statements: [...statements, ...added], replacedTexts: [], conditions };
+      const notices = this.planNotice(context, actor.kind, updateId);
+      return { statements: [...statements, ...added, ...notices], replacedTexts: [], conditions };
     });
   }
 
@@ -218,7 +223,11 @@ export class IncidentService {
       const setNames = new Set(toIncidentTexts(newFields).map((text) => text.name));
       const statements = await this.planChange(context, request, present, changed);
       return {
-        statements: [...statements, ...added],
+        statements: [
+          ...statements,
+          ...added,
+          ...this.planNotice(context, request.change.actor.kind, updateId),
+        ],
         replacedTexts: toIncidentTexts(presentFields).filter((text) => setNames.has(text.name)),
         conditions,
       };
@@ -257,7 +266,12 @@ export class IncidentService {
       orderIncidentUpdates({ ...present, updates }, atMs, [edit.displayAt]);
       const changed = { ...present, updates };
       const statements = await this.planChange(context, request, present, changed);
-      return { statements, replacedTexts: toIncidentTexts(replaced) };
+      const cause = { maker: request.change.actor.kind, updateId, atMs };
+      const notices = this.notices.planEditedNotice(cause, edit, replaced);
+      return {
+        statements: [...statements, ...notices],
+        replacedTexts: toIncidentTexts(replaced),
+      };
     });
   }
 
@@ -281,6 +295,15 @@ export class IncidentService {
       const present = await requireIncident(context.reader, pageId, incidentId);
       return this.records.planDeletion(context, pageId, present);
     });
+  }
+
+  /** @returns the statements that write down that people are to be told of an update, if the change has made it. */
+  private planNotice(
+    { atMs }: IContentWriteContext,
+    maker: ChangeActorKind,
+    updateId: string,
+  ): IStatusStatement[] {
+    return this.notices.planUpdateNotice({ maker, updateId, atMs });
   }
 
   /** Makes a content write for a request. */

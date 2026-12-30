@@ -1,5 +1,6 @@
 import type { IClock } from '@stainlex/writer-kit';
 
+import { countedDeliveriesSql } from '../constants/counted-deliveries.constant.js';
 import { retentionBatchSize, retentionRules } from '../constants/retention-rules.constant.js';
 import type { IRetentionRule } from '../interfaces/i-retention-rule.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
@@ -79,8 +80,7 @@ function toDeletion(rule: IRetentionRule, nowMs: number): IStatusStatement[] {
 function toDeliveryDeletion(untilMs: number): IStatusStatement[] {
   return [
     {
-      sql: `UPDATE notice SET countsJson = (SELECT json_group_object(state, rowCount) FROM (
-    SELECT state, COUNT(*) AS rowCount FROM delivery WHERE noticeId = notice.id GROUP BY state ORDER BY state))
+      sql: `UPDATE notice SET countsJson = ${countedDeliveriesSql}
   WHERE createdAt <= ?1 AND countsJson IS NULL AND EXISTS (SELECT 1 FROM delivery WHERE noticeId = notice.id)`,
       values: [untilMs],
     },

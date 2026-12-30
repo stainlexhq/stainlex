@@ -1,0 +1,77 @@
+import { finalDowntimeStates } from '../constants/downtime-moves.constant.js';
+import { IncidentState } from '../enums/incident-state.enum.js';
+import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
+import type { INotice } from '../interfaces/i-notice.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+
+const finalStatesSql = [IncidentState.resolved, ...finalDowntimeStates]
+  .map((state) => `'${state}'`)
+  .join(', ');
+
+/**
+ * Whom a notice is for, by what it is about, as a condition on a row of `subscriber`. The components of an incident are those
+ * it had with this update: whoever chose one that joined later hears of the later update alone.
+ */
+const audienceSql: Readonly<Record<NoticeSubjectKind, string>> = {
+  [NoticeSubjectKind.incident]: `(subscriber.isWholePage = 1 OR EXISTS (SELECT 1 FROM subscriberComponent
+    WHERE subscriberId = subscriber.id AND componentId IN (
+      SELECT value FROM json_each((SELECT detailJson FROM notice WHERE id = ?1), '$.componentIds'))))`,
+  // A status without an incident is told to nobody by email (design part 2 §10.3).
+  [NoticeSubjectKind.component]: '0',
+  [NoticeSubjectKind.subscriber]: 'subscriber.id = notice.subjectId',
+};
+
+/**
+ * SQL for whether what a notice says is no news any more: a newer update of the same incident has gone to people, and holds the
+ * earlier ones; or the incident is over, and the notice is about an update from before its end.
+ */
+const isOvertakenSql = `(notice.subjectKind = 'incident' AND notice.kind IN ('update', 'reminder') AND (
+    EXISTS (SELECT 1 FROM notice AS newer WHERE newer.subjectKind = 'incident' AND newer.subjectId = notice.subjectId
+      AND newer.kind = 'update' AND newer.rowid > notice.rowid AND newer.fannedOutAt IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM incidentUpdate JOIN incident ON incident.id = incidentUpdate.incidentId
+      WHERE incidentUpdate.id = notice.occasion AND incident.state IN (${finalStatesSql})
+        AND incidentUpdate.state NOT IN (${finalStatesSql}))))`;
+
+/**
+ * Says who is told what (F50, design part 2 §10.3): only people who have confirmed, whose address takes mail, and who have not
+ * left. The one message to somebody who has not confirmed asks them to.
+ */
+export class NoticeAudienceService {
+  /**
+   * Makes the statements that give each person a notice is for one delivery.
+   *
+   * @remarks
+   * One statement makes all of them, and the next one notes it in the same batch. So a crash leaves all or none, and whoever
+   * comes second, after a crash or on another server, finds it noted and makes none. The key of `delivery` would refuse a
+   * second one for the same person too.
+   *
+   * @param notice - the notice.
+   * @param atMs - the time now, from which the deliveries are due.
+   * @returns the statements, for one batch of their own.
+   */
+  toFanOut(
+    { id, subjectKind }: Pick<INotice, 'id' | 'subjectKind'>,
+    atMs: number,
+  ): IStatusStatement[] {
+    return [
+      {
+        sql: `INSERT INTO delivery (noticeId, subscriberId, state, dueAt)
+  SELECT notice.id, subscriber.id, 'waiting', ?2 FROM notice JOIN subscriber ON subscriber.pageId = notice.pageId
+  WHERE notice.id = ?1 AND notice.fannedOutAt IS NULL AND NOT ${isOvertakenSql}
+    AND subscriber.channel = 'email'
+    AND subscriber.state = CASE notice.kind WHEN 'confirm' THEN 'unconfirmed' ELSE 'active' END
+    AND NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = subscriber.addressHash)
+    AND ${audienceSql[subjectKind]}`,
+        values: [id, atMs],
+      },
+      {
+        // With nobody to tell, it is over at once.
+        sql: `UPDATE notice SET fannedOutAt = ?2,
+    finishedAt = CASE WHEN EXISTS (SELECT 1 FROM delivery WHERE noticeId = ?1) THEN NULL ELSE ?2 END,
+    countsJson = CASE WHEN EXISTS (SELECT 1 FROM delivery WHERE noticeId = ?1) THEN NULL ELSE '{}' END
+  WHERE id = ?1 AND fannedOutAt IS NULL`,
+        values: [id, atMs],
+      },
+    ];
+  }
+}

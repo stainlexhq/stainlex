@@ -38,6 +38,7 @@ export const schemaStep2: ISchemaStep = {
   isByPerson INTEGER NOT NULL, detailJson TEXT NOT NULL, createdAt INTEGER NOT NULL, fannedOutAt INTEGER,
   finishedAt INTEGER, countsJson TEXT, UNIQUE (subjectKind, subjectId, kind, occasion)
 )`,
+    `CREATE INDEX openNotice ON notice (pageId) WHERE finishedAt IS NULL`,
     `CREATE TABLE delivery (                  -- one person, one notice
   noticeId TEXT NOT NULL REFERENCES notice(id) ON DELETE CASCADE,
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE,

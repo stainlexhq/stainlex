@@ -182,6 +182,8 @@ check names of components are not in it yet.
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
   none of this.
+- **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
+  those notices and marks their deliveries `dropped`.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
   content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The
   admin then publishes nothing, leaves the page as it is, and says on every screen that nothing saved now is published,

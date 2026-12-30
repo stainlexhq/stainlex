@@ -13,4 +13,6 @@ export type { INotice, NoticeCounts } from './interfaces/i-notice.js';
 export type { ISubscriber, ISubscriberConsent } from './interfaces/i-subscriber.js';
 export { hashSubscriberAddress } from './services/address-hash.function.js';
 export { labelComponents } from './services/component-labels.function.js';
+export type { NoticeReleaseService } from './services/notice-release.service.js';
+export { toNoticeClosing } from './services/notice-closing.function.js';
 export { toSubscriberDeletion } from './services/subscriber-deletion.function.js';
