@@ -7,7 +7,7 @@ import { createConfigModule } from '@stainlex/config';
 import { createOpenapiModule, NodeRemoteDocumentFetcher } from '@stainlex/openapi';
 import { createSdkModelModule, type ISdkModel } from '@stainlex/sdk-model';
 import { createSourcePositionsModule } from '@stainlex/source-positions';
-import { DiagnosticSeverity, type IOutputFile, UnwritableShapeKind } from '@stainlex/writer-kit';
+import { DiagnosticSeverity, type IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { EnvService, ToolchainService } from '../../../../core/src/index.js';
@@ -524,24 +524,26 @@ describe('GoTestFileService (M5b task 466): the generated tests', () => {
     });
   });
 
-  it('refuses a test value no value satisfies as a shape, rather than failing the build', async () => {
+  it('skips the test of a value nothing satisfies, and never refuses its method', async () => {
     const contradictorySpec = cardsSpec.replace(
       'name: { type: string }',
       'name: { type: string, minLength: 5, maxLength: 2 }',
     );
     const model = await buildModel(cardsConfig('', readmeExamples), contradictorySpec);
+    const files = await goWriter.write(model, {
+      generatorVersion: '0.0.0-test',
+      sdkJson: null,
+      dependencyReleases: new Map(),
+    });
 
     expect(contradictorySpec).not.toBe(cardsSpec);
+    expect(goWriter.inspect(model).shapes).toEqual([]);
     expect(
-      goWriter.inspect(model).shapes.map(({ kind, description }) => ({ kind, description })),
-    ).toEqual([
-      {
-        kind: UnwritableShapeKind.testValue,
-        description: expect.stringMatching(
-          /^method cards\.create: name is .+, so no test value satisfies the spec$/u,
-        ) as string,
-      },
-    ]);
+      findTest(
+        files.find(({ path }) => path === 'card_test.go'),
+        'TestCardNewWithOptionalParams',
+      ),
+    ).toContain('\tt.Skip("skipped: name is a value no test can send (');
   });
 
   it.each(['', ', enable_v2: true'])(

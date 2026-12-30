@@ -1,7 +1,7 @@
 import type { IMethodModel, ITestSettingsModel } from '@stainlex/sdk-model';
 
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
-import { toGoStringLiteral } from './go-string-literal.constant.js';
+import { renderGoSkipLine } from './go-skip-line.constant.js';
 
 /**
  * The address the generated mock tests call unless `TEST_API_BASE_URL` names another, the port
@@ -11,18 +11,6 @@ const defaultMockBaseUrl = 'http://localhost:4010';
 
 /** The line that skips a mock test under `disable_mock_tests` (H:instance_test.go:18@8dd4897). */
 const mockTestsDisabledLine = '\tt.Skip("Mock server tests are disabled")';
-
-/** The line breaks of a reason, and the blanks beside them, which are joined onto one line. */
-const lineBreakPattern = /\s*[\r\n]+\s*/g;
-
-/**
- * The line that skips a test with a reason, in K's form (K:audience_test.go:17@4b86a0d).
- *
- * @param reason - why.
- * @returns the line.
- */
-const renderSkipLine = (reason: string): string =>
-  `\tt.Skip(${toGoStringLiteral(`skipped: ${reason.trim().replaceAll(lineBreakPattern, ' ')}`)})`;
 
 /**
  * The line that skips a test, if any: a method's own `skip_test_reason` first, as in the other targets,
@@ -40,7 +28,7 @@ export const listSkipLines = (
   blocking: readonly IGoTestOmission[],
 ): string[] => {
   if (goSkipTestReason !== null) {
-    return [renderSkipLine(goSkipTestReason)];
+    return [renderGoSkipLine(goSkipTestReason)];
   }
   if (isMockTestDisabled) {
     return [mockTestsDisabledLine];
@@ -49,7 +37,7 @@ export const listSkipLines = (
   if (firstBlocking === undefined) {
     return [];
   }
-  return [renderSkipLine(`${firstBlocking.wireName} is ${firstBlocking.reason}`)];
+  return [renderGoSkipLine(`${firstBlocking.wireName} is ${firstBlocking.reason}`)];
 };
 
 /**

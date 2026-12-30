@@ -132,8 +132,8 @@ export class GoWriter implements ISdkTargetWriter {
    * With no shape refused, the generated tests' findings follow the finder's: what the endpoint and
    * usage tests leave out (`Test/ValueOmitted`), each test file not written (`Test/NotWritten`) and
    * the README sections left without a code example (`Unsupported/ReadmeBlockOmitted`).
-   * A refused model writes no SDK, so it has no tests to report on. A test value no value satisfies is
-   * a shape (`listUnwritableShapes`), as for the other targets.
+   * A refused model writes no SDK, so it has no tests to report on. A test
+   * value nothing satisfies skips its test and refuses nothing.
    */
   inspect(model: ISdkModel): ITargetInspection {
     const v2Model = this.toWrittenModel(model);
@@ -142,10 +142,6 @@ export class GoWriter implements ISdkTargetWriter {
       return inspection;
     }
     const sdk = this.buildSdkContext(v2Model, '');
-    const testShapes = this.parts.goTestFileService.listUnwritableShapes(sdk);
-    if (testShapes.length > 0) {
-      return { ...inspection, shapes: testShapes };
-    }
     return {
       ...inspection,
       warnings: [

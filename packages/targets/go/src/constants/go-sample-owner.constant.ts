@@ -1,15 +1,21 @@
 import {
   type IMethodModel,
   type IModelDefinition,
+  type IPropertyModel,
+  orderSchemaFields,
   ParameterLocation,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
 import { type ITestObjectValue, TestValueKind } from '@stainlex/writer-kit';
 
+import { GoSurface } from '../enums/go-surface.enum.js';
+import type { IGoExampledField } from '../interfaces/i-go-exampled-field.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
+import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestValueSource } from '../interfaces/i-go-test-value-source.js';
 import { toParamFormScope } from './go-params-scope.constant.js';
+import { listRequestProperties } from './go-written-scope.constant.js';
 
 /**
  * The params form of a declared model, as the struct that holds a sample's fields.
@@ -66,4 +72,26 @@ export const toWholeBodyValue = (
     return value === null ? [] : [{ wireName: parameter.wireName, value, isOptional: false }];
   });
   return { kind: TestValueKind.object, entries };
+};
+
+/**
+ * Lists the fields of a params struct a call can set, in its order: v2 sends a constant itself.
+ *
+ * @param properties - the properties of the model or the inline object.
+ * @param context - the SDK.
+ * @returns the fields.
+ */
+export const listStructFields = (
+  properties: readonly IPropertyModel[],
+  { model, namingContext }: IGoSdkContext,
+): IGoExampledField[] => {
+  const isV2 = namingContext.surface === GoSurface.v2;
+  const fields = listRequestProperties(properties)
+    .filter(({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant))
+    .map((property) => ({
+      ...property,
+      name: property.wireName,
+      location: ParameterLocation.body,
+    }));
+  return orderSchemaFields(fields, model.sortsSchemaProperties);
 };

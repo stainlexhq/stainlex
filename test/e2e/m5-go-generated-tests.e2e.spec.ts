@@ -89,9 +89,11 @@ const fixtures: readonly IGoGeneratedTestsFixture[] = [
     addedConfig: '',
     endpointTests: [
       'TestBookingAddGuests',
+      'TestBookingConfirmWithOptionalParams',
       'TestBookingListWithOptionalParams',
       'TestBookingNewWithOptionalParams',
       'TestBookingReplaceWithOptionalParams',
+      'TestSettingNew',
     ],
     controlTest: 'TestBookingAddGuests',
   },

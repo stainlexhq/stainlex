@@ -1,5 +1,16 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`the values of the generated Go tests on v1 > fills a field of a required object that Go would not send, and sends different items 1`] = `
+"	err := client.Settings.New(context.TODO(), petstore.SettingNewParams{
+		Limits: petstore.F(petstore.LimitsParam{
+			Count: petstore.F(int64(0)),
+		}),
+		Options: petstore.F(petstore.OptionsParam{}),
+		Tags:    petstore.F([]string{"tags", "tags_2"}),
+	})
+	"
+`;
+
 exports[`the values of the generated Go tests on v1 > writes objects, lists, enums, maps and dates, nested ones too, and skips no test 1`] = `
 "	_, err := client.Bookings.New(context.TODO(), petstore.BookingNewParams{
 		Guest: petstore.F(petstore.GuestParam{
@@ -50,6 +61,24 @@ exports[`the values of the generated Go tests on v1 > writes objects, lists, enu
 		},
 	)
 	
+	_, err := client.Bookings.Confirm(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingConfirmParams{
+			Guest: petstore.F(petstore.GuestParam{
+				Address: petstore.F(petstore.AddressParam{
+					City:   petstore.F("cityxx"),
+					Street: petstore.F("street"),
+				}),
+				Name:      petstore.F("name"),
+				BornOn:    petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+				Languages: petstore.F([]string{"languages"}),
+			}),
+			StartsAt: petstore.F(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+			Status:   petstore.F(petstore.StatusOpen),
+		},
+	)
+	
 	_, err := client.Bookings.Replace(
 		context.TODO(),
 		"booking_id",
@@ -85,6 +114,20 @@ exports[`the values of the generated Go tests on v1 > writes the same values of 
 		}}),
 		StartsAt: petstore.F(time.Date(2024, time.May, 6, 7, 8, 9, 0, time.UTC)),
 		Status:   petstore.F(petstore.StatusOpen),
+	})
+	"
+`;
+
+exports[`the values of the generated Go tests on v2 > fills a field of a required object that Go would not send, and sends different items 1`] = `
+"	err := client.Settings.New(context.TODO(), petstore.SettingNewParams{
+		Limits: petstore.LimitsParam{
+			Count: 0,
+			Note:  petstore.String("note"),
+		},
+		Options: petstore.OptionsParam{
+			Size: petstore.Int(0),
+		},
+		Tags: []string{"tags", "tags_2"},
 	})
 	"
 `;
@@ -136,6 +179,26 @@ exports[`the values of the generated Go tests on v2 > writes objects, lists, enu
 				},
 				Name: "name",
 			}},
+		},
+	)
+	
+	_, err := client.Bookings.Confirm(
+		context.TODO(),
+		"booking_id",
+		petstore.BookingConfirmParams{
+			Booking: petstore.BookingParam{
+				Guest: petstore.GuestParam{
+					Address: petstore.AddressParam{
+						City:   "cityxx",
+						Street: petstore.String("street"),
+					},
+					Name:      "name",
+					BornOn:    petstore.Time(time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)),
+					Languages: []string{"languages"},
+				},
+				StartsAt: time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC),
+				Status:   petstore.StatusOpen,
+			},
 		},
 	)
 	

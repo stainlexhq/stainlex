@@ -1,5 +1,5 @@
 import { type ISdkModel, type ModelNamingService } from '@stainlex/sdk-model';
-import { toGoStringLiteral } from '@stainlex/target-go/naming';
+import { renderGoSkipLine, toGoStringLiteral } from '@stainlex/target-go/naming';
 import { type IOutputFile, type TestValue, TestValueKind } from '@stainlex/writer-kit';
 
 import { listClientFlags } from '../constants/cli-client-flag.constant.js';
@@ -17,9 +17,6 @@ import type { ICliTestValues } from '../interfaces/i-cli-test-values.js';
 import type { ICliWriteContext } from '../interfaces/i-cli-write-context.js';
 import type { CliResourceFileService } from './cli-resource-file.service.js';
 import type { CliTestValueService } from './cli-test-value.service.js';
-
-/** The line breaks of a reason, and the blanks beside them, which are joined onto one line. */
-const lineBreakPattern = /\s*[\r\n]+\s*/g;
 
 /** How many items a test of a paginated command reads: a mock can answer every page with a next one. */
 const testedItemCount = 10;
@@ -95,10 +92,7 @@ export class CliTestFileService {
     const { cliSkipTestReason } = leaf.method;
     return cliSkipTestReason === null
       ? this.cliTestValueService.deriveValues(leaf.method, flags, model)
-      : {
-          values: new Map(),
-          blockingReason: cliSkipTestReason.trim().replaceAll(lineBreakPattern, ' '),
-        };
+      : { values: new Map(), blockingReason: cliSkipTestReason };
   }
 
   /** One command's test. */
@@ -112,7 +106,7 @@ export class CliTestFileService {
       `func Test${goVariable.charAt(0).toUpperCase()}${goVariable.slice(1)}(t *testing.T) {`,
       ...(testValues.blockingReason === null
         ? this.renderSubtests(source, testValues, this.listCommandArguments(source, model))
-        : [`\tt.Skip(${toGoStringLiteral(`skipped: ${testValues.blockingReason}`)})`]),
+        : [renderGoSkipLine(testValues.blockingReason)]),
       '}',
     ];
   }

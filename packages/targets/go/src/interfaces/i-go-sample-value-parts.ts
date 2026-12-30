@@ -1,3 +1,5 @@
+import type { TestValueDeriverService } from '@stainlex/writer-kit';
+
 import type { GoSourceService } from '../services/go-source.service.js';
 import type { GoTypeService } from '../services/go-type.service.js';
 import type { ParamTypeService } from '../services/param-type.service.js';
@@ -16,4 +18,6 @@ export interface IGoSampleValueParts {
   responseTypeService: ResponseTypeService;
   /** Aligns a struct's fields as gofmt does. */
   goSourceService: GoSourceService;
+  /** Derives the value of a field that a required object needs to be sent. */
+  testValueDeriverService: TestValueDeriverService;
 }

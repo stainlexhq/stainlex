@@ -1,10 +1,4 @@
-import {
-  type IPropertyModel,
-  orderSchemaFields,
-  ParameterLocation,
-  PrimitiveKind,
-  TypeReferenceKind,
-} from '@stainlex/sdk-model';
+import { type IPropertyModel, PrimitiveKind, TypeReferenceKind } from '@stainlex/sdk-model';
 import {
   type ITestObjectValue,
   type ITestValueEntry,
@@ -18,6 +12,7 @@ import {
   goMapPrefix,
   type GoSampleText,
   goUnknownTypes,
+  isZeroStructLiteral,
   joinSampleLiteral,
   omitMismatch,
   omitSampleValue,
@@ -28,7 +23,7 @@ import {
   writeSampleScalar,
   writeUnknownValue,
 } from '../constants/go-sample-literal.constant.js';
-import { toFormOwner } from '../constants/go-sample-owner.constant.js';
+import { listStructFields, toFormOwner } from '../constants/go-sample-owner.constant.js';
 import { sharedPackageName } from '../constants/go-target.constant.js';
 import { renderFieldRows } from '../constants/go-test-call-lines.constant.js';
 import {
@@ -36,7 +31,6 @@ import {
   goTestScalarTypes,
   writeGoTestLiteral,
 } from '../constants/go-test-literal.constant.js';
-import { listRequestProperties } from '../constants/go-written-scope.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoParamsField } from '../interfaces/i-go-params-field.js';
 import type { IGoSampleOwner } from '../interfaces/i-go-sample-owner.js';
@@ -46,6 +40,7 @@ import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
 import type { IGoTestArgument } from '../interfaces/i-go-test-argument.js';
 import type { IGoTestOmission } from '../interfaces/i-go-test-omission.js';
 import { GoNamedValueService } from './go-named-value.service.js';
+import { GoSentObjectService, unsentObjectReason } from './go-sent-object.service.js';
 
 /** The type inside a v1 field's `param.Field[…]` or a v2 field's `param.Opt[…]`. */
 const wrappedTypePattern = /^param\.(?:Field|Opt)\[(.*)\]$/;
@@ -90,11 +85,18 @@ export class GoSampleValueService {
   /** Writes the values of declared enums and unions. */
   private readonly goNamedValueService: GoNamedValueService;
 
+  /** Fills a required object that would not be sent. */
+  private readonly goSentObjectService: GoSentObjectService;
+
   /**
    * @param parts - the services that type, find and name fields and models.
    */
   constructor(private readonly parts: IGoSampleValueParts) {
     this.goNamedValueService = new GoNamedValueService(parts.goTypeService);
+    this.goSentObjectService = new GoSentObjectService(
+      this.goNamedValueService,
+      parts.testValueDeriverService,
+    );
   }
 
   /**
@@ -148,11 +150,29 @@ export class GoSampleValueService {
     const isV1 = context.namingContext.surface === GoSurface.v1;
     const isBare = isV1 ? field.isWholeBody === true : goType === fieldType;
     if (isBare) {
-      return this.writeTyped(goType, position, value);
+      return this.writeBare(goType, position, value);
     }
     return isV1 || goOptionalHelpers.has(goType)
       ? this.writeWrapped(goType, position, value)
       : omitSampleValue(field, `an optional ${goType}, which the Go writer has no value of`);
+  }
+
+  /**
+   * Writes a value as it is, a required v2 object that would not be sent with the first optional field that
+   * changes that (`GoSentObjectService`).
+   */
+  private writeBare(goType: string, position: IGoSamplePosition, value: TestValue): GoSampleText {
+    const text = this.writeTyped(goType, position, value);
+    if (typeof text !== 'string' || this.goSentObjectService.isSent(position, text)) {
+      return text;
+    }
+    return (
+      this.goSentObjectService
+        .listFilledValues(position, value)
+        .map((filled) => this.writeTyped(goType, position, filled))
+        .find((filled) => typeof filled === 'string' && !isZeroStructLiteral(filled)) ??
+      omitSampleValue(position.field, unsentObjectReason)
+    );
   }
 
   /** Writes a value inside `F`, or a scalar or a date inside its `param.Opt` helper. */
@@ -289,7 +309,7 @@ export class GoSampleValueService {
     const rows: string[][] = [];
     const isSet = ({ wireName }: IGoParamsField): boolean =>
       entries.some((entry) => entry.wireName === wireName);
-    const fields = this.listStructFields(properties, context).filter(
+    const fields = listStructFields(properties, context).filter(
       (field) => field.isRequired || isSet(field),
     );
     for (const field of fields) {
@@ -309,22 +329,6 @@ export class GoSampleValueService {
     const lines = renderFieldRows(rows, '\t', this.parts.goSourceService);
     const typeName = qualifySampleType(goType, context);
     return rows.length === 0 ? `${typeName}{}` : [`${typeName}{`, ...lines, '}'].join('\n');
-  }
-
-  /** The fields of a params struct a call can set, in its order: v2 sends a constant itself. */
-  private listStructFields(
-    properties: readonly IPropertyModel[],
-    { model, namingContext }: IGoSdkContext,
-  ): IGoParamsField[] {
-    const isV2 = namingContext.surface === GoSurface.v2;
-    const fields = listRequestProperties(properties)
-      .filter(({ type }) => !(isV2 && type.kind === TypeReferenceKind.constant))
-      .map((property) => ({
-        ...property,
-        name: property.wireName,
-        location: ParameterLocation.body,
-      }));
-    return orderSchemaFields(fields, model.sortsSchemaProperties);
   }
 
   /** Names a struct field as the surface does. */

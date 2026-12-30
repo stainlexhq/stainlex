@@ -1,7 +1,6 @@
 import { type IMethodModel, type IParameterModel, TypeReferenceKind } from '@stainlex/sdk-model';
 import { TestValueKind, UnwritableSdkModelException } from '@stainlex/writer-kit';
 
-import { settleParamsFields } from '../constants/go-clashing-params.constant.js';
 import { noResponseResult } from '../constants/go-method-result.constant.js';
 import { orderParamsFieldsHeadersLast } from '../constants/go-params-methods.constant.js';
 import { toMethodScope } from '../constants/go-params-scope.constant.js';
@@ -69,23 +68,21 @@ export class GoTestCallService {
   }
 
   /**
-   * Writes a method's call from a value source. A README or a snippet names the SDK model's own
-   * method, so its params fields are settled here too (`settleParamsFields`).
+   * Writes a method's call from a value source.
    *
    * @param resource - the written resource that holds the method.
-   * @param modelMethod - a written method.
+   * @param method - a written method, as the context's model holds it (`settleModelParamsFields`).
    * @param context - the SDK.
    * @param source - where the values come from, and whether optional fields are filled.
    * @returns the call, with what it leaves out.
    */
   buildCall(
     resource: IGoWrittenResource,
-    modelMethod: IMethodModel,
+    method: IMethodModel,
     context: IGoSdkContext,
     source: IGoTestValueSource,
   ): IGoTestCall {
     const { namingContext, packageName } = context;
-    const method = settleParamsFields(modelMethod, context, this.parts.goNamingService);
     const omissions: IGoTestOmissions = { leftOut: [], blocking: [], unfilledArguments: [] };
     const positionalArguments = this.buildPositionalArguments(method, context, source, omissions);
     const rawBody = findRawBody(method);

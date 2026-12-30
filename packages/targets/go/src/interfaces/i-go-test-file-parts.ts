@@ -1,4 +1,8 @@
-import type { TestValueDeriverService, TestValueFindingService } from '@stainlex/writer-kit';
+import type {
+  TestValueDeriverService,
+  TestValueFindingService,
+  TestValueMatchService,
+} from '@stainlex/writer-kit';
 
 import type { GoNamingService } from '../services/go-naming.service.js';
 import type { GoSourceRenderer } from '../services/go-source-renderer.service.js';
@@ -14,6 +18,8 @@ export interface IGoTestFileParts {
   testValueDeriverService: TestValueDeriverService;
   /** Finds the operations no mock answers with success, by the rule every target shares. */
   testValueFindingService: TestValueFindingService;
+  /** Judges whether the mock takes the value of a params model where the spec names another model. */
+  testValueMatchService: TestValueMatchService;
   /** Lays out each test file as gofmt does. */
   goSourceRenderer: GoSourceRenderer;
 }

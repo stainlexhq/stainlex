@@ -28,11 +28,12 @@ export function createGoTestServices(
   'goPackageFilesService' | 'goTestFileService' | 'goExampleTestService' | 'goReadmeExampleService'
 > {
   const { goNamingService, goSourceRenderer } = shared;
+  const { parts, testValueDeriverService } = createTestValueModule(goTarget);
   const goTestCallService = new GoTestCallService({
     ...shared,
+    testValueDeriverService,
     goServiceRenderer: new GoServiceRenderer(shared),
   });
-  const { parts, testValueDeriverService } = createTestValueModule(goTarget);
   const goExampleTestService = new GoExampleTestService({
     ...shared,
     goTestCallService,
@@ -48,6 +49,7 @@ export function createGoTestServices(
       goTestCallService,
       testValueDeriverService,
       testValueFindingService: parts.testValueFindingService,
+      testValueMatchService: parts.testValueMatchService,
       goSourceRenderer,
     }),
     goExampleTestService,

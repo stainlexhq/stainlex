@@ -114,6 +114,19 @@ export const writeSampleScalar = (
     : toPlainLiteral(scalar);
 };
 
+/** A line of a struct literal whose every field holds its type's zero value. */
+const zeroStructLinePattern = /^\t*(?:[\w.]+\{\}?|\w+: +(?:-?0|""|false|[\w.]+\{\}?),|\},?)$/;
+
+/**
+ * Whether a struct's literal is its type's zero value, which an `omitzero` field does not send
+ * (`runtime/v2/internal/encoding/json/encode.go`).
+ *
+ * @param text - the literal.
+ * @returns whether no field of it, nor of a struct in it, is set to anything else.
+ */
+export const isZeroStructLiteral = (text: string): boolean =>
+  text.split('\n').every((line) => zeroStructLinePattern.test(line));
+
 /**
  * Writes a map entry: its quoted key, then its value.
  *

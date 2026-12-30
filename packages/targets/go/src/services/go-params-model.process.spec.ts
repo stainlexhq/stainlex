@@ -70,12 +70,16 @@ describe('a request names the params model of a model (param_model, F7)', () => 
     );
   });
 
-  it('and a test fills the fields of a params model with the models its spec names', () => {
-    expect(
-      createShapeWriter()
-        .inspect(model)
-        .warnings.filter(({ code }) => code === 'Test/ValueOmitted'),
-    ).toEqual([]);
+  it('and a test the mock refuses for it is skipped with the reason, the others are not', () => {
+    const tests = files.find(({ path }) => path === 'card_test.go')?.content ?? '';
+    const reason =
+      'the operation is one that sends CardParam (param_model), where the spec, which the mock reads, asks for Card';
+
+    expect([...tests.matchAll(/t\.Skip\("skipped: (.*)"\)/gu)].map(([, text]) => text)).toEqual([
+      reason,
+      reason,
+    ]);
+    expect(tests).toContain('Token: "token"');
   });
 
   it('in an SDK that vets', { timeout: goColdBuildTimeoutMs }, async () => {
@@ -124,7 +128,9 @@ describe('the name of a params model, beside a body sent whole', () => {
       const { warnings } = createShapeWriter().inspect(model);
 
       expect(spec).not.toBe(readFixture('openapi.yml'));
-      expect(warnings.filter(({ code }) => code === 'Test/ValueOmitted')).toEqual([]);
+      expect(
+        warnings.filter(({ description }) => description.includes('left out of the test')),
+      ).toEqual([]);
       expect(files.find(({ path }) => path === 'card.go')?.content).toMatch(
         new RegExp(`^\\tCard +${typeName} `, 'mu'),
       );

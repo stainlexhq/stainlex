@@ -83,7 +83,7 @@ const nameParamsModels = (
   const named = goNamingService.toMethodWithParamsModels(method, model.models);
   const isHeldWhole =
     namingContext.surface === GoSurface.v2 && findWholeBodyModelName(method) !== null;
-  return isHeldWhole
+  return isHeldWhole && named !== method
     ? {
         ...named,
         parameters: named.parameters.map((parameter, index) =>
@@ -104,9 +104,9 @@ const nameParamsModels = (
  * @param method - a method of the SDK model.
  * @param context - the SDK model, which declares the composed models, and its naming.
  * @param goNamingService - names a field as Go writes it.
- * @returns the method Go writes its params struct from; settling it twice changes nothing.
+ * @returns the method Go writes its params struct from.
  */
-export const settleParamsFields = (
+const settleParamsFields = (
   method: IMethodModel,
   context: IGoTypeContext,
   goNamingService: GoNamingService,
@@ -118,8 +118,9 @@ export const settleParamsFields = (
   );
 
 /**
- * Applies `settleParamsFields` to every resource method of an SDK model. A params model then links none of its
- * own, so settling a method again changes nothing.
+ * Applies `settleParamsFields` to every resource method of an SDK model, once: what writes a method takes it from
+ * the settled model, which finds the resource that holds it (`resolveMethodResponseTypeName`). A params model then
+ * links none of its own.
  *
  * @param context - the SDK model and its naming.
  * @param goNamingService - names a field as Go writes it.

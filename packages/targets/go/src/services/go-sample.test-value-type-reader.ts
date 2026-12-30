@@ -1,5 +1,5 @@
-import type { IPropertyModel } from '@stainlex/sdk-model';
-import { WireNameTestValueTypeReader } from '@stainlex/writer-kit';
+import type { IPropertyModel, ISdkModel } from '@stainlex/sdk-model';
+import { type ITestValueContext, WireNameTestValueTypeReader } from '@stainlex/writer-kit';
 
 import { listRequestProperties } from '../constants/go-written-scope.constant.js';
 
@@ -14,3 +14,19 @@ export class GoSampleTestValueTypeReader extends WireNameTestValueTypeReader {
     return listRequestProperties([property]).length > 0;
   }
 }
+
+/**
+ * The context a value with its required fields alone is derived in, its findings read by nobody: a value
+ * nothing satisfies is no value.
+ *
+ * @param model - the SDK model.
+ * @returns the context.
+ */
+export const toRequiredValueContext = (model: ISdkModel): ITestValueContext => ({
+  includesOptional: false,
+  model,
+  typeReader: new GoSampleTestValueTypeReader(model),
+  isCoerced: false,
+  modelsInProgress: [],
+  findings: { shapes: [], subject: 'a field', specPointer: null },
+});

@@ -28,5 +28,12 @@ resources:
       create: post /bookings
       replace: put /bookings/{booking_id}
       add_guests: { endpoint: 'post /bookings/{booking_id}/guests', body_param_name: guests }
+      confirm: post /bookings/{booking_id}/confirm
+  settings:
+    models:
+      options: '#/components/schemas/Options'
+      limits: '#/components/schemas/Limits'
+    methods:
+      create: post /settings
 targets:
   go: { package_name: bookings, options: { go_module_path_override: example.invalid/bookings-go } }

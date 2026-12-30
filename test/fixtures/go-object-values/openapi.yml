@@ -60,6 +60,38 @@ paths:
             schema: { type: array, items: { $ref: '#/components/schemas/Guest' } }
       responses:
         '200': { $ref: '#/components/responses/Booking' }
+  /bookings/{booking_id}/confirm:
+    post:
+      operationId: confirmBooking
+      parameters:
+        - { name: booking_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: '#/components/schemas/Booking' } }
+      responses:
+        '200':
+          description: An inline answer to a body sent whole.
+          content:
+            application/json:
+              schema: { type: object, required: [ok], properties: { ok: { type: boolean } } }
+  /settings:
+    post:
+      operationId: createSettings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [options, limits, tags]
+              properties:
+                options: { $ref: '#/components/schemas/Options' }
+                limits: { $ref: '#/components/schemas/Limits' }
+                tags:
+                  { type: array, minItems: 2, uniqueItems: true, items: { type: string } }
+      responses:
+        '204': { description: Created. }
 components:
   responses:
     Booking:
@@ -89,6 +121,19 @@ components:
         address: { $ref: '#/components/schemas/Address' }
         born_on: { type: string, format: date }
         languages: { type: array, items: { type: string } }
+    Options:
+      description: Every field is optional, and version 2 sends no struct with none set.
+      type: object
+      properties:
+        theme: { type: string }
+        size: { type: integer }
+    Limits:
+      description: Its one required field is a number, whose first test value is Go's zero value.
+      type: object
+      required: [count]
+      properties:
+        count: { type: integer }
+        note: { type: string }
     Category:
       type: object
       required: [name]

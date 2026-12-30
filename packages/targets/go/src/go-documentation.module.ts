@@ -40,12 +40,13 @@ export function createGoLanguageProfile(
 ): GoLanguageProfile {
   const { goNamingService } = shared;
   return new GoLanguageProfile(goNamingService, surfaceSelectionService, {
-    goReadmeService: new GoReadmeService(
+    goReadmeService: new GoReadmeService({
       modulePathService,
       surfaceSelectionService,
       goReadmeExampleService,
-      new ModelWireUseService(),
-    ),
+      goNamingService,
+      modelWireUseService: new ModelWireUseService(),
+    }),
     goApiMdService: new GoApiMdService({
       ...shared,
       goServiceRenderer: new GoServiceRenderer(shared),

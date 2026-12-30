@@ -34,7 +34,7 @@ const buildBookings = (surface: GoSurface, spec = readFixture('openapi.yml')): P
 /** The calls a written test file makes, each from its line to the end of the call. */
 const listCalls = (files: readonly IOutputFile[], path: string): string => {
   const content = files.find((file) => file.path === path)?.content ?? '';
-  return [...content.matchAll(/^\t\w+, err := client\.[\s\S]*?^\t(?=if err)/gmu)]
+  return [...content.matchAll(/^\t(?:\w+, )?err := client\.[\s\S]*?^\t(?=if err)/gmu)]
     .map(([call]) => call)
     .join('\n');
 };
@@ -91,7 +91,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
       const tests = written.find(({ path }) => path === 'booking_test.go')?.content ?? '';
 
       expect(goWriter.inspect(unsatisfiable).shapes).toEqual([]);
-      expect([...tests.matchAll(/t\.Skip\("skipped: (\w+) is (.*)"\)/gu)]).toHaveLength(3);
+      expect([...tests.matchAll(/t\.Skip\("skipped: (\w+) is (.*)"\)/gu)]).toHaveLength(4);
       expect(tests).toContain('func TestBookingListWithOptionalParams(');
     });
 
@@ -140,7 +140,82 @@ describe.each([GoSurface.v1, GoSurface.v2])(
           .inspect(skipped)
           .warnings.filter(({ code }) => code === 'Test/ValueOmitted')
           .map(({ description }) => description.split(':')[0]),
-      ).toEqual(['method bookings.add_guests', 'method bookings.replace']);
+      ).toEqual([
+        'method bookings.add_guests',
+        'method bookings.confirm',
+        'method bookings.replace',
+      ]);
+    });
+
+    it('fills a field of a required object that Go would not send, and sends different items', () => {
+      expect(listCalls(files, 'setting_test.go')).toMatchSnapshot();
+    });
+
+    it.runIf(surface === GoSurface.v2)(
+      'skips the test of a required object with nothing a call can set, as version 2 alone writes one',
+      async () => {
+        const spec = readFixture('openapi.yml').replace(
+          '      type: object\n      properties:\n        theme: { type: string }\n        size: { type: integer }\n',
+          '      type: object\n      required: [kind]\n      properties:\n        kind: { type: string, enum: [fixed], x-stainless-const: true }\n',
+        );
+        const written = await writeShapeSdk(goWriter, await buildBookings(surface, spec));
+
+        expect(spec).not.toBe(readFixture('openapi.yml'));
+        expect(written.map(({ path }) => path)).toContain('setting.go');
+        expect(written.find(({ path }) => path === 'setting_test.go')?.content).toContain(
+          't.Skip("skipped: options is an object of zero values alone, which the SDK does not send")',
+        );
+      },
+    );
+
+    it(
+      'skips the test of a body with a field no value satisfies, and still builds its method',
+      { timeout: goColdBuildTimeoutMs },
+      async () => {
+        const spec = readFixture('openapi.yml')
+          .replace(
+            '        id: { type: string, readOnly: true }\n',
+            (line) => `${line}        code: { type: string, pattern: '^(?=.*[0-9])[a-z]+$' }\n`,
+          )
+          .replace('required: [id, guest, starts_at]', 'required: [id, guest, starts_at, code]');
+        const impossible = await buildBookings(surface, spec);
+        const written = await writeShapeSdk(goWriter, impossible);
+        const tests = written.find(({ path }) => path === 'booking_test.go')?.content ?? '';
+
+        expect(goWriter.inspect(impossible).shapes).toEqual([]);
+        expect(written.find(({ path }) => path === 'booking.go')?.content).toContain(') Replace(');
+        expect([...tests.matchAll(/t\.Skip\("skipped: code is /gu)]).toHaveLength(2);
+        await expect(
+          checkShapeSdk(written, 'values_test.go', 'package petstore_test\n'),
+        ).resolves.toEqual([]);
+      },
+    );
+
+    it('warns once of a value left out of a method, wherever it is met', async () => {
+      const spec = readFixture('openapi.yml').replace(
+        "category: { $ref: '#/components/schemas/Category' }",
+        "category: { $ref: '#/components/schemas/Category' }\n                old_category: { $ref: '#/components/schemas/Category' }",
+      );
+      const twice = goWriter
+        .inspect(await buildBookings(surface, spec))
+        .warnings.filter(({ code }) => code === 'Test/ValueOmitted');
+
+      expect(spec).not.toBe(readFixture('openapi.yml'));
+      expect(twice).toHaveLength(1);
+    });
+
+    it('skips a test for an empty skip_test_reason, with no reason left hanging', async () => {
+      const config = readFixture('stainlex.yml')
+        .replace(/^targets:[\s\S]*$/mu, toShapeGoTarget(surface))
+        .replace('list: get /bookings', "list: { endpoint: get /bookings, skip_test_reason: '' }");
+      const written = await writeShapeSdk(
+        goWriter,
+        await buildShapeModel(readFixture('openapi.yml'), config),
+      );
+
+      expect(written.find(({ path }) => path === 'booking_test.go')?.content).toContain(
+        '\tt.Skip("skipped")\n',
+      );
     });
   },
 );

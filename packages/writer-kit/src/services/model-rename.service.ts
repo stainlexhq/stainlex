@@ -86,6 +86,7 @@ export class ModelRenameService {
     const { parameters, paramsComposedModels } = this.renameMethod(method, {
       renameModelName: (name) => paramsModelNames.get(name) ?? name,
       renameInferredName: keepInferredName,
+      isSpecNameKept: true,
     });
     return { ...method, parameters, paramsComposedModels };
   }
@@ -180,7 +181,7 @@ export class ModelRenameService {
   private renameType(type: TypeReference, renamer: ITypeNameRenamer): TypeReference {
     switch (type.kind) {
       case TypeReferenceKind.model:
-        return { ...type, name: renamer.renameModelName(type.name) };
+        return this.renameReference(type, renamer);
       case TypeReferenceKind.array:
         return { ...type, items: this.renameType(type.items, renamer) };
       case TypeReferenceKind.object:
@@ -245,15 +246,24 @@ export class ModelRenameService {
     };
   }
 
+  /** Renames a model reference, keeping the name the spec gives it where the renamer says so. */
+  private renameReference(
+    reference: IModelTypeReference,
+    renamer: ITypeNameRenamer,
+  ): IModelTypeReference {
+    const name = renamer.renameModelName(reference.name);
+    const isSpecNameAdded = renamer.isSpecNameKept === true && name !== reference.name;
+    return isSpecNameAdded
+      ? { ...reference, name, specModelName: reference.name }
+      : { ...reference, name };
+  }
+
   /** Renames some model references. */
   private renameReferences(
     references: readonly IModelTypeReference[],
     renamer: ITypeNameRenamer,
   ): IModelTypeReference[] {
-    return references.map((reference) => ({
-      ...reference,
-      name: renamer.renameModelName(reference.name),
-    }));
+    return references.map((reference) => this.renameReference(reference, renamer));
   }
 
   /** Renames the models some properties' types name. */

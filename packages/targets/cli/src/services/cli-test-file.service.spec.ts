@@ -152,4 +152,24 @@ describe('CliTestFileService (M10 task 809)', () => {
     expect(orders?.content).toContain('\nimport (\n\t"testing"\n)\n');
     expect(orders?.content).not.toContain('mocktest');
   });
+
+  it('skips a test for an empty skip_test_reason, with no reason left hanging', () => {
+    const [orders, ...others] = model.resources;
+    const skipped: ISdkModel = {
+      ...model,
+      resources: [
+        ...(orders === undefined
+          ? []
+          : [
+              {
+                ...orders,
+                methods: orders.methods.map((method) => ({ ...method, cliSkipTestReason: '' })),
+              },
+            ]),
+        ...others,
+      ],
+    };
+
+    expect(readTest(skipped, 'order', 'TestOrdersList')).toContain('\tt.Skip("skipped")\n');
+  });
 });
