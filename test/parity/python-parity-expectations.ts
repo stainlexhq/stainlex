@@ -99,8 +99,10 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // (2026-12-24) re-measured them unchanged: the repository links are files the checks do not compare.
     // Task 1373 (2026-12-24) re-measured after task 1430 (optional security sets the test key and
     // writes no header validation): check 1 2 → 0 and passes; checks 2 and 3 are unchanged at 91 and 40.
+    // 2026-12-30: check 3 40 → 30. The nullable date-time query parameter `expires_at` of `POST /v2/keys` is sent as
+    // H sends it, `2019-12-27T18:11:19.117000+00:00`; it had a space for the `T`. Five requests, each two rows.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 91, 40],
+    differenceCounts: [0, 91, 30],
     owner: phase3Owner,
     ownerReason: m18GateReason,
     ownersByCheck: [],

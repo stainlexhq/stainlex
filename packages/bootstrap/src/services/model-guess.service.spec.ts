@@ -40,12 +40,15 @@ function documentOf(
 }
 
 /** Guesses resources, names methods, then chooses models. */
-function guessModelsOf(document: IOpenApiDocument): IModelGuess {
+function guessModelsOf(
+  document: IOpenApiDocument,
+  isModelNameFree?: (className: string) => boolean,
+): IModelGuess {
   const methods = methodGuessService.nameMethods(
     resourceGuessService.guess(document),
     new DiagnosticCollector(diagnosticCatalogue),
   );
-  return modelGuessService.guessModels(document, methods);
+  return modelGuessService.guessModels(document, methods, isModelNameFree);
 }
 
 /** Lists `resource.path:model` for every model, depth first. */
@@ -58,6 +61,44 @@ function describeModels(resource: IModelResource, parent = ''): string[] {
 }
 
 describe('ModelGuessService', () => {
+  it('adds _model to a name an enabled target takes, and leaves every other name', () => {
+    const document = documentOf(
+      [
+        ['/accounts/{id}', { get: jsonResponse(ref('Account')) }],
+        ['/errors/{id}', { get: jsonResponse(ref('Error')) }],
+      ],
+      { Account: { type: 'object' }, Error: { type: 'object' } },
+    );
+    const describeAll = (guess: IModelGuess): string[] =>
+      guess.resources.flatMap((resource) => describeModels(resource));
+
+    expect(describeAll(guessModelsOf(document))).toEqual(['accounts:account', 'errors:error']);
+    expect(describeAll(guessModelsOf(document, (className) => className !== 'Error'))).toEqual([
+      'accounts:account',
+      'errors:error_model',
+    ]);
+  });
+
+  it('numbers the added _model when another component or target has that name too', () => {
+    const document = documentOf(
+      [
+        ['/errors/{id}', { get: jsonResponse(ref('Error')) }],
+        ['/reports/{id}', { get: jsonResponse(ref('ErrorModel')) }],
+      ],
+      { Error: { type: 'object' }, ErrorModel: { type: 'object' } },
+    );
+    const describeFor = (...takenNames: string[]): string[] =>
+      guessModelsOf(document, (className) => !takenNames.includes(className)).resources.flatMap(
+        (resource) => describeModels(resource),
+      );
+
+    expect(describeFor('Error')).toEqual(['errors:error_model_2', 'reports:error_model']);
+    expect(describeFor('Error', 'ErrorModel2')).toEqual([
+      'errors:error_model_3',
+      'reports:error_model',
+    ]);
+  });
+
   it('declares accounts.models.account from the retrieve response', () => {
     const guess = guessModelsOf(
       documentOf(

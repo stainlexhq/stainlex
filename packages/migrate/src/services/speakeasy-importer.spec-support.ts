@@ -94,6 +94,7 @@ export function createSpeakeasyImporter(
       specLoaderService,
       bootstrapModule,
       isClientOptionNameFree: () => true,
+      isModelNameFree: () => true,
       guessOrganizationName: (title) => title,
     }),
     specAnnotationConversionService: new SpecAnnotationConversionService({
@@ -202,6 +203,7 @@ export async function convertAnnotationFixture(name: string): Promise<ISpeakeasy
     specLoaderService,
     bootstrapModule,
     isClientOptionNameFree: (): boolean => true,
+    isModelNameFree: (): boolean => true,
     guessOrganizationName: (title: string): string => title,
   }).load(path, [], collector);
   if (spec === null) {

@@ -1,6 +1,7 @@
 import type { ICasingModel, IModelDefinition } from '@stainlex/sdk-model';
 
 import type { PythonTypeSide } from '../enums/python-type-side.enum.js';
+import type { IPythonImport } from './i-python-import.js';
 
 /**
  * What writing one type annotation depends on: the side it is written for and the declared models
@@ -28,6 +29,12 @@ export interface IPythonTypeScope {
    * beside under another name. Absent where the module declares none.
    */
   nestedClassNames?: readonly string[];
+  /**
+   * The import of the whole `datetime` module that the model module being written names its dates and
+   * date-times through, as one of its fields would hide the type of its own name
+   * (`findDatetimeModuleImport`); `null` or absent where it names the types themselves.
+   */
+  datetimeModule?: IPythonImport | null;
   /**
    * Whether a params class and a method's keyword arguments sort each group of their fields by name
    * (`orderRequestFields`): `false` under `settings.sort_schema_properties: false`, which keeps spec

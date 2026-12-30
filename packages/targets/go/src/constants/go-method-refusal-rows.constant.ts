@@ -92,7 +92,7 @@ export const goMethodRefusalRows = {
    * one in the query string or a multipart body stays refused here (no pin shows one). Since M18
    * task 1422 a nullable list or map in v2 params, a map of a params form and a `time.Time` in the
    * query string are written (UNCONFIRMED compositions, ruling R37), so they no longer reach this
-   * row or `paramForm`.
+   * row.
    */
   parameter: toGoRefusalRow(
     'a parameter the surface does not write',
@@ -154,11 +154,6 @@ export const goMethodRefusalRows = {
     'a property of a type the surface does not write',
     'properties of this type are not supported',
     ShapeEvidence.unsurveyed,
-  ),
-  paramForm: toGoRefusalRow(
-    'its params form',
-    'this model cannot be used in a request yet',
-    ShapeEvidence.unseen,
   ),
   paramsOnlyEnum: toGoRefusalRow(
     'an inline enum only its params form declares',

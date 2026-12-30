@@ -366,12 +366,11 @@ describe('the v2 params (M5b task 449)', () => {
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method items.create: body parameter either',
-      'method items.create: body parameter owner',
       'method items.create: body parameter parent',
       'method items.list: query parameter page',
       'method items.upload: query parameter dry_run beside a multipart body (no pin shows one)',
       'method items.upload: body parameter thumbnail',
-      'model Owner: its params form',
+      // `Owner`'s own enum, which only requests send, is written (`CacheControlEphemeralTTL`, A).
     ]);
   });
 
@@ -525,7 +524,8 @@ describe('the v2 params (M5b task 449)', () => {
 
     expect(goWriter.inspect(model).shapes.map(({ description }) => description)).toEqual([
       'method items.create: body parameter window',
-      'model Window: its params form',
+      'model Window: property mode',
+      'model Window: property unit',
     ]);
   });
 });

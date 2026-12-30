@@ -1,4 +1,4 @@
-sdk.json: 1445882 bytes, SHA-256 ab9c07d290e96a2b75e657332a9861e16d3aae210543f988f6e211f2ea7b3820
+sdk.json: 1445747 bytes, SHA-256 1fa91d9e89656ed2cbf80e159788962c6bce69b7d0ef83df2bd5bdc9d6dab0db
 languages: typescript, python, go, http
 security: HTTPBearer
 package: typescript [5ca851219567]
@@ -144,7 +144,7 @@ package: go [dafcd4b2bc18]
     samples: typescript.default [1 bace7d842283], python.default [1 dba3818ec197], go.default [1 e494f3d009f8], http.curl [1 c6d09972ce0f], http.powershell [1 05c6a604b428]
 (resource) workspaces.sessions.messages: "Messages"
   (resource) workspaces.sessions.messages > (model) message: typescript [9 b52c4d9bba40], python [9 0ace44189572], go [9 3ac9ca108b4f], http [9 0c81ab27a6f6]
-  (resource) workspaces.sessions.messages > (model) message_create: typescript [5 2e565a96a617], python [7 28deae63b431], go [5 e1a0e26404b0], http [5 b9e641663113]
+  (resource) workspaces.sessions.messages > (model) message_create: typescript [5 2e565a96a617], python [7 db495de14e50], go [5 e1a0e26404b0], http [5 b9e641663113]
   (resource) workspaces.sessions.messages > (method) create: post /v2/workspaces/{workspace_id}/sessions/{session_id}/messages/, "Create Messages For Session" [6db7b954381e]
     typescript: client.workspaces.sessions.messages.create [6 b3b10e8fc44a]
     python: workspaces.sessions.messages.create [5 d8762b3f5a64]

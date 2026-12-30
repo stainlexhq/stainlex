@@ -220,9 +220,33 @@ func (d *decoderBuilder) newOptTypeDecoder(t reflect.Type) decoderFunc {
 		t = t.Elem()
 	}
 	valueField, _ := t.FieldByName("Value")
+	if valueField.Type == timeType {
+		return d.newOptTimeTypeDecoder()
+	}
 	return func(node gjson.Result, value reflect.Value, state *decoderState) error {
 		state.validateOptKind(node, valueField.Type)
 		return value.Addr().Interface().(json.Unmarshaler).UnmarshalJSON([]byte(node.Raw))
+	}
+}
+
+// newOptTimeTypeDecoder decodes a [param.Opt] of a time by the field's format
+// tag, so a date with no time of day is read too.
+func (d *decoderBuilder) newOptTimeTypeDecoder() decoderFunc {
+	decodeTime := d.newTimeTypeDecoder(timeType)
+	return func(node gjson.Result, value reflect.Value, state *decoderState) error {
+		raw := []byte(node.Raw)
+		if node.Type != gjson.Null {
+			parsed := reflect.New(timeType)
+			if err := decodeTime(node, parsed.Elem(), state); err != nil {
+				return err
+			}
+			encoded, err := json.Marshal(parsed.Interface())
+			if err != nil {
+				return err
+			}
+			raw = encoded
+		}
+		return value.Addr().Interface().(json.Unmarshaler).UnmarshalJSON(raw)
 	}
 }
 

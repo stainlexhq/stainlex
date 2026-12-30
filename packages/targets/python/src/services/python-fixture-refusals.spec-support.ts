@@ -9,7 +9,7 @@
  *   written; the scheme alone refuses the SDK;
  * - task 437: a server-sent event stream no param switches on, which no pinned Python SDK shows,
  *   re-owned on F22 the same way. JSON Lines methods are written;
- * - task 436: a header parameter and an `x-stainless-const` value, which no pinned Python SDK shows,
+ * - task 436: an `x-stainless-const` value, which no pinned Python SDK shows,
  *   re-owned on F22 the same way.
  */
 export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
@@ -72,18 +72,16 @@ export const refusalsByFixture: Readonly<Record<string, readonly string[]>> = {
   // query parameter (task 1433) and positional array body (task 1435) are written
   parameters: [],
   serialisation: [
-    // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
+    // task 436: no pinned Python SDK shows it, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',
     // task 425: no pinned Python SDK shows a sent default, re-owned on F22 like the rest
     'method items.count_default: parameter limit: a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
-    'method items.trace: parameter x-trace-id: a header parameter',
   ],
   'serialisation-repeat-dots': [
-    // task 436: no pinned Python SDK shows either, re-owned on F22 for gate 425's notWritten list
+    // task 436: no pinned Python SDK shows it, re-owned on F22 for gate 425's notWritten list
     'method items.issue: an x-stainless-const value',
     // task 425: no pinned Python SDK shows a sent default, re-owned on F22 like the rest
     'method items.count_default: parameter limit: a default sent by x-stainless-useDefault, which no pinned Python SDK shows',
-    'method items.trace: parameter x-trace-id: a header parameter',
   ],
   // task 425: serialisation without its constant, sent default and header parameter
   'serialisation-plain': [],
