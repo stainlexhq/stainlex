@@ -7,8 +7,9 @@
 
 # stainlex: the open-source OpenAPI toolkit
 
-**From one OpenAPI spec, stainlex writes SDKs for TypeScript, Python and Go, an MCP server, a CLI and a docs site, and it
-monitors your API.** It runs on your machine and in your CI, with no account and no telemetry.
+**From one OpenAPI spec, stainlex writes SDKs for TypeScript, Python and Go, an MCP server, a CLI and a docs site. It
+monitors your API, and it publishes your status page.** It runs on your machine and in your CI, with no account and no
+telemetry.
 
 [![npm version](https://img.shields.io/npm/v/@stainlex/cli.svg)](https://www.npmjs.com/package/@stainlex/cli)
 [![CI](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/stainlexhq/stainlex/actions/workflows/ci.yml)
@@ -29,7 +30,8 @@ npx @stainlex/cli init    # beside your openapi.yml
 
 ## What you get
 
-Real output, made from the small Bookshop spec of the [CLI guide](docs/targets/cli.md) with `GET /books/{id}` added.
+Real output, made from the small Bookshop spec of the [CLI guide](docs/targets/cli.md) with `GET /books/{id}` added. The
+status page at the end is of an invented company.
 
 **[SDKs](docs/targets/support-matrix.md) for TypeScript, Python and Go.** Typed clients with retries, paging, streaming, file
 uploads, typed errors and webhook checks, each with tests and a README.
@@ -86,6 +88,28 @@ FAIL books (47 ms)
   • matchesSchema: at /data/0/price: expected number, got "9.50"
 ```
 
+**[A status page](docs/cli/quickstarts/status-page.md).** It tells your users what works, what is broken and what is
+planned. The page is plain files in your own storage, so it can stay up when your product is down. When checks keep
+failing, the monitor prepares the text, and a person publishes it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/status-page-dark.webp">
+    <img alt="A status page with the headline: Bank transfers and one more component are affected. Under it stand the incident Bank transfers are slow to confirm, the state of its two components, and three updates with their times." src="docs/assets/status-page-light.webp" width="100%">
+  </picture>
+</p>
+
+Try it on your laptop, in an empty folder. You need Docker. The [quickstart](docs/cli/quickstarts/status-page.md) has the
+command for Windows, and goes on from here:
+
+```sh
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/stainlexhq/stainlex-status init --store ./page
+```
+
+It does not send email to your users yet, and it cannot import a page from Atlassian Statuspage. Both come with the next
+release.
+
 ## Quick start
 
 You need [Node](https://nodejs.org) 24.18 or later and an OpenAPI spec. No spec at hand? Take this one:
@@ -112,7 +136,7 @@ the CLI. To install the command, run `npm i -g @stainlex/cli`. [All commands](do
 
 ## Why stainlex
 
-- **One source.** All five products come from one spec and one config, so they change together.
+- **One source.** SDKs, MCP server, CLI, docs site and API checks come from one spec and one config, so they change together.
 - **Your code stays.** `build --integrate` keeps what you wrote by hand in an SDK. In ten regenerations of each of three real
   SDKs, all 30 built and no line of custom code was lost ([evidence](wiki/00-orientation/where-stainlex-excels.md)).
 - **What it writes is yours,** under the licence you choose. The [output exception](LICENSE-EXCEPTION) says so.
@@ -144,6 +168,9 @@ keys, and `stainlex adopt` takes over your SDK repositories with their custom co
 [Move from Stainless](docs/cli/quickstarts/migrate-from-stainless.md). API tests in Runscope?
 [Move those too](docs/cli/quickstarts/migrate-from-runscope.md).
 
+**On Atlassian Statuspage?** Our status page writes the same public JSON files, so tools that read them at your own domain keep
+working. See [what it does today and what is missing](https://stainlex.dev/statuspage-alternative) before you move.
+
 ## Comparison
 
 From each tool's own pages, read on 28 December 2026. "Not listed" means that we did not find it there.
@@ -161,27 +188,35 @@ paid support. [Correct a cell](https://github.com/stainlexhq/stainlex/issues/new
 
 ## How complete it is
 
-stainlex is young, and we count in the open. In version 0.4, of the 49 features in the [specification](wiki/02-spec/index.md):
+stainlex is young, and we count in the open. In version 0.5, of the 50 features in the [specification](wiki/02-spec/index.md):
 
 | | Features | What they are |
 |---|---:|---|
 | **Done** | **30** | Every acceptance test passes. The core, the SDK runtime, Python, Go, the CLI, the docs site, `stainlex mcp`, code samples, Postman collections |
-| **In use, not finished** | **10** | The TypeScript SDK, the MCP server, the monitor, the shared test suite, custom code, releases, publishing, previews, breaking changes, the move from Stainless. Each has open items on its page |
+| **In use, not finished** | **11** | The TypeScript SDK, the MCP server, the monitor, the shared test suite, custom code, releases, publishing, previews, breaking changes, the move from Stainless, the status page. Each has open items on its page |
 | **Not started** | **9** | SDKs in Java, Kotlin, Ruby, PHP and C#, a Terraform provider, a SQL extension, a self-hosted web app, an editor language server |
 
-**Next:** the security review of `execute`, then the web app and the language server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
+**Next:** the security reviews of `execute` and of the status page's admin, email and the import for the status page, then
+the web app and the language server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
 
 ## Verify a release
 
 GitHub Actions builds every release. `npm audit signatures` checks the npm package in a project that has it installed, and
-`sha256sum -c SHA256SUMS` checks the files of a [GitHub Release](https://github.com/stainlexhq/stainlex/releases). The monitor
-image, `ghcr.io/stainlexhq/stainlex-monitor:latest`, is signed. Check it with cosign 3 or later:
+`sha256sum -c SHA256SUMS` checks the files of a [GitHub Release](https://github.com/stainlexhq/stainlex/releases). The images
+`ghcr.io/stainlexhq/stainlex-monitor:latest` and `ghcr.io/stainlexhq/stainlex-status:latest` are signed.
+
+<details>
+<summary>Check an image with cosign 3 or later</summary>
 
 ```sh
 cosign verify ghcr.io/stainlexhq/stainlex-monitor:<version> \
   --certificate-identity "https://github.com/stainlexhq/stainlex/.github/workflows/release.yml@refs/tags/v<version>" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+For the status page, write `stainlex-status` in place of `stainlex-monitor`.
+
+</details>
 
 ## Contributing
 
