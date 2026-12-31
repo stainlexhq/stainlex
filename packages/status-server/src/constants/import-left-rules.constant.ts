@@ -65,7 +65,7 @@ export const importLeftRules: readonly IImportReportRule[] = [
     count: ({ unusableIds }) => unusableIds.count,
     title: (count) => `${countThings(count, 'thing')} with an id that cannot be used`,
     text: () =>
-      'Here an id is part of an address, and has 12 to 40 lower-case letters and digits. Whatever has another one stays behind.',
+      'Here an id is part of an address, and has 12 to 40 lower-case letters and digits. Whatever has another one, or an update with another one, stays behind.',
     names: ({ unusableIds }) => unusableIds.names,
   },
   {

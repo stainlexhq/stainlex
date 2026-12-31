@@ -30,7 +30,7 @@ It was written by an AI agent. No person has checked the figures.
 
 | Run | What it does | Time |
 |---|---|---|
-| CI, shard `status-mail`: `test/e2e/f50-load.e2e.spec.ts` | Ten updates in 100 seconds, while emails go out at 10 a second. It does not wait for the last email | 8 min |
+| CI, shard `status-mail`: `test/e2e/f50-load.e2e.spec.ts` | Ten updates in 100 seconds, while emails go out at 10 a second. It does not wait for the last email. On Linux the server runs in a container of 256 MB, of the image that CI builds before (since 2026-12-31) | 8 min, and the image |
 | `pnpm benchmark:status`, by hand | Ten updates in ten minutes at 25 emails a second, until the last person has the newest one. That is six times as many updates in the time and more than twice as many emails as the design says. Also the 10,000 people of the [email proof](m25-proof-v1.md) at 10 a second | 60 min |
 | The same with `F50_STATUS_IMAGE=<image>`, and `F50_STATUS_MEMORY` and `F50_STATUS_CPUS` | The server runs in a container of that size | |
 
@@ -60,8 +60,23 @@ the newest one:
 **In a container of 256 MB,** with the pace of CI: 219 MB at most, the page after 2.4 s and at worst 3.2 s, `/healthz` at worst 1.3 s. The kernel ended
 nothing. **With Node.js 24.24** in place of the image's 26.15: 231 MB at most.
 
+**The memory, measured again** on 2026-12-31 after the import, the restore and the 32 uploads at a time (§5) had joined, one processor, the pace of CI:
+
+| The server | Memory at most |
+|---|---|
+| The image, in a container of 256 MB, two runs | 216 and 231 MB |
+| The same with a store that takes 0.4 s for each call | 207 MB |
+| The image, in a container of 1 GB | 215 MB |
+| The same with 8 uploads at a time, as before | 218 MB |
+| The bundle of the image on Node.js 24.22, 1 GB | 218 MB |
+| The files of `pnpm build` on Node.js 24.22, on Linux without a container, as CI ran it | 324 MB; 328 MB on GitHub |
+
+The kernel ended nothing. The peak comes while the server draws the whole page for the first publishing, and the uploads add nothing that can be
+seen: all files of a pass are 14 MB, and the server holds them until the pass ends, whatever is on its way. Some 63 MB are the program file of Node.js
+and its libraries.
+
 **On Windows 11** with Node.js 24, 16 processors and the pace of CI: the page after 2.9 s, at worst 3.3 s; `/healthz` at worst 1.2 s. The process has 294 MB
-there. Windows counts what processes share too, and the budget is for the image, so the test does not hold it there.
+there. Windows counts what processes share too, and the budget is for the image, so the test holds only a server in the image to it.
 
 ## 4. What does not hold, or is not known
 
@@ -80,9 +95,15 @@ there. Windows counts what processes share too, and the budget is for the image,
 5. **Readers were not measured.** The CDN answers them, and there is none here. That is the row "Readers" of §18.
 6. **D1** was not measured: the estimate of its writes stands.
 7. **The hour of the design was not waited for.** The run by hand is ten minutes of updates, which is harder.
-8. **CI has not run it yet.** It runs the command line file by file and not as one bundle, which may need some more memory.
+8. **The memory of an import** at this size was not measured.
+9. **Quick updates to a slow store.** With 0.4 s for each call and an update every ten seconds, one was public after 10 s in the middle and after 78 s
+   at worst (2026-12-31, on a machine with other work). Why one took that long is not known.
 
 ## 5. Found and mended
+
+**The test held another program to the budget** (2026-12-31). CI measured 328 MB, over the 256 MB. It ran what `pnpm build` leaves, thousands of files that
+Node.js loads one by one, and the image has one bundle, of which a command loads what it needs. That is the 106 MB between 218 and 324
+in the table of §3, with the same code, the same Node.js and the same settings. Now CI builds the image, and the test runs its server in a container of 256 MB.
 
 **The first publishing to a slow store took four minutes, with a false alarm** (2026-12-31). Now 32 files are written at a time, and the next
 one begins as soon as one is done: 70 s from the start of the server until all is public, with the same 0.4 s for each call, instead of 249 s. And the server calls a pass

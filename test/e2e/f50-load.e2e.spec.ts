@@ -1,4 +1,3 @@
-import { platform } from 'node:os';
 import { setTimeout as pause } from 'node:timers/promises';
 
 import { afterAll, beforeAll, describe, expect, it, type TestContext } from 'vitest';
@@ -13,6 +12,10 @@ import { environment } from './docs-site-e2e-support.ts';
  * A pull request posts ten updates one right after the other, which is harder for the server than ten in an hour, and does not wait
  * for the emails. `pnpm benchmark:status` posts one each minute, sends more than twice as fast as the design says, and waits until the
  * last of 25,000 people has the newest one.
+ *
+ * The budget of the memory is a promise of the image, so only a server in a container of the image is held to it. CI builds the image
+ * and gives the container 256 MB. The command line on this machine is another program: `pnpm build` leaves thousands of files that Node.js
+ * loads one by one, where the image has a bundle, and it runs on the Node.js of this machine.
  */
 
 const isLong = environment.F50_PACE === 'long';
@@ -25,12 +28,12 @@ const megabyte = 1_000_000;
 
 const {
   F50_STATUS_CPUS: cpus = '1',
-  F50_STATUS_IMAGE: image,
+  F50_STATUS_IMAGE: image = '',
   F50_STATUS_MEMORY: memory = '1g',
 } = environment;
 
 /** With `F50_STATUS_IMAGE` the server runs in a container of that image, as large as the smallest machine that we recommend. */
-const container = image === undefined ? undefined : { image, size: { cpus, memory } };
+const container = image === '' ? undefined : { image, size: { cpus, memory } };
 
 /** What `HEALTHCHECK` of the image allows for an answer. */
 const healthLimitMs = 5_000;
@@ -156,10 +159,7 @@ describe('a page at full load (F50, task 1810)', () => {
       const front = files.get('index.html');
       expect(front?.compressed).toBeLessThan(100 * kilobyte);
       expect(front?.raw).toBeLessThan(megabyte);
-      // Windows counts what all processes share too. The budget is for the image, which is Linux.
-      if (container !== undefined || platform() !== 'win32') {
-        expect(peak).toBeLessThan(256 * megabyte);
-      }
+      if (container !== undefined) expect(peak).toBeLessThan(256 * megabyte);
       await stage.mail.expectNoAddress();
     },
     testTimeoutMs,

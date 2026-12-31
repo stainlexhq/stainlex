@@ -16,12 +16,17 @@ export function joinWords(words: readonly string[]): string {
 }
 
 /** Why an account cannot be imported. */
-export const importObstacleWords: Readonly<Record<'privatePage', IImportObstacle>> = {
-  privatePage: {
-    title: 'This page is private at Statuspage, so it cannot be imported yet.',
-    text: 'Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at Statuspage first, then read the account again.',
-  },
-};
+export const importObstacleWords: Readonly<Record<'privatePage' | 'unusableId', IImportObstacle>> =
+  {
+    privatePage: {
+      title: 'This page is private at Statuspage, so it cannot be imported yet.',
+      text: 'Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at Statuspage first, then read the account again.',
+    },
+    unusableId: {
+      title: 'The id of this page at Statuspage cannot be used here.',
+      text: 'Here the id of a page has 12 to 40 lower-case letters and digits. Nothing was written. Import another page of the account, or set your page up here by hand and bring its subscribers over as a CSV file.',
+    },
+  };
 
 /** The one question of the import. */
 export const importQuestionWords = {

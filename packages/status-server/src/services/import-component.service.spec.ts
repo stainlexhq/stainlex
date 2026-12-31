@@ -64,6 +64,21 @@ describe('ImportComponentService (F50, task 1803)', () => {
     expect(JSON.stringify(await world.readPublicModel())).not.toContain('automation');
   });
 
+  it('brings over no note in a description that readers did not see', async () => {
+    const account = readRecordedAccount();
+    find(account, 'component001').description = 'Our API.<!-- ask Ada -->';
+    for (const group of account.groups) group.description = '<!-- ask Bob -->Payments';
+    await openWith(account);
+
+    await world.bringOver();
+
+    const { componentGroups, components } = world.contents;
+    const [first] = await components.list(account.page.id);
+    expect(first).toMatchObject({ id: 'component001', description: 'Our API.' });
+    const groups = await componentGroups.list(account.page.id);
+    expect(groups.map(({ description }) => description)).toEqual(['Payments']);
+  });
+
   it('takes the status of a component for its own only while no open incident names it', async () => {
     const account = readRecordedAccount();
     const down = { status: 'major_outage' };

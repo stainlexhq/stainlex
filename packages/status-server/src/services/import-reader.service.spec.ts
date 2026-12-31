@@ -153,6 +153,34 @@ describe('ImportReaderService (F50, task 1801)', () => {
     expect(keys.some((key) => key.startsWith('incidents/'))).toBe(true);
   }, 60_000);
 
+  it('leaves an incident and a maintenance behind of which an update has such an id', async () => {
+    const account = readRecordedAccount();
+    const events = [
+      account.incidents.find(({ scheduled_for }) => scheduled_for === null),
+      account.incidents.find(
+        ({ scheduled_for, status }) => scheduled_for !== null && status === 'scheduled',
+      ),
+    ].filter((event) => event !== undefined);
+    expect(events).toHaveLength(2);
+    for (const { incident_updates } of events) {
+      const [update] = incident_updates;
+      if (update === undefined) throw new Error('None.');
+      update.id = '../../index.html';
+    }
+    await openWith(account);
+
+    const { importId } = await world.read();
+
+    const read = await world.listAll(importId, ImportItemKind.incident);
+    expect(read).toHaveLength(account.incidents.length - 2);
+    const open = await world.listAll(importId, ImportItemKind.openMaintenance);
+    expect(open.map(({ externalId }) => externalId)).not.toContain(events[1]?.id);
+    const report = await world.previews.createReport(importId);
+    const line = report?.lines.find(({ subject }) => subject === ImportSubject.unusableIds);
+    expect(line?.count).toBe(2);
+    expect([...(line?.names ?? [])].sort()).toEqual(events.map(({ name }) => name).sort());
+  });
+
   it('continues where it stopped', async () => {
     await openWith(readAccountWithDowntime());
     await world.read();

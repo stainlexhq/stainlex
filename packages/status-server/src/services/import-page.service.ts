@@ -20,6 +20,7 @@ import { resolveImportZone } from './import-time-zone.function.js';
 import { toKeptSettings } from './kept-problems.function.js';
 import { readPage } from './read-page.function.js';
 import { toWholeAddress } from './whole-address.function.js';
+import { removeHiddenHtml } from './remove-hidden-html.function.js';
 
 /** Some settings, and what of them could not be brought over. */
 interface ISettingsPart {
@@ -129,7 +130,7 @@ function readWords(page: IStagedPage): ISettingsPart {
  *   save. Cut off, it would end in the middle of a sentence.
  */
 function readText(name: 'headline' | 'description', text: string | null): ISettingsPart {
-  const written = text?.trim() ?? '';
+  const written = removeHiddenHtml(text ?? '').trim();
   const most = settingsLimits[name];
   if (written.length > most) {
     const problem = { name: words[name], text: words.textTooLong(written.length, most) };
