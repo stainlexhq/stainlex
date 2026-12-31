@@ -70,10 +70,10 @@ there. Windows counts what processes share too, and the budget is for the image,
    minutes, so the team is told that publishing failed, although it goes on and ends well. The same is to be expected after an import of years
    of incidents, or when the store has lost its files. Nobody has decided what to do: a longer time for a pass that still writes, or more files
    at a time. With the near store it took 15 s here, and 2 minutes in the small container.
-2. **An open incident writes a new edition each minute.** While a component is down, its uptime falls, and with it changes the model: about 10
+2. **An open incident wrote a new edition each minute** (mended, see §5). While a component is down, its uptime falls, and with it changes the model: about 10
    writes a minute instead of 1, and one more `site/<hash>.json` of 0.6 MB, which stays for a day. The run by hand had 34 more of them than the
    ten updates, one a minute, and 42 MB of public files at its end. An incident that is open for a whole day then has 14,000 writes and 0.9 GB in the store. §18 counts neither. It
-   costs money and no reader notices. To mend it, the uptime of today could be worked out by the hour while an incident is open.
+   costs money and no reader notices.
 3. **Updates in quick succession slow the emails down.** With one every ten seconds only 5 to 7 emails went out in a second, since the server
    draws the page and sets the older messages aside meanwhile. With one a minute it was 23. **Why it was only 15 after the last update is
    not known.** Both are above the 10 of the design, but `perSecond: 50`, which §18 names too, is out of reach for the small machine.
@@ -89,3 +89,19 @@ there. Windows counts what processes share too, and the budget is for the image,
 sent about 14 emails a second there at best, in the same ten minutes of updates. Now it reads them once for each edition of the content:
 23 a second. A correction made meanwhile is still in the next email (`reads the incident and the components once for everybody, and again after a
 change` in `delivery-mail.service.spec.ts`).
+
+**An open outage wrote the page again each minute** (2026-12-31). Its uptime falls by a hundredth in 13 minutes when the component has 90 days
+behind it, but nearly every minute when it is young. An outage that goes on is now counted up to the last full quarter of an hour, and
+exactly when it is over ([part 2 §8.4](f50-status-page-design-2-v1.md)). Measured with an in-memory store, one component of a week down for
+a day; with 1,100 components one hour was measured and multiplied by 24:
+
+| In a day of an outage | 10 components, before | after | 1,100 components, before | after |
+|---|---|---|---|---|
+| Editions | 1,165 | 97 | 1,248 | 96 |
+| Files written | 11,925 | 2,313 | 12,672 | 2,304 |
+| Requests to the store | 19,740 | 6,924 | 20,736 | 6,912 |
+| Bytes sent | 124 MB | 5.7 MB | 2.4 GB | 0.19 GB |
+| Bytes stored at its end | 9.4 MB | 0.9 MB | 0.66 GB | 54 MB |
+
+A quiet day has 1,440 writes and 5,760 requests. **Old models still stay for a day:** a CDN may hand out a `publish.json` that old
+(`stale-if-error`), and with it the name of its model; at 96 a day that costs 51 MB at most.

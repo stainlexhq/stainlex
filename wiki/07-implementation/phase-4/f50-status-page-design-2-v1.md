@@ -247,6 +247,9 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
   beside the public one, so a page that is too kind to itself is visible to its owners.
 - **Days are cut in the page's time zone.** Today counts as a whole day ([part 3 §13](f50-status-page-design-3-v1.md)). Days before a component's start date, and days with no information, are
   grey.
+- **An outage that goes on is counted up to the last full quarter of an hour** (2026-12-31), since each new figure is a new edition of
+  the page. 15 minutes are a hundredth of a per cent of 90 days, the smallest step a reader can see. The day has its colour at
+  once and the figure is under 100% at once, and when the outage ends it is exact to the millisecond. Times, statuses and incidents never wait.
 - **Imported days** are whole days only. The day of the import is worked out from the imported incidents, never stored
   as a total, because a stored day wins over what happens later that day and would hide it.
 - **Corrections** (R2): an editor can set a day's downtime. The page marks that day as corrected. Statuspage shows no
