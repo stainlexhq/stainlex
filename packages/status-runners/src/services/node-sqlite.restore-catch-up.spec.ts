@@ -9,6 +9,7 @@ import {
   type ISiteModel,
   IncidentState,
   type IStatusContentServices,
+  type IStatusDatabase,
   type RestoreCatchUpService,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
@@ -58,7 +59,7 @@ async function openFile(name: string): Promise<NodeSqliteStatusDatabase> {
 }
 
 /** Builds the admin over a database, whose every write may be the last. */
-function openAdmin(database: NodeSqliteStatusDatabase, stop: IStop | null = null): IRestoredAdmin {
+function openAdmin(database: IStatusDatabase, stop: IStop | null = null): IRestoredAdmin {
   adminCount += 1;
   const random = new CountingRandom(100 + adminCount);
   const process = new ProcessSwitch(stop);

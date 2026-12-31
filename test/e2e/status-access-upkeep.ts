@@ -18,6 +18,7 @@ const findings: IRestoreFindings = {
   linkedPages: [{ id: 'linkedpage01', name: 'Payments' }],
   unknownPageCount: 3,
   ownChanges: [{ id: 'one', texts: ['Written meanwhile'] }],
+  silentDowntimes: [{ id: 'downtime0002', name: 'Router change' }],
 };
 
 /** An admin that can say what a restore has lost. */

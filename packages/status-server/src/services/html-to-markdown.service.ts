@@ -7,10 +7,10 @@ const paragraphMark = '\uE000';
 const breakMark = '\uE001';
 
 /** Stand where a text begins and ends to be bold, until all that is beside them is known. */
-const strongMarks = ['\uE002', '\uE003'] as const;
+const strongMarks: readonly [string, string] = ['\uE002', '\uE003'];
 
 /** The same of slanted text. */
-const slantedMarks = ['\uE004', '\uE005'] as const;
+const slantedMarks: readonly [string, string] = ['\uE004', '\uE005'];
 
 /** Every mark of ours. */
 const marks = /[\uE000-\uE005]/g;

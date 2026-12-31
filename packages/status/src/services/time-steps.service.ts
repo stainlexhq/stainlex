@@ -5,6 +5,7 @@ import { IncidentState } from '../enums/incident-state.enum.js';
 import { EditedMeanwhileException } from '../exceptions/edited-meanwhile.exception.js';
 import { StepNotDueException } from '../exceptions/step-not-due.exception.js';
 import { TargetMissingException } from '../exceptions/target-missing.exception.js';
+import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeStanding } from '../interfaces/i-downtime-standing.js';
 import type { ITimeStepParts } from '../interfaces/i-time-step-parts.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
@@ -74,7 +75,7 @@ export class TimeStepsService {
     while (standing !== null) {
       const step = await this.findStep(pageId, standing);
       if (step === null || !(await this.takeStep(pageId, id, step))) return true;
-      const { state } = standing.downtime;
+      const { state }: IDowntime = standing.downtime;
       standing = await readDowntimeStanding(this.reader, pageId, id);
       if (standing?.downtime.state === state) return false;
     }
