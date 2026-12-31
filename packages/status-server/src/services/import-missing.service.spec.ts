@@ -185,6 +185,28 @@ describe('ImportMissingService (F50, task 1909)', () => {
     expect(await world.query('SELECT 1 FROM suppression')).toEqual([]);
   });
 
+  it('takes out who left while others sign up during the reading', async () => {
+    world.people = listPeople(350);
+    await world.importPeople(keep);
+    world.people = world.people.filter(({ id }) => id !== 'p000200');
+    let count = 0;
+    world.answerFirst = (path): null => {
+      // Each stands at the top, so everybody moves down by one, and the last of a page is on the next one again.
+      if (/per_page=100&page=[23]$/.test(path)) {
+        count += 1;
+        world.people = [person(`new${String(count)}`), ...world.people];
+      }
+      return null;
+    };
+
+    expect(await world.importPeople(keep)).toMatchObject({ takenOutCount: 1, doubt: null });
+
+    expect(count).toBe(4);
+    const names = await world.listNames();
+    expect(names).toHaveLength(351);
+    expect(names).not.toContain('p000200');
+  });
+
   it('takes out an address that was removed there', async () => {
     world.people = [person('ada'), person('bob')];
     await world.importPeople(keep);

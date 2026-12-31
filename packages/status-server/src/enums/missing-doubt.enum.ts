@@ -8,7 +8,7 @@ export enum MissingDoubt {
   empty = 'empty',
   /** Those who are here came from another page there. */
   otherPage = 'otherPage',
-  /** Somebody stood in it twice, or two readings had other people: it changed while it was read, and nobody can tell who was left out. */
+  /** Its order changed while it was read, and nobody can tell who was in none of the pages. */
   unsteady = 'unsteady',
   /** More are missing than can be believed. */
   tooMany = 'tooMany',

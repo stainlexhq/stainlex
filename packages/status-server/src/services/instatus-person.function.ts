@@ -6,6 +6,11 @@ import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 type PersonPlace = Pick<StagedSubscriber, 'id' | 'mode'> &
   Partial<Pick<StagedSubscriber, 'email' | 'endpoint' | 'phone_number'>>;
 
+/** What the id of somebody ends with here who is told by text message, or by webhook, beside or instead of by email. */
+const [phoneSuffix, webhookSuffix] = ['sms', 'webhook'];
+
+const suffixPattern = new RegExp(`(?:${phoneSuffix}|${webhookSuffix})$`);
+
 /** @returns an address, `null` for none, and `undefined` for what is no address at all. */
 function readAddress(value: JsonValue | undefined): string | null | undefined {
   if (value === undefined || value === null || value === '') return null;
@@ -48,8 +53,10 @@ export function readInstatusSubscriber(
 function listPlaces({ email, id, phone, webhook }: IInstatusSubscriber): readonly PersonPlace[] {
   const places: PersonPlace[] = [
     ...(email === null ? [] : [{ id, mode: 'email', email }]),
-    ...(phone === null ? [] : [{ id: `${id}sms`, mode: 'sms', phone_number: phone }]),
-    ...(webhook === null ? [] : [{ id: `${id}webhook`, mode: 'webhook', endpoint: webhook }]),
+    ...(phone === null ? [] : [{ id: `${id}${phoneSuffix}`, mode: 'sms', phone_number: phone }]),
+    ...(webhook === null
+      ? []
+      : [{ id: `${id}${webhookSuffix}`, mode: 'webhook', endpoint: webhook }]),
   ];
   return places.length === 0 ? [{ id, mode: 'chat' }] : places;
 }
@@ -75,4 +82,14 @@ export function toStagedInstatusPeople(
     ...{ display_phone_number: place.phone_number ?? null },
     ...place,
   }));
+}
+
+/**
+ * Finds which row of the list something in the staging table is of: a person can be told in several ways.
+ *
+ * @param stagedId - the id in the staging table.
+ * @returns the id there.
+ */
+export function toInstatusPersonId(stagedId: string): string {
+  return stagedId.replace(suffixPattern, '');
 }

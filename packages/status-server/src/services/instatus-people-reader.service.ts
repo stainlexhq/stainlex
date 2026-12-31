@@ -125,27 +125,24 @@ export class InstatusPeopleReader {
       // The same people again and again: it does not know the number of the page, and would never end.
       if (!isLast && ids.join() === lastIds) refuseAnswer(path, answer);
       lastIds = ids.join();
-      const isUnsteady = await this.isAnyTwice(importId, kind, people);
+      const repeatedCount =
+        countRepeated(progress) + (await this.countAgain(importId, kind, people));
       await this.staging.save(importId, [
         ...people.map((document) => toItem(kind, document)),
-        toProgress(
-          kind,
-          { nextPage: page + 1, isRefused: false, isUnsteady: isUnsteady || wasUnsteady(progress) },
-          isLast,
-        ),
+        toProgress(kind, { nextPage: page + 1, isRefused: false, repeatedCount }, isLast),
       ]);
     }
   }
 
-  /** @returns whether somebody of a page stands in it twice, or was in an earlier one: then somebody else is in none. */
-  private async isAnyTwice(
+  /** @returns how many of a page stand in it twice, or were in an earlier one. */
+  private async countAgain(
     importId: string,
     kind: PeopleKind,
     people: readonly StagedSubscriber[],
-  ): Promise<boolean> {
+  ): Promise<number> {
     const ids = new Set(people.map(({ id }) => id));
-    if (ids.size < people.length) return true;
-    return (await this.staging.countKnown(importId, kind, [...ids])) > 0;
+    const knownCount = await this.staging.countKnown(importId, kind, [...ids]);
+    return people.length - ids.size + knownCount;
   }
 
   /** Forgets who was read, and notes why there is no list. @returns `false`: it cannot be read. */
@@ -181,9 +178,9 @@ function findGap(error: unknown): PeopleGap | null {
   return error.problem === SourceProblem.noAnswer && error.status >= 500 ? PeopleGap.failing : null;
 }
 
-/** @returns whether somebody stood in the list twice before. */
-function wasUnsteady(progress: IImportItem<ImportItemKind.list> | null): boolean {
-  return progress?.document.isUnsteady === true;
+/** @returns how many stood in the list again until now. */
+function countRepeated(progress: IImportItem<ImportItemKind.list> | null): number {
+  return progress?.document.repeatedCount ?? 0;
 }
 
 /** @returns the page of the list to ask for next. */

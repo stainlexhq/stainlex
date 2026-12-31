@@ -120,7 +120,7 @@ export class ImportComponentService {
 }
 
 /** @returns a group or a component, with what readers see of its description. */
-function withVisibleDescription<TPart extends Pick<IStatuspageComponent, 'description'>>(
+function withVisibleDescription<TPart extends Pick<StagedComponent, 'description'>>(
   part: TPart,
 ): TPart {
   const { description } = part;

@@ -12,6 +12,7 @@ import type { ILeaver, IMissingDoubt, IMissingOutcome } from '../interfaces/i-mi
 import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 import { readImportSource } from './import-source.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
+import { toInstatusPersonId } from './instatus-person.function.js';
 import { toLeaverStatements } from './leaver-statements.function.js';
 import { pause } from './pause.function.js';
 import { toSeenHash } from './seen-hash.function.js';
@@ -50,16 +51,25 @@ interface IMissingPeople {
   people: readonly ILookedAtRow[];
   broughtCount: number;
   otherPageCount: number;
-  /** Whether both readings had the same people. */
-  isSame: boolean;
+  readings: IReadingDifference;
 }
 
 /** Who is in the list. */
 interface IPresentPeople {
   /** The hashes of the addresses in either reading, each with its channel. */
   hashes: ReadonlySet<string>;
-  isSame: boolean;
+  readings: IReadingDifference;
 }
+
+/** What two readings of the list have not in common. */
+interface IReadingDifference {
+  /** Whether somebody of the first one is not in the second. */
+  isAnyLost: boolean;
+  /** How many people of the second one are not in the first: they signed up meanwhile. */
+  strangerCount: number;
+}
+
+const noDifference: IReadingDifference = { isAnyLost: false, strangerCount: 0 };
 
 const nobody: IMissingOutcome = { takenOutCount: 0, doubt: null };
 
@@ -69,8 +79,8 @@ const nobody: IMissingOutcome = { takenOutCount: 0, doubt: null };
  *
  * @remarks
  * What it does cannot be undone, so **any doubt takes nobody out, and is told**: a list that was refused, empty, not read to its end,
- * or read once only; somebody who stands in it twice, or two readings with other people; a page that is another one; and more missing people than can be believed. Whoever confirmed or chose here, came
- * by a file or from Statuspage is never looked for.
+ * or read once only; an order that changed while it was read; a page that is another one; and more missing people than can be believed.
+ * Whoever confirmed or chose here, came by a file or from Statuspage is never looked for.
  */
 export class ImportMissingService {
   /**
@@ -138,14 +148,15 @@ export class ImportMissingService {
   /** @returns why nobody may be taken out; `null` when nothing speaks against it. */
   private async findDoubt(
     importId: string,
-    { broughtCount, isSame, people }: IMissingPeople,
+    { broughtCount, people, readings }: IMissingPeople,
   ): Promise<IMissingDoubt | null> {
     const missingCount = people.length;
     const reason =
       broughtCount === 0
         ? MissingDoubt.otherPage
-        : ((await this.findReadingDoubt(importId, missingCount > 0, isSame)) ??
-          findCountDoubt(broughtCount, missingCount));
+        : ((await this.findReadingDoubt(importId, missingCount > 0)) ??
+          findCountDoubt(broughtCount, missingCount) ??
+          (missingCount === 0 ? null : await this.findOrderDoubt(importId, readings)));
     return reason === null ? null : { reason, broughtCount, missingCount };
   }
 
@@ -153,12 +164,24 @@ export class ImportMissingService {
   private async findReadingDoubt(
     importId: string,
     isAnyMissing: boolean,
-    isSame: boolean,
   ): Promise<MissingDoubt | null> {
     const first = await this.findListDoubt(importId, activeSubscriber);
-    if (!isAnyMissing) return first === MissingDoubt.unsteady ? null : first;
-    const doubt = first ?? (await this.findListDoubt(importId, recountedSubscriber));
-    return doubt ?? (isSame ? null : MissingDoubt.unsteady);
+    if (!isAnyMissing) return first;
+    return first ?? (await this.findListDoubt(importId, recountedSubscriber));
+  }
+
+  /**
+   * Looks whether somebody may be in none of the pages because the order changed. Whoever signs up while the list is read pushes the
+   * others on by one: one of them is in it again, and nobody is left out. Such a one is a stranger in the second reading, so more
+   * repeated rows than strangers come from something else.
+   */
+  private async findOrderDoubt(
+    importId: string,
+    { isAnyLost, strangerCount }: IReadingDifference,
+  ): Promise<MissingDoubt | null> {
+    const progress = await this.staging.find(importId, listKind, activeSubscriber);
+    const repeatedCount = progress?.document.repeatedCount ?? 0;
+    return isAnyLost || repeatedCount > strangerCount ? MissingDoubt.unsteady : null;
   }
 
   /** @returns what is wrong with one reading of the list; `null` for nothing. */
@@ -172,8 +195,7 @@ export class ImportMissingService {
     ]);
     if (progress?.document.isRefused === true) return MissingDoubt.refused;
     if (progress?.state !== ImportItemState.read) return MissingDoubt.unfinished;
-    if (rows.length === 0) return MissingDoubt.empty;
-    return progress.document.isUnsteady === true ? MissingDoubt.unsteady : null;
+    return rows.length === 0 ? MissingDoubt.empty : null;
   }
 
   /** Compares who came by earlier imports with the list. Without anybody the list is not even looked at. */
@@ -184,12 +206,14 @@ export class ImportMissingService {
       values: [],
     });
     const none = { page, sourcePageId: '', people: [], broughtCount: 0 };
-    if (page === null || sourcePageId === null) return { ...none, otherPageCount: 0, isSame: true };
+    if (page === null || sourcePageId === null)
+      return { ...none, otherPageCount: 0, readings: noDifference };
     const { otherPageCount, people } = await this.readBrought(page.id, sourcePageId);
-    if (people.length === 0) return { ...none, sourcePageId, otherPageCount, isSame: true };
-    const { hashes, isSame } = await this.readPresent(importId, page.suppressionKey);
+    if (people.length === 0)
+      return { ...none, sourcePageId, otherPageCount, readings: noDifference };
+    const { hashes, readings } = await this.readPresent(importId, page.suppressionKey);
     return {
-      ...{ page, sourcePageId, otherPageCount, broughtCount: people.length, isSame },
+      ...{ page, sourcePageId, otherPageCount, broughtCount: people.length, readings },
       people: people.filter(
         ({ addressHash, channel }) => !hashes.has(toSeenHash(channel, addressHash)),
       ),
@@ -232,7 +256,7 @@ export class ImportMissingService {
    */
   private async readPresent(importId: string, suppressionKey: string): Promise<IPresentPeople> {
     const hashes = new Set<string>();
-    const readings: Array<ReadonlySet<string>> = [];
+    const idsByReading: Array<ReadonlySet<string>> = [];
     for (const kind of [activeSubscriber, recountedSubscriber] as const) {
       const ids = new Set<string>();
       for await (const batch of this.staging.readBatches(importId, kind, subscribersAtOnce)) {
@@ -242,13 +266,15 @@ export class ImportMissingService {
         found.flat().forEach((hash) => hashes.add(hash));
         batch.forEach(({ externalId }) => ids.add(externalId));
       }
-      readings.push(ids);
+      idsByReading.push(ids);
     }
-    const [first = hashes, second = hashes] = readings;
-    return {
-      hashes,
-      isSame: first.size === second.size && [...first].every((id) => second.has(id)),
+    const [first = hashes, second = hashes] = idsByReading;
+    const strangers = [...second].filter((id) => !first.has(id)).map(toInstatusPersonId);
+    const readings = {
+      isAnyLost: [...first].some((id) => !second.has(id)),
+      strangerCount: new Set(strangers).size,
     };
+    return { hashes, readings };
   }
 }
 

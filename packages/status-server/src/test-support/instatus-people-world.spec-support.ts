@@ -15,7 +15,10 @@ import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { ISourceApi } from '../interfaces/i-source-api.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import type { IStatusImport } from '../interfaces/i-status-import.js';
-import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
+import type {
+  IStatuspageComponent,
+  IStatuspageComponentGroup,
+} from '../interfaces/i-statuspage-component.js';
 import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
 import { ImportMissingService } from '../services/import-missing.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
@@ -261,9 +264,14 @@ export class InstatusPeopleWorld implements IHttpRequester {
     const state = ImportItemState.read;
     const page = { ...readRecorded<IStagedPage>('page'), id: this.pageId };
     const [component] = readRecorded<IStatuspageComponent[]>('components');
-    if (component === undefined) throw new Error('No component was recorded.');
+    const [group] = readRecorded<IStatuspageComponentGroup[]>('component-groups');
+    if (component === undefined || group === undefined) throw new Error('Nothing was recorded.');
     await this.staging.save(importId, [
       { kind: ImportItemKind.page, externalId: this.pageId, state, document: page },
+      {
+        ...{ kind: ImportItemKind.componentGroup, externalId: 'group1', state },
+        document: { ...group, id: 'group1' },
+      },
       ...this.components.map((one) => ({
         ...{ kind: ImportItemKind.component, externalId: one.id, state },
         document: { ...component, ...one, group: false },
