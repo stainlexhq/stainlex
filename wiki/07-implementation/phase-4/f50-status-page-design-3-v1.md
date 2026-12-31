@@ -74,91 +74,77 @@ agents:
 
 The steps for a person are on [the move](../../04-migration/from-atlassian-statuspage-v1.md). How it works:
 
-- **One job in the admin,** started from the screen or by the host command. The Statuspage key is used in memory and
-  never stored.
-- **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000
-  subscribers take about four minutes, 50 components' daily uptime 75 minutes ([raw 15
-  §11](../../99-method/raw/15-statuspage-atlassian-research.md)).
+- **One job in the admin,** started from the screen or by the host command. The Statuspage key is used in memory and never stored.
+- **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000 subscribers take about four minutes, 50
+  components' daily uptime 75 minutes ([raw 15 §11](../../99-method/raw/15-statuspage-atlassian-research.md)).
 - **Then it shows a preview:** what will be made, what cannot be carried, what needs a choice. Nothing is live yet.
 - **Then it writes in small batches,** each row under its Statuspage id.
-- **Run again, it follows one rule:** *add what is missing, refresh what an import wrote and nobody has changed here
-  since, touch nothing else.* `importedRow` keeps a hash of what was written, to tell the difference. An edit made here
-  stays and is named in the report. Someone who left is never brought back. So the second run on the day of the switch
-  is safe, and a third changes nothing.
+- **Run again, it follows one rule:** *add what is missing, refresh what an import wrote and nobody has changed here since, touch nothing else.* `importedRow` keeps
+  a hash of what was written, to tell the difference. An edit made here stays and is named in the report. Someone who left is never brought back. So the second run
+  on the day of the switch is safe, and a third changes nothing.
 - **Uptime totals** are stored for whole past days only (§8.4).
-- **Subscribers from any other CSV** have the columns `email`, `components`, `confirmed_at` and `consent_source`. A row
-  with both of the last two comes in as active, with that as its proof. A row without them is asked once to confirm. An
-  owner may fill the two for the whole file, in words of their own ("staff list, told on joining"); that sentence and
-  the owner's id are then the proof kept.
+- **Subscribers from any other CSV** have the columns `email`, `components`, `confirmed_at` and `consent_source`. A row with both of the last two comes in as active,
+  with that as its proof. A row without them is asked once to confirm. An owner may fill the two for the whole file, in words of their own ("staff list, told on
+  joining"); that sentence and the owner's id are then the proof kept.
 - Incident text arrives as a few allowed HTML tags and is turned into Markdown. Anything else is kept as visible text.
 - The staging rows hold personal data and are deleted at the end, or after 7 days.
 
-As built (task 1801, 2026-12-30): one request each 1.1 seconds, a minute's wait after a 420 or 429, five tries. An answer, and how far the
-import is, are one write, so a stop costs the one request under way. Uptime is asked for 90 past days at once, and halved only where there
-was downtime: 1,100 components without any take about 20 minutes, not the 27 hours of one request for each day. A maintenance that
-is not over is read by itself, since the list leaves out four of its switches. People who never confirmed are counted, not read. Not read:
-the followers of one incident, audience users and groups, the embed's settings. A list that answers 403 is marked refused. All shapes:
-[raw 18](../../99-method/raw/18-statuspage-import-answers.md).
+As built (task 1801, 2026-12-30): one request each 1.1 seconds, a minute's wait after a 420 or 429, five tries. An answer, and how far the import is, are one write,
+so a stop costs the one request under way. Uptime is asked for 90 past days at once, and halved only where there was downtime: 1,100 components without any take
+about 20 minutes, not the 27 hours of one request for each day. A maintenance that is not over is read by itself, since the list leaves out four of its switches.
+People who never confirmed are counted, not read. Not read: the followers of one incident, audience users and groups, the embed's settings. A list that answers 403
+is marked refused. All shapes: [raw 18](../../99-method/raw/18-statuspage-import-answers.md).
 
-The preview as built (task 1802, 2026-12-30): one report for the screen and the command, with one line for each subject: it comes over, it
-waits for a named release (`Status/NotYetHonoured`), or it stays (`Status/ImportIncomplete`). The screen leaves out what the account has none
-of. It names things, never people. The one question, about email subscribers from before 2024-02-29, is there only when there are any; the
-answer is kept with the staging rows. **A page that only some people may read is not imported** before R5, since everybody could read it here.
-Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one the page keeps its own.
+The preview as built (task 1802, 2026-12-30): one report for the screen and the command, with one line for each subject: it comes over, it waits for a named release
+(`Status/NotYetHonoured`), or it stays (`Status/ImportIncomplete`). The screen leaves out what the account has none of. It names things, never people. The one
+question, about email subscribers from before 2024-02-29, is there only when there are any; the answer is kept with the staging rows. **A page that only some people
+may read is not imported** before R5, since everybody could read it here. Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one
+the page keeps its own.
 
-Settings, components and uptime as built (task 1803, 2026-12-31): the page comes first, then groups, components and days, in batches of
-100, each one row of the change log. Without a page here, one is made under its Statuspage id. An empty text there clears none here, and one too long for the forms here stays behind, named. The
-link colour is kept as it is; links get a shade that can be read when they are drawn. An image that cannot be fetched stops nothing and is
-named with its reason. **A component's status is its own only while no open incident or running maintenance names it,** since theirs
-comes with them. One that is its own counts from the component's last change, so an outage set by hand counts on the day of the import.
-Days without downtime are stored too: an incident typed in afterwards takes nothing off at Statuspage. In `site.json` days next to each
-other with the same downtime are one entry with a `dayCount`, so nothing is lost for whoever writes without the admin. When Statuspage hides
-an uptime, the record begins at the import. An outage set by hand that was over before the import on the same day is named in the report:
-Statuspage gives only the length of it. On 2026-12-31 each figure of the
-trial page equalled ours to the last digit. For that, **today counts as a whole day in every uptime figure** (changed 2026-12-31): at
-Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals. UNCONFIRMED: how Statuspage counts a day
-of 23 or 25 hours.
+Settings, components and uptime as built (task 1803, 2026-12-31): the page comes first, then groups, components and days, in batches of 100, each one row of the
+change log. Without a page here, one is made under its Statuspage id. An empty text there clears none here, and one too long for the forms here stays behind, named.
+The link colour is kept as it is; links get a shade that can be read when they are drawn. An image that cannot be fetched stops nothing and is named with its reason.
+**A component's status is its own only while no open incident or running maintenance names it,** since theirs comes with them. One that is its own counts from the
+component's last change, so an outage set by hand counts on the day of the import. Days without downtime are stored too: an incident typed in afterwards takes
+nothing off at Statuspage. In `site.json` days next to each other with the same downtime are one entry with a `dayCount`, so nothing is lost for whoever writes
+without the admin. When Statuspage hides an uptime, the record begins at the import. An outage set by hand that was over before the import on the same day is named
+in the report: Statuspage gives only the length of it. On 2026-12-31 each figure of the trial page equalled ours to the last digit. For that, **today counts as a
+whole day in every uptime figure** (changed 2026-12-31): at Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals.
+UNCONFIRMED: how Statuspage counts a day of 23 or 25 hours.
 
-Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 50, each one row of the change
-log. What the components showed is worked out once, after the last batch, so a stop before that is made good by running again. **Nobody is told, also not later:** updates count as told, the three messages of a downtime are off, and the team gets no reminder of
-what came over; only when checks here still fail at a downtime's end is the team asked. A state here follows from the updates, so an
-update dated after the one that decides gets that one's time: the example incident of every new page would be open again. A maintenance
-that was completed before it could begin is `cancelled`. **What a component shows is what Statuspage shows:** each open incident claims
-what its updates said, never worse than the component is now; when no incident explains its status, each open one that names it claims it. "Under
-maintenance" is claimed by a maintenance alone. What nobody claims is the component's own. Incidents typed in afterwards claim nothing. HTML
-tags become Markdown: Statuspage's list, paragraphs, lists and `code`; an image is a link. Any other tag stays as text. The
-postmortem of a maintenance stays behind and is named. A template that ends an incident starts at "Monitoring", and is named. An incident
-without an update stays behind, and the preview names it.
+Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 50, each one row of the change log. What the components
+showed is worked out once, after the last batch, so a stop before that is made good by running again. **Nobody is told, also not later:** updates count as told, the
+three messages of a downtime are off, and the team gets no reminder of what came over; only when checks here still fail at a downtime's end is the team asked. A
+state here follows from the updates, so an update dated after the one that decides gets that one's time: the example incident of every new page would be open again.
+A maintenance that was completed before it could begin is `cancelled`. **What a component shows is what Statuspage shows:** each open incident claims what its
+updates said, never worse than the component is now; when no incident explains its status, each open one that names it claims it. "Under maintenance" is claimed by a
+maintenance alone. What nobody claims is the component's own. Incidents typed in afterwards claim nothing. HTML tags become Markdown: Statuspage's list, paragraphs,
+lists and `code`; an image is a link. Any other tag stays as text. The postmortem of a maintenance stays behind and is named. A template that ends an incident starts
+at "Monitoring", and is named. An incident without an update stays behind, and the preview names it.
 
-Importing again as built (task 1807, 2026-12-31): one function, `resolveImportDecision`, compares what is here, what the last import wrote
-and what comes, in the write itself; the note of what was written is in the same batch, so a stop parts nothing, and the same import can go
-on after one. A batch that changes nothing writes nothing. **What counts as one row:** each setting of the page; of a component its texts and
-switches, its place, and its status, so one that was renamed here still shows an outage; an incident or downtime with its updates and
-postmortem; a template. A new status starts when Statuspage set it, and what was recorded before stays. **A downtime that began or ended here
-at its time counts as changed here:** it stays, and is named. What was set on the page here before the first import stays too. A past day has
-no note, since only an import stores one; a day on which something was down here by the record made here, by hand or by an incident of this page,
-keeps that record and is named. What was deleted here stays away without a word. An import marks what it claims
-itself (`componentClaim.isImported`): every other claim was recorded here, whenever that was. An imported incident counts as recorded here once
-it was changed after its note. A description typed here stays when Statuspage has none, and when it has one later. **People go by the same rule** when they come from
-Statuspage: whoever chose something else there since, and nothing here, gets that; whoever confirmed or chose here stays as they are; whoever is
-gone stays away, with a hash or without. A list from a file only adds, since its rows have no lasting id. Each batch of incidents notes the
-components whose record is to be worked out again (`staleRecord` in `importedRow`), and the rebuild takes the note away: a stop leaves it for the
-next run, and a third run rebuilds nothing.
+Importing again as built (task 1807, 2026-12-31): `resolveImportDecision` compares what is here, what the last import wrote and what comes, in the write itself. The
+note of what was written is in the same batch, so an import goes on after a stop, and a batch that changes nothing writes nothing. **One row** is a setting of the
+page; of a component its texts and switches, its place, or its status; an incident or downtime with its updates and postmortem; a template. A downtime that began or
+ended here at its time counts as changed here. What was set here before the first import, and a description typed here, stay. A past day has no note: only an import
+stores one. An import marks what it claims itself (`componentClaim.isImported`); a day on which any other claim, or an imported incident changed here, had something
+down keeps the record made here. **People from Statuspage go by the same rule:** whoever confirmed or chose here stays as they are, and whoever is gone stays away,
+with a hash or without. A list from a file only adds. Each batch of incidents notes the components whose record is to be worked out again (`staleRecord`), and the
+rebuild takes the note away.
 
-Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the
-date of the list, or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them;
-so too when a list with proof had (decided 2026-12-31), whichever import was first; only whoever confirmed here themselves stays. `isOwn` in
-`consentJson` says that: a confirmation or a changed choice here writes it, an import never does, and no wording of a file counts. The question of the preview is only about people who are not here yet. **The import sends nothing:** who is to be
-asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits behind
-thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the
-import, so it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date
-that means two days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by
-`--owner`, `--consent` and `--confirmed-at` together: a date too, since a restore compares it with the leaves.
+Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the date of the list,
+or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them; so too when a list with proof
+had (decided 2026-12-31), whichever import was first; only whoever confirmed here themselves stays. `isOwn` in `consentJson` says that: a confirmation or a changed
+choice here writes it, an import never does, and no wording of a file counts. The question of the preview is only about people who are not here yet. **The import
+sends nothing:** who is to be asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits
+behind thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the import, so
+it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date that means two
+days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by `--owner`, `--consent` and `--confirmed-at`
+together: a date too, since a restore compares it with the leaves.
 
-Since the review (2026-12-31): the mail that asks looks for the hash once more, and a leaver at Statuspage takes a waiting question along. Nobody's
-choice widens: the export has `whole_page`, the API too, and whoever has nothing left of a choice hears of nothing and is named in the report. Whoever
-came back at Statuspage under a new id has not left. Every import holds the lease `import` and looks at the database only under it;
-`ImportSubscriberService.write` takes the lease of a caller who holds it. The preview counts with the answer that was given.
+Since the review (2026-12-31): the mail that asks looks for the hash once more, and a leaver at Statuspage takes a waiting question along. Nobody's choice widens:
+the export has `whole_page`, the API too, and whoever has nothing left of a choice hears of nothing and is named in the report. Whoever came back at Statuspage under
+a new id has not left. Every import holds the lease `import` and looks at the database only under it; `ImportSubscriberService.write` takes the lease of a caller who
+holds it. The preview counts with the answer that was given.
 
 ## 14. Integrations in later releases
 

@@ -112,10 +112,15 @@ async function expectNotClearedAgain(): Promise<void> {
   expect(await countFreePages()).toBe(freePages);
 }
 
-/** Expects the rows from before, with the one column that a later step gives to a table of 0.5.0. */
+/** Expects the rows from before, with the two columns that later steps give to tables of 0.5.0. */
 async function expectContents(before: Map<string, object[]>): Promise<void> {
   const [publication] = before.get('publication') ?? [];
   before.set('publication', [{ leavesMissingSince: null, ...publication }]);
+  const claims = before.get('componentClaim') ?? [];
+  before.set(
+    'componentClaim',
+    claims.map((claim) => ({ ...claim, isImported: 0 })),
+  );
   expect(await readContents()).toEqual(before);
   expect(before.get('incident')).not.toHaveLength(0);
 }

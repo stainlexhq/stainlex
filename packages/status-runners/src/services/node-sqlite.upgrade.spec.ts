@@ -71,9 +71,14 @@ describe('the upgrade from Preview (F50, task 1785)', () => {
 
     await new SchemaStepService(database, clock).applyPendingSteps();
 
-    // The one column that a later step gives to a table of Preview.
+    // The two columns that later steps give to tables of Preview.
     const [publication] = before.get('publication') ?? [];
     before.set('publication', [{ ...publication, leavesMissingSince: null }]);
+    const claims = before.get('componentClaim') ?? [];
+    before.set(
+      'componentClaim',
+      claims.map((claim) => ({ ...claim, isImported: 0 })),
+    );
     expect(await readRows(names)).toEqual(before);
     expect(await database.readAll(query('SELECT version FROM schemaStep'))).toEqual([
       { version: 1 },
