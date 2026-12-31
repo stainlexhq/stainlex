@@ -1,10 +1,12 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { restoreActions } from '../constants/restore-actions.constant.js';
+import { silentTelling } from '../constants/silent-telling.constant.js';
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
+import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWrite } from '../interfaces/i-content-write.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
@@ -15,6 +17,7 @@ import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { toDowntimeTexts } from './downtime-fields.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
 import type { PageSettingsService } from './page-settings.service.js';
 import { readDowntime } from './read-downtime.function.js';
@@ -150,7 +153,12 @@ export class TakeBackService {
     const known = await readEvent(this.store.reader, pageId, event);
     if (mergePublicEvent(event, known, isPageRight) === null) return;
     await this.store.contentWrites.write({
-      ...this.createWrite(pageId, ChangeTargetKind.incident, event.id),
+      ...this.createWrite(
+        pageId,
+        ChangeTargetKind.incident,
+        event.id,
+        toSilencedTexts(event, known),
+      ),
       plan: async (context) => {
         const present = await readEvent(context.reader, pageId, event);
         const merged = mergePublicEvent(event, present, isPageRight);
@@ -188,16 +196,23 @@ export class TakeBackService {
     pageId: string,
     kind: ChangeTargetKind,
     id: string,
+    writtenTexts: readonly IChangeText[] = [],
   ): Omit<IContentWrite, 'plan'> {
     const { change, seenRevision } = this.createRequest(pageId);
     const { takeBack: action } = restoreActions;
-    return { seenRevision, change: { ...change, action, target: { kind, id }, writtenTexts: [] } };
+    return { seenRevision, change: { ...change, action, target: { kind, id }, writtenTexts } };
   }
 
   private createRequest(pageId: string): IContentRequest {
     const actor = { kind: ChangeActorKind.host, id: null };
     return { change: { id: createStatusId(this.random), pageId, actor }, seenRevision: null };
   }
+}
+
+/** @returns that the messages of a downtime are switched off, for the log and for Home; nothing when they stay as they were. */
+function toSilencedTexts({ kind }: ISiteEvent, present: EventRecord | null): IChangeText[] {
+  const isSilenced = present === null && kind === EventKind.maintenance;
+  return isSilenced ? toDowntimeTexts(silentTelling) : [];
 }
 
 /** Reads an event of the database by its kind. */

@@ -99,9 +99,7 @@ export class ImportLeaverService {
       for (const { id } of await this.listBrought(page.id, leavers)) takenOutIds.add(id);
       if (beforeWrite !== null) {
         await beforeWrite();
-        const due = await this.listDue(page.id, leavers);
-        const statements = due.flatMap((leaver) => this.toStatements(page.id, leaver));
-        if (statements.length > 0) await this.store.outsideWrites.write(statements);
+        await this.write(page.id, leavers);
       }
       const lastId = batch.at(-1)?.externalId ?? '';
       batch = await this.staging.list(importId, kind, lastId, subscribersAtOnce);
@@ -109,9 +107,16 @@ export class ImportLeaverService {
     return takenOutIds.size;
   }
 
+  /** Writes what is due of some leavers, and nothing when all is as it should be. */
+  private async write(pageId: string, leavers: readonly ILeaver[]): Promise<void> {
+    const due = await this.listDue(pageId, leavers);
+    const statements = due.flatMap((leaver) => this.toStatements(pageId, leaver));
+    if (statements.length > 0) await this.store.outsideWrites.write(statements);
+  }
+
   /** @returns those of some leavers of whom something is to be written: they are here by others, or their hash is missing. */
-  private async listDue(pageId: string, leavers: readonly ILeaver[]): Promise<ILeaver[]> {
-    const rows = await this.store.reader.readAll<ILeaver>({
+  private listDue(pageId: string, leavers: readonly ILeaver[]): Promise<ILeaver[]> {
+    return this.store.reader.readAll<ILeaver>({
       sql: `SELECT leaver.value ->> 'channel' AS channel, leaver.value ->> 'addressHash' AS addressHash FROM json_each(?2) AS leaver
   WHERE NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = leaver.value ->> 'addressHash')
       AND NOT EXISTS (SELECT 1 FROM subscriber WHERE pageId = ?1 AND channel IN (${allChannelsSql})
@@ -121,7 +126,6 @@ export class ImportLeaverService {
   ORDER BY leaver.key`,
       values: [pageId, JSON.stringify(leavers)],
     });
-    return rows;
   }
 
   /** @returns those of some leavers whom others brought here. */

@@ -126,7 +126,34 @@ export function defineComponentImportLimitTests(databases: IStatusStoreDatabases
     expect(await components.list('page')).toMatchObject([{ description }]);
   });
 
-  it('takes an earlier first day and a new status in one import, though a longer outage is on record (task 1807)', async () => {
+  it('knows nothing of a component before the import when the old page hides its uptime', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const hidden = { isUptimeShown: false };
+
+    await firstContent.componentImports.writeComponents(describeRequest('i1'), [
+      describeImported(hidden),
+      describeImported({
+        ...{ ...hidden, id: 'component002' },
+        ownStatus: ComponentStatus.majorOutage,
+      }),
+    ]);
+
+    expect(await readSpans(first, 'component001')).toEqual([
+      { status: 'operational', startedAt: startMs, endedAt: null },
+    ]);
+    expect(await readSpans(first, 'component002')).toEqual([
+      { status: 'major_outage', startedAt: startMs, endedAt: null },
+    ]);
+  });
+}
+
+/**
+ * The test of a second import that changes the record of a component (F50, task 1807).
+ *
+ * @param databases - opens the adapter's databases.
+ */
+export function defineComponentAgainTests(databases: IStatusStoreDatabases): void {
+  it('takes an earlier first day and a new status in one import, though a longer outage is on record', async () => {
     const { first, firstClock, firstContent } = await openComponentServers(databases);
     const { componentImports, incidents } = firstContent;
     await componentImports.writeComponents(describeRequest('i1'), [
@@ -151,26 +178,6 @@ export function defineComponentImportLimitTests(databases: IStatusStoreDatabases
     expect(spans.map(({ startedAt, status }) => [status, startedAt])).toEqual([
       ['operational', Date.UTC(2026, 11, 1)],
       ['major_outage', Date.UTC(2026, 11, 2)],
-    ]);
-  });
-
-  it('knows nothing of a component before the import when the old page hides its uptime', async () => {
-    const { first, firstContent } = await openComponentServers(databases);
-    const hidden = { isUptimeShown: false };
-
-    await firstContent.componentImports.writeComponents(describeRequest('i1'), [
-      describeImported(hidden),
-      describeImported({
-        ...{ ...hidden, id: 'component002' },
-        ownStatus: ComponentStatus.majorOutage,
-      }),
-    ]);
-
-    expect(await readSpans(first, 'component001')).toEqual([
-      { status: 'operational', startedAt: startMs, endedAt: null },
-    ]);
-    expect(await readSpans(first, 'component002')).toEqual([
-      { status: 'major_outage', startedAt: startMs, endedAt: null },
     ]);
   });
 }

@@ -217,6 +217,44 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     ]);
   });
 
+  it('starts downtime that was moved after the backup at its new time, and names none that was silent before', async () => {
+    const admin = openAdmin(page.database);
+    const startMs = page.clock.nowMs + 60 * minuteMs;
+    const newStartMs = startMs + 24 * 60 * minuteMs;
+    const { target: planned } = await admin.content.downtimes.open(next(), {
+      ...{ name: 'Upgrade', message: 'Planned.', componentIds: [payments] },
+      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+      ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+    });
+    await admin.publish();
+    const backup = await page.database.backUp();
+    await admin.content.downtimes.change(next(), planned.id, {
+      ...{ scheduledFor: newStartMs, scheduledUntil: newStartMs + 60 * minuteMs },
+    });
+    await admin.publish();
+
+    const database = await restore(backup);
+    const restored = openAdmin(database);
+    await restored.publish();
+
+    expect((await readFindings(restored)).silentDowntimes).toEqual([]);
+    page.clock.nowMs = newStartMs + 1_000;
+    const statusModule = createStatusModule({ clock: page.clock, random: new CountingRandom(3) });
+    const store = statusModule.createStore(database);
+    const { timeSteps } = statusModule.createClockServices(store, {
+      isCaughtUp: () => Promise.resolve(true),
+    });
+    await timeSteps.takeDueSteps('page');
+    expect(await restored.content.downtimes.read('page', planned.id)).toMatchObject({
+      ...{ state: IncidentState.inProgress, startedAt: newStartMs },
+      steps: {
+        ...{ start: { dueAt: newStartMs }, claim: { dueAt: newStartMs } },
+        end: { dueAt: newStartMs + 60 * minuteMs },
+        release: { dueAt: newStartMs + 60 * minuteMs },
+      },
+    });
+  });
+
   it('brings back incidents published after the backup', async () => {
     const { backup, ids } = await loseDisk();
     const before = readModel();

@@ -482,116 +482,6 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     expect(await listSubscribers()).toEqual([]);
   });
 
-  it('follows whoever chose something else at Statuspage and nothing here (task 1807)', async () => {
-    const chosen = { components: ['component001'] };
-    await reopenWith({ active: [person('ada', chosen), person('bob'), person('cyd')] });
-    await importAll();
-    const { account } = world.statuspage;
-    account.active = [
-      person('ada', { components: ['component003', 'group0000001'] }),
-      person('bob'),
-    ];
-    account.quarantined = [person('cyd', { quarantined_at: '2026-12-31T00:00:00Z' })];
-
-    const { counts } = await importAll();
-
-    expect(counts).toMatchObject({ refreshed: 2, known: 1, added: 0 });
-    const rows = await listSubscribers();
-    expect(rows.map(({ id, state }) => [id, state])).toEqual([
-      ['ada', 'active'],
-      ['bob', 'active'],
-      ['cyd', 'quarantined'],
-    ]);
-    expect(rows[2]?.quarantinedAt).toBe(Date.parse('2026-12-31T00:00:00Z'));
-    // The group stands for its two components.
-    expect(await read('SELECT * FROM subscriberComponent ORDER BY 1, 2')).toEqual([
-      { subscriberId: 'ada', componentId: 'component002' },
-      { subscriberId: 'ada', componentId: 'component003' },
-      { subscriberId: 'ada', componentId: 'component004' },
-    ]);
-    const before = await readAll();
-    world.access.clock.advance(60_000);
-    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 3 });
-    expect(await readAll()).toEqual(before);
-  });
-
-  it('keeps what somebody chose here, also when they chose it back (task 1807)', async () => {
-    await reopenWith({ active: [person('ada'), person('bob')] });
-    await importAll();
-    await run(`UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true'))`);
-    await run(`UPDATE subscriber SET isWholePage = 0 WHERE id = 'ada'`);
-    await run(`INSERT INTO subscriberComponent VALUES ('ada', 'component001')`);
-    world.statuspage.account.active = [
-      person('ada', { components: ['component003'] }),
-      person('bob', { components: ['component003'] }),
-    ];
-    const before = await readAll();
-
-    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 2 });
-
-    expect(await readAll()).toEqual(before);
-  });
-
-  it('keeps a choice that somebody makes at the very moment of the writing (task 1807)', async () => {
-    await reopenWith({ active: [person('ada')] });
-    await importAll();
-    world.statuspage.account.active = [person('ada', { components: ['component003'] })];
-    const { outsideWrites } = world.access.server.store;
-    const write = outsideWrites.write.bind(outsideWrites);
-    outsideWrites.write = async (statements): Promise<number[]> => {
-      if (statements.some(({ sql }) => sql.startsWith('UPDATE subscriber SET state'))) {
-        await write([
-          {
-            sql: `UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true'))`,
-            values: [],
-          },
-        ]);
-      }
-      return write(statements);
-    };
-
-    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 1 });
-
-    expect((await listSubscribers())[0]).toMatchObject({ isWholePage: 1 });
-    expect(await read('SELECT * FROM subscriberComponent')).toEqual([]);
-  });
-
-  it('brings nobody back who is gone, though no hash is left of them (task 1807)', async () => {
-    await reopenWith({ active: [person('ada'), person('bob')] });
-    await importAll();
-    await run(`DELETE FROM subscriber WHERE id = 'ada'`);
-    world.statuspage.account.active = [
-      person('ada', { components: ['component001'] }),
-      person('bob'),
-    ];
-
-    expect((await importAll()).counts).toMatchObject({ left: 1, known: 1, added: 0 });
-
-    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['bob']);
-  });
-
-  it('writes nothing on a third run, neither for those who are here nor for those who left (task 1807)', async () => {
-    await reopenWith({
-      active: createPeople(3, { created_at: createdAt }),
-      unsubscribed: [person('ada'), person('bob')],
-    });
-    await importAll();
-    await importAll();
-    const { importId } = await world.read();
-    const { database } = world.access.server;
-    const writeBatch = database.writeBatch.bind(database);
-    const written: string[] = [];
-    database.writeBatch = (batch): Promise<number[]> => {
-      written.push(...batch.map(({ sql }) => sql));
-      return writeBatch(batch);
-    };
-
-    await world.subscribers.write(importId);
-
-    // The lease keeps other imports away.
-    expect(written.filter((sql) => !/\blease\b/.test(sql))).toEqual([]);
-  });
-
   it('finds everybody by the index, however many there are', async () => {
     const people = createPeople(3, { created_at: createdAt });
     await reopenWith({ active: people, unsubscribed: [person('ada'), person('bob')] });
@@ -640,5 +530,117 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     expect(
       report?.lines.find(({ subject }) => subject === ImportSubject.unusableAddresses)?.title,
     ).toBe('1 address that cannot be used');
+  });
+});
+
+describe('ImportSubscriberService, run again (F50, task 1807)', () => {
+  it('follows whoever chose something else at Statuspage and nothing here', async () => {
+    const chosen = { components: ['component001'] };
+    await reopenWith({ active: [person('ada', chosen), person('bob'), person('cyd')] });
+    await importAll();
+    const { account } = world.statuspage;
+    account.active = [
+      person('ada', { components: ['component003', 'group0000001'] }),
+      person('bob'),
+    ];
+    account.quarantined = [person('cyd', { quarantined_at: '2026-12-31T00:00:00Z' })];
+
+    const { counts } = await importAll();
+
+    expect(counts).toMatchObject({ refreshed: 2, known: 1, added: 0 });
+    const rows = await listSubscribers();
+    expect(rows.map(({ id, state }) => [id, state])).toEqual([
+      ['ada', 'active'],
+      ['bob', 'active'],
+      ['cyd', 'quarantined'],
+    ]);
+    expect(rows[2]?.quarantinedAt).toBe(Date.parse('2026-12-31T00:00:00Z'));
+    // The group stands for its two components.
+    expect(await read('SELECT * FROM subscriberComponent ORDER BY 1, 2')).toEqual([
+      { subscriberId: 'ada', componentId: 'component002' },
+      { subscriberId: 'ada', componentId: 'component003' },
+      { subscriberId: 'ada', componentId: 'component004' },
+    ]);
+    const before = await readAll();
+    world.access.clock.advance(60_000);
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 3 });
+    expect(await readAll()).toEqual(before);
+  });
+
+  it('keeps what somebody chose here, also when they chose it back', async () => {
+    await reopenWith({ active: [person('ada'), person('bob')] });
+    await importAll();
+    await run(`UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true'))`);
+    await run(`UPDATE subscriber SET isWholePage = 0 WHERE id = 'ada'`);
+    await run(`INSERT INTO subscriberComponent VALUES ('ada', 'component001')`);
+    world.statuspage.account.active = [
+      person('ada', { components: ['component003'] }),
+      person('bob', { components: ['component003'] }),
+    ];
+    const before = await readAll();
+
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 2 });
+
+    expect(await readAll()).toEqual(before);
+  });
+
+  it('keeps a choice that somebody makes at the very moment of the writing', async () => {
+    await reopenWith({ active: [person('ada')] });
+    await importAll();
+    world.statuspage.account.active = [person('ada', { components: ['component003'] })];
+    const { outsideWrites } = world.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    outsideWrites.write = async (statements): Promise<number[]> => {
+      if (statements.some(({ sql }) => sql.startsWith('UPDATE subscriber SET state'))) {
+        await write([
+          {
+            sql: `UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true'))`,
+            values: [],
+          },
+        ]);
+      }
+      return write(statements);
+    };
+
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 1 });
+
+    expect((await listSubscribers())[0]).toMatchObject({ isWholePage: 1 });
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual([]);
+  });
+
+  it('brings nobody back who is gone, though no hash is left of them', async () => {
+    await reopenWith({ active: [person('ada'), person('bob')] });
+    await importAll();
+    await run(`DELETE FROM subscriber WHERE id = 'ada'`);
+    world.statuspage.account.active = [
+      person('ada', { components: ['component001'] }),
+      person('bob'),
+    ];
+
+    expect((await importAll()).counts).toMatchObject({ left: 1, known: 1, added: 0 });
+
+    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['bob']);
+  });
+
+  it('writes nothing on a third run, neither for those who are here nor for those who left', async () => {
+    await reopenWith({
+      active: createPeople(3, { created_at: createdAt }),
+      unsubscribed: [person('ada'), person('bob')],
+    });
+    await importAll();
+    await importAll();
+    const { importId } = await world.read();
+    const { database } = world.access.server;
+    const writeBatch = database.writeBatch.bind(database);
+    const written: string[] = [];
+    database.writeBatch = (batch): Promise<number[]> => {
+      written.push(...batch.map(({ sql }) => sql));
+      return writeBatch(batch);
+    };
+
+    await world.subscribers.write(importId);
+
+    // The lease keeps other imports away.
+    expect(written.filter((sql) => !/\blease\b/.test(sql))).toEqual([]);
   });
 });

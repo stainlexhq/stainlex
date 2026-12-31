@@ -35,6 +35,7 @@ import { readDowntime } from './read-downtime.function.js';
 import { readIncident } from './read-incident.function.js';
 import { type EventRecord, isDowntimeRecord } from './site-event-record.function.js';
 import { assertIdsFree } from './status-id.function.js';
+import { withoutMessages } from './take-back-event.function.js';
 
 /** What turns a changed page into statements, as for a change in the admin. */
 interface IEmergencyChangeServices {
@@ -114,7 +115,10 @@ export class EmergencyChangeService {
       ...{ record: present, componentIds, heldIds: entries.heldIds },
       files: orderEmergencyFiles([...entries.files, file]),
     });
-    const record = requireRecord(file, outcome, isTextOnly);
+    const written = requireRecord(file, outcome, isTextOnly);
+    // After a restore the lost server may have told people of it already.
+    const isSilent = present === null && (await isPageRestored(reader, pageId));
+    const record = isSilent ? withoutMessages(written) : written;
     const atMs = Math.max(present?.updatedAt ?? 0, readFileTime(file));
     return {
       statements: [
@@ -171,6 +175,15 @@ export class EmergencyChangeService {
       replacedTexts: toChangeTexts({ ownStatus: present.ownStatus }),
     };
   }
+}
+
+/** @returns whether the page was restored, and no owner has looked at it yet. */
+async function isPageRestored(reader: IStatusReader, pageId: string): Promise<boolean> {
+  const rows = await reader.readAll<object>({
+    sql: 'SELECT 1 FROM publication WHERE pageId = ?1 AND restoredAt IS NOT NULL',
+    values: [pageId],
+  });
+  return rows.length > 0;
 }
 
 /** @returns what the files made; throws when the file is not in it as it was to be. */

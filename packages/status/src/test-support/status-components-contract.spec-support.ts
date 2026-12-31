@@ -2,6 +2,7 @@ import { describe } from 'vitest';
 
 import { defineComponentClaimTests } from './status-components-claims.spec-support.js';
 import {
+  defineComponentAgainTests,
   defineComponentDayImportTests,
   defineComponentImportLimitTests,
   defineComponentImportTests,
@@ -29,6 +30,7 @@ export function describeStatusComponentsContract(
     defineComponentListTests(databases);
     defineComponentImportTests(databases);
     defineComponentImportLimitTests(databases);
+    defineComponentAgainTests(databases);
     defineComponentDayImportTests(databases);
   });
 }

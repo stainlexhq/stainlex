@@ -2,7 +2,12 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { CatchUpGateService, IncidentState, RestoredGateService } from '@stainlex/status';
+import {
+  CatchUpGateService,
+  EmergencyAction,
+  IncidentState,
+  RestoredGateService,
+} from '@stainlex/status';
 import {
   copyFile,
   minuteMs,
@@ -15,6 +20,7 @@ import { readManifest } from '@stainlex/status/test-support/publish-pass-fixture
 import { requestAs } from '@stainlex/status/test-support/status-incidents-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { EmergencyFile } from '../../../status/src/interfaces/i-emergency-file.js';
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
 
 const dayMs = 24 * 60 * minuteMs;
@@ -124,6 +130,34 @@ describe('a restored page that catches up (F50, tasks 1742 and 1769)', () => {
       expect(atWrite).toBeGreaterThan(12);
     }
   }, 300_000);
+
+  it('switches the messages off of downtime that only a file has, and names it (task 1805)', async () => {
+    const { backup, world: lost } = await loseDisk();
+    const startMs = lost.page.clock.nowMs + dayMs;
+    const file = await lost.write(openRequest);
+    // A command that died before it could change the page.
+    const planned: EmergencyFile = {
+      ...{ ...file, id: 'plannedfile1', incidentId: 'planneddown1' },
+      action: EmergencyAction.addDowntime,
+      fields: {
+        ...{ name: 'Router change', message: 'Planned.', componentIds: ['webhooks0001'] },
+        scheduledFor: new Date(startMs).toISOString(),
+        scheduledUntil: new Date(startMs + 60 * minuteMs).toISOString(),
+      },
+    };
+    await lost.putFile(planned, planned.id);
+    const world = await lost.restore(await openFile(backup));
+    world.wait(minuteMs);
+
+    await world.buildServer().publish();
+
+    const downtime = await world.page.services.downtimes.read('page', 'planneddown1');
+    expect(downtime?.steps.telling).toEqual({
+      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+    });
+    const findings = await world.createCatchUp().readFindings('page');
+    expect(findings?.silentDowntimes).toEqual([{ id: 'planneddown1', name: 'Router change' }]);
+  });
 
   it('keeps the gate shut until the files are taken in, also when an owner was faster', async () => {
     const { backup, incidentIds, world: lost } = await loseDisk();

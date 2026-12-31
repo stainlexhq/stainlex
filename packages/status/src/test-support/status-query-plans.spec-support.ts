@@ -13,6 +13,7 @@ import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js'
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { ComponentStatusService } from '../services/component-status.service.js';
 import { createStatusClockServices } from '../status-clock.module.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createStatusStore } from '../status-store.module.js';
@@ -269,5 +270,21 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
 
     expect([...texts].filter((sql) => sql.startsWith('INSERT INTO delivery'))).toHaveLength(1);
     expect(scans).toEqual([]);
+  });
+
+  it('finds the open claims of a page without going through the closed ones (task 1805)', async () => {
+    const { database } = await openComponentServers(databases);
+    const statuses = new ComponentStatusService(new CountingRandom(5));
+
+    const details: string[] = [];
+    for (const { sql, values } of statuses.toSpanStatements('page', startMs)) {
+      const plan = await database.readAll<IPlanRow>({ sql: `EXPLAIN QUERY PLAN ${sql}`, values });
+      details.push(...plan.map(({ detail }) => detail));
+    }
+
+    // `earlier` is the search for the last moment of one component.
+    const claimSteps = details.filter((detail) => /^(?:SCAN|SEARCH) componentClaim /.test(detail));
+    expect(claimSteps).not.toEqual([]);
+    expect(claimSteps.filter((detail) => !detail.includes('INDEX openClaim'))).toEqual([]);
   });
 }

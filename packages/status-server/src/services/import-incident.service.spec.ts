@@ -10,6 +10,8 @@ import {
 } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
@@ -337,6 +339,35 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     expect(await readTables()).toEqual(once);
   });
 
+  it('takes an outage off a component that its incident does not name any more', async () => {
+    const outageOf = (id: string): IStandInAccount =>
+      readAccountWith({}, [
+        {
+          ...{ id: 'outage', status: 'resolved', resolved_at: `${today}T07:00:00Z` },
+          said: [
+            ['investigating', `${today}T06:00:00Z`, [id, 'operational', 'major_outage']],
+            ['resolved', `${today}T07:00:00Z`, [id, 'major_outage', 'operational']],
+          ],
+        },
+      ]);
+    const importId = await bring(outageOf('component001'));
+    const [incident] = outageOf('component003').incidents;
+    if (incident === undefined) throw new Error('There is no incident.');
+    const kind = ImportItemKind.incident;
+    await world.staging.save(importId, [
+      { kind, externalId: 'outage', state: ImportItemState.read, document: incident },
+    ]);
+
+    await world.bringEventsOver(importId);
+
+    const readOutages = async (id: string): Promise<number | undefined> =>
+      (await world.findPublicComponent(id)).uptime?.spans.filter(
+        ({ status }) => status === ComponentStatus.majorOutage,
+      ).length;
+    expect(await readOutages('component001')).toBe(0);
+    expect(await readOutages('component003')).toBe(1);
+  });
+
   it('leaves an incident behind of which nothing was ever said, and the preview names it', async () => {
     const account = readAccountWith({ component001: 'major_outage' }, [
       {
@@ -444,7 +475,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     expect(row).toEqual({ incidents: 1_500, updates: 15_000, outages: 1_500 });
     // Once between two batches at the least.
     expect(answerCount).toBeGreaterThanOrEqual(15);
-    // What the components showed is worked out once, and in portions.
+    // What the components showed is worked out once, after the incidents and in two portions.
     const rebuilt = await world.access.server.store.reader.readAll<object>({
       sql: "SELECT id FROM change WHERE action = 'importSpans'",
       values: [],
