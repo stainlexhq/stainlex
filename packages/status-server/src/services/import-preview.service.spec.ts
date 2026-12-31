@@ -89,6 +89,7 @@ const ofInstatus: readonly ImportSubject[] = [
   ...[ImportSubject.hiddenEvents, ImportSubject.unknownThings, ImportSubject.ownPercentages],
   ...[ImportSubject.repeatedMaintenances, ImportSubject.notices, ImportSubject.otherLanguages],
   ...[ImportSubject.hiddenComponents, ImportSubject.keptComponents],
+  ...[ImportSubject.keptLeavers, ImportSubject.refusedSubscribers],
   ...[ImportSubject.unknownLeavers, ImportSubject.integrations],
 ];
 

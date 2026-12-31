@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { PeopleGap } from '../enums/people-gap.enum.js';
 import type { IImportReport, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { HostAnswer } from '../test-support/fake-guarded-fetch.spec-support.js';
@@ -10,6 +11,7 @@ import {
   type IInstatusAccount,
   readInstatusAccount,
 } from '../test-support/instatus-stand-in.spec-support.js';
+import { instatusPerson } from '../test-support/instatus-people-world.spec-support.js';
 import { InstatusWorld } from '../test-support/instatus-world.spec-support.js';
 import { describeImportReport, describeImportResult } from './describe-import.function.js';
 
@@ -102,7 +104,10 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
       .filter((first) => !['From Instatus', 'Stays there'].includes(first ?? ''));
     expect(rows).toEqual([...linesByRow.keys()]);
 
-    const report = await preview();
+    const report = await preview({
+      ...readInstatusAccount(),
+      people: [{ ...instatusPerson('ada') }],
+    });
     for (const subject of [...linesByRow.values()].flat()) {
       expect(findLine(report, subject).title, subject).toMatch(/^[A-Z\d]/);
     }
@@ -154,6 +159,36 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
     expect(findLine(report, ImportSubject.otherImages).names).toEqual(['Logo']);
     expect(findLine(report, ImportSubject.linkColour).count).toBe(0);
     expect(findLine(report, ImportSubject.otherColours).text).toContain('Choose yours');
+  });
+
+  it('asks about everybody who is confirmed, and says why', async () => {
+    const people = ['ada', 'bob'].map((name) => ({ ...instatusPerson(name) }));
+    const report = await preview({ ...readInstatusAccount(), people });
+    expect(report.question).toMatchObject({
+      ...{ count: 2, title: '2 people are confirmed at Instatus' },
+    });
+    expect(report.question?.text).toContain('Instatus does not say who was');
+    expect(report).not.toHaveProperty('peopleGap');
+    expect(findLine(report, ImportSubject.unknownLeavers)).toMatchObject({
+      ...{ count: 1, title: 'Who left before your first import' },
+    });
+  });
+
+  it('says why the people stay, and has no other line about them', async () => {
+    const refused = await preview();
+    expect(refused.peopleGap).toBe(PeopleGap.refused);
+    const { text } = findLine(refused, ImportSubject.refusedSubscribers);
+    expect(text).toContain('Make a key with the role Member there and import again');
+    const people = [{ ...instatusPerson('ada'), confirmed: 'yes' }];
+    const unexpected = await preview({ ...readInstatusAccount(), people });
+    expect(unexpected.peopleGap).toBe(PeopleGap.unexpected);
+    expect(findLine(unexpected, ImportSubject.refusedSubscribers).text).toContain(
+      'Their list is not as this release expects it',
+    );
+    for (const report of [refused, unexpected]) {
+      expect(report.question).toBeNull();
+      expect(describeImportReport(report)).not.toMatch(/\b0 |email subscriber/u);
+    }
   });
 
   it('names the incident of a postmortem that its public page does not show', async () => {

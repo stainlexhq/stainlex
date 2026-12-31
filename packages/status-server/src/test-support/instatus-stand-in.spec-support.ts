@@ -55,6 +55,8 @@ export interface IInstatusAccount {
   notices: IJsonObject[];
   /** `null` for a key whose role may not read them, as the recorded one. */
   metrics: IJsonObject[] | null;
+  /** The same of who is confirmed. **Their form is that of the reference: nobody has seen a real one** (raw 19 §9). */
+  people: IJsonObject[] | null;
   /** The components that the public page does not show, though nothing in the answers says so. */
   unlistedIds: string[];
 }
@@ -70,6 +72,7 @@ export function readInstatusAccount(): IInstatusAccount {
     templates: readInstatusFixture('templates'),
     notices: readInstatusFixture('general-notices'),
     metrics: null,
+    people: null,
     unlistedIds: [],
   };
 }
@@ -239,12 +242,12 @@ export class InstatusStandIn implements IHttpRequester {
       ['v1/templates', account.templates],
       ['v1/generic-notices', account.notices],
       ['v1/metrics', account.metrics],
+      ['v2/subscribers', account.people],
     ]);
     const rows = lists.get(`${version}/${list}`);
-    if (rows === undefined) {
-      return list === 'subscribers' ? refusals.roleSubscribers : refusals.undocumentedAddress;
-    }
+    if (rows === undefined) return refusals.undocumentedAddress;
     if (!account.pages.some(({ id }) => id === pageId)) return refusals.otherPage;
-    return rows === null ? refusals.roleMetrics : cutPage(rows, query);
+    if (rows !== null) return cutPage(rows, query);
+    return list === 'subscribers' ? refusals.roleSubscribers : refusals.roleMetrics;
   }
 }

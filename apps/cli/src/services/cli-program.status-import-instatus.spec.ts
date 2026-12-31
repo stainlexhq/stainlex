@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NodeGuardedFetchService } from '../../../../packages/status-runners/src/services/node-guarded-fetch.service.js';
 import { FakeGuardedFetch } from '../../../../packages/status-server/src/test-support/fake-guarded-fetch.spec-support.js';
+import { instatusPerson } from '../../../../packages/status-server/src/test-support/instatus-people-world.spec-support.js';
 import {
   createPublicPageRule,
   type IInstatusAccount,
@@ -144,6 +145,34 @@ describe('stainlex status import instatus (F50, task 1910)', () => {
     expect(JSON.parse(again.stdout)).toMatchObject({ added: [], refreshed: [] });
     expect(await read('SELECT revision FROM page')).toEqual(before);
   }, 120_000);
+
+  it('says while it reads that the key may not read subscribers, once, and in its JSON', async () => {
+    const { setInterval: realInterval } = globalThis;
+    vi.spyOn(globalThis, 'setInterval').mockImplementation(((work: () => void, everyMs: number) =>
+      realInterval(work, Math.min(everyMs, 20))) as typeof setInterval);
+    const [, { stderr, stdout }] = await runImport('instatus', '--dry-run', '--format', 'json');
+    expect(stderr.match(/Your subscribers stay at Instatus\./gu)).toHaveLength(1);
+    expect(stderr).toContain('Make a key with the role Member there and import again');
+    expect(JSON.parse(stdout)).toMatchObject({ subscribers: 'refused', question: null });
+    expect(stdout).not.toMatch(/"title": "0 [^"]*subscriber/u);
+  }, 60_000);
+
+  it('imports nothing before somebody has said what becomes of the people', async () => {
+    instatus.account.people = [{ ...instatusPerson('ada') }];
+    const [exitCode, { stdout }] = await runImport('instatus');
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout).toContain('1 person is confirmed at Instatus');
+    expect(stdout).toContain('--old-subscribers keep');
+    expect(await read('SELECT 1 FROM page')).toEqual([]);
+
+    const [, { stdout: json }] = await runImport(
+      ...(['instatus', '--old-subscribers', 'ask', '--format', 'json'] as const),
+    );
+    expect(JSON.parse(json)).not.toHaveProperty('subscribers');
+    expect(await read('SELECT id, state FROM subscriber')).toEqual([
+      { id: 'ada', state: 'unconfirmed' },
+    ]);
+  }, 60_000);
 
   it('says what is wrong with the key, and never repeats it', async () => {
     vi.stubEnv('INSTATUS_API_KEY', '');

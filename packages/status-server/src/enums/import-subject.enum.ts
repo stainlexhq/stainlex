@@ -30,6 +30,10 @@ export enum ImportSubject {
   emptyEvents = 'emptyEvents',
   unreadSubscribers = 'unreadSubscribers',
   subscribeAgain = 'subscribeAgain',
+  /** Only for a service that does not say who has left: why nobody is taken out. */
+  keptLeavers = 'keptLeavers',
+  /** Only for such a service too: why nobody of the subscribed was read. */
+  refusedSubscribers = 'refusedSubscribers',
   peopleWhoLeftHere = 'peopleWhoLeftHere',
   peopleAskedBefore = 'peopleAskedBefore',
   knownSubscribers = 'knownSubscribers',

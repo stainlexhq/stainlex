@@ -1,13 +1,9 @@
 import {
   hashSubscriberAddress,
   ImportedRowKind,
-  type IStatusStatement,
   type IStatusStore,
   type ISubscriber,
-  SubscriberChannel,
   SubscriberState,
-  SuppressionReason,
-  toSubscriberDeletion,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -15,14 +11,11 @@ import { subscribersAtOnce } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IArrivalPage, IArrivalRun } from '../interfaces/i-arriving-subscriber.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { ILeaver } from '../interfaces/i-missing-people.js';
 import type { ImportStagingService } from './import-staging.service.js';
+import { allChannelsSql, toLeaverStatements } from './leaver-statements.function.js';
 import { toSeenHash } from './seen-hash.function.js';
 import { findStatuspageChannel, readStatuspageAddress } from './statuspage-person.function.js';
-
-/** Every channel, so that the index by address is of use: without it each person who left reads all subscribers. */
-const allChannelsSql = Object.values(SubscriberChannel)
-  .map((channel) => `'${channel}'`)
-  .join(', ');
 
 /**
  * SQL for whether somebody is here only because others brought them: the import from Statuspage or any list, with a proof or without.
@@ -34,12 +27,6 @@ const isBroughtSql = `CASE subscriber.state WHEN '${SubscriberState.unconfirmed}
 
 /** The subscriber on the page `?1`, by the channel `?2` and the hash `?3`, whom others brought. */
 const broughtLeaverSql = `SELECT id FROM subscriber WHERE pageId = ?1 AND channel = ?2 AND addressHash = ?3 AND ${isBroughtSql}`;
-
-/** Somebody who left there and has not come back, by what the database has of them here. */
-interface ILeaver {
-  channel: SubscriberChannel;
-  addressHash: string;
-}
 
 /**
  * Keeps out whoever left at Statuspage (F50, design part 3 §13): of each only the keyed hash of the address is kept. Whoever was
@@ -110,7 +97,15 @@ export class ImportLeaverService {
   /** Writes what is due of some leavers, and nothing when all is as it should be. */
   private async write(pageId: string, leavers: readonly ILeaver[]): Promise<void> {
     const due = await this.listDue(pageId, leavers);
-    const statements = due.flatMap((leaver) => this.toStatements(pageId, leaver));
+    const atMs = this.clock.now().getTime();
+    const statements = due.flatMap((leaver) =>
+      toLeaverStatements(
+        pageId,
+        leaver,
+        { sql: broughtLeaverSql, values: [pageId, leaver.channel, leaver.addressHash] },
+        atMs,
+      ),
+    );
     if (statements.length > 0) await this.store.outsideWrites.write(statements);
   }
 
@@ -140,21 +135,6 @@ export class ImportLeaverService {
   WHERE ${isBroughtSql}`,
       values: [pageId, JSON.stringify(leavers)],
     });
-  }
-
-  /** @returns the statements for one leaver. They look once more: somebody may have confirmed here a moment ago. */
-  private toStatements(pageId: string, { addressHash, channel }: ILeaver): IStatusStatement[] {
-    return [
-      ...toSubscriberDeletion({ sql: broughtLeaverSql, values: [pageId, channel, addressHash] }),
-      {
-        // Mail goes to nobody whose hash is there, so whoever is subscribed here on their own must not get one.
-        sql: `INSERT INTO suppression (addressHash, at, reason) SELECT ?1, ?2, '${SuppressionReason.left}'
-  WHERE NOT EXISTS (SELECT 1 FROM subscriber WHERE pageId = ?3 AND channel IN (${allChannelsSql})
-    AND addressHash = ?1 AND state <> '${SubscriberState.unconfirmed}')
-  ON CONFLICT DO NOTHING`,
-        values: [addressHash, this.clock.now().getTime(), pageId],
-      },
-    ];
   }
 }
 

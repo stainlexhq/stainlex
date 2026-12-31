@@ -3,6 +3,7 @@ import { isColourText } from '@stainlex/status';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStagedPage, IStagedPageNotes } from '../interfaces/i-staged-documents.js';
+import { countLostPeople } from '../services/import-facts.function.js';
 import { countThings } from './import-report-words.constant.js';
 
 /** Its colours for the states, beside the one of the page: works, disrupted, degraded, down, notice and unknown. */
@@ -181,11 +182,17 @@ export const instatusLeftRules: readonly IImportReportRule[] = [
   {
     subject: ImportSubject.subscribeAgain,
     title: () => 'People who follow in Slack, Discord, Google Chat or Teams',
-    text: () => 'Instatus does not give their address, so they must subscribe again.',
+    text: (facts): string => {
+      const count = countLostPeople(facts);
+      const listed =
+        count === 0 ? '' : ` Its list has ${countThings(count, 'such person', 'such people')}.`;
+      return `Instatus does not give their address, so they must subscribe again.${listed}`;
+    },
   },
   {
     subject: ImportSubject.unknownLeavers,
-    title: () => 'Who left before this import',
+    count: () => 1,
+    title: () => 'Who left before your first import',
     text: () =>
       'Instatus does not say who has left, so nobody can tell. Add no older list of subscribers here: some of them may have left since.',
   },

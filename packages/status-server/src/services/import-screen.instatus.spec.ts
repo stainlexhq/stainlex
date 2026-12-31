@@ -5,9 +5,11 @@ import {
   ImportScreens,
   instatusStartPath,
 } from '../test-support/import-screens.spec-support.js';
+import { instatusPerson } from '../test-support/instatus-people-world.spec-support.js';
 import {
   instatusPublicHost,
   instatusStandInKey,
+  readInstatusAccount,
 } from '../test-support/instatus-stand-in.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import type * as pauseFile from './pause.function.js';
@@ -66,6 +68,56 @@ describe('the screen of an import from Instatus (F50, task 1910)', () => {
     expect(again).toContain('Nothing is new since the last import.');
     expect(await readContent()).toEqual(content);
     expect(screens.log).toEqual([]);
+  }, 60_000);
+
+  it('says before the long reading that the key may not read subscribers', async () => {
+    const readings: Array<Promise<string>> = [];
+    screens.onRequest = (path): void => {
+      if (path.includes('/outages')) readings.push(screens.readText());
+    };
+    await screens.readAccount(instatusStandInKey, instatusStartPath);
+    const early = (await readings[0]) ?? '';
+    expect(early).toContain('Your subscribers stay at Instatus');
+    expect(early).toContain('Make a key with the role Member there and import again');
+    const parts = early.split('How far it is')[1] ?? '';
+    expect(parts).not.toContain('Subscribers');
+    expect(await screens.readText()).toContain('Your subscribers stay at Instatus');
+  });
+
+  it('asks the one question, takes out who left there, and changes nothing the third time', async () => {
+    const people = ['ada', 'bob'].map((name) => ({ ...instatusPerson(name) }));
+    await screens.close();
+    screens = await ImportScreens.startInstatus({ ...readInstatusAccount(), people });
+    const readings: Array<Promise<string>> = [];
+    screens.onRequest = (path): void => {
+      if (path.includes('/subscribers') && !path.includes('per_page=1&')) {
+        readings.push(screens.readText());
+      }
+    };
+    const [preview = ''] = (await importOnce()).map(readWords);
+    expect(await readings[0]).toMatch(/Uptime Read Subscribers (?:2 by now )?Reading/u);
+    expect(preview).toContain('2 people are confirmed at Instatus');
+    expect(preview).toContain('Keep them');
+    expect(preview).toContain('Ask them first');
+    const listPeople = (): Promise<object[]> =>
+      screens.query<object>('SELECT id, state FROM subscriber ORDER BY id');
+    expect(await listPeople()).toEqual([
+      { id: 'ada', state: 'active' },
+      { id: 'bob', state: 'active' },
+    ]);
+
+    people.pop();
+    const [second = ''] = (await importOnce()).map(readWords);
+    expect(second).toContain('1 person who left');
+    expect(second).not.toContain('are confirmed at Instatus');
+    expect(await listPeople()).toEqual([{ id: 'ada', state: 'active' }]);
+
+    const content = await readContent();
+    const [, third = ''] = (await importOnce()).map(readWords);
+    expect(third).toContain('Nothing is new since the last import.');
+    expect(await listPeople()).toEqual([{ id: 'ada', state: 'active' }]);
+    expect(await readContent()).toEqual(content);
+    expect(await screens.query('SELECT 1 FROM notice')).toEqual([]);
   }, 60_000);
 
   it('asks for the key of the same service again, and tells what went wrong there only', async () => {

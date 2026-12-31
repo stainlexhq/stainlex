@@ -4,12 +4,14 @@ import { formatLength } from '../browser/format-length.js';
 import { importAgainPath, importPath } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
 import { importSourceWords } from '../constants/import-source-words.constant.js';
+import { describePeopleGap } from '../constants/instatus-people-rules.constant.js';
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import type { ImportSource } from '../enums/import-source.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
 import type { IImportPart, ImportPartState, IImportProgress } from '../interfaces/i-import-run.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminFormService } from './admin-form.service.js';
+import { renderMessage } from './admin-message.function.js';
 import { renderSourceName } from './import-source-name.function.js';
 import { listReadParts, listWrittenParts } from './import-parts.function.js';
 import { renderPanel } from './incident-facts.function.js';
@@ -38,6 +40,13 @@ function renderParts(
 `;
   });
   return renderPanel(reading.progress, safeHtml`<ul class="rows">${rows}</ul>`);
+}
+
+/** @returns the parts, under the reason why the people of the account will not be read when there is one. */
+function renderWithGap({ peopleGap }: IImportProgress, parts: SafeHtml): SafeHtml {
+  if (peopleGap === null) return parts;
+  const message = renderMessage({ tone: 'ask', ...describePeopleGap(peopleGap) });
+  return safeHtml`<div>${message}${parts}</div>`;
 }
 
 /** @returns news that the script keeps up to date. */
@@ -71,7 +80,8 @@ export class ImportProgressContentService {
     }
     const leftMs = progress.waitingCount * statuspageApi.intervalMs;
     const timeLeft = leftMs < worthSayingMs ? '' : ` ${reading.timeLeft(formatLength(leftMs))}`;
-    const content = safeHtml`${renderParts(listReadParts(progress, source), states)}<p class="small muted">${importSourceWords[source].reading.slow}${timeLeft}</p>`;
+    const parted = renderParts(listReadParts(progress, source), states);
+    const content = safeHtml`${renderWithGap(progress, parted)}<p class="small muted">${importSourceWords[source].reading.slow}${timeLeft}</p>`;
     return renderLive(close, closeText, content);
   }
 

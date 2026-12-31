@@ -13,6 +13,8 @@ export interface IStatusImportJsonReport extends Pick<IImportResult, 'otherPages
   source?: IImportReport['source'];
   /** What the page is called at its service. */
   pageName: string;
+  /** Why the subscribers of the account were not read, in place of any number of them; left out when they were. */
+  subscribers?: IImportReport['peopleGap'];
   /** What comes over, what waits and what stays; once it is imported, only what waits and what stays. */
   lines: readonly StatusImportJsonLine[];
   /** What the import added; empty before it. */

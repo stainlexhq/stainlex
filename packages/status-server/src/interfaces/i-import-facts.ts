@@ -1,5 +1,6 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportSource } from '../enums/import-source.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { ImportSubject } from '../enums/import-subject.enum.js';
 import type { INamedThings } from './i-import-report.js';
 import type { IImportedSubscribers } from './i-imported-subscribers.js';
@@ -109,6 +110,8 @@ export interface IImportFacts {
   uptime: IImportUptimeFacts;
   /** Outages of the day of the reading that belong to no incident and are over, by component and day. */
   lostOutages: INamedThings;
+  /** Why the people of Instatus were not read; `null` when they were, and for Statuspage. */
+  peopleGap: PeopleGap | null;
   /** The lists that Statuspage did not give to this key or this plan. */
   refusedLists: readonly ImportItemKind[];
   left: IImportLeftFacts;

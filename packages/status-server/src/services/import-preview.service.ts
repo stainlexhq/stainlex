@@ -1,8 +1,7 @@
-import { importReportRules } from '../constants/import-report-rules.constant.js';
-import { instatusReportRules } from '../constants/instatus-report-rules.constant.js';
 import {
   describePrivatePage,
   importQuestionWords,
+  instatusQuestionWords,
 } from '../constants/import-report-words.constant.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
 import { ImportSource } from '../enums/import-source.enum.js';
@@ -17,6 +16,7 @@ import type {
 import { isPrivatePage } from './import-facts.function.js';
 import type { ImportFactsService } from './import-facts.service.js';
 import { toImportSourceNote } from './import-source.function.js';
+import { listReportRules } from './report-rules.function.js';
 
 /** The diagnostic of each outcome (appendix 2 §H). */
 const codes: Readonly<Record<ImportOutcome, IImportReportLine['code']>> = {
@@ -68,7 +68,8 @@ function toLine(
 /** @returns the question about people who may have been added without being asked; `null` without any, since then nothing is open. */
 function toQuestion(facts: IImportFacts): IImportQuestion | null {
   const count = facts.arrivals.oldCount;
-  const { text, title } = importQuestionWords;
+  const { text, title } =
+    facts.source === ImportSource.instatus ? instatusQuestionWords : importQuestionWords;
   return count === 0 ? null : { count, title: title(count), text };
 }
 
@@ -98,10 +99,10 @@ export class ImportPreviewService {
   async createReport(importId: string): Promise<IImportReport | null> {
     const facts = await this.facts.readFacts(importId);
     if (facts === null) return null;
-    const rules = facts.source === ImportSource.instatus ? instatusReportRules : importReportRules;
     return {
       ...{ ...toImportSourceNote(facts.source), importId, pageName: facts.page.name },
-      lines: rules.map(([outcome, rule]) => toLine(outcome, rule, facts)),
+      lines: listReportRules(facts).map(([outcome, rule]) => toLine(outcome, rule, facts)),
+      ...(facts.peopleGap === null ? {} : { peopleGap: facts.peopleGap }),
       question: toQuestion(facts),
       obstacle: toObstacle(facts),
     };

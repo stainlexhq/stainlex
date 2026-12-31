@@ -84,7 +84,7 @@ $ docker compose exec -e INSTATUS_API_KEY status stainlex status import instatus
 
 ## JSON output
 
-`--format json` prints the document of [`status import statuspage`](status-import-statuspage.md#json-output) with `source`, which is `instatus`.
+`--format json` prints the document of [`status import statuspage`](status-import-statuspage.md#json-output) with `source`, which is `instatus`. When the subscribers could not be read it also has `subscribers`: `refused` when the key may not read them, `unexpected` when this release does not know the form of their list.
 
 ## See also
 

@@ -4,6 +4,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import type { ImportSource } from '../enums/import-source.enum.js';
 import type { ImportStage } from '../enums/import-stage.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { ImportChangeService } from '../services/import-change.service.js';
 import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
@@ -99,6 +100,8 @@ export interface IImportListReading {
 export interface IImportProgress {
   /** The lists that were begun, by the kind of their rows. */
   lists: ReadonlyMap<string, IImportListReading>;
+  /** Why the people of the account will not be read; `null` while nothing speaks against it. */
+  peopleGap: PeopleGap | null;
   /** How many questions about uptime were asked. */
   askedCount: number;
   /** How many are still to ask, as far as is known. */

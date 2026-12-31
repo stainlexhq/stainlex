@@ -60,6 +60,13 @@ const instatusParts: readonly IReadPart[] = [
     kinds: [ImportItemKind.template, ImportItemKind.notice, ImportItemKind.metric],
     countedKinds: [],
   },
+  // It is asked nothing more for this: the uptime is worked out from the outages.
+  { name: reading.parts.uptime, kinds: [], countedKinds: [] },
+  {
+    name: reading.parts.subscribers,
+    kinds: [activeSubscriber],
+    countedKinds: [activeSubscriber],
+  },
 ];
 
 const partsBySource: Readonly<Record<ImportSource, readonly IReadPart[]>> = {
@@ -75,10 +82,13 @@ function toState(place: number, nowPlace: number): ImportPartState {
 
 /** @returns the parts of the reading of a service, in their order, each with how far it is. */
 export function listReadParts(
-  { askedCount, lists, waitingCount }: IImportProgress,
+  { askedCount, lists, peopleGap, waitingCount }: IImportProgress,
   source: ImportSource,
 ): readonly IImportPart[] {
-  const readParts = partsBySource[source];
+  // Of people who will not be read something else is said.
+  const readParts = partsBySource[source].filter(
+    ({ kinds }) => peopleGap === null || !kinds.includes(activeSubscriber),
+  );
   const openPlace = readParts.findIndex(
     ({ kinds }) => !kinds.every((kind) => lists.get(kind)?.isRead === true),
   );
@@ -90,10 +100,9 @@ export function listReadParts(
       text: count === 0 ? '' : reading.counted(count),
     };
   });
+  if (source === ImportSource.instatus) return parts;
   const state = toState(readParts.length, nowPlace);
-  // Instatus is asked nothing more: the uptime is worked out from the outages.
-  const isAsked = source === ImportSource.statuspage;
-  const text = state === 'now' && isAsked ? reading.uptimeAsked(askedCount, waitingCount) : '';
+  const text = state === 'now' ? reading.uptimeAsked(askedCount, waitingCount) : '';
   return [...parts, { name: reading.parts.uptime, state, text }];
 }
 

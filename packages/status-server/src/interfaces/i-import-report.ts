@@ -1,4 +1,5 @@
 import type { ImportOutcome } from '../enums/import-outcome.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportFacts } from './i-import-facts.js';
 import type { IImportSourceNote } from './i-import-source-note.js';
@@ -49,6 +50,8 @@ export interface IImportReport extends IImportSourceNote {
   pageName: string;
   /** Every line, in the order in which they are read. */
   lines: readonly IImportReportLine[];
+  /** Why the people of the account are not read; left out when they are. */
+  peopleGap?: PeopleGap;
   /** What must be answered first; `null` when nothing must. */
   question: IImportQuestion | null;
   /** Why it cannot be imported; `null` when it can. */

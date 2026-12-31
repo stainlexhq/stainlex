@@ -33,6 +33,7 @@ const allowedAddresses = [
   `/v1/${pageId}/templates`,
   `/v1/${pageId}/generic-notices`,
   `/v1/${pageId}/metrics`,
+  `/v2/${pageId}/subscribers`,
 ];
 
 let world: InstatusWorld;
@@ -96,7 +97,10 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
     const urls = world.instatus.urls.map((url) => new URL(url));
     expect([...new Set(urls.map(({ origin }) => origin))]).toEqual([instatusOrigin]);
     expect(new Set(urls.map(({ pathname }) => pathname))).toEqual(new Set(allowedAddresses));
-    expect(urls.every(({ searchParams }) => searchParams.get('per_page') === '100')).toBe(true);
+    // Whether the key may read the people is asked with one row; the recorded one may not.
+    const lists = urls.filter(({ pathname }) => !pathname.endsWith('/subscribers'));
+    expect(lists.every(({ searchParams }) => searchParams.get('per_page') === '100')).toBe(true);
+    expect(urls.length - lists.length).toBe(1);
   });
 
   it('continues where it stopped', async () => {
@@ -115,12 +119,13 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
     let isComplete = false;
     let turnCount = 0;
     while (!isComplete) {
-      // Each reader is a new one, as after a restart. The first two answers find the page; it stops while the fourth is on the way.
+      // Each reader is a new one, as after a restart. The first two answers find the page, and
+      // the third says again that the key may not read the people. It stops while the fifth is on the way.
       const stop = new AbortController();
       let count = 0;
       world.onRequest = (): void => {
         count += 1;
-        if (count === 4) stop.abort();
+        if (count === 5) stop.abort();
       };
       ({ isComplete } = await world.read(stop.signal));
       turnCount += 1;
@@ -131,7 +136,7 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
     expect(await readStable()).toEqual(wholeRows);
     expect([...new Set(world.instatus.paths)].sort()).toEqual(wholePaths);
     // Of the lists, only the answer that was under way is asked for again.
-    const lists = world.instatus.paths.filter((path) => !path.startsWith('/v2/pages'));
+    const lists = world.instatus.paths.filter((path) => !/^\/v2\/pages|\/subscribers\?/.test(path));
     expect(lists.length - new Set(lists).size).toBeLessThan(turnCount);
   });
 
@@ -180,8 +185,9 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
 
     expect((await world.read()).isComplete).toBe(true);
 
-    // It sees that nothing remains. Only the client that reads the page after the list of pages is a new one, and is told so once.
-    expect(world.instatus.busyCount).toBe(1);
+    // It sees that nothing remains. The client that reads the page after the list of pages is a new one, and learns it from the first
+    // answer, which is about another address.
+    expect(world.instatus.busyCount).toBe(0);
     // A lease lasts two minutes, and is renewed between two waits.
     expect(Math.max(...waits)).toBe(60_000);
   });

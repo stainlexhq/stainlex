@@ -297,6 +297,23 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
   - Tests: `it('says that a key may not read subscribers, and what to do')`; `it('never says 0 subscribers for a refused list')`.
   - What a subscriber looks like, and what is said of somebody who left, is **still not seen**. 1909 can be built on the documentation, but is not done before a key could read them.
 
+### Task 1909 as built (2026-12-31)
+
+Built on the documentation: **no real list of subscribers was seen yet**, so all of it that Instatus answers is UNCONFIRMED.
+
+- **For the reader of the account (1908).** Its `readAccount` calls `InstatusPeopleReader.askAccess(run)` before anything else and `.read(run)` after everything else. Paths begin with `/v2`, so the base address of its
+  `ISourceApi` is `https://api.instatus.com` without a version. `ImportMissingService`, which the people reader needs, takes the store, the staging and the clock.
+- **One place knows the shape:** `readInstatusSubscriber`. `confirmed`, `approved` and `all` must be there as yes or no, `components` as a list of ids or of objects with an `id`. Anything else, in any row, is taken for no list at all: the rest goes on without people, as after a refusal, and the report says so and what to do (decided 2026-12-31).
+  Only whoever is confirmed and approved is staged. Somebody with an address and a telephone number is two subscribers here, one of them held.
+- **Choices.** `all` with a list of components is that list. A chosen group stands for its components only while nothing else that was chosen is gone, since the missing one may have been the one of that group.
+- **Kept once is kept.** Whom an earlier import brought as active is not in the question again, and still follows what they choose at Instatus.
+- **Who is missing** came from this very page there (`importSource` and `importPageId` in `consentJson`), is in neither of two readings, by id and by address, and has neither confirmed nor chosen here. The second reading is made only when somebody is missing;
+  who comes over is then who is in the second. Nobody is taken out, and the report says why, when the list is empty, refused or not read twice to its end, when those who are here came from another page there, or when more than half of them and more than three
+  are missing. That last figure is a choice.
+- **A leave here always wins** over such a proof, whatever its day: it is only the day of the reading, and an import into a restored copy can come before the server has read who left (`LeaveRecordService`).
+- **A refusal or a list that is not as expected** (`IImportFacts.peopleGap`), at any moment, forgets who was read so far, and the rest goes on. The next reading asks again, since the key may be another one. The report then has no line about people but the one sentence.
+- **Left for 1910:** the other lines that still say "Statuspage", what a first import says about people who left before it, `"subscribers": "refused"` in the JSON, and the progress of the reading.
+
 ## 9. When: in 0.6, or right after?
 
 **Its own release right after 0.6.** 0.6 is built, reviewed and in its last checks. Task 1906 goes through the heart of the finished import, and the drill that 0.6 still has to pass ([core drill](core-drill-v1.md)) imports by that very code.

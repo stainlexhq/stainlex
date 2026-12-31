@@ -153,12 +153,13 @@ function toJsonLines(lines: IImportReport['lines']): readonly StatusImportJsonLi
 
 /** @returns the JSON document: of what the import did, or of what it would do. */
 function toJsonReport(report: IImportReport, result: IImportResult | null): string {
-  const { pageName, question, source } = report;
+  const { pageName, peopleGap, question, source } = report;
   const plan = { lines: report.lines, added: [], refreshed: [], problems: [], otherPages: [] };
   const { added, lines, otherPages, problems, refreshed } = result ?? plan;
   const document: IStatusImportJsonReport = {
     ...{ schemaVersion: cliResultSchemaVersion, isRecorded: result !== null, pageName },
     ...(source === undefined ? {} : { source }),
+    ...(peopleGap === undefined ? {} : { subscribers: peopleGap }),
     ...{ lines: toJsonLines(lines), added: toJsonLines(added), refreshed: toJsonLines(refreshed) },
     ...{ problems, otherPages, question: result === null ? question : null },
   };

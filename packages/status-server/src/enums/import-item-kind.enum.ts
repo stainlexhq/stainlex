@@ -32,6 +32,8 @@ export enum ImportItemKind {
   notice = 'notice',
   /** Somebody who is subscribed. */
   activeSubscriber = 'activeSubscriber',
+  /** Somebody who is subscribed, by a second reading of the same list: for a service that does not say who has left. */
+  recountedSubscriber = 'recountedSubscriber',
   /** Somebody whose address does not work. */
   quarantinedSubscriber = 'quarantinedSubscriber',
   /** Somebody who has left. */

@@ -55,7 +55,7 @@ describe('the import from Statuspage in a browser (F50, task 1808)', options, ()
 
   it('imports, keeps an edit made here, and imports again', async () => {
     // From the first screen of a new page, with one link, one key and two buttons.
-    await browser.evaluate(`document.querySelector('a[href="/import"]').click()`);
+    await browser.evaluate(`document.querySelector('a[href="/import?from=statuspage"]').click()`);
     await waitForWords('API key of Statuspage');
     await stage.giveKey(browser);
     await waitForWords('You can close this window.');
