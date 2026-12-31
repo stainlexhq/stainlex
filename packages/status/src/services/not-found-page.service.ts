@@ -1,5 +1,5 @@
 import { pageWords } from '../constants/page-words.constant.js';
-import { statusIdPattern } from '../constants/status-id-pattern.constant.js';
+import { movedIdPattern } from '../constants/status-id-pattern.constant.js';
 import type { IPageAssetKeys } from '../interfaces/i-page-asset-keys.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { toPageAddress } from './page-address.function.js';
@@ -42,7 +42,7 @@ export class NotFoundPageService {
       isFinal: true,
       changedAtMs: null,
       content: safeHtml`${renderPageHero({ title: words.title, lede: words.lede })}
-<div class="container status-main" data-status-key="page" data-status-id-pattern="${statusIdPattern}">
+<div class="container status-main" data-status-key="page" data-status-id-pattern="${movedIdPattern}">
 <section class="panel" data-status-key="other-pages" aria-labelledby="other-pages">
 <div class="panel-header"><h2 class="panel-title" id="other-pages">${words.pages}</h2></div>
 <div class="panel-body small feeds">${links}</div>

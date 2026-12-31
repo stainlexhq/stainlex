@@ -14,6 +14,7 @@ import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.
 import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import type { IStatuspageList } from '../interfaces/i-statuspage-list.js';
 import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
+import { splitByIds } from './import-id.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
 import type { ImportUptimeReaderService } from './import-uptime-reader.service.js';
@@ -69,11 +70,13 @@ export class StatuspageSourceReader implements IImportSourceReader {
     if (list.kind === ImportItemKind.page) assertPageIsThere(path, answer.status);
     const isRefused = answer.status === 403;
     if (!isRefused) assertAnswered(statuspageApi.source, path, answer);
-    const items = isRefused ? [] : toItems(run.pageId, list, path, answer);
+    const found = isRefused ? [] : toItems(run.pageId, list, path, answer);
+    const { items, unusable } = splitByIds(found);
     // Only an empty page is surely the last one: Statuspage may give fewer rows at a time than it is asked for.
-    const isLast = list.paging === null || items.length === 0;
+    const isLast = list.paging === null || found.length === 0;
     await this.staging.save(run.importId, [
       ...items,
+      ...unusable,
       ...(await this.planQuestions(run, list.kind, items)),
       toProgressItem(list.kind, { nextPage: page + 1, isRefused }, isLast),
     ]);

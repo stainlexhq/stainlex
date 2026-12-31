@@ -16,8 +16,9 @@ import { StatusPageStage } from './status-page-stage.ts';
 const browserPath = findBrowser();
 const options = { skip: browserPath === null && !isCi, timeout: 90_000 };
 
-/** An id as Instatus makes them, and one of ours. */
-const oldIds = ['cl9x2m1q8zp0000k3j9xabcde1', 'k3j9x2m1q8zp'] as const;
+/** Ids as Instatus makes them, and one of ours, which no old address had. */
+const oldIds = ['cl9x2m1q8zp0000k3j9xabcde1', 'clmabcdefghijk0123456789xyz'] as const;
+const ownId = 'k3j9x2m1q8zp';
 
 /** What `404.html` does in a real browser with the addresses that incidents had at Instatus. */
 describe('an address of the page at Instatus (F50, task 1907)', options, () => {
@@ -62,7 +63,8 @@ describe('an address of the page at Instatus (F50, task 1907)', options, () => {
     );
     stage.storeFile('/404.html', html.toString());
     stage.storeFile(`${folder}/${script.key}`, script.text);
-    for (const id of oldIds) stage.storeFile(`${folder}/incidents/${id}`, `<h1>${id}</h1>`);
+    for (const id of [...oldIds, ownId])
+      stage.storeFile(`${folder}/incidents/${id}`, `<h1>${id}</h1>`);
   }
 
   /** @returns the whole address of a path, as an old link has it. */
@@ -88,10 +90,16 @@ describe('an address of the page at Instatus (F50, task 1907)', options, () => {
     const unasked = [
       ...[`/${id}`, `/incident/${id}`, `/status/incidents/${id}x`, `/status/history/${id}`],
       ...[`/status/${id}/`, `/status/incident/x/${id}`, `/status/${id.toUpperCase()}`],
-      ...['/status/abcdefghijk', `/status/${'a'.repeat(41)}`, `/status//${id}`, '/status/a%2Fb'],
+      ...[`/status/${ownId}`, `/status/incident/${ownId}`, '/status/subscriptions'],
+      ...[
+        `/status/${'a'.repeat(19)}`,
+        `/status/${'a'.repeat(41)}`,
+        `/status//${id}`,
+        '/status/a%2Fb',
+      ],
     ];
     // They look like an id, and are a word or an incident that is gone.
-    const asked = ['/status/subscriptions', '/status/incident/cl9x2m1q8zp0000k3j9xabcde2'];
+    const asked = ['/status/scheduledmaintenances', '/status/incident/cl9x2m1q8zp0000k3j9xabcde2'];
     for (const path of [...unasked, ...asked]) {
       const before = stage.requests.length;
       await browser.goTo(toUrl(path));

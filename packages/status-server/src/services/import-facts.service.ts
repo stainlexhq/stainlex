@@ -142,6 +142,8 @@ export class ImportFactsService {
       emptyNames,
       templates,
       metrics,
+      unusableNames,
+      unusablePeopleCount,
       people,
       counts,
       uptime,
@@ -154,6 +156,8 @@ export class ImportFactsService {
       this.readNames(importId, ImportItemKind.incident, `AND NOT ${hasUpdatesSql}`),
       this.readTemplates(importId),
       this.readNames(importId, ImportItemKind.metric),
+      this.readNames(importId, ImportItemKind.unusableId),
+      this.countUnusablePeople(importId),
       this.readPeople(importId),
       this.staging.list(importId, ImportItemKind.subscriberCounts, '', 1),
       this.readUptime(importId),
@@ -171,8 +175,10 @@ export class ImportFactsService {
       drafts: toNamedThings(draftNames),
       emptyEvents: toNamedThings(emptyNames),
       metrics: toNamedThings(metrics),
+      unusableIds: toNamedThings(unusableNames),
       unconfirmedCount: countUnconfirmed(counted),
-      unreadCount: countUnread(counted, people),
+      // Those who stay behind for their id were read, and have a line of their own.
+      unreadCount: Math.max(0, countUnread(counted, people) - unusablePeopleCount),
       refusedLists: toRefusedLists(lists),
     };
   }
@@ -246,6 +252,16 @@ export class ImportFactsService {
       values: [importId, kind],
     });
     return rows.map(({ name }) => name);
+  }
+
+  /** @returns how many people who are subscribed there have an id that cannot be used. */
+  private async countUnusablePeople(importId: string): Promise<number> {
+    const [row] = await this.reader.readAll<ICountRow>({
+      sql: `SELECT COUNT(*) AS count FROM importItem
+  WHERE importId = ?1 AND kind = ?2 AND documentJson ->> 'kind' IN (SELECT value FROM json_each(?3))`,
+      values: [importId, ImportItemKind.unusableId, JSON.stringify(peopleKinds)],
+    });
+    return row?.count ?? 0;
   }
 
   private readPeople(importId: string): Promise<IImportPeopleRow[]> {

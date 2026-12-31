@@ -247,13 +247,16 @@ describe('every route of the admin (F50, task 1775)', () => {
     const found: string[] = [];
     for (const route of handler.routes) {
       await admin.clearLimits();
-      for (const request of listRequests(route, callers)) {
+      // Side by side: one after the other, over twenty thousand requests spend most of their time waiting.
+      const requests = listRequests(route, callers);
+      const statuses = await Promise.all(requests.map(ask));
+      requests.forEach((request, index) => {
         const { method, caller, sender, formToken } = request;
         const isTokenRight = formToken !== undefined && formToken === caller.formToken;
         const line = `${method} ${route.path}, ${caller.name}, from ${sender.name}, token ${isTokenRight ? 'right' : 'wrong'}:`;
         wanted.push(`${line} ${String(decideStatus(request))}`);
-        found.push(`${line} ${String(await ask(request))}`);
-      }
+        found.push(`${line} ${String(statuses[index])}`);
+      });
     }
 
     expect(found.filter((line, index) => line !== wanted[index])).toEqual([]);

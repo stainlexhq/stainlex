@@ -8,5 +8,11 @@
  */
 export const statusIdPattern = '[a-z0-9]{12,40}';
 
+/**
+ * What an id in an old address of Instatus may be, as {@link statusIdPattern}. Theirs have 25 characters and more, so a shorter word
+ * that somebody mistyped is not taken for one.
+ */
+export const movedIdPattern = '[a-z0-9]{20,40}';
+
 /** An id made here: of a change, or of what a change without the admin opens. These stay at 12 (F50, appendix §A). */
 export const newStatusIdPattern = /^[a-z0-9]{12}$/;

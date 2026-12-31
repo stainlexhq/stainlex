@@ -197,10 +197,22 @@ describe('stainlex status import statuspage (F50, task 1808)', () => {
   it('says which pages there are when the account has several, and takes --page', async () => {
     const { page } = readRecordedAccount();
     await statuspage.close();
-    await openAccount({ otherPages: [{ ...page, id: 'two', name: 'Second', subdomain: 'two' }] });
+    const otherPages = [
+      { ...page, id: 'secondpage01', name: 'Second', subdomain: 'two' },
+      { ...page, id: '../../index.html', name: 'Third', subdomain: 'three' },
+    ];
+    await openAccount({ otherPages });
     const [exitCode, { stderr }] = await runImport('--dry-run');
     expect(exitCode).toBe(ExitCode.usage);
     expect(stderr).toContain(`--page ${page.id}  Larkmoor, https://larkmoor.statuspage.io`);
+
+    expect(stderr).toContain('--page secondpage01');
+    expect(stderr).not.toContain('index.html');
+
+    const [refusedExitCode, refused] = await runImport('--page', '../../index.html');
+    expect(refusedExitCode).toBe(ExitCode.failed);
+    expect(refused.stderr).toContain('The id of this page at Statuspage cannot be used here.');
+    expect(refused.stderr).not.toContain('index.html');
 
     const [namedExitCode] = await runImport('--dry-run', '--page', page.id);
     expect(namedExitCode).toBe(ExitCode.success);

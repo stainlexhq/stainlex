@@ -44,8 +44,9 @@ export function createPeople(
   fields: Partial<IStatuspageSubscriber> = {},
 ): IStatuspageSubscriber[] {
   const { created_at = '2025-05-01T10:00:00Z', mode = 'email' } = fields;
+  const idStart = `${mode}${created_at}`.toLowerCase().replace(/[^a-z0-9]/g, '');
   return Array.from({ length: count }, (_value, place) => ({
-    ...{ id: `${mode}${created_at}${String(place)}`, mode, created_at },
+    ...{ id: `${idStart}${String(place).padStart(5, '0')}`, mode, created_at },
     ...{
       skip_confirmation_notification: false,
       email: `sentinel${created_at.replace(/\D/g, '')}n${String(place)}@example.com`,

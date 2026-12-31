@@ -53,6 +53,14 @@ export interface IImportUptime {
   partialSeconds: number | null;
 }
 
+/** What is kept of something whose id cannot be one here. */
+export interface IUnusableId {
+  /** What it would have been. */
+  kind: ImportItemKind;
+  /** What it is called there; for a person never their address. */
+  name: string;
+}
+
 /** What a person answered to the question of the preview. */
 export interface IImportChoice {
   oldSubscribers: OldSubscriberChoice;
@@ -74,6 +82,7 @@ export interface IImportDocuments {
   [ImportItemKind.outage]: IStagedOutage;
   [ImportItemKind.publicProof]: IStagedProof;
   [ImportItemKind.template]: IStagedTemplate;
+  [ImportItemKind.unusableId]: IUnusableId;
   [ImportItemKind.metric]: StagedMetric;
   [ImportItemKind.notice]: IStagedNamedThing;
   [ImportItemKind.activeSubscriber]: StagedSubscriber;

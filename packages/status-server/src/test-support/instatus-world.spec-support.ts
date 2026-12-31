@@ -26,6 +26,11 @@ import {
 /** A minute after the trial page was recorded, so that what was open then still is. */
 const startMs = Date.parse('2026-12-03T13:05:00Z');
 
+/** @returns whether a maintenance was over before it could begin. */
+function isCalledOff({ resolved = null, start = null }: IJsonObject = {}): boolean {
+  return typeof resolved === 'string' && typeof start === 'string' && resolved < start;
+}
+
 /** An importer over one database file and one stand-in for Instatus. Waiting moves the clock and takes no time. */
 export class InstatusWorld {
   /** When each request came, by the clock. */
@@ -107,10 +112,7 @@ export class InstatusWorld {
     if (unlistedIds.includes(path.slice(1))) {
       return { text: '<h1>Larkmoor</h1>', address: 'https://larkmoor.instatus.com/' };
     }
-    const { resolved = null, start = null } = found ?? {};
-    const isCalledOff =
-      typeof resolved === 'string' && typeof start === 'string' && resolved < start;
-    return isCalledOff ? { status: 500 } : { text: `<h1>${found?.name as string}</h1>` };
+    return isCalledOff(found) ? { status: 500 } : { text: `<h1>${found?.name as string}</h1>` };
   };
 
   /** What the stand-in does when a request comes, beside noting the time. */

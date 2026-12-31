@@ -280,7 +280,7 @@ describe('the other pages (F50, task 1734)', () => {
       .toString();
 
     for (const path of ['/', '/history', '/uptime']) expect(page).toContain(`<a href="${path}">`);
-    expect(page).toContain('data-status-id-pattern="[a-z0-9]{12,40}"');
+    expect(page).toContain('data-status-id-pattern="[a-z0-9]{20,40}"');
   });
 
   it('escapes hostile names', () => {

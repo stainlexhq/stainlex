@@ -1,3 +1,4 @@
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { drawMarkdown } from '../../../status/src/services/draw-markdown.function.js';
 import { toPlainText } from '../../../status/src/test-support/plain-text.spec-support.js';
 import { describe, expect, it } from 'vitest';
@@ -44,7 +45,7 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
 
     const kept = [
       ...['A < B, and C > D', '- found\n- being fixed', '    code\n\n\n# Title  \nx &amp; y'],
-      ...['<script>alert(1)</script>', '<div onclick="x()">a</div>', '<b>never closed', 'a</b>'],
+      ...['<div onclick="x()">a</div>', '<b>never closed', 'a</b>'],
       ...[
         '`<p>` and ```\n<b>x</b>\n```',
         '<a href="javascript:alert(1)">x</a>',
@@ -54,6 +55,14 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
       '<iframe src="https://example.com"></iframe>',
     ];
     for (const text of kept) expect(service.convert(text)).toBe(text);
+  });
+
+  it('brings nothing over that no reader saw there', () => {
+    expect(service.convert('Working.<!-- internal note -->')).toBe('Working.');
+    expect(service.convert('<p>One.<!-- <b>note</b> --></p><script>alert(1)</script>Two.')).toBe(
+      'One.\n\nTwo.',
+    );
+    expect(service.convert('`<!-- an example -->`')).toBe('`<!-- an example -->`');
   });
 
   it('turns what is odd but allowed', () => {
@@ -169,12 +178,12 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
       '<a href=" ',
       ' ',
     ];
-    const startedAt = performance.now();
+    const startedAt = readThreadTimeMs();
     for (const text of texts) {
       service.convert(`${text.repeat(many)}<br>`);
       service.convert(`<b>${text.repeat(many)}</b>`);
     }
     // Any step that goes by the square of the length takes minutes here.
-    expect(performance.now() - startedAt).toBeLessThan(5_000);
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(5_000);
   });
 });

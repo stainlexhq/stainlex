@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { ComponentStatus, createStatusModule } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { buildTrialRequest } from '../browser/api-trial-request.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import type { ITrialCall } from '../interfaces/i-trial-call.js';
@@ -66,9 +67,9 @@ describe('the screen "API" (F50, task 1783)', () => {
       const answer = await handler.handle(new Request(`${adminOrigin}/api`, { headers }), '::1');
       expect(await answer.text()).toContain(`<dd class="api-code">${adminOrigin}</dd>`);
     }
-    const startedAt = performance.now();
+    const startedAt = readThreadTimeMs();
     await access.buildAdminHandler({ adminUrl: `${adminOrigin}${'/'.repeat(100_000)}x` });
-    expect(performance.now() - startedAt).toBeLessThan(1500);
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(1500);
   });
 
   it('allows calls to our own host on this page alone', async () => {

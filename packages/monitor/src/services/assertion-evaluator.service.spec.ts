@@ -7,6 +7,7 @@ import type { IMonitorAssertionConfig } from '../interfaces/i-monitor-assertion-
 import type { IMonitorHttpExchange } from '../interfaces/i-monitor-http-exchange.js';
 import type { IRedactionSet } from '../interfaces/i-redaction-set.js';
 import type { IVariableScope } from '../interfaces/i-variable-scope.js';
+import { readThreadTimeMs } from '../test-support/thread-time.spec-support.js';
 import { AssertionEvaluatorService } from './assertion-evaluator.service.js';
 
 const evaluator = new AssertionEvaluatorService();
@@ -219,9 +220,9 @@ describe('AssertionEvaluatorService', () => {
   );
   it('isNumber on a long run of digits that is not a number fails in linear time (CodeQL js/polynomial-redos)', () => {
     const body = JSON.stringify({ v: `${'0'.repeat(200_000)}x` });
-    const startedAtMs = performance.now();
+    const startedAtMs = readThreadTimeMs();
     expect(onJson(body, ComparisonOperator.isNumber)).toBe(fails);
-    expect(performance.now() - startedAtMs).toBeLessThan(1000);
+    expect(readThreadTimeMs() - startedAtMs).toBeLessThan(1000);
   });
   it('lessThan on number: holds', () =>
     expect(onJson('{"v":1}', ComparisonOperator.lessThan, 2)).toBe(holds));
