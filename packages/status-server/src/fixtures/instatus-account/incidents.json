@@ -1,0 +1,125 @@
+[
+  {
+    "name": "Checkout is slow",
+    "description": "A text about this incident that the public page does not show.",
+    "id": "cm0larkmoorincident000001",
+    "notify": false,
+    "status": "INVESTIGATING",
+    "started": "2026-12-31T09:09:19.054Z",
+    "resolved": null,
+    "duration": null,
+    "createdAt": "2026-12-31T09:09:37.354Z",
+    "updatedAt": "2026-12-31T09:11:43.613Z",
+    "automated": null,
+    "impact": "NONE",
+    "appId": null,
+    "siteId": "cm0larkmoorpage0000000001",
+    "importedFrom": null,
+    "thirdPartyIncidentId": null,
+    "visibilityState": "PUBLISHED",
+    "createdByType": "TEAMMEMBER",
+    "createdByTeamMemberId": "cm0larkmoormember00000001",
+    "createdByMonitorLogId": null,
+    "createdByThirdPartyMonitorId": null,
+    "assignedTeamMemberId": "cm0larkmoormember00000001",
+    "subscribersNotified": false,
+    "isMigratedToOutageDurations": true,
+    "slackChannelId": null,
+    "slackAnnouncementMessageId": null,
+    "teamsChannelId": null,
+    "teamsWelcomeCardActivityId": null,
+    "teamsGeneralChannelMessageId": null,
+    "callUrl": null,
+    "updates": [
+      {
+        "message": "",
+        "messageHtml": "",
+        "id": "cm0larkmoorupdate000000001",
+        "status": "INVESTIGATING",
+        "notify": false,
+        "started": "2026-12-31T09:10:06.975Z",
+        "ended": null,
+        "duration": 46,
+        "createdAt": "2026-12-31T09:10:25.242Z",
+        "updatedAt": "2026-12-31T09:11:10.642Z",
+        "incidentId": "cm0larkmoorincident000001",
+        "thirdPartyIncidentUpdateId": null,
+        "importedFrom": null,
+        "attachments": [],
+        "statuses": [],
+        "translations": {
+          "message": {
+            "en": ""
+          },
+          "messageHtml": {
+            "en": ""
+          }
+        }
+      },
+      {
+        "message": "We are looking into slow answers of the checkout.",
+        "messageHtml": "We are looking into slow answers of the checkout.",
+        "id": "cm0larkmoorupdate000000002",
+        "status": "INVESTIGATING",
+        "notify": false,
+        "started": "2026-12-31T09:09:19.054Z",
+        "ended": null,
+        "duration": 48,
+        "createdAt": "2026-12-31T09:09:37.362Z",
+        "updatedAt": "2026-12-31T09:10:25.227Z",
+        "incidentId": "cm0larkmoorincident000001",
+        "thirdPartyIncidentUpdateId": null,
+        "importedFrom": null,
+        "attachments": [],
+        "statuses": [],
+        "translations": {
+          "message": {
+            "en": "We are looking into slow answers of the checkout."
+          },
+          "messageHtml": {
+            "en": "We are looking into slow answers of the checkout."
+          }
+        }
+      },
+      {
+        "message": "We are looking into slow answers of the checkout.",
+        "messageHtml": "We are looking into slow answers of the checkout.",
+        "id": "cm0larkmoorupdate000000003",
+        "status": "INVESTIGATING",
+        "notify": true,
+        "started": "2026-12-31T09:10:52.406Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-31T09:11:10.655Z",
+        "updatedAt": "2026-12-31T09:11:10.655Z",
+        "incidentId": "cm0larkmoorincident000001",
+        "thirdPartyIncidentUpdateId": null,
+        "importedFrom": null,
+        "attachments": [],
+        "statuses": [],
+        "translations": {
+          "message": {
+            "en": "We are looking into slow answers of the checkout."
+          },
+          "messageHtml": {
+            "en": "We are looking into slow answers of the checkout."
+          }
+        }
+      }
+    ],
+    "components": [],
+    "user": {
+      "id": "cm0larkmoorperson00000001",
+      "name": "Robin Example",
+      "email": "robin@example.com"
+    },
+    "translations": {
+      "name": {
+        "en": "Checkout is slow"
+      },
+      "description": {
+        "en": "A text about this incident that the public page does not show."
+      }
+    }
+  }
+]

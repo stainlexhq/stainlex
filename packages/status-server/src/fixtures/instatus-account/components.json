@@ -1,0 +1,42 @@
+[
+  {
+    "name": "Card payments",
+    "description": "",
+    "nameHtml": "<p>Card payments</p>",
+    "descriptionHtml": "",
+    "id": "cm0larkmoorcomponent00001",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 1,
+    "showUptime": true,
+    "createdAt": "2026-12-31T09:00:36.603Z",
+    "updatedAt": "2026-12-31T09:00:36.603Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000001",
+    "uniqueEmail": "larkmoor-card-payments@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": false,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "children": [],
+    "translations": {
+      "name": {
+        "en": "Card payments"
+      },
+      "nameHtml": {
+        "en": "<p>Card payments</p>"
+      }
+    }
+  }
+]

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "Larkmoor",
+    "htmlInMeta": "",
+    "htmlAboveHeader": "",
+    "htmlBelowHeader": "",
+    "htmlAboveFooter": "",
+    "htmlBelowFooter": "",
+    "htmlBelowSummary": "",
+    "id": "cm0larkmoorpage0000000001",
+    "subdomain": "larkmoor",
+    "pageType": "PUBLIC",
+    "teamId": "cm0larkmoorspace000000001",
+    "logoUrl": "https://images.example.com/logo.png",
+    "faviconUrl": "https://images.example.com/icon.png",
+    "websiteUrl": null,
+    "customDomain": null,
+    "publicEmail": null,
+    "status": "HASISSUES",
+    "subscribeBySms": false,
+    "sendSmsNotifications": true,
+    "language": "en",
+    "useLargeHeader": null,
+    "brandColor": "#111",
+    "okColor": "rgba(51, 177, 126, 1)",
+    "disruptedColor": "#DFE0E1",
+    "degradedColor": "#DFE0E1",
+    "downColor": "#DFE0E1",
+    "noticeColor": "#DFE0E1",
+    "unknownColor": "#DFE0E1",
+    "googleAnalytics": null,
+    "smsService": null,
+    "uptimeDaysDisplay": "BARS",
+    "uptimeOutageDisplay": "LENGTH",
+    "launchDate": null,
+    "cssGlobal": null,
+    "onboarded": null,
+    "createdAt": "2026-12-31T09:00:00.000Z",
+    "updatedAt": "2026-12-31T09:10:39.960Z",
+    "workspaceId": "cm0larkmoorspace000000001",
+    "translations": {
+      "name": {
+        "en": "Larkmoor"
+      }
+    }
+  }
+]

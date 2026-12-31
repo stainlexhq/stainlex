@@ -1,0 +1,22 @@
+{
+  "page": {
+    "name": "Larkmoor",
+    "url": "https://larkmoor.instatus.com",
+    "status": "HASISSUES"
+  },
+  "activeIncidents": [
+    {
+      "id": "cm0larkmoorincident000001",
+      "name": "Checkout is slow",
+      "started": "2026-12-31T09:09:19.054Z",
+      "status": "INVESTIGATING",
+      "impact": "NONE",
+      "url": "https://larkmoor.instatus.com/cm0larkmoorincident000001",
+      "updatedAt": "2026-12-31T09:11:43.613Z",
+      "lastUpdate": {
+        "message": "We are looking into slow answers of the checkout.",
+        "createdAt": "2026-12-31T09:11:10.655Z"
+      }
+    }
+  ]
+}

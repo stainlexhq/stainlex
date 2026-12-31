@@ -67,9 +67,21 @@ translates once, on the way in; nothing later knows Instatus's words.
 An unknown status, state or shape never becomes a guess: the thing stays behind and is named, or the reading stops with "gave an answer that
 this release cannot read".
 
+**Correction of 2026-12-31, after the first part of task 1905** ([raw 20][r20]). Where this differs from the table, this holds:
+- Maintenances are listed by `/v1/…/maintenances`. The documented `/v2` is refused with `route_not_allowed`.
+- The list of components has no `group`: a child has `groupId`, a group has `isParent`. A hidden one is to be told by `archivedAt`.
+- `updates` come in no order: sort them by `started`, then `createdAt`. An update may have an empty text. Its `duration` is in seconds, not minutes.
+- `messageHtml` may be without any tag.
+- **Postmortems come over after all:** a published one is an update with the status `POSTMORTEM`, while the incident stays `RESOLVED`. The line on postmortems in §2 no longer holds.
+- `impact` is in the list of incidents. Its `description` is a text that the public page does not show: never stage it.
+
 **Asking.** No limit is documented, so it asks as slowly as Statuspage: one question each 1.1 seconds, a minute's wait after a 429 or
 as long as `Retry-After` says up to ten minutes, five tries, until an empty page. Only documented addresses, or the key gets `route_not_allowed`. 25,000 subscribers take
 about five minutes, 300 maintenances another five.
+
+**Correction of 2026-12-31.** There are limits, in the headers of each answer and by address: 100 requests in 5 minutes for incidents, maintenances, outages, and for one incident ([raw 20 §2][r20]). One
+question each 1.1 seconds breaks that after 100 of the same address. So the reader for Instatus also reads `RateLimit-Remaining` and `RateLimit-Reset`, and waits for the reset when nothing remains. If subscribers have the same limit
+(not seen), 25,000 of them take about a quarter of an hour. A 500 with "No status page for that" means that the thing is not there: it is not tried again.
 
 ## 4. What becomes neutral, and what is not touched
 
@@ -122,6 +134,9 @@ Everything else follows today's rule: what is new is added, what nobody changed 
   unknown id has) stays behind and is counted: "4 incidents your page does not show". It costs a request for each that is not here yet. An answer that is neither stops the import.
 - **Pages.** `private` or `secureLink` in the list refuses the page. If neither is reliable, a page whose front cannot be read without a key is taken for private.
 - The people in `user`, `responders` and groups are never staged.
+- **Added 2026-12-31:** a field was found, `visibilityState`, `PUBLISHED` on a public incident ([raw 20 §5][r20]). Only `PUBLISHED` comes over; any other value, or none, stays behind and is counted. Its value for a private
+  incident is not seen yet, so asking the public page stays planned until it is. There, `/<id>` has to be asked, not `/incident/<id>`, which leads on for an unknown id as well. A page has `pageType`: only `PUBLIC` is read, and neither
+  `private` nor `secureLink` was in the list.
 
 ### 5.4 Uptime
 - Nothing has to be asked day by day: outages come a hundred at a time, and the days are worked out here.
@@ -144,6 +159,7 @@ Everything else follows today's rule: what is new is added, what nobody changed 
 logo. The key follows, and beside it where to get it, for the chosen service. The rest is as it is. Set-up says "Is your page at Statuspage or Instatus?"
 
 - Key of Instatus: "Developer, New key. Choose *Can only view*, only this page, and an end." Unlike at Statuspage, it need not open everything.
+  **Correction of 2026-12-31:** it must also name the role. A key with the role Editor may not read subscribers or metrics ([raw 20 §1][r20]). "Choose the role *Member*" is the likely text; it is not seen yet.
 - **A key that begins with `inst_sk_` is never sent to Statuspage:** the form says that it belongs to Instatus. The other way round it cannot be told, since older keys have no
   such beginning.
 - Lines read as for Statuspage, with the other name. Lines of one service only: §2, short links, the eleven colours, folders.
@@ -177,6 +193,7 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 - **Files.** `wiki/99-method/raw/20-instatus-import-answers.md` (or the next free number), `V/fixtures/instatus-account/`.
 - **Build.** Fill the account by its API with a second key that may change things; read it with a view-only key. Invent ids in the fixtures, leave out names, addresses and keys.
 - **Failing tests first.** None: a spike. **Done when.** Each gap of §3 and §5 is closed, or this plan has a v2.
+- **State on 2026-12-31: the first part is done, on a nearly empty page** ([raw 20][r20]), with first fixtures. Open: filling the page, a key that can only view with the role Member, and reading again.
 
 ### Task 1906: an import knows its service (M)
 - **Goal.** §4 without any change that a user of Statuspage can see. **Depends on.** Release 0.6 being cut.
@@ -230,6 +247,14 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 - **Goal.** What only a real account proves (§7). **Depends on.** 1905, 1911, and a clear review of 1906 to 1910.
 - **Done when.** Every figure of uptime equals Instatus's own to its last digit or has a named reason; a private incident stayed behind; a second run was right; nobody got an email. The key is revoked.
 
+### What 1906 to 1909 must know (added 2026-12-31, from [raw 20][r20])
+
+- **1906.** The waits of `SourceApiClient` are by address and follow the headers, not one constant for a service. Which answer is final is a rule of the service too: Instatus answers 500 for a thing that is not there, and 403 for a page that is not there.
+  It never logs headers: they hold the name that the owner gave the key.
+- **1907.** The ids seen have 25 characters. The three old forms of address are right as planned.
+- **1908.** The corrections in §3 and §5.3. The stand-in begins with the fixtures in `V/fixtures/instatus-account/`; whatever it adds to them (groups, outages, maintenances, private incidents) is documented and not seen, and says so.
+- **1909.** A key whose role may not read subscribers gets `role_not_allowed`. That is a refused list: nobody is taken out, and the report must say that the people did not come, and which role the key needs.
+
 ## 9. When: in 0.6, or right after?
 
 **Its own release right after 0.6.** 0.6 is built, reviewed and in its last checks. Task 1906 goes through the heart of the finished import, and the drill that 0.6 still has to pass ([core drill](core-drill-v1.md)) imports by that very code.
@@ -274,3 +299,4 @@ IN-1 to IN-4 are for the owner. The others stand as recommended unless he object
 [d3]: f50-status-page-design-3-v1.md
 [pl]: f50-status-page-plan-v1.md
 [r19]: ../../99-method/raw/19-instatus-import.md
+[r20]: ../../99-method/raw/20-instatus-import-answers.md
