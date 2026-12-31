@@ -162,6 +162,7 @@ function listFindings({
   groups,
   incidents,
   linkedPages,
+  lostRecords,
   ownChanges,
   silentDowntimes,
   unknownPageCount,
@@ -181,6 +182,8 @@ function listFindings({
     ...(unknownPageCount === 0 ? [] : [renderLine(words.unknownPages(unknownPageCount))]),
     ...(silentDowntimes.length === 0 ? [] : [renderLine(words.silentDowntimes)]),
     ...silentDowntimes.map((one) => renderLink({ name: one.name, path: toDowntimePath(one) })),
+    ...(lostRecords.length === 0 ? [] : [renderLine(words.lostRecords)]),
+    ...lostRecords.map((one) => renderLink({ name: one.name, path: toComponentPath(one) })),
     ...listOwnChanges(ownChanges),
   ];
 }

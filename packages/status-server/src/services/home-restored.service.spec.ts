@@ -17,7 +17,7 @@ import { RestoreMarkService } from './restore-mark.service.js';
 
 const nothingFound: IRestoreFindings = {
   ...{ incidents: [], groups: [], components: [], linkedPages: [] },
-  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [] },
+  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [], lostRecords: [] },
 };
 
 let screens: IncidentScreens;
@@ -150,11 +150,25 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(html).toContain('<a class="row-title" href="/downtime/router">Router change</a>');
   });
 
+  it('names the components whose outages could not all be taken back', async () => {
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    const sentence = 'Outages of these components since the backup may be missing or too long';
+    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain(sentence);
+
+    findings = { ...nothingFound, lostRecords: [{ id: 'sandbox', name: 'Sandbox' }] };
+
+    const [html] = await openHome(MemberRole.owner);
+    expect(readWords(html)).toContain(sentence);
+    expect(html).toContain('<a class="row-title" href="/components/sandbox">Sandbox</a>');
+  });
+
   it('lists what the public page no longer shows, each with its screen', async () => {
     await marks.markRestored('page');
     await noteCaughtUp();
     findings = {
       silentDowntimes: [],
+      lostRecords: [],
       incidents: [
         { id: 'incident0001', name: 'Card <payments>', isDowntime: false },
         { id: 'downtime0001', name: 'Upgrade', isDowntime: true },

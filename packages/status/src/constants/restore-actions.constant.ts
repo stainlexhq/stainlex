@@ -7,3 +7,9 @@ export const restoreActions = {
   /** An owner has looked at the page, and lets the clock go on. */
   confirm: 'confirmRestore',
 } as const;
+
+/**
+ * What the change log calls the id of a component of which a restore could not take back all that readers saw: a text of a
+ * {@link restoreActions.takeBack}.
+ */
+export const lostRecordField = 'lostRecord';

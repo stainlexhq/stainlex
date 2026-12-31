@@ -19,6 +19,7 @@ const findings: IRestoreFindings = {
   unknownPageCount: 3,
   ownChanges: [{ id: 'one', texts: ['Written meanwhile'] }],
   silentDowntimes: [{ id: 'downtime0002', name: 'Router change' }],
+  lostRecords: [{ id: 'component002', name: 'Sandbox' }],
 };
 
 /** An admin that can say what a restore has lost. */
