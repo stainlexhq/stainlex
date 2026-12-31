@@ -12,6 +12,7 @@ import {
   exampleAssets,
 } from '../test-support/front-page-models.spec-support.js';
 import { createHubModel, hubModels, toHubMoment } from '../test-support/hub-models.spec-support.js';
+import { toPlainText } from '../test-support/plain-text.spec-support.js';
 import {
   createDowntime,
   createEvent,
@@ -33,11 +34,10 @@ interface ITop {
 
 /** @returns some HTML as text, the highlighted phrase in brackets, as it is while somebody confirms the page. */
 function toShownText(html: string | undefined): string | undefined {
-  return html
+  const shown = html
     ?.replaceAll(/<span class="highlight">(.*?)<\/span>/g, '[$1]')
-    .replaceAll(/<span data-status-when="old" hidden>.*?<\/span>/g, '')
-    .replaceAll(/<[^>]*>/g, '')
-    .trim();
+    .replaceAll(/<span data-status-when="old" hidden>.*?<\/span>/g, '');
+  return shown === undefined ? undefined : toPlainText(shown).trim();
 }
 
 /** @returns the top of a page. */

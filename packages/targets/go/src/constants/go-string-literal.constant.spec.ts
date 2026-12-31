@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { toGoStringLiteral, toGoStructTag } from './go-string-literal.constant.js';
+import {
+  removeGoStringLiterals,
+  toGoStringLiteral,
+  toGoStructTag,
+} from './go-string-literal.constant.js';
 
 describe('toGoStringLiteral (Go strconv.Quote rules)', () => {
   it('writes printable text as JSON.stringify does, so ordinary names are unchanged', () => {
@@ -36,5 +40,35 @@ describe('toGoStructTag', () => {
 
   it('writes a tag holding a backquote as an interpreted literal, so it cannot end the tag', () => {
     expect(toGoStructTag(`json:${toGoStringLiteral('a`b')}`)).toBe('"json:\\"a`b\\""');
+  });
+});
+
+describe('removeGoStringLiterals', () => {
+  it.each([
+    ['acme.F("shared.Pet")', 'acme.F()'],
+    [String.raw`[]string{"a\"b", "c\\", "", shared.Pet}`, '[]string{, , , shared.Pet}'],
+    ['time.Date(2020, 1)', 'time.Date(2020, 1)'],
+    [String.raw`a("b", "c\"`, String.raw`a(, "c\"`],
+    ['', ''],
+  ])('turns %s into %s', (code, expected) => {
+    expect(removeGoStringLiterals(code)).toBe(expected);
+  });
+
+  it('removes what toGoStringLiteral writes, whatever the text', () => {
+    for (const text of ['say "hi"', 'back\\', '\\"', 'line\nbreak', '\u2028']) {
+      expect(removeGoStringLiterals(`F(${toGoStringLiteral(text)})`)).toBe('F()');
+    }
+  });
+
+  it('takes no longer for a literal with many quotes that never ends', () => {
+    const code = `"${String.raw`\"`.repeat(100_000)}`;
+    const startedAt = performance.now();
+
+    expect(removeGoStringLiterals(code)).toBe(code);
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
+
+  it('removes a literal of many megabytes', () => {
+    expect(removeGoStringLiterals(`F("${'a'.repeat(20_000_000)}")`)).toBe('F()');
   });
 });

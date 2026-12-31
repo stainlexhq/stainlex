@@ -4,8 +4,8 @@ import type { ITestOmittedValue } from '@stainlex/writer-kit';
 /** The comment a test carries when `settings.disable_mock_tests` skips it (UNCONFIRMED wording). */
 const mockTestsDisabledReason = 'mock server tests are disabled';
 
-/** A JavaScript line terminator and the blanks around it, which a `//` comment cannot hold. */
-const lineBreakPattern = /\s*[\n\r\u2028\u2029]\s*/g;
+/** A JavaScript line terminator, which a `//` comment cannot hold. */
+const lineBreakPattern = /[\n\r\u2028\u2029]/;
 
 /**
  * Writes an endpoint test that is generated as skipped (F35), in the one form every skip shares: a
@@ -61,8 +61,11 @@ export class EndpointTestSkipService {
    * @returns the test's text, the comment first.
    */
   writeSkippedTest(title: string, reason: string, body: readonly string[] | null): string {
+    const comment = reason
+      .trim()
+      .replaceAll(/\s+/g, (blanks) => (lineBreakPattern.test(blanks) ? ' ' : blanks));
     return [
-      `// skipped: ${reason.trim().replace(lineBreakPattern, ' ')}`,
+      `// skipped: ${comment}`,
       body === null
         ? `test.skip('${title}', async () => {});`
         : [`test.skip('${title}', async () => {`, ...body, '});'].join('\n'),

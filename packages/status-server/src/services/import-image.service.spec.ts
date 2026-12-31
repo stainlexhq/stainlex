@@ -99,8 +99,8 @@ beforeEach(async () => {
   server = createServer(tls, (request, response) => {
     requests.push(`${request.headers.host ?? ''}${request.url ?? ''}`);
     const page = pages.get(request.url ?? '');
-    if (page === undefined) response.writeHead(404).end(createPng(100));
-    else page(request, response);
+    if (typeof page === 'function') page(request, response);
+    else response.writeHead(404).end(createPng(100));
   });
   await new Promise<void>((resolve) => {
     server.listen(0, '127.0.0.1', resolve);

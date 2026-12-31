@@ -104,10 +104,10 @@ beforeEach(async () => {
     requests.push(`${request.headers.host ?? ''}${request.url ?? ''}`);
     sentHeaders.push(request.headers);
     const page = pages.get(request.url ?? '');
-    if (page === undefined) {
-      response.writeHead(404).end('nothing here');
-    } else {
+    if (typeof page === 'function') {
       page(request, response);
+    } else {
+      response.writeHead(404).end('nothing here');
     }
   });
   await new Promise<void>((resolve) => {

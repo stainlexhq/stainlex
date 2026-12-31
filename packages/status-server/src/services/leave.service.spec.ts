@@ -203,7 +203,9 @@ describe('LeaveService (F50, task 1787)', () => {
       expect(page.headers.get('Access-Control-Allow-Origin')).toBeNull();
       expect(page.headers.get('Content-Security-Policy')).toContain("script-src 'self'");
       const text = await page.text();
-      expect(text).not.toMatch(/<script|<style|<b>Team|color:red/);
+      const markup = text.toLowerCase();
+      const unwanted = ['<script', '<style', '<b>team', 'color:red'];
+      expect(unwanted.filter((piece) => markup.includes(piece))).toEqual([]);
       const hosts = [...text.matchAll(/(?:src|href|action)="(https?:\/\/[^/"]+)/g)];
       expect(hosts.every(([, host]) => host === pageOrigin)).toBe(true);
     }

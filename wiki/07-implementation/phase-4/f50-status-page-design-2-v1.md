@@ -74,8 +74,7 @@ nothing.
 
 - **Failures close together are one event.** A component that is confirmed within 10 minutes of an unpublished draft
   joins it.
-- **Coming back** within 30 minutes of clearing reopens the same draft, or, for an automatic incident, adds an update to
-  it.
+- **Coming back** within 30 minutes of clearing reopens the same draft, or adds an update to an automatic incident.
 - **After silence.** When a quiet feed returns with passes while an incident is open, the 5 minutes of clear start then.
   One good run does not close anything.
 - **Start time** is the first failure, or the end of the maintenance if that is later.
@@ -245,8 +244,7 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **From public statuses,** as Statuspage does, not from checks. Publishing a draft sets its start to the first failure,
   so the outage counts from when it began. A dismissed draft counts for nothing. The admin shows the checks' own figure
   beside the public one, so a page that is too kind to itself is visible to its owners.
-- **Days are cut in the page's time zone.** Today counts as a whole day ([part 3 §13](f50-status-page-design-3-v1.md)). Days before a component's start date, and days with no information, are
-  grey.
+- **Days are cut in the page's time zone.** Today counts as a whole day ([part 3 §13](f50-status-page-design-3-v1.md)). Days before a component's start date or without information are grey.
 - **An outage that goes on is counted up to the last full quarter of an hour** (2026-12-31), since each new figure is a new edition of
   the page. 15 minutes are a hundredth of a per cent of 90 days, the smallest step a reader can see. The day has its colour at
   once and the figure is under 100% at once, and when the outage ends it is exact to the millisecond. Times, statuses and incidents never wait.
@@ -362,8 +360,7 @@ visitor's data to a third party.
   the first get only the second, whose text has the earlier ones below it. So a fast-moving incident with 10,000 people
   does not turn into 40,000 emails that arrive out of order.
 - **After a crash** a row whose lease has run out is sent again. At most the 5 messages in flight can arrive twice; they
-  keep the same `Message-ID`, which some mail systems use to hide the copy. The other choice would be to lose up to
-  five.
+  keep the same `Message-ID`, which some mail systems use to hide the copy. The alternative is to lose up to five.
 - **When it fails:**
 
 | Failure | What happens |
