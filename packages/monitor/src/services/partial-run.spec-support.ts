@@ -10,6 +10,7 @@ import type { IMonitorRunRequest } from '../interfaces/i-monitor-run-request.js'
 import type { IWebhookEventBody } from '../interfaces/i-webhook-event-body.js';
 import type { IHttpRequester } from '../ports/http-requester.port.js';
 import type { IMonitorStateStore } from '../ports/monitor-state-store.port.js';
+import { letWorkGoOn } from '../test-support/crypto-work.spec-support.js';
 import { RefusingScriptSandbox } from '../test-support/refusing-script-sandbox.spec-support.js';
 import { AjvCompilingValidatorSource } from './ajv-compiling.validator-source.js';
 import { buildCheckFileLoader, writeMonitorDirectory } from './check-file-loader.spec-support.js';
@@ -247,16 +248,14 @@ export function startRun(run: ISpecRun): Promise<IMonitorRunReport> {
 }
 
 /**
- * Moves the fake time on in steps of half a second, letting real work such as signing go on between them.
+ * Moves the fake time on in steps of half a second. It stands still while real work such as signing is under way.
  *
  * @param isDone - whether to stop.
  */
 export async function advanceUntil(isDone: () => boolean): Promise<void> {
   while (!isDone()) {
     await vi.advanceTimersByTimeAsync(500);
-    await new Promise((resolve) => {
-      setImmediate(resolve);
-    });
+    await letWorkGoOn();
   }
 }
 
