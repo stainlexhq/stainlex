@@ -6,6 +6,7 @@ import type {
 } from './interfaces/i-statuspage-import.js';
 import { HtmlToMarkdownService } from './services/html-to-markdown.service.js';
 import { ImageUploadService } from './services/image-upload.service.js';
+import { ImportChangeService } from './services/import-change.service.js';
 import { ImportChoiceService } from './services/import-choice.service.js';
 import { ImportComponentService } from './services/import-component.service.js';
 import { ImportDowntimeService } from './services/import-downtime.service.js';
@@ -112,6 +113,9 @@ export function createStatuspageImport(
     ...{ reader: pageReader, staging, previews, choices, ...writers },
     readings: new ImportReadingService(accounts, pageReader, staging, reader),
     standings: new ImportStandingService(reader, clock),
-    writer: new ImportWriteService({ store, staging, choices, previews, writers }),
+    writer: new ImportWriteService({
+      ...{ store, clock, staging, choices, previews, writers },
+      changes: new ImportChangeService(reader),
+    }),
   };
 }

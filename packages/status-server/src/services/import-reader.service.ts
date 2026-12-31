@@ -1,5 +1,6 @@
 import { type IStatusStore, LeaseName } from '@stainlex/status';
 
+import { importRules } from '../constants/import-rules.constant.js';
 import { statuspageApi, statuspageLists } from '../constants/statuspage-api.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
@@ -29,8 +30,8 @@ const closedStates = ['completed', 'postmortem'];
  *
  * @remarks
  * It changes nothing that anybody sees. At most a hundred rows are in memory at a time. A stop at any moment, a crash included,
- * costs at most the request that was under way: the next reading of the same page goes on from there, for seven days. A lease
- * keeps two readings apart.
+ * costs at most the request that was under way: the next reading of the same page goes on from there. A list that was read more than an
+ * hour before is read again, since what it had may have changed. A lease keeps two readings apart.
  */
 export class ImportReaderService {
   /**
@@ -59,6 +60,7 @@ export class ImportReaderService {
     if (lease === null) throw new ImportUnderWayException();
     try {
       const importId = await this.staging.open(pageId, finishedKeptMs);
+      await this.forgetOld(importId, pageId);
       const beforeRequest = async (): Promise<void> => {
         if (!(await this.leases.renew(lease))) throw new ImportUnderWayException();
       };
@@ -67,6 +69,14 @@ export class ImportReaderService {
     } finally {
       await this.leases.giveUp(lease);
     }
+  }
+
+  /** Forgets what a stopped reading had read long ago. One that is finished stays as it is: the caller has said how old it may be. */
+  private async forgetOld(importId: string, pageId: string): Promise<void> {
+    const start = await this.staging.find(importId, ImportItemKind.import, pageId);
+    if (start?.state === ImportItemState.read) return;
+    const nowMs = this.clientParts.clock.now().getTime();
+    await this.staging.forgetOld(importId, nowMs - importRules.staleAfterMs);
   }
 
   /** Reads everything that waits. @returns whether nothing is left. */
@@ -126,7 +136,8 @@ export class ImportReaderService {
     if (kind !== ImportItemKind.component) return [];
     const page = await this.staging.find(importId, ImportItemKind.page, pageId);
     const components = items.map(({ document }) => document as IStatuspageComponent);
-    return this.uptimes.plan(components, resolveImportZone(page?.document.time_zone ?? ''));
+    const zoneId = resolveImportZone(page?.document.time_zone ?? '');
+    return this.uptimes.planMissing(importId, components, zoneId);
   }
 
   /** Reads each maintenance that is not over by itself. One that was deleted meanwhile stays `null`. */

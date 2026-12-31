@@ -9,7 +9,10 @@ export class StatuspagePageUnclearException extends DomainException {
 
   /** @param pages - the pages of the account. */
   constructor(pages: readonly IAccountPage[]) {
-    const lines = pages.map(({ id, name, url }) => `  --page ${id}  ${name}, ${url}`);
+    const lines = pages.map(
+      ({ id, name, url }) =>
+        `  --page ${id}  ${[name, url ?? ''].filter((text) => text !== '').join(', ')}`,
+    );
     super(
       ['The Statuspage account has several pages. Name the one to import:', ...lines].join('\n'),
     );

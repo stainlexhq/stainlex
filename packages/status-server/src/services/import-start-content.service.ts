@@ -47,7 +47,7 @@ export class ImportStartContentService {
   renderChoice(pages: readonly IAccountPage[], member: ISignedInMember, error?: string): SafeHtml {
     const options = pages.map(({ id, name, url }) => ({
       value: id,
-      label: `${name}, ${new URL(url).hostname}`,
+      label: url === null ? name : `${name}, ${new URL(url).hostname}`,
     }));
     const list = this.forms.renderSelect({
       ...{ name: 'page', label: choice.label, chosen: [], isRequired: true },
@@ -59,6 +59,8 @@ export class ImportStartContentService {
       hiddenFields: new Map([['action', 'choose']]),
       ...{ consequence: choice.consequence, buttonLabel: choice.button },
     });
-    return safeHtml`<div class="import-live">${form}</div>`;
+    const token = this.forms.renderToken(member);
+    const other = safeHtml`<form method="post" action="${importPath}">${token}${this.forms.renderHiddenFields(new Map([['action', 'otherKey']]))}<button class="button button-secondary">${choice.otherKey}</button></form>`;
+    return safeHtml`<div class="stack import-live">${form}${other}</div>`;
   }
 }

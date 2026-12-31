@@ -25,7 +25,7 @@ const start = {
   failed: 'Nothing was imported.',
   stopped: 'Not everything was read.',
   stoppedText:
-    'The reading was stopped, and the key went with it. What was read is kept for seven days: give the key again, and it goes on from there.',
+    'The reading was stopped, and the key went with it. Give the key again, and it goes on from there. What is older than an hour is read again.',
   lastReport: 'See what the last import did',
 };
 
@@ -62,6 +62,7 @@ const choice = {
   consequence: 'It is read next. Nothing changes yet.',
   button: 'Read this page',
   missing: 'Choose one of the pages.',
+  otherKey: 'Use another key',
 };
 
 /** While it is written. */
@@ -83,6 +84,9 @@ const writing = {
   stoppedTitle: 'The import is not finished',
   stopped: 'It was stopped before its end.',
   stoppedText: 'What came over stays, and nothing is lost.',
+  lacking:
+    'The import from Statuspage stopped before all incidents were here, so your page may lack some.',
+  readAfresh: 'If it stops again and again, read everything afresh from Statuspage.',
   goOnConsequence: 'It goes on from where it was. You need no key for that.',
   goOn: 'Go on',
 };
@@ -94,12 +98,19 @@ const done = {
   importedText: 'Readers see it in about a minute. Nobody was sent anything.',
   problems: 'What to look at',
   carried: 'What came over',
+  added: 'What is new',
+  refreshed: 'What was refreshed',
+  unchanged: 'Everything else is as it was.',
+  nothingNew: 'Nothing is new since the last import.',
+  remaining: 'What waits or stays at Statuspage',
+  manyThings: (count: number): string => `${formatCount(count)} things`,
   next: 'What to do next',
   nextSteps: {
     look: 'Compare the two pages',
     lookText: 'Components, open incidents and uptime.',
     email: 'Prepare status updates by email',
-    emailText: 'Send yourself the test email. Until it passes, subscribers get nothing.',
+    emailText:
+      'Do it on the day you switch: once the test email has passed, subscribers get what you publish here. Until then they get nothing.',
     team: 'Let your team in',
     teamText: 'Statuspage does not say who they are.',
     again: 'Import again on the day you switch',
@@ -131,7 +142,8 @@ export const importScreenWords = {
   unnamed: (count: number): string => `${String(count)} more`,
   notDone: 'That did not work.',
   failures: {
-    noChoice: 'Nobody chose a page for an hour, so the key was dropped. Give it again.',
+    noChoice: 'Nobody chose a page for ten minutes, so the key was dropped. Give it again.',
+    signedOut: 'You signed out, so the key was dropped. Give it again.',
     unforeseen:
       'Something went wrong here, and the log of the server says what. Nothing is lost: try again, and it goes on from there.',
   },

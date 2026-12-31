@@ -50,14 +50,23 @@ export class ImportIncidentService {
    * @param target - the import, and the page here.
    * @returns the incidents that stay because somebody changed them here.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
+  async write({
+    beforeBatch,
+    importId,
+    pageId,
+  }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { eventImports, random, staging } = this.parts;
     const problems: IImportProblem[] = [];
     const explainedIds = await this.readExplainedIds(importId);
     // That goes through all incidents, so whatever else waits gets its turn before the first batch.
     await pause(0, new AbortController().signal);
     const { incident: kind } = ImportItemKind;
-    for await (const batch of staging.readBatches(importId, kind, importRules.eventBatchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      kind,
+      importRules.eventBatchSize,
+      beforeBatch,
+    )) {
       const incidents = batch
         .filter(({ document }) => !isMaintenance(document) && hasUpdates(document))
         .map(({ document }) => this.toIncident(document, explainedIds));
@@ -65,7 +74,7 @@ export class ImportIncidentService {
       const kept = await eventImports.writeIncidents(toImportRequest(random, pageId), incidents);
       problems.push(...toKeptProblems(kept, incidents));
     }
-    await rebuildImportedSpans(this.parts, pageId);
+    await rebuildImportedSpans(this.parts, pageId, beforeBatch);
     return problems;
   }
 

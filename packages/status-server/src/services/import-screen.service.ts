@@ -15,13 +15,13 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderMessage } from './admin-message.function.js';
 import { formatClockBeside } from './incident-time.function.js';
 import { resolvePersonZone } from './person-zone.function.js';
+import { isLackingIncidents } from './import-hold.function.js';
+import { isSessionOpen } from './is-session-open.function.js';
+import { isStatuspageKey } from './is-statuspage-key.function.js';
 import { readPage } from './read-page.function.js';
 import { safeHtml } from './safe-html.function.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
-
-/** What a key of another service can be: one word that fits into a header. */
-const keyPattern = /^[\x21-\x7e]{1,500}$/;
 
 /**
  * The screen of the import (F50, design appendix §D, screen 11): from the key of Statuspage to the report, on one address. What it shows
@@ -69,6 +69,9 @@ export class ImportScreenService {
         return this.read(form, member);
       case 'choose':
         return this.choose(form, member);
+      case 'otherKey':
+        this.parts.runs.dropKey();
+        return toScreen();
       case 'apply':
         return this.apply(request, form, member);
       case 'goOn':
@@ -78,24 +81,22 @@ export class ImportScreenService {
     }
   }
 
-  private async read(form: FormData, member: ISignedInMember): Promise<Response> {
+  private read(form: FormData, member: ISignedInMember): Response | Promise<Response> {
     const apiKey = readText(form, importKeyField);
-    if (!keyPattern.test(apiKey)) {
+    if (!isStatuspageKey(apiKey)) {
       const error = apiKey === '' ? words.start.keyMissing : words.start.notAKey;
       return this.respond(member, this.toStart(member, error), 422);
     }
-    const { importer, runs } = this.parts;
-    const { stage } = await importer.standings.find();
-    // One that is half written goes on first: what it needs would be deleted.
-    if (stage !== ImportStage.writing) runs.startReading(apiKey);
+    const { clock, reader, runs } = this.parts;
+    runs.startReading(apiKey, () => isSessionOpen(reader, member.formToken, clock.now().getTime()));
     return toScreen();
   }
 
-  private choose(form: FormData, member: ISignedInMember): Response | Promise<Response> {
+  private async choose(form: FormData, member: ISignedInMember): Promise<Response> {
     const { runs, starts } = this.parts;
-    if (runs.choosePage(readText(form, 'page'))) return toScreen();
+    if (await runs.choosePage(readText(form, 'page'))) return toScreen();
     const { pages } = runs.state;
-    // Somebody else has chosen, or the hour is over: the screen says how it is.
+    // Somebody else has chosen, or the key is dropped: the screen says how it is.
     if (pages === null) return toScreen();
     const content = starts.renderChoice(pages, member, words.choice.missing);
     return this.respond(
@@ -177,8 +178,8 @@ export class ImportScreenService {
     isAgain: boolean,
   ): Promise<IImportScreenBody> {
     const { note, stage } = standing;
-    if (stage === ImportStage.writing) return this.toStopped(member, note?.step ?? ImportStep.page);
     if (isAgain) return this.toStart(member);
+    if (stage === ImportStage.writing) return this.toStopped(member, note?.step ?? ImportStep.page);
     if (stage === ImportStage.read) return this.toPreview(request, member, standing);
     if (stage === ImportStage.done) return this.toDone(member, standing);
     return stage === ImportStage.reading ? this.toStartAfterStop(member) : this.toStart(member);
@@ -245,12 +246,15 @@ export class ImportScreenService {
     };
   }
 
-  private toStopped(member: ISignedInMember, step: ImportStep): IImportScreenBody {
-    const { stopped, stoppedText: text, stoppedTitle: title } = words.writing;
+  private async toStopped(member: ISignedInMember, step: ImportStep): Promise<IImportScreenBody> {
+    const { clock, progresses, reader } = this.parts;
+    const { lacking, stopped, stoppedText: text, stoppedTitle: title } = words.writing;
+    const isLacking = await isLackingIncidents(reader, clock.now().getTime());
     return {
       title,
+      ...(isLacking ? { note: lacking } : {}),
       message: renderMessage({ tone: 'ask', title: stopped, text }),
-      content: this.parts.progresses.renderStopped(step, member),
+      content: progresses.renderStopped(step, member),
     };
   }
 
@@ -265,7 +269,9 @@ export class ImportScreenService {
       values: [],
     });
     const listedHosts = new Set(listed.map(({ url }) => new URL(url).hostname));
-    const others = result.otherPages.filter(({ url }) => !listedHosts.has(new URL(url).hostname));
+    const others = result.otherPages.filter(
+      ({ url }) => url !== null && !listedHosts.has(new URL(url).hostname),
+    );
     const { imported: title, importedText: text } = words.done;
     return {
       title: words.done.title(result.pageName),

@@ -48,11 +48,20 @@ export class ImportDowntimeService {
    * @param target - the import, and the page here.
    * @returns the maintenances of which something stays behind, and those that stay as they are here.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
+  async write({
+    beforeBatch,
+    importId,
+    pageId,
+  }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { eventImports, random, staging } = this.parts;
     const problems: IImportProblem[] = [];
     const { incident: kind } = ImportItemKind;
-    for await (const batch of staging.readBatches(importId, kind, importRules.eventBatchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      kind,
+      importRules.eventBatchSize,
+      beforeBatch,
+    )) {
       const maintenances = batch
         .map(({ document }) => document)
         .filter((one) => isMaintenance(one) && hasUpdates(one));
@@ -66,7 +75,7 @@ export class ImportDowntimeService {
           .map(({ name }) => ({ name, text: importProblemWords.postmortemOfDowntime })),
       );
     }
-    await rebuildImportedSpans(this.parts, pageId);
+    await rebuildImportedSpans(this.parts, pageId, beforeBatch);
     return problems;
   }
 

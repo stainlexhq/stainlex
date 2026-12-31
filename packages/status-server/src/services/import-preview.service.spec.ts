@@ -117,7 +117,9 @@ describe('ImportPreviewService (F50, task 1802)', () => {
     }
     // Each thing has one line, and each line that says something says what and why.
     const subjects = report.lines.map(({ subject }) => subject);
-    expect([...subjects].sort()).toEqual(Object.values(ImportSubject).sort());
+    const { componentGroups, ...inPreview } = ImportSubject;
+    expect(subjects).not.toContain(componentGroups);
+    expect([...subjects].sort()).toEqual(Object.values(inPreview).sort());
     for (const { count, subject, text: why, title } of report.lines) {
       expect(title, subject).toMatch(/^[A-Z\d]/);
       if (count !== 0) expect(why, subject).toMatch(/\.$/);

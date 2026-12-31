@@ -6,7 +6,7 @@ import type { IAccountPage, IImportResult } from '../interfaces/i-import-run.js'
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
-import { renderImportLines, renderImportProblems } from './import-lines.function.js';
+import { renderImportChanges, renderImportProblems } from './import-lines.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { linkedPageListPath } from './linked-page-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -42,12 +42,12 @@ export class ImportResultContentService {
    * @returns the content.
    */
   renderContent(
-    { lines, problems }: IImportResult,
+    result: IImportResult,
     member: ISignedInMember,
     otherPages: readonly IAccountPage[],
   ): SafeHtml {
-    return safeHtml`<div class="columns"><div class="stack">${renderImportProblems(problems)}
-${renderImportLines(lines, words.carried)}</div>
+    return safeHtml`<div class="columns"><div class="stack">${renderImportProblems(result.problems)}
+${renderImportChanges(result)}</div>
 <div class="stack">${this.renderNext()}
 ${this.renderOthers(otherPages, member)}</div></div>`;
   }
@@ -72,7 +72,7 @@ ${this.renderOthers(otherPages, member)}</div></div>`;
     const more = moreCount === 0 ? '' : safeHtml`<p>${words.othersMore(moreCount)}</p>`;
     const names = offered.map(
       ({ name, url }) =>
-        safeHtml`<li>${name}, <span class="muted">${new URL(url).hostname}</span></li>`,
+        safeHtml`<li>${name}, <span class="muted">${new URL(url ?? '').hostname}</span></li>`,
     );
     return this.forms.renderForm({
       ...{ path: linkedPageListPath, member, title: words.others, isSecondary: true },

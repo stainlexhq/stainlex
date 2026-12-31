@@ -1,3 +1,6 @@
+import { importPath } from '../constants/import-rules.constant.js';
+import { importScreenWords } from '../constants/import-screen-words.constant.js';
+import { isLackingIncidents } from './import-hold.function.js';
 import { ComponentStatus, pageWords, stateByStatus, StatusConfigPart } from '@stainlex/status';
 
 import { homeWords } from '../constants/home-words.constant.js';
@@ -52,7 +55,8 @@ export class HomeTroubleService {
    * @returns the rows; none when nothing is wrong.
    */
   async listTroubles(view: IHomeView, publication: IPublicationRow): Promise<SafeHtml[]> {
-    const [incidents, failingChecks, linkedPages, failedParts] = await Promise.all([
+    const [importRows, incidents, failingChecks, linkedPages, failedParts] = await Promise.all([
+      this.listStoppedImport(view),
       this.listIncidents(view),
       this.checks.listTroubles(view),
       this.linkedPages.listTroubles(view),
@@ -60,6 +64,7 @@ export class HomeTroubleService {
     ]);
     return [
       ...describePublishing(view, publication),
+      ...importRows,
       ...incidents,
       ...failingChecks,
       ...listSetByHand(view),
@@ -67,6 +72,19 @@ export class HomeTroubleService {
       ...failedParts,
       ...this.listOffParts(view),
       ...listStrayFiles(publication),
+    ];
+  }
+
+  /** @returns the line about an import that was stopped before the incidents were here. Only an owner can go on with it. */
+  private async listStoppedImport({ member, nowMs }: IHomeView): Promise<SafeHtml[]> {
+    if (!(await isLackingIncidents(this.parts.reader, nowMs))) return [];
+    const { goOn, lacking, stoppedTitle } = importScreenWords.writing;
+    const isOwner = member.role === MemberRole.owner;
+    const title = safeHtml`<span class="row-title">${stoppedTitle}</span>`;
+    const button = safeHtml`<a class="button button-secondary button-small" href="${importPath}">${goOn}</a>`;
+    const text = isOwner ? lacking : `${lacking} ${partWords.tellOwner}`;
+    return [
+      renderTroubleRow(title, text, isOwner ? button : renderMark('degraded', partWords.stopped)),
     ];
   }
 

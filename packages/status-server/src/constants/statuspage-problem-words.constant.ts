@@ -1,7 +1,7 @@
 import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
 
 const goesOn =
-  'What was read is kept for seven days: start the import again, and it goes on from there.';
+  'Start the import again, and it goes on from there. What is older than an hour is read again.';
 
 /** What went wrong with reading Statuspage, and what to do next. */
 export const statuspageProblemWords: Readonly<Record<StatuspageProblem, string>> = {

@@ -1,4 +1,8 @@
-import { type IStatuspageImportTools, OldSubscriberChoice } from '@stainlex/status-server';
+import {
+  isStatuspageKey,
+  type IStatuspageImportTools,
+  OldSubscriberChoice,
+} from '@stainlex/status-server';
 
 import { StatuspageKeyRefusedException } from '../exceptions/statuspage-key-refused.exception.js';
 import { StatuspagePageUnclearException } from '../exceptions/statuspage-page-unclear.exception.js';
@@ -7,9 +11,6 @@ import type {
   IStatuspageImportRequest,
 } from '../interfaces/i-statuspage-import-request.js';
 import type { IStatuspageImportServiceParts } from '../interfaces/i-statuspage-import-service-parts.js';
-
-/** What a key of Statuspage can be: one word that fits into a header. */
-const keyPattern = /^[\x21-\x7e]+$/;
 
 /** How often the command says how far it is. */
 const progressMs = 15_000;
@@ -38,7 +39,7 @@ export class StatuspageImportService {
     signal: AbortSignal,
   ): Promise<IStatuspageImportOutcome> {
     const apiKey = this.parts.readKey()?.trim() ?? '';
-    if (!keyPattern.test(apiKey)) throw new StatuspageKeyRefusedException(apiKey !== '');
+    if (!isStatuspageKey(apiKey)) throw new StatuspageKeyRefusedException(apiKey !== '');
     const { databasePath, directory, storeAddress } = request;
     const { guardedFetch, httpRequester, openDatabase, pageStoreService } = this.parts;
     const publishTarget = pageStoreService.open(storeAddress, directory, () => undefined);

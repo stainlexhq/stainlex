@@ -124,6 +124,12 @@ export class StatuspageStandIn implements IHttpRequester {
   /** The addresses that were asked for. */
   readonly urls: string[] = [];
 
+  /** Whether it takes every request and never answers, as a network that hangs. */
+  isSilent = false;
+
+  /** The longest that a request may take, so that a test need not wait as long as the real client. */
+  longestMs = Infinity;
+
   private readonly inner = new NodeHttpRequester({ nowMs: (): number => 0 });
 
   private constructor(
@@ -141,6 +147,7 @@ export class StatuspageStandIn implements IHttpRequester {
       const path = (request.url ?? '').replace(/^\/v1/, '');
       standIn.paths.push(path);
       standIn.onRequest(path);
+      if (standIn.isSilent) return;
       const { body, headers, status } =
         standIn.answerFirst(path, request) ?? standIn.answer(path, request);
       response.writeHead(status, headers);
@@ -173,7 +180,9 @@ export class StatuspageStandIn implements IHttpRequester {
     this.urls.push(request.url);
     const { origin, pathname, search } = new URL(request.url);
     if (origin !== statuspageOrigin) throw new Error(`A call to ${origin}.`);
-    return this.inner.send({ ...request, url: `${this.localOrigin}${pathname}${search}` }, signal);
+    const timeoutMs = Math.min(request.timeoutMs, this.longestMs);
+    const url = `${this.localOrigin}${pathname}${search}`;
+    return this.inner.send({ ...request, url, timeoutMs }, signal);
   }
 
   /** Answers from the account. */

@@ -17,8 +17,14 @@ interface IImportIdRow {
   importId: string;
   state: ImportItemState;
   readAt: number;
-  /** 1 when it was stopped while it was written: then it goes on, however old it is. */
+  /** 1 when it was stopped while it was written: then it goes on, however old it is, unless a person wants it read afresh. */
   isWriting: number;
+}
+
+/** Up to which day the uptime of a component is among the rows. */
+interface IUptimeRow {
+  componentId: string;
+  lastDay: string;
 }
 
 /**
@@ -45,7 +51,8 @@ export class ImportStagingService {
    * Finds the import of a page that has begun, or begins one.
    *
    * @param pageId - the id of the page in Statuspage.
-   * @param finishedKeptMs - how old one may be of which everything is read; an older one is deleted. Hold the lease.
+   * @param finishedKeptMs - how old one may be of which everything is read; an older one is not used again, and 0 is for a person who
+   *   wants everything read afresh. Hold the lease.
    * @returns the import's id.
    */
   async open(pageId: string, finishedKeptMs = importKeptMs): Promise<string> {
@@ -57,12 +64,9 @@ export class ImportStagingService {
   ORDER BY readAt DESC LIMIT 1`,
       values: [ImportItemKind.import, pageId, nowMs - importKeptMs],
     });
-    const isTooOld =
-      begun?.state === ImportItemState.read &&
-      begun.isWriting === 0 &&
-      begun.readAt <= nowMs - finishedKeptMs;
-    if (begun !== undefined && !isTooOld) return begun.importId;
-    if (begun !== undefined) await this.discard(begun.importId);
+    if (begun !== undefined && isUsable(begun, nowMs, finishedKeptMs)) return begun.importId;
+    // One that was stopped while it was written stays until the new one is done: it says what the page lacks meanwhile.
+    if (begun?.isWriting === 0) await this.discard(begun.importId);
     const importId = createStatusId(this.random);
     await this.save(importId, [
       {
@@ -132,21 +136,64 @@ export class ImportStagingService {
   }
 
   /**
-   * Gives a sign that an import which was stopped goes on, so that the page is not published before it did.
+   * Deletes what a stopped reading had read too long ago, so that it is read again: whole lists, since any row of one can have changed.
    *
    * @param importId - the import.
+   * @param untilMs - what is as old as this, or older, goes.
    */
-  async touchWriting(importId: string): Promise<void> {
+  async forgetOld(importId: string, untilMs: number): Promise<void> {
+    const { dayUnderWay, list, openMaintenance } = ImportItemKind;
+    const oldLists = `SELECT externalId FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`;
     await this.store.outsideWrites.write([
       {
-        sql: 'UPDATE importItem SET readAt = ?3 WHERE importId = ?1 AND kind = ?2',
-        values: [importId, ImportItemKind.writing, this.clock.now().getTime()],
+        sql: `DELETE FROM importItem WHERE importId = ?1 AND (kind IN (${oldLists})
+    OR kind = '${openMaintenance}' AND '${ImportItemKind.incident}' IN (${oldLists})
+    OR kind = '${dayUnderWay}' AND '${ImportItemKind.component}' IN (${oldLists}))`,
+        values: [importId, untilMs],
+      },
+      {
+        sql: `DELETE FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`,
+        values: [importId, untilMs],
       },
     ]);
   }
 
   /**
-   * Deletes everything of an import, and keeps what it did in its place. That holds no address, and goes after seven days too.
+   * Finds the components whose uptime was read, or is being read, up to a day, and forgets that of the others up to another one.
+   *
+   * @param importId - the import.
+   * @param componentIds - the components.
+   * @param lastDay - the last day that is over, `YYYY-MM-DD`.
+   * @returns the ids of those of which nothing has to be asked anew.
+   */
+  async keepUptimes(
+    importId: string,
+    componentIds: readonly string[],
+    lastDay: string,
+  ): Promise<ReadonlySet<string>> {
+    const rows = await this.store.reader.readAll<IUptimeRow>({
+      sql: `SELECT documentJson ->> 'componentId' AS componentId, MAX(documentJson ->> 'lastDay') AS lastDay FROM importItem
+  WHERE importId = ?1 AND kind = ?2 AND documentJson ->> 'componentId' IN (SELECT value FROM json_each(?3)) GROUP BY componentId`,
+      values: [importId, ImportItemKind.uptime, JSON.stringify(componentIds)],
+    });
+    const oldIds = rows.filter((row) => row.lastDay !== lastDay).map((row) => row.componentId);
+    if (oldIds.length > 0) {
+      await this.store.outsideWrites.write([
+        {
+          sql: `DELETE FROM importItem WHERE importId = ?1 AND kind = ?2
+  AND documentJson ->> 'componentId' IN (SELECT value FROM json_each(?3))`,
+          values: [importId, ImportItemKind.uptime, JSON.stringify(oldIds)],
+        },
+      ]);
+    }
+    return new Set(
+      rows.filter((row) => row.lastDay === lastDay).map(({ componentId }) => componentId),
+    );
+  }
+
+  /**
+   * Deletes everything of the imports of a page, and keeps what the last one did in their place. That holds no address, and goes after
+   * seven days too.
    *
    * @param importId - the import.
    * @param pageId - the id of the page in Statuspage.
@@ -155,7 +202,11 @@ export class ImportStagingService {
   async complete(importId: string, pageId: string, result: IImportResult): Promise<void> {
     const { result: kind } = ImportItemKind;
     await this.store.outsideWrites.write([
-      { sql: 'DELETE FROM importItem WHERE importId = ?1', values: [importId] },
+      {
+        sql: `DELETE FROM importItem WHERE importId IN
+  (SELECT importId FROM importItem WHERE kind = '${ImportItemKind.import}' AND externalId = ?1)`,
+        values: [pageId],
+      },
       {
         sql: `INSERT INTO importItem (importId, kind, externalId, documentJson, state, readAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
         values: [
@@ -235,14 +286,17 @@ export class ImportStagingService {
    * @param importId - the import.
    * @param kind - what the rows are.
    * @param size - the most rows of a batch.
+   * @param beforeBatch - is called before each batch is given; it can prevent that by rejecting.
    */
   async *readBatches<TKind extends ImportItemKind>(
     importId: string,
     kind: TKind,
     size: number,
+    beforeBatch?: () => Promise<void>,
   ): AsyncGenerator<Array<IImportItem<TKind>>> {
     let batch = await this.list(importId, kind, '', size);
     while (batch.length > 0) {
+      await beforeBatch?.();
       yield batch;
       await pause(0, new AbortController().signal);
       batch = await this.list(importId, kind, batch.at(-1)?.externalId ?? '', size);
@@ -265,4 +319,14 @@ export class ImportStagingService {
       document: JSON.parse(documentJson) as IImportDocuments[TKind],
     }));
   }
+}
+
+/** @returns whether an import that has begun goes on: unless everything of it is read, and too long ago for whoever asks. */
+function isUsable(
+  { isWriting, readAt, state }: IImportIdRow,
+  nowMs: number,
+  finishedKeptMs: number,
+): boolean {
+  if (isWriting === 1) return finishedKeptMs > 0;
+  return state !== ImportItemState.read || readAt > nowMs - finishedKeptMs;
 }

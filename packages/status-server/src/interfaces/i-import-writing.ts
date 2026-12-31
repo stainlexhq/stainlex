@@ -19,6 +19,8 @@ export interface IImportTarget {
   importId: string;
   /** The page here. */
   pageId: string;
+  /** Is called before each batch, which it can prevent by rejecting: when the import has lost its lease. */
+  beforeBatch?: () => Promise<void>;
 }
 
 /** Something that could not be brought over after all. */
@@ -27,6 +29,12 @@ export interface IImportProblem {
   name: string;
   /** Why, and what to do about it. */
   text: string;
+}
+
+/** Problems of which the same is said. */
+export interface IGroupedProblem extends IImportProblem {
+  /** The first of them by name; empty when it is one alone. */
+  names: string;
 }
 
 /** What came of the settings of a page. */

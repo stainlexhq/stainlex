@@ -9,8 +9,11 @@ import { ImportNotReadException } from '../exceptions/import-not-read.exception.
 import { ImportQuestionOpenException } from '../exceptions/import-question-open.exception.js';
 import { ImportRefusedException } from '../exceptions/import-refused.exception.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
-import type { IImportReport } from '../interfaces/i-import-report.js';
-import type { IImportResult, IImportWriteParts } from '../interfaces/i-import-run.js';
+import type {
+  IImportResult,
+  IImportWriteParts,
+  IImportWritingNote,
+} from '../interfaces/i-import-run.js';
 import type { IImportProblem, IImportTarget } from '../interfaces/i-import-writing.js';
 
 /** What brings one kind of thing over. */
@@ -24,13 +27,18 @@ interface IWritingRun {
   importId: string;
   /** The id of the page in Statuspage. */
   sourcePageId: string;
-  /** What the preview said. */
-  report: IImportReport;
+  /** What the preview said, and when it all began. */
+  note: Omit<IImportWritingNote, 'signAtMs' | 'step'>;
+  /** Whether the incidents were here before it was stopped: then nothing waits for them any more. */
+  hasIncidents: boolean;
   /** The lease that is held over all of it. */
   lease: ILease;
   /** Stops it between two steps. */
   signal: AbortSignal;
 }
+
+/** What is known of a run before its first step. */
+type WritingStart = Pick<IWritingRun, 'hasIncidents' | 'note' | 'sourcePageId'>;
 
 /** The steps after which the page may be published: what is open is on it by then. */
 const publishedSteps: readonly ImportStep[] = [ImportStep.templates, ImportStep.subscribers];
@@ -68,7 +76,7 @@ export class ImportWriteService {
     const { leases } = this.parts.store;
     const lease = await leases.take(LeaseName.import);
     if (lease === null) throw new ImportUnderWayException();
-    // One step can take longer than a lease. If a renewal fails, the next step finds out.
+    // One batch can take longer than a lease. If a renewal fails, the next batch finds out.
     const renewal = setInterval(
       () => void leases.renew(lease).catch(() => false),
       tickTimes.leaseRenewalMs,
@@ -82,20 +90,32 @@ export class ImportWriteService {
     }
   }
 
-  /** Finds what the preview said, and refuses what may not be written. */
-  private async prepare(importId: string): Promise<Pick<IWritingRun, 'report' | 'sourcePageId'>> {
-    const { choices, previews, staging } = this.parts;
+  /** Finds what an earlier try has noted, or begins, unless the import may not be written. */
+  private async prepare(importId: string): Promise<WritingStart> {
+    const { staging } = this.parts;
     const [start] = await staging.list(importId, ImportItemKind.import, '', 1);
     if (start === undefined) throw new ImportNotReadException();
     const sourcePageId = start.externalId;
     const begun = await staging.find(importId, ImportItemKind.writing, sourcePageId);
-    const report = begun?.document.report ?? (await previews.createReport(importId));
+    if (begun === null) {
+      return { sourcePageId, hasIncidents: false, note: await this.createNote(importId) };
+    }
+    const { signAtMs, stoppedAtMs, step: _step, ...rest } = begun.document;
+    const note = { ...rest, stoppedAtMs: stoppedAtMs ?? signAtMs };
+    return { sourcePageId, note, hasIncidents: begun.state === ImportItemState.read };
+  }
+
+  /** Notes what the preview says and what was here before the first row, since afterwards nobody could tell. */
+  private async createNote(importId: string): Promise<IWritingRun['note']> {
+    const { changes, choices, clock, previews } = this.parts;
+    const report = await previews.createReport(importId);
     if (report === null) throw new ImportNotReadException();
     if (report.obstacle !== null) throw new ImportRefusedException(report.obstacle);
     if (report.question !== null && (await choices.find(importId)) === null) {
       throw new ImportQuestionOpenException(report.question.count);
     }
-    return { report, sourcePageId };
+    const knownRows = await changes.listKnownRows();
+    return { report, knownRows, beganAtMs: clock.now().getTime(), stoppedAtMs: null };
   }
 
   private async writeAll(run: IWritingRun): Promise<IImportResult | null> {
@@ -104,9 +124,10 @@ export class ImportWriteService {
     if (!(await this.begin(run, ImportStep.page))) return null;
     const { pageId, problems } = await pages.write(importId);
     const all = [...problems];
+    const beforeBatch = (): Promise<void> => this.assertLeaseHeld(run);
     for (const [step, writer] of this.listSteps()) {
       if (!(await this.begin(run, step))) return null;
-      all.push(...(await writer.write({ importId, pageId })));
+      all.push(...(await writer.write({ importId, pageId, beforeBatch })));
     }
     if (!(await this.begin(run, ImportStep.subscribers))) return null;
     // What becomes of whom stands in the report: the preview counts by the same rules.
@@ -128,28 +149,35 @@ export class ImportWriteService {
 
   /** Notes which step comes, and makes sure of the lease. @returns `false` after a stop. */
   private async begin(run: IWritingRun, step: ImportStep): Promise<boolean> {
-    const { importId, lease, report, signal, sourcePageId } = run;
+    const { hasIncidents, importId, note, signal, sourcePageId } = run;
     if (signal.aborted) return false;
-    const { staging, store } = this.parts;
-    if (!(await store.leases.renew(lease))) throw new ImportUnderWayException();
-    const state = publishedSteps.includes(step) ? ImportItemState.read : ImportItemState.waiting;
+    await this.assertLeaseHeld(run);
+    const { clock, staging } = this.parts;
+    const isPublished = hasIncidents || publishedSteps.includes(step);
     await staging.save(importId, [
       {
-        ...{ kind: ImportItemKind.writing, externalId: sourcePageId, state },
-        document: { report, step },
+        ...{ kind: ImportItemKind.writing, externalId: sourcePageId },
+        state: isPublished ? ImportItemState.read : ImportItemState.waiting,
+        document: { ...note, step, signAtMs: clock.now().getTime() },
       },
     ]);
     return true;
   }
 
+  /** @throws {ImportUnderWayException} when somebody else has the lease by now. */
+  private async assertLeaseHeld({ lease }: IWritingRun): Promise<void> {
+    if (!(await this.parts.store.leases.renew(lease))) throw new ImportUnderWayException();
+  }
+
   private async complete(
-    { importId, report, sourcePageId }: IWritingRun,
+    { importId, note, sourcePageId }: IWritingRun,
     problems: readonly IImportProblem[],
   ): Promise<IImportResult> {
-    const { staging } = this.parts;
+    const { changes, staging } = this.parts;
     const others = await staging.list(importId, ImportItemKind.otherPage, '', 1_000);
     const result = {
-      ...{ pageName: report.pageName, lines: report.lines, problems },
+      ...{ pageName: note.report.pageName, problems },
+      ...(await changes.describe(importId, note.report, note)),
       otherPages: others.map(({ document }) => document),
     };
     await staging.complete(importId, sourcePageId, result);

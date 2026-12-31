@@ -22,6 +22,16 @@ const codes: Readonly<Record<ImportOutcome, IImportReportLine['code']>> = {
   [ImportOutcome.left]: 'Status/ImportIncomplete',
 };
 
+/** @returns what becomes of something, before the import and after it. */
+function toTexts(
+  { doneText, text }: IImportReportRule,
+  facts: IImportFacts,
+  count: number,
+): Pick<IImportReportLine, 'doneText' | 'text'> {
+  const planned = text(facts, count);
+  return { text: planned, doneText: doneText?.(facts, count) ?? planned };
+}
+
 /** @returns what the report says about something that this account has. */
 function toPresentLine(
   outcome: ImportOutcome,
@@ -30,10 +40,11 @@ function toPresentLine(
   count: number | null,
 ): IImportReportLine {
   const names = rule.names?.(facts) ?? [];
+  const number = count ?? 0;
   return {
     ...{ subject: rule.subject, outcome, code: codes[outcome], release: rule.release ?? null },
-    ...{ count, title: rule.title(count ?? 0), text: rule.text(facts, count ?? 0), names },
-    unnamedCount: names.length === 0 ? 0 : (count ?? 0) - names.length,
+    ...{ count, title: rule.title(number), ...toTexts(rule, facts, number), names },
+    unnamedCount: names.length === 0 ? 0 : number - names.length,
   };
 }
 
@@ -47,7 +58,7 @@ function toLine(
   if (count !== 0) return toPresentLine(outcome, rule, facts, count);
   return {
     ...{ subject: rule.subject, outcome, code: null, release: rule.release ?? null, count },
-    ...{ title: rule.title(0), text: '', names: [], unnamedCount: 0 },
+    ...{ title: rule.title(0), text: '', doneText: '', names: [], unnamedCount: 0 },
   };
 }
 

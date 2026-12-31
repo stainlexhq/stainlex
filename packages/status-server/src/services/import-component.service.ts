@@ -60,11 +60,16 @@ export class ImportComponentService {
    */
   async write(target: IImportTarget): Promise<IImportProblem[]> {
     const problems = await this.writeGroups(target);
-    const { importId, pageId } = target;
+    const { beforeBatch, importId, pageId } = target;
     const { componentImports, random, staging } = this.parts;
     const namedIds = await this.readNamedIds(importId);
     const kind = ImportItemKind.component;
-    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      kind,
+      importRules.batchSize,
+      beforeBatch,
+    )) {
       // Statuspage lists each group among the components too.
       const documents = batch.map(({ document }) => document).filter(({ group }) => !group);
       if (documents.length === 0) continue;
@@ -77,11 +82,20 @@ export class ImportComponentService {
   }
 
   /** Writes the groups. @returns as {@link write}. */
-  private async writeGroups({ importId, pageId }: IImportTarget): Promise<IImportProblem[]> {
+  private async writeGroups({
+    beforeBatch,
+    importId,
+    pageId,
+  }: IImportTarget): Promise<IImportProblem[]> {
     const { componentImports, random, staging } = this.parts;
     const problems: IImportProblem[] = [];
     const kind = ImportItemKind.componentGroup;
-    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      kind,
+      importRules.batchSize,
+      beforeBatch,
+    )) {
       const documents = batch.map(({ document }) => document);
       problems.push(...findLongDescriptions(documents));
       const rows = documents.map(toImportedPart);

@@ -39,8 +39,13 @@ afterEach(() => world.close());
 async function note(importId: string, step: ImportStep, state: ImportItemState): Promise<void> {
   const report = await world.previews.createReport(importId);
   if (report === null) throw new Error('There is no report.');
+  const nowMs = world.access.clock.now().getTime();
+  const times = { beganAtMs: nowMs, signAtMs: nowMs, stoppedAtMs: null };
   await world.staging.save(importId, [
-    { kind: ImportItemKind.writing, externalId: 'page', state, document: { report, step } },
+    {
+      ...{ kind: ImportItemKind.writing, externalId: 'page', state },
+      document: { report, step, ...times, knownRows: [] },
+    },
   ]);
 }
 

@@ -52,6 +52,7 @@ export const importWaitingRules: ReadonlyArray<
     count: ({ arrivals }) => arrivals.counts[SubscriberArrival.held],
     title: (count) => `${countThings(count, 'subscriber')} by text message, webhook or Teams`,
     text: () => 'They come over and get nothing until then.',
+    doneText: () => 'They are here, and get nothing until then.',
   },
   {
     subject: ImportSubject.onlyWhenDegraded,
@@ -97,6 +98,8 @@ export const importWaitingRules: ReadonlyArray<
     title: (count) => countThings(count, 'template in a folder', 'templates in folders'),
     text: () =>
       'The templates come over in one list. Statuspage does not give the names of folders.',
+    doneText: () =>
+      'The templates are here in one list. Statuspage does not give the names of folders.',
   },
   {
     subject: ImportSubject.metrics,
@@ -127,6 +130,8 @@ export const importWaitingRules: ReadonlyArray<
     title: () => 'Components that follow another company',
     text: () =>
       'They come over as ordinary ones, since Statuspage does not say which they are. To follow a company now, add its page to the status hub.',
+    doneText: () =>
+      'They are ordinary ones here, since Statuspage does not say which they are. To follow a company now, add its page to the status hub.',
   },
   {
     subject: ImportSubject.incidentFollowers,

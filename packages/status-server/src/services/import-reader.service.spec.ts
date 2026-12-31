@@ -136,6 +136,29 @@ describe('ImportReaderService (F50, task 1801)', () => {
     expect(paths).toHaveLength(pathCount);
   });
 
+  it('reads lists again after more than an hour, and no day that is over', async () => {
+    const stop = new AbortController();
+    const isUptime = (path: string): boolean => path.includes('/uptime');
+    const { paths } = world.statuspage;
+    world.onRequest = (path): void => {
+      if (isUptime(path) && paths.filter(isUptime).length === 3) stop.abort();
+    };
+    await world.read(stop.signal);
+    const askedBefore = paths.filter(isUptime);
+    world.onRequest = (): void => undefined;
+    world.access.clock.advance(2 * 3_600_000);
+    paths.length = 0;
+
+    const { isComplete } = await world.read();
+
+    expect(isComplete).toBe(true);
+    expect(paths.some((path) => path.includes('/incidents?'))).toBe(true);
+    // The third question was cut off, so it is asked once more.
+    const askedAgain = paths.filter(isUptime);
+    expect(askedAgain.filter((path) => askedBefore.slice(0, 2).includes(path))).toEqual([]);
+    expect(askedAgain).toContain(askedBefore[2]);
+  });
+
   it('goes on after a crash between an answer and its rows', async () => {
     await openWith(readAccountWithDowntime());
     await world.read();

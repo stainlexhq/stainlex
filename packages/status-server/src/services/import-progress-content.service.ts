@@ -1,7 +1,7 @@
 import type { PageState } from '@stainlex/status';
 
 import { formatLength } from '../browser/format-length.js';
-import { importPath } from '../constants/import-rules.constant.js';
+import { importAgainPath, importPath } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
@@ -90,13 +90,14 @@ export class ImportProgressContentService {
    * @returns the content.
    */
   renderStopped(step: ImportStep, member: ISignedInMember): SafeHtml {
-    const { goOn, goOnConsequence, states } = writing;
+    const { goOn, goOnConsequence, readAfresh, states } = writing;
     const form = this.forms.renderForm({
       ...{ path: importPath, member, sections: [] },
       hiddenFields: new Map([['action', 'goOn']]),
       ...{ consequence: goOnConsequence, buttonLabel: goOn },
     });
+    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${readAfresh}</a></p>`;
     return safeHtml`<div class="columns"><div class="stack">${renderParts(listWrittenParts(step, true), states)}</div>
-<div class="stack">${form}</div></div>`;
+<div class="stack">${form}${afresh}</div></div>`;
   }
 }

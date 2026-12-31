@@ -1,8 +1,10 @@
+import { ChangeActorKind, createStatusModule, IncidentState } from '@stainlex/status';
 import { vi } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import { formTokenField } from '../services/admin-form.service.js';
 import { AdminAccess, type ITestRequest, type ITestServer } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import { readSentForm, readWords } from './sent-page.spec-support.js';
@@ -22,6 +24,7 @@ export const importForms = {
   choose: 'name="action" value="choose"',
   apply: 'name="action" value="apply"',
   goOn: 'name="action" value="goOn"',
+  otherKey: 'name="action" value="otherKey"',
 } as const;
 
 /** @returns another page of the same account. */
@@ -145,6 +148,41 @@ export class ImportScreens {
     const { form, path: action } = readSentForm(html, marker);
     Object.entries(values).forEach(([name, value]) => form.set(name, value));
     return this.request({ method: 'POST', path: action, form, cookie: this.cookie });
+  }
+
+  /** The same in a session that began after the screen was opened, once the person has said that they mean it. */
+  async postAnew(
+    html: string,
+    marker: string,
+    values: Readonly<Record<string, string>> = {},
+  ): Promise<Response> {
+    return this.postSaved(html, marker, { ...values, [formTokenField]: await this.readToken() });
+  }
+
+  /** Signs the owner out. */
+  async signOut(): Promise<void> {
+    const form = { [formTokenField]: await this.readToken() };
+    await this.request({ method: 'POST', path: '/sign-out', form, cookie: this.cookie });
+  }
+
+  /** Tells readers of an incident, as somebody of the team does. */
+  async reportIncident(name: string): Promise<void> {
+    const { parts, server } = this.access;
+    const { incidents } = createStatusModule(parts).createContentServices(server.store);
+    const [page] = await this.query<{ id: string }>('SELECT id FROM page');
+    const change = {
+      ...{ id: 'reported0001', pageId: page?.id ?? '' },
+      actor: { kind: ChangeActorKind.member, id: MemberRole.owner },
+    };
+    await incidents.open(
+      { change, seenRevision: null },
+      { state: IncidentState.investigating, name, message: 'We look into it.', components: [] },
+    );
+  }
+
+  /** @returns the token that every form of the session carries. */
+  private async readToken(): Promise<string> {
+    return (await this.access.readMember(this.cookie)).formToken;
   }
 
   /** Gives the key, and waits until the reading has ended or asks something. */

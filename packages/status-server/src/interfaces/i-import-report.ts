@@ -19,6 +19,8 @@ export interface IImportReportLine {
   title: string;
   /** What becomes of it, and why; empty when this account has none. */
   text: string;
+  /** The same once the import is done; as `text` where that says it too. */
+  doneText: string;
   /** The first of those it is about, by name: what somebody typed at Statuspage. */
   names: readonly string[];
   /** How many more there are than are named. */
@@ -67,6 +69,8 @@ export interface IImportReportRule {
   count?: (facts: IImportFacts) => number;
   title: (count: number) => string;
   text: (facts: IImportFacts, count: number) => string;
+  /** What is said once the import is done; left out where `text` says it too. */
+  doneText?: (facts: IImportFacts, count: number) => string;
   /** The first of them by name; left out where names help nobody. */
   names?: (facts: IImportFacts) => readonly string[];
 }

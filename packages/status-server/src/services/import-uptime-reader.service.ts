@@ -76,6 +76,30 @@ export class ImportUptimeReaderService {
   }
 
   /**
+   * Lists the same without the past days that a reading before a stop has asked for already: a day that is over does not change.
+   *
+   * @param importId - the import.
+   * @param components - as in {@link plan}.
+   * @param zoneId - as in {@link plan}.
+   * @returns the rows.
+   */
+  async planMissing(
+    importId: string,
+    components: readonly IStatuspageComponent[],
+    zoneId: string | null,
+  ): Promise<UptimeItem[]> {
+    const planned = this.plan(components, zoneId);
+    const pastDays = planned.filter(({ kind }) => kind === ImportItemKind.uptime);
+    const lastDay = pastDays[0]?.document.lastDay;
+    if (lastDay === undefined) return planned;
+    const ids = pastDays.map(({ document }) => document.componentId);
+    const keptIds = await this.staging.keepUptimes(importId, ids, lastDay);
+    return planned.filter(
+      ({ document, kind }) => kind !== ImportItemKind.uptime || !keptIds.has(document.componentId),
+    );
+  }
+
+  /**
    * Asks for one range.
    *
    * @param run - the reading.

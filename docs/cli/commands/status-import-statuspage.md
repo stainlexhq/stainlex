@@ -55,14 +55,14 @@ It does what the screen **Import** of your admin does, and prints the same repor
 
 Statuspage takes about one question each second. A small page takes a minute. With 50 components, or 25,000 subscribers, it can take a few minutes, and each day with downtime takes some questions more. How far it is stands on stderr every 15 seconds.
 
-You can stop it at any time. What was read is kept for seven days, and the next run goes on from there. A finished reading is used again for an hour, so the import after a `--dry-run` starts at once.
+You can stop it at any time, and the next run goes on from there. What was read more than an hour before is read again, but for the uptime of days that are over. A finished reading is used again for an hour, so the import after a `--dry-run` starts at once.
 
 ## Rules
 
 - **`--dry-run` changes nothing on your page.** It reads the account and says what comes over, what waits for a later release, and what stays at Statuspage.
 - **Nobody is sent anything,** now or later: no email about old incidents, and none about planned downtime that comes over.
 - **Your page is not published before its incidents are here,** so it never looks well during an outage.
-- **Run it again on the day you switch.** It brings over what is new and what has changed there. What you changed here stays, and the report names it. Whoever left never comes back.
+- **Run it again on the day you switch.** It brings over what is new and what has changed there, and the report says what that was. What you changed here stays, and the report names it. Whoever left never comes back.
 - **People added before 29 February 2024** may never have been asked. If there are any, nothing is imported until you say what to do with them: `--old-subscribers keep` leaves them as they are, and `--old-subscribers ask` sends each one email to confirm, and nothing else before they say yes.
 - **A page that only some people may read is not imported.** Here everybody could read it.
 - **When the account has several pages** it lists them, and you name one with `--page`. A page that you imported before is found by itself. The others can go on your [status hub](../guides/status-page-hub.md).
@@ -88,7 +88,7 @@ $ docker compose exec -e STATUSPAGE_API_KEY status stainlex status import status
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, isRecorded, pageName, lines, problems, otherPages, question}`. `isRecorded` is `false` with `--dry-run`, and while the question is open. `lines` has everything of the account with `subject`, `outcome` (`carried`, `waiting` or `left`), `code`, `count`, `title`, `text`, `names` and `unnamedCount`; a `count` of 0 is something your account has none of. `problems` names what to look at after an import, each with `name` and `text`. `otherPages` are the other pages of the account that everybody may read. When the command does not do it, the document is `{schemaVersion, error}`. There is no published schema.
+`--format json` prints `{schemaVersion, isRecorded, pageName, lines, added, refreshed, problems, otherPages, question}`. `isRecorded` is `false` with `--dry-run`, and while the question is open. `lines` has everything of the account with `subject`, `outcome` (`carried`, `waiting` or `left`), `code`, `count`, `title`, `text`, `names` and `unnamedCount`; a `count` of 0 is something your account has none of. After an import `lines` has only what waits and what stayed; `added` has what it brought, and `refreshed` what it wrote anew because Statuspage had something else by then, both in the same shape. `problems` names what to look at after an import, each with `name` and `text`. `otherPages` are the other pages of the account that everybody may read. When the command does not do it, the document is `{schemaVersion, error}`. There is no published schema.
 
 ## See also
 

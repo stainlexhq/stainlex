@@ -51,9 +51,16 @@ export class StatuspageAccountService {
 /** @returns what the import needs of a page: a domain of its own is where its readers go. */
 function toAccountPage(page: IStatuspagePage): IAccountPage {
   const { domain, id, name, subdomain } = page;
-  const host = (domain ?? '').trim();
-  return {
-    ...{ id, name, isPrivate: isPrivatePage(page) },
-    url: `https://${host === '' ? `${subdomain}.statuspage.io` : host}`,
-  };
+  const own = `${subdomain}.statuspage.io`;
+  const url = toPageAddress(domain ?? '') ?? toPageAddress(own);
+  return { id, name, url, isPrivate: isPrivatePage(page) };
+}
+
+/** @returns the address of a host as somebody has typed it at Statuspage; `null` when it is none. */
+function toPageAddress(typed: string): string | null {
+  const host = typed
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/$/, '');
+  return /^[a-z\d](?:[a-z\d-]*\.)+[a-z\d-]+$/i.test(host) ? `https://${host}` : null;
 }

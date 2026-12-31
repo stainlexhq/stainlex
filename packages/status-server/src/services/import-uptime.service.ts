@@ -27,11 +27,20 @@ export class ImportUptimeService {
    * @param target - the import, and the page here.
    * @returns the components that were down here on some of the days, which count by the record of here.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
+  async write({
+    beforeBatch,
+    importId,
+    pageId,
+  }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { dayImports, random, staging } = this.parts;
     const { batchSize } = importRules;
     const kept: IKeptRow[] = [];
-    for await (const batch of staging.readBatches(importId, ImportItemKind.uptime, batchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      ImportItemKind.uptime,
+      batchSize,
+      beforeBatch,
+    )) {
       const days = batch.flatMap(({ document }) => toDays(document));
       if (days.length === 0) continue;
       kept.push(...(await dayImports.write(toImportRequest(random, pageId), days)));

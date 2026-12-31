@@ -67,12 +67,16 @@ export class ImportMergeService {
       }),
     );
     const dueRows = decided.filter(({ decision }) => [add, refresh].includes(decision));
-    const notedRows = decided.filter(({ decision }) => [add, refresh, note].includes(decision));
-    const notedHashes = new Map(notedRows.map(({ id, incomingHash }) => [id, incomingHash]));
+    const sameRows = decided.filter(({ decision }) => decision === note);
+    const toHashes = (rows: typeof decided): ReadonlyMap<string, string> =>
+      new Map(rows.map(({ id, incomingHash }) => [id, incomingHash]));
     return {
       dueIds: new Set(dueRows.map(({ id }) => id)),
       keptIds: decided.filter(({ decision }) => decision === keep).map(({ id }) => id),
-      notes: this.importedRows.toNotes(kind, notedHashes, atMs),
+      notes: [
+        ...this.importedRows.toNotes(kind, toHashes(dueRows), atMs),
+        ...this.importedRows.toNotes(kind, toHashes(sameRows), atMs, false),
+      ],
     };
   }
 

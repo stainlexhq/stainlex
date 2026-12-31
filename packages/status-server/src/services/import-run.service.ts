@@ -8,7 +8,12 @@ import { ImportStage } from '../enums/import-stage.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
 import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
-import type { IAccountPage, IImportRunParts, IImportRunState } from '../interfaces/i-import-run.js';
+import type {
+  IAccountPage,
+  IImportRunParts,
+  IImportRunState,
+  IsStillSignedIn,
+} from '../interfaces/i-import-run.js';
 import { describeError } from './describe-failure.function.js';
 import { pause } from './pause.function.js';
 
@@ -32,8 +37,11 @@ export class ImportRunService {
 
   private failure: string | null = null;
 
-  /** Goes on with the page that a person chose. */
-  private takeChoice: ((page: IAccountPage) => void) | null = null;
+  /** Goes on with the page that a person chose, or, with `null`, drops the key. */
+  private takeChoice: ((page: IAccountPage | null) => void) | null = null;
+
+  /** Whether whoever gave the key is still signed in. */
+  private isStillSignedIn: IsStillSignedIn | null = null;
 
   /** @param parts - what it works with. */
   constructor(private readonly parts: IImportRunParts) {}
@@ -48,9 +56,11 @@ export class ImportRunService {
    * Begins to read an account. While other work is under way here it does nothing: the screen shows that.
    *
    * @param apiKey - the key of Statuspage's API.
+   * @param isStillSignedIn - whether whoever gave it is. It counts while the key waits for a page to be chosen.
    */
-  startReading(apiKey: string): void {
+  startReading(apiKey: string, isStillSignedIn: IsStillSignedIn): void {
     this.start(async () => {
+      this.isStillSignedIn = isStillSignedIn;
       this.isReading = true;
       const { importer, stopSignal: signal } = this.parts;
       await importer.readings.read({
@@ -64,13 +74,18 @@ export class ImportRunService {
    * Goes on with a page of the account.
    *
    * @param pageId - the page.
-   * @returns whether it was one to choose from, and somebody still waited for it.
+   * @returns whether it was one to choose from, and the key still waited for it.
    */
-  choosePage(pageId: string): boolean {
+  async choosePage(pageId: string): Promise<boolean> {
     const page = this.pages?.find(({ id }) => id === pageId);
-    if (page === undefined || this.takeChoice === null) return false;
-    this.takeChoice(page);
+    if (page === undefined || (await this.isStillSignedIn?.()) !== true) return false;
+    this.takeChoice?.(page);
     return true;
+  }
+
+  /** Drops the key that waits for a page to be chosen, so that another one can be given. */
+  dropKey(): void {
+    this.takeChoice?.(null);
   }
 
   /**
@@ -96,23 +111,31 @@ export class ImportRunService {
       values: [],
     });
     if (restored.length > 0) return;
-    await importer.staging.touchWriting(importId);
     this.start(() => this.writeOnceFree(importId));
   }
 
-  /** Writes; the server that has died may hold the lease for two more minutes. */
+  /**
+   * Writes as soon as nobody else does. The server that has died holds the lease for two more minutes; a command may hold it until it is
+   * done, and then nothing is left to do here.
+   */
   private async writeOnceFree(importId: string): Promise<void> {
-    const { clock, stopSignal } = this.parts;
-    const lastTryMs = clock.now().getTime() + importRules.leaseWaitMs;
+    const { importer, stopSignal } = this.parts;
     while (!stopSignal.aborted) {
-      try {
-        await this.write(importId, null);
-        return;
-      } catch (error) {
-        const isHeld = error instanceof ImportUnderWayException;
-        if (!isHeld || clock.now().getTime() > lastTryMs) throw error;
-        await pause(importRules.leaseRetryMs, stopSignal);
-      }
+      const standing = await importer.standings.find();
+      if (standing.importId !== importId || standing.stage !== ImportStage.writing) return;
+      if (!standing.isAtWork && (await this.tryWriting(importId))) return;
+      await pause(importRules.leaseRetryMs, stopSignal);
+    }
+  }
+
+  /** @returns whether it is written; not when somebody else took the lease a moment before. */
+  private async tryWriting(importId: string): Promise<boolean> {
+    try {
+      await this.write(importId, null);
+      return true;
+    } catch (error) {
+      if (error instanceof ImportUnderWayException) return false;
+      throw error;
     }
   }
 
@@ -138,22 +161,31 @@ export class ImportRunService {
     });
   }
 
-  /** Waits until a person has said which page it is. The key waits with it, so not for ever. */
+  /** Waits until a person has said which page it is. The key waits with it: only for some minutes, and not longer than its owner. */
   private async waitForChoice(pages: readonly IAccountPage[]): Promise<IAccountPage | null> {
-    const { promise, resolve } = Promise.withResolvers<IAccountPage>();
+    const { promise, resolve } = Promise.withResolvers<IAccountPage | null>();
     const ended = new AbortController();
     this.takeChoice = resolve;
     this.pages = pages;
-    const isOver = pause(
-      importRules.choiceWaitMs,
-      AbortSignal.any([this.parts.stopSignal, ended.signal]),
-    );
-    const page = await Promise.race([promise, isOver.then(() => null)]);
+    const signal = AbortSignal.any([this.parts.stopSignal, ended.signal]);
+    const page = await Promise.race([promise, this.watchChoice(signal)]);
     ended.abort();
     this.takeChoice = null;
     this.pages = null;
-    if (page === null && !this.parts.stopSignal.aborted) this.failure = failures.noChoice;
     return page;
+  }
+
+  /** Looks again and again whether the key may still wait. @returns nothing, once it may not, or the wait is over. */
+  private async watchChoice(signal: AbortSignal): Promise<null> {
+    const { clock } = this.parts;
+    const untilMs = clock.now().getTime() + importRules.choiceWaitMs;
+    for (;;) {
+      await pause(importRules.choiceLookMs, signal);
+      if (signal.aborted) return null;
+      if (clock.now().getTime() >= untilMs) this.failure = failures.noChoice;
+      else if ((await this.isStillSignedIn?.()) !== true) this.failure = failures.signedOut;
+      if (this.failure !== null) return null;
+    }
   }
 
   /** @returns why the work failed, for whoever looks at the screen. What nobody foresaw goes to the log, without its text. */

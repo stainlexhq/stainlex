@@ -3,6 +3,7 @@ import type { IClock } from '@stainlex/writer-kit';
 
 import type { ImportStage } from '../enums/import-stage.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
+import type { ImportChangeService } from '../services/import-change.service.js';
 import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
@@ -16,8 +17,8 @@ export interface IAccountPage {
   /** Its id in Statuspage. */
   id: string;
   name: string;
-  /** Where its readers find it. */
-  url: string;
+  /** Where its readers find it; `null` when the account has no address that is one. */
+  url: string | null;
   /** Whether only some people may read it. */
   isPrivate: boolean;
 }
@@ -38,13 +39,27 @@ export interface IImportWritingNote {
   report: IImportReport;
   /** The step that is under way. */
   step: ImportStep;
+  /** When its first row was written, in milliseconds since 1970. It stays over every stop. */
+  beganAtMs: number;
+  /** Its last sign. */
+  signAtMs: number;
+  /** The last sign before its first stop; `null` while it was never stopped. */
+  stoppedAtMs: number | null;
+  /** The rows that an earlier import had written, each as `<kind>/<id>`. */
+  knownRows: readonly string[];
 }
 
 /** What an import did. */
 export interface IImportResult {
   /** What the page is called at Statuspage. */
   pageName: string;
-  /** What came over, what waits and what stayed. */
+  /** Whether no import came before it. */
+  isFirst: boolean;
+  /** What it added: names where there are few, else a number. */
+  added: readonly IImportReportLine[];
+  /** What it wrote anew because Statuspage had something else by now, in the same way. */
+  refreshed: readonly IImportReportLine[];
+  /** What waits for a later release, and what stayed. */
   lines: readonly IImportReportLine[];
   /** What somebody has to look at. */
   problems: readonly IImportProblem[];
@@ -98,6 +113,10 @@ export interface IImportPart {
 /** What the service works with that writes an import. */
 export interface IImportWriteParts {
   store: Pick<IStatusStore, 'leases'>;
+  /** The only source of now. */
+  clock: IClock;
+  /** Finds out what an import has changed. */
+  changes: ImportChangeService;
   staging: ImportStagingService;
   choices: ImportChoiceService;
   previews: ImportPreviewService;
@@ -111,9 +130,12 @@ export interface IImportWriteParts {
 /** Does work that goes on after the answer to a request; the host waits for it before it stops. */
 export type RunInBackground = (work: () => Promise<void>) => void;
 
+/** Says whether the session that gave the key goes on. */
+export type IsStillSignedIn = () => Promise<boolean>;
+
 /** What the service works with that runs imports for the screen. */
 export interface IImportRunParts {
-  importer: Pick<IStatuspageImport, 'readings' | 'staging' | 'standings' | 'writer'>;
+  importer: Pick<IStatuspageImport, 'readings' | 'standings' | 'writer'>;
   reader: IStatusReader;
   runInBackground: RunInBackground;
   /** Ends whatever is under way when the server stops. */

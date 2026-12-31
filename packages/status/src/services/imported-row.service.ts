@@ -53,12 +53,15 @@ export class ImportedRowService {
    * @param kind - what the rows are.
    * @param hashes - the hash of each row, by its id in the old page.
    * @param atMs - the time of the write.
+   * @param isWritten - whether the rows are written with it. Of one that is as it comes only the hash is noted, and the time of its last
+   *   write stays.
    * @returns the statement; none without rows.
    */
   toNotes(
     kind: ImportedRowKind,
     hashes: ReadonlyMap<string, string>,
     atMs: number,
+    isWritten = true,
   ): IStatusStatement[] {
     if (hashes.size === 0) return [];
     const rows = [...hashes].map(([externalId, writtenHash]) => ({ externalId, writtenHash }));
@@ -66,7 +69,7 @@ export class ImportedRowService {
       {
         sql: `INSERT INTO importedRow (kind, externalId, writtenHash, at)
   SELECT ?1, value ->> 'externalId', value ->> 'writtenHash', ?3 FROM json_each(?2) WHERE TRUE
-  ON CONFLICT (kind, externalId) DO UPDATE SET writtenHash = excluded.writtenHash, at = excluded.at`,
+  ON CONFLICT (kind, externalId) DO UPDATE SET writtenHash = excluded.writtenHash${isWritten ? ', at = excluded.at' : ''}`,
         values: [kind, JSON.stringify(rows), atMs],
       },
     ];

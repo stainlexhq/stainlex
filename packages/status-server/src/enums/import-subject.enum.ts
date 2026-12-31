@@ -3,6 +3,8 @@ export enum ImportSubject {
   pageSettings = 'pageSettings',
   linkColour = 'linkColour',
   images = 'images',
+  /** Only in the report of an import that came after another one: else they stand with the components. */
+  componentGroups = 'componentGroups',
   components = 'components',
   uptime = 'uptime',
   incidents = 'incidents',

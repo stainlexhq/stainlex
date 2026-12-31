@@ -1,4 +1,5 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportObstacle } from '../interfaces/i-import-report.js';
 import { formatCount } from '../browser/format-count.js';
 
@@ -41,3 +42,20 @@ export const importListNames: ReadonlyMap<ImportItemKind, string> = new Map([
   [ImportItemKind.unsubscribed, 'People who left'],
   [ImportItemKind.subscriberCounts, 'The number of subscribers'],
 ]);
+
+/** What each kind of thing is called in the report of an import that came after another one. */
+const thingNames: ReadonlyMap<ImportSubject, string> = new Map([
+  [ImportSubject.pageSettings, 'setting'],
+  [ImportSubject.componentGroups, 'group'],
+  [ImportSubject.components, 'component'],
+  [ImportSubject.incidents, 'incident'],
+  [ImportSubject.maintenances, 'maintenance'],
+  [ImportSubject.templates, 'template'],
+]);
+
+/** What is said of what an import has changed. */
+export const importChangeWords = {
+  things: (subject: ImportSubject, count: number): string =>
+    countThings(count, thingNames.get(subject) ?? 'thing'),
+  leavers: (count: number): string => countThings(count, 'person who left', 'people who left'),
+};

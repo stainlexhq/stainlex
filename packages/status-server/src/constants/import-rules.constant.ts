@@ -13,13 +13,15 @@ export const importRules = {
   batchSize: 100,
   /** The same of incidents and maintenances, which have long texts: while one write lasts, the server answers nobody. */
   eventBatchSize: 50,
+  /** How old what was read before a stop may be to be used by the next reading. */
+  staleAfterMs: 3_600_000,
   /** How long the key waits in memory until somebody has said which page of the account it is. */
-  choiceWaitMs: 3_600_000,
-  /** How long after the last sign of an import that writes the page is not published. */
+  choiceWaitMs: 600_000,
+  /** How often it is looked whether whoever gave the key is still signed in. */
+  choiceLookMs: 1_000,
+  /** How long after the first stop of an import that writes the page is not published. */
   publishingHeldMs: 600_000,
-  /** How long a server that starts waits for the lease of one that has died: longer than that lasts. */
-  leaseWaitMs: 180_000,
-  /** How often it looks. */
+  /** How often a server that starts looks whether the lease of one that has died, or of a command, is free. */
   leaseRetryMs: 10_000,
 } as const;
 

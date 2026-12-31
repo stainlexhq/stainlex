@@ -26,11 +26,20 @@ export class ImportTemplateService {
    * @param target - the import, and the page here.
    * @returns the templates that start in another state here, and those that stay because somebody changed them here.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
+  async write({
+    beforeBatch,
+    importId,
+    pageId,
+  }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { random, staging, templateImports, texts } = this.parts;
     const problems: IImportProblem[] = [];
     const { template: kind } = ImportItemKind;
-    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
+    for await (const batch of staging.readBatches(
+      importId,
+      kind,
+      importRules.batchSize,
+      beforeBatch,
+    )) {
       const documents = batch.map(({ document }) => document);
       const templates = documents.map((document) => ({
         ...toTemplate(document),

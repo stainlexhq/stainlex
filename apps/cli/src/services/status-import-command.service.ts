@@ -16,7 +16,10 @@ import { StatusFileUnusableException } from '../exceptions/status-file-unusable.
 import type { ICliOptions } from '../interfaces/i-cli-options.js';
 import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type { IStatusImportCommandOptions } from '../interfaces/i-status-import-command-options.js';
-import type { IStatusImportJsonReport } from '../interfaces/i-status-import-json-report.js';
+import type {
+  IStatusImportJsonReport,
+  StatusImportJsonLine,
+} from '../interfaces/i-status-import-json-report.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { loadStatusFile } from './load-status-file.function.js';
 import { runStatusAction } from './run-status-action.function.js';
@@ -131,14 +134,19 @@ export class StatusImportCommandService {
   }
 }
 
+/** @returns lines without what only the screen has use for. */
+function toJsonLines(lines: IImportReport['lines']): readonly StatusImportJsonLine[] {
+  return lines.map(({ doneText: _doneText, release: _release, ...line }) => line);
+}
+
 /** @returns the JSON document: of what the import did, or of what it would do. */
 function toJsonReport(report: IImportReport, result: IImportResult | null): string {
   const { pageName, question } = report;
-  const plan = { lines: report.lines, problems: [], otherPages: [] };
-  const { lines, otherPages, problems } = result ?? plan;
+  const plan = { lines: report.lines, added: [], refreshed: [], problems: [], otherPages: [] };
+  const { added, lines, otherPages, problems, refreshed } = result ?? plan;
   const document: IStatusImportJsonReport = {
     ...{ schemaVersion: cliResultSchemaVersion, isRecorded: result !== null, pageName },
-    lines: lines.map(({ release: _release, ...line }) => line),
+    ...{ lines: toJsonLines(lines), added: toJsonLines(added), refreshed: toJsonLines(refreshed) },
     ...{ problems, otherPages, question: result === null ? question : null },
   };
   return `${JSON.stringify(document, null, 2)}\n`;

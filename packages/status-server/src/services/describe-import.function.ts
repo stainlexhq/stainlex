@@ -1,7 +1,12 @@
 import { importScreenWords as words } from '../constants/import-screen-words.constant.js';
 import type { IImportReport, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IImportProgress, IImportResult } from '../interfaces/i-import-run.js';
-import { describeNames, groupImportLines } from './import-lines.function.js';
+import {
+  describeNames,
+  describeRest,
+  groupImportLines,
+  groupImportProblems,
+} from './import-lines.function.js';
 import { listReadParts } from './import-parts.function.js';
 
 /** @returns a heading with its lines, and an empty line; nothing without any. */
@@ -12,7 +17,7 @@ function describeGroup(title: string, rows: readonly string[]): readonly string[
 /** @returns one thing: what it is, the first of them by name, and what becomes of it. */
 function describeLine(line: IImportReportLine): string {
   const names = line.names.length === 0 ? '' : ` (${describeNames(line)})`;
-  return `${line.title}${names}. ${line.text}`;
+  return `${line.title}${names}. ${line.text}`.trimEnd();
 }
 
 /** @returns the lines of a report, in the groups of the screen. */
@@ -44,6 +49,20 @@ export function describeImportReport({
   return [words.title(pageName), '', ...refusal, ...all, ...asked].join('\n');
 }
 
+/** @returns what an import did: the first one everything it brought, a later one only what is new or was refreshed. */
+function describeChanges(result: IImportResult): readonly string[] {
+  const { added, isFirst, lines, refreshed } = result;
+  const { done } = words;
+  if (isFirst) return describeLines([...added, ...lines], done.carried);
+  const { carried: _none, ...others } = groupImportLines(lines);
+  return [
+    ...describeGroup(done.added, added.map(describeLine)),
+    ...describeGroup(done.refreshed, refreshed.map(describeLine)),
+    ...[describeRest(result), ''],
+    ...describeGroup(done.remaining, Object.values(others).flat().map(describeLine)),
+  ];
+}
+
 /**
  * Writes the same for what an import did.
  *
@@ -53,12 +72,16 @@ export function describeImportReport({
 export function describeImportResult(result: IImportResult): string {
   const { done } = words;
   const { nextSteps: next } = done;
-  const problems = result.problems.map(({ name, text }) => `${name}. ${text}`);
-  const others = result.otherPages.map(({ name, url }) => `${name}, ${url}`);
+  const problems = groupImportProblems(result.problems).map(({ name, names, text }) =>
+    names === '' ? `${name}. ${text}` : `${name} (${names}). ${text}`,
+  );
+  const others = result.otherPages.flatMap(({ name, url }) =>
+    url === null ? [] : [`${name}, ${url}`],
+  );
   return [
     ...[`${done.title(result.pageName)}. ${done.importedText}`, ''],
     ...describeGroup(done.problems, problems),
-    ...describeLines(result.lines, done.carried),
+    ...describeChanges(result),
     ...describeGroup(done.next, [
       ...[`${next.look}. ${next.lookText}`, `${next.email}. ${next.emailText}`],
       ...[`${next.team}. ${next.teamText}`, `${next.again}. ${next.againText}`],
