@@ -1,4 +1,4 @@
-import { restoreActions } from '../constants/restore-actions.constant.js';
+import { lostRecordField, restoreActions } from '../constants/restore-actions.constant.js';
 import { silentTelling } from '../constants/silent-telling.constant.js';
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
@@ -16,7 +16,7 @@ import { readRecordId } from './publish-key.function.js';
 /** What a store that holds no page lacks: nothing that anybody deleted. */
 const nothingFound: IRestoreFindings = {
   ...{ incidents: [], groups: [], components: [], linkedPages: [] },
-  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [] },
+  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [], lostRecords: [] },
 };
 
 /** The fields of a change that somebody has written for readers. */
@@ -40,6 +40,9 @@ const isOwnSql = `EXISTS (SELECT 1 FROM change WHERE targetId = known.id AND at 
     AND json_extract(detailJson, '$.revision') > ?7)`;
 
 const publicStatesJson = JSON.stringify(Object.values(PublicEventState));
+
+/** What came back from the page and is not as it was. */
+type TakenBackFindings = Pick<IRestoreFindings, 'silentDowntimes' | 'lostRecords'>;
 
 /** What was written in a change. */
 interface IOwnChangeRow {
@@ -84,7 +87,7 @@ export class RestoreFindingService {
     const toValues = (ids: ReadonlyArray<string | null>): Array<string | number | null> => [
       ...[pageId, JSON.stringify(ids), restoredAt, editionRevision],
     ];
-    const [incidents, groups, components, linkedPages, unknownPages, ownChanges, silentDowntimes] =
+    const [incidents, groups, components, linkedPages, unknownPages, ownChanges, takenBack] =
       await Promise.all([
         this.reader.readAll<IVanishedEventRow>({
           sql: `SELECT id, name, kind FROM incident AS known
@@ -112,7 +115,7 @@ export class RestoreFindingService {
         this.readVanishedLinkedPages(pageId, published, restoredAt),
         this.readUnknownPages(pageIds, restored),
         this.readOwnChanges(pageId, model, restored),
-        this.readSilentDowntimes(pageId, restoredAt),
+        this.readTakenBack(pageId, restoredAt),
       ]);
     return {
       incidents: incidents.map(({ id, kind, name }) => {
@@ -123,7 +126,7 @@ export class RestoreFindingService {
       linkedPages: linkedPages.map(({ id, name }) => ({ id, name })),
       unknownPageCount: unknownPages.length,
       ownChanges,
-      silentDowntimes,
+      ...takenBack,
     };
   }
 
@@ -144,6 +147,15 @@ export class RestoreFindingService {
     });
   }
 
+  /** Reads what came back from the page and is not as it was. */
+  private async readTakenBack(pageId: string, restoredAt: number): Promise<TakenBackFindings> {
+    const [silentDowntimes, lostRecords] = await Promise.all([
+      this.readSilentDowntimes(pageId, restoredAt),
+      this.readLostRecords(pageId, restoredAt),
+    ]);
+    return { silentDowntimes, lostRecords };
+  }
+
   /**
    * Reads whose messages the restore has switched off, and nobody has switched on again: downtime that the backup did not have. It
    * came from the page, which the log says with the messages, or from a file that was not on the page yet.
@@ -158,6 +170,18 @@ export class RestoreFindingService {
         AND EXISTS (SELECT 1 FROM json_each(detailJson, '$.writtenTexts') WHERE value ->> 'name' = 'isReminding'))))
   ORDER BY scheduledFor, id`,
       values: [pageId, restoredAt, JSON.stringify(silentTelling)],
+    });
+    return rows.map(({ id, name }) => ({ id, name }));
+  }
+
+  /** Reads of which components the restore could not take back all that readers saw, as it has noted in the log. */
+  private async readLostRecords(pageId: string, restoredAt: number): Promise<IVanishedThing[]> {
+    const rows = await this.reader.readAll<IVanishedThing>({
+      sql: `SELECT id, name FROM component WHERE pageId = ?1 AND archivedAt IS NULL AND id IN (
+    SELECT written.value ->> 'text' FROM change, json_each(detailJson, '$.writtenTexts') AS written
+    WHERE change.pageId = ?1 AND at >= ?2 AND action = ?3 AND written.value ->> 'name' = ?4)
+  ORDER BY position, id`,
+      values: [pageId, restoredAt, restoreActions.takeBack, lostRecordField],
     });
     return rows.map(({ id, name }) => ({ id, name }));
   }

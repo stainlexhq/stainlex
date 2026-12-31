@@ -236,7 +236,7 @@ whether a test email has passed. A missing record is an Error and does not hold 
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
   none of this. Downtime that the backup does not have comes back with its emails off, since the page does not say which were on, and
-  Home names it (2026-12-31).
+  Home names it (2026-12-31). **What components showed comes back too**, as claims by hand for all that no public event explains, since spans are worked out from claims again; imported days come back as days. Home names a component of which this is not possible: its uptime is not on the page and it was changed since, or an incident that the backup has open was ended and deleted. What the page showed more than 90 days ago, and of a component archived since, is lost.
 - **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
   those notices and marks their deliveries `dropped`.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last

@@ -436,7 +436,7 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
       groups: [],
       components: [{ id: webhooks, name: expect.any(String) as string }],
       linkedPages: [],
-      ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [] },
+      ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [], lostRecords: [] },
     });
 
     await admin.content.incidents.delete(next(), deleted);

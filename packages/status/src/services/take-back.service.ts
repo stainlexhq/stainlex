@@ -1,6 +1,6 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { restoreActions } from '../constants/restore-actions.constant.js';
+import { lostRecordField, restoreActions } from '../constants/restore-actions.constant.js';
 import { silentTelling } from '../constants/silent-telling.constant.js';
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
@@ -11,6 +11,7 @@ import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWrite } from '../interfaces/i-content-write.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
 import type { PageFields } from '../interfaces/i-page-fields.js';
+import type { IPublishedPage } from '../interfaces/i-restored-page.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
@@ -24,15 +25,17 @@ import { readDowntime } from './read-downtime.function.js';
 import { readIncident } from './read-incident.function.js';
 import { type EventRecord, isDowntimeRecord } from './site-event-record.function.js';
 import { createStatusId } from './status-id.function.js';
-import { planComponents } from './take-back-component.function.js';
+import { listUntoldComponents, planComponents } from './take-back-component.function.js';
 import { mergePublicEvent } from './take-back-event.function.js';
 import { planLinkedPages } from './take-back-linked-page.function.js';
+import type { TakeBackRecordService } from './take-back-record.service.js';
 
 /** What turns the parts of a model into statements. */
 interface ITakeBackServices {
   records: IncidentRecordService;
   statuses: ComponentStatusService;
   pageSettings: Pick<PageSettingsService, 'read' | 'change'>;
+  componentRecords: TakeBackRecordService;
 }
 
 /** An event of the page, and what the database has of it. */
@@ -87,8 +90,9 @@ export class TakeBackService {
     const { reader } = this.store;
     const wanted = { pageId, model, isPageRight };
     if ((await planComponents({ reader, atMs: 0 }, wanted)).length === 0) return;
+    const untoldIds = await listUntoldComponents(reader, wanted);
     await this.store.contentWrites.write({
-      ...this.createWrite(pageId, ChangeTargetKind.page, pageId),
+      ...this.createWrite(pageId, ChangeTargetKind.page, pageId, toLostRecordTexts(untoldIds)),
       plan: async (context) => ({
         statements: [
           ...(await planComponents(context, wanted)),
@@ -134,6 +138,31 @@ export class TakeBackService {
     for (const event of events) {
       if (!deletedIds.has(event.id)) await this.takeBackEvent(pageId, event, isPageRight);
     }
+  }
+
+  /**
+   * Takes back what components showed since the backup, so that their uptime is what readers saw. What cannot be taken back is
+   * noted in the log, for Home to name it.
+   *
+   * @param pageId - the page.
+   * @param published - what is public. Its components, incidents and downtimes must be in the database.
+   */
+  async takeBackRecords(pageId: string, published: IPublishedPage): Promise<void> {
+    const { componentRecords } = this.services;
+    const present = await componentRecords.plan({ reader: this.store.reader, atMs: 0 }, published);
+    if (present.statements.length + present.lostIds.length === 0) return;
+    await this.store.contentWrites.write({
+      ...this.createWrite(
+        pageId,
+        ChangeTargetKind.page,
+        pageId,
+        toLostRecordTexts(present.lostIds),
+      ),
+      plan: async (context) => {
+        const { statements } = await componentRecords.plan(context, published);
+        return { statements, replacedTexts: [] };
+      },
+    });
   }
 
   private async readDeletedIds(pageId: string): Promise<ReadonlySet<string>> {
@@ -213,6 +242,11 @@ export class TakeBackService {
 function toSilencedTexts({ kind }: ISiteEvent, present: EventRecord | null): IChangeText[] {
   const isSilenced = present === null && kind === EventKind.maintenance;
   return isSilenced ? toDowntimeTexts(silentTelling) : [];
+}
+
+/** @returns which components' record is not whole, for the log and for Home. */
+function toLostRecordTexts(componentIds: readonly string[]): IChangeText[] {
+  return componentIds.map((text) => ({ name: lostRecordField, text }));
 }
 
 /** Reads an event of the database by its kind. */

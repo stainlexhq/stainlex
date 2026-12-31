@@ -167,6 +167,7 @@ describe('stainlex status restore (F50, task 1769)', () => {
     expect(exitCode).toBe(ExitCode.success);
     expect(stdout).toContain(keptName);
     expect(stdout).toContain('comes back from the public page with its emails switched off');
+    expect(stdout).toContain('Outages since the backup come back from the public page too');
     expect((await exportTables(keptName)).page?.[0]?.name).toBe('Newer');
     expect((await exportTables('status.sqlite')).page?.[0]?.name).not.toBe('Newer');
   });

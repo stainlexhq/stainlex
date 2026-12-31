@@ -36,4 +36,6 @@ export interface IRestoreFindings {
   ownChanges: readonly IOwnChange[];
   /** Planned downtime that is not over and came back from the page, with its messages off. Nothing waits for it. */
   silentDowntimes: readonly IVanishedThing[];
+  /** Components whose outages since the backup could not all be taken back from the page. Nothing waits for it. */
+  lostRecords: readonly IVanishedThing[];
 }

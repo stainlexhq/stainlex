@@ -141,6 +141,8 @@ export class RestoreCatchUpService {
       }
       await takeBacks.takeBackComponents(pageId, model, isPageRight);
       await takeBacks.takeBackEvents(pageId, model, isPageRight);
+      // Last: what no incident explains was set by hand.
+      await takeBacks.takeBackRecords(pageId, published);
       await this.noteEmergencyFiles(model);
     }
     await this.parts.store.outsideWrites.write([
