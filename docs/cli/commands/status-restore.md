@@ -69,6 +69,7 @@ $ docker compose stop status
 $ docker compose run --rm -v ./backup.sqlite:/work/backup.sqlite:ro status restore backup.sqlite
 The page "Acme status" is restored. Its last change is of 2026-12-29T13:58:10.000Z.
 Start the server and sign in: Home says what to look at. Until an owner has done so, the clock and email stay off.
+Planned downtime that was published after the backup comes back from the public page with its emails switched off; Home names it.
 $ docker compose up -d
 ```
 

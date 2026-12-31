@@ -64,6 +64,7 @@ export class StatusRestoreCommandService {
       `The page "${pageName}" is restored. Its last change is of ${lastChangeAt ?? 'an unknown time'}.`,
       ...(keptPath === null ? [] : [`The database that was there is kept as ${keptPath}.`]),
       'Start the server and sign in: Home says what to look at. Until an owner has done so, the clock and email stay off.',
+      'Planned downtime that was published after the backup comes back from the public page with its emails switched off; Home names it.',
     ];
     this.diagnosticsReporterService.writeOut(`${lines.join('\n')}\n`);
   }

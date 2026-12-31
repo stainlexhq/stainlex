@@ -16,6 +16,7 @@ import type { IPageTimeZoneRow } from '../interfaces/i-page-time-zone-row.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { toClaimsInsert } from './claims-insert.function.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
 import type { LocalTimeService } from './local-time.service.js';
@@ -214,11 +215,6 @@ function toClaimStatements(
   AND componentId IN (SELECT value FROM json_each(?1))`,
       values: [JSON.stringify(components.map(({ id }) => id))],
     },
-    {
-      sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
-  SELECT value ->> 'componentId', '${claimedByHand}', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt'
-  FROM json_each(?1)`,
-      values: [JSON.stringify(claims)],
-    },
+    toClaimsInsert(JSON.stringify(claims.map((claim) => ({ ...claim, claimedBy: claimedByHand })))),
   ];
 }

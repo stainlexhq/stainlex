@@ -10,6 +10,8 @@ export const importActions = {
   incidents: 'importIncidents',
   /** Planned downtime came over. */
   downtimes: 'importDowntimes',
+  /** What the components showed was worked out again, after the incidents. */
+  spans: 'importSpans',
   /** Templates came over. */
   templates: 'importTemplates',
 } as const;

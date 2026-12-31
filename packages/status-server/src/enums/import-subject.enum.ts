@@ -24,6 +24,7 @@ export enum ImportSubject {
   refusedLists = 'refusedLists',
   timeZone = 'timeZone',
   postmortemDrafts = 'postmortemDrafts',
+  emptyEvents = 'emptyEvents',
   unreadSubscribers = 'unreadSubscribers',
   subscribeAgain = 'subscribeAgain',
   unconfirmedSubscribers = 'unconfirmedSubscribers',

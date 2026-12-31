@@ -37,6 +37,15 @@ function describeOutage(id: string, componentId: string, from: number): IImporte
   };
 }
 
+/** @returns an incident of which one component was down from the second hour to the third. */
+function describePastOutage(componentId: string): IImportedIncident {
+  const past = describeOutage('past', componentId, 2);
+  return {
+    ...past,
+    updates: [...past.updates, describeUpdate('past-2', IncidentState.resolved, 3)],
+  };
+}
+
 /**
  * The tests of incidents that come from another status page (F50, design part 3 §13).
  *
@@ -47,15 +56,14 @@ export function defineEventImportTests(databases: IStatusStoreDatabases): void {
     const { first, firstClock, firstContent } = await openComponentServers(databases);
     const [api = ''] = await createComponents(firstContent, 'API');
     firstClock.nowMs = hour(9);
-    const past = describeOutage('past', api, 2);
-    const end = describeUpdate('past-2', IncidentState.resolved, 3);
-    const incidents = [
-      { ...past, updates: [...past.updates, end] },
-      describeOutage('open', api, 5),
-    ];
+    const incidents = [describePastOutage(api), describeOutage('open', api, 5)];
 
     await firstContent.eventImports.writeIncidents(describeRequest('i1'), incidents);
     await firstContent.eventImports.writeIncidents(describeRequest('i2'), incidents);
+    // What it showed before now is worked out at the end.
+    expect(await readSpans(first, api)).toHaveLength(2);
+    expect(await firstContent.eventImports.listSpanPortions('page')).toEqual([[api]]);
+    await firstContent.eventImports.rebuildSpans(describeRequest('s1'), [api]);
 
     const outages = [
       span('operational', 0, 2),

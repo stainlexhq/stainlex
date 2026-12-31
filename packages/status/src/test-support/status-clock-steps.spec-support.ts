@@ -9,7 +9,7 @@ import {
   openClockServers,
   setSignal,
 } from './status-clock-fixture.spec-support.js';
-import { describeRequest } from './status-components-fixture.spec-support.js';
+import { describeRequest, writeIncident } from './status-components-fixture.spec-support.js';
 import {
   goTo,
   hour,
@@ -53,6 +53,33 @@ const startNow: PersonDeed = ({ downtimes }, id) =>
   downtimes.update(describeRequest('start'), id, goTo('in_progress'));
 const switchOff: PersonDeed = ({ downtimes }, id) =>
   downtimes.change(describeRequest('switch'), id, byHand.end);
+
+/** The test of a downtime whose step is on record, though it is not where the step leads. */
+function defineSteppedBackTest(databases: IStatusStoreDatabases): void {
+  it('stops at a downtime that a step does not move, and names it (task 1805)', async () => {
+    const servers = await openClockServers(databases);
+    const { first, firstClockwork, firstContent, gate } = servers;
+    const id = await planDowntime(firstContent, { scheduledFor: hour(1), scheduledUntil: hour(9) });
+    setClocks(servers, hour(2));
+    expect(await firstClockwork.timeSteps.takeDueSteps('page')).toEqual([]);
+    await writeIncident(first, 'set back', [
+      { sql: "UPDATE incident SET state = 'scheduled' WHERE id = ?1", values: [id] },
+      {
+        sql: "DELETE FROM incidentUpdate WHERE incidentId = ?1 AND state <> 'scheduled'",
+        values: [id],
+      },
+    ]);
+    // Nothing else could end a loop that never waits.
+    let askedCount = 0;
+    gate.isCaughtUp = (): Promise<boolean> => {
+      askedCount += 1;
+      if (askedCount > 9) throw new Error('It goes round and round.');
+      return Promise.resolve(true);
+    };
+
+    expect(await firstClockwork.timeSteps.takeDueSteps('page')).toEqual([id]);
+  });
+}
 
 /** The test of the usual course. */
 function defineClockTimeTests(databases: IStatusStoreDatabases): void {
@@ -267,6 +294,7 @@ function defineClockTroubleTests(databases: IStatusStoreDatabases): void {
 
 /** The tests of the steps one by one. */
 export function defineClockStepTests(databases: IStatusStoreDatabases): void {
+  defineSteppedBackTest(databases);
   defineClockTimeTests(databases);
   defineClockOvertakenTests(databases);
   defineClockCheckTests(databases);

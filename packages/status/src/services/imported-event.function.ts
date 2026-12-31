@@ -1,4 +1,5 @@
 import { claimingStates } from '../constants/claiming-states.constant.js';
+import { silentTelling } from '../constants/silent-telling.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { DowntimeStep } from '../enums/downtime-step.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
@@ -72,7 +73,7 @@ export function toDowntimeRecord(
       ...{ isStartAutomatic: imported.isStartAutomatic, isEndAutomatic: imported.isEndAutomatic },
       isClaimingComponents: claimedIds.length > 0,
       isReleasingComponents: imported.isReleasingComponents,
-      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+      ...silentTelling,
     }),
     components: componentIds.map((id) => ({
       id,

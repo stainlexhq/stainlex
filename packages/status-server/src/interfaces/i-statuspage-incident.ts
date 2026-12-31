@@ -64,7 +64,7 @@ export interface IStatuspageIncident {
   auto_transition_deliver_notifications_at_start?: boolean | null;
   auto_transition_deliver_notifications_at_end?: boolean | null;
   reminder_intervals: string | null;
-  metadata: IJsonObject;
+  metadata: IJsonObject | null;
   shortlink: string;
   /** Newest first. */
   incident_updates: IStatuspageIncidentUpdate[];

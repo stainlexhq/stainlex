@@ -194,6 +194,28 @@ async function loseDisk(): Promise<{ backup: Uint8Array; ids: Record<string, str
 }
 
 describe('RestoreCatchUpService (F50, task 1769)', () => {
+  it('takes planned downtime back with its messages off, and names it (task 1805)', async () => {
+    const backup = await page.database.backUp();
+    const admin = openAdmin(page.database);
+    const startMs = page.clock.nowMs + 3 * 60 * minuteMs;
+    const { target: planned } = await admin.content.downtimes.open(next(), {
+      ...{ name: 'Router change', message: 'Planned.', componentIds: [payments] },
+      ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+    });
+    await admin.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+
+    const downtime = await restored.content.downtimes.read('page', planned.id);
+    expect(downtime?.steps.telling).toEqual({
+      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+    });
+    expect((await readFindings(restored)).silentDowntimes).toEqual([
+      { id: planned.id, name: 'Router change' },
+    ]);
+  });
+
   it('brings back incidents published after the backup', async () => {
     const { backup, ids } = await loseDisk();
     const before = readModel();
@@ -375,7 +397,7 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
       groups: [],
       components: [{ id: webhooks, name: expect.any(String) as string }],
       linkedPages: [],
-      ...{ unknownPageCount: 0, ownChanges: [] },
+      ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [] },
     });
 
     await admin.content.incidents.delete(next(), deleted);

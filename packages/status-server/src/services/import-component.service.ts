@@ -7,6 +7,7 @@ import {
 
 import { importRules } from '../constants/import-rules.constant.js';
 import {
+  hasUpdatesSql,
   openIncidentStatesSql,
   runningMaintenanceStatesSql,
 } from '../constants/statuspage-open-states.constant.js';
@@ -74,7 +75,7 @@ export class ImportComponentService {
     const rows = await this.reader.readAll<INamedComponentRow>({
       sql: `SELECT DISTINCT named.value ->> 'id' AS componentId
   FROM importItem, json_each(documentJson, '$.components') AS named
-  WHERE importId = ?1 AND kind = ?2
+  WHERE importId = ?1 AND kind = ?2 AND ${hasUpdatesSql}
     AND (named.value ->> 'status' <> '${underMaintenance}' AND documentJson ->> 'status' IN (${openIncidentStatesSql})
       OR named.value ->> 'status' = '${underMaintenance}' AND documentJson ->> 'status' IN (${runningMaintenanceStatesSql}))`,
       values: [importId, ImportItemKind.incident],

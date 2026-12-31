@@ -53,6 +53,7 @@ const pageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>
   [importActions.days, words.importedDays],
   [importActions.incidents, words.importedIncidents],
   [importActions.downtimes, words.importedDowntimes],
+  [importActions.spans, words.importedSpans],
   [importActions.templates, words.importedTemplates],
   ['orderLinkedPages', words.orderedHubPages],
   ['renameLinkedPageGroup', words.renamedHubGroup],

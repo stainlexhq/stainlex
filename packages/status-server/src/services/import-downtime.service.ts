@@ -10,7 +10,9 @@ import type {
 } from '../interfaces/i-import-writing.js';
 import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import { toImportRequest } from './import-request.function.js';
+import { rebuildImportedSpans } from './import-spans.function.js';
 import {
+  hasUpdates,
   isMaintenance,
   toImportedParts,
   toImportedState,
@@ -18,6 +20,12 @@ import {
 } from './imported-event-parts.function.js';
 
 const { cancelled, completed, inProgress, scheduled, verifying } = IncidentState;
+
+/** What Statuspage calls the two statuses that count here. */
+const [operational, underMaintenance]: readonly string[] = [
+  ComponentStatus.operational,
+  ComponentStatus.underMaintenance,
+];
 
 /** The states in which a downtime is going on. */
 const runningStates: readonly string[] = [inProgress, verifying];
@@ -43,8 +51,10 @@ export class ImportDowntimeService {
     const { eventImports, random, staging } = this.parts;
     const problems: IImportProblem[] = [];
     const { incident: kind } = ImportItemKind;
-    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
-      const maintenances = batch.map(({ document }) => document).filter(isMaintenance);
+    for await (const batch of staging.readBatches(importId, kind, importRules.eventBatchSize)) {
+      const maintenances = batch
+        .map(({ document }) => document)
+        .filter((one) => isMaintenance(one) && hasUpdates(one));
       if (maintenances.length === 0) continue;
       const downtimes = maintenances.map((maintenance) => this.toDowntime(maintenance));
       await eventImports.writeDowntimes(toImportRequest(random, pageId), downtimes);
@@ -54,6 +64,7 @@ export class ImportDowntimeService {
           .map(({ name }) => ({ name, text: importProblemWords.postmortemOfDowntime })),
       );
     }
+    await rebuildImportedSpans(this.parts, pageId);
     return problems;
   }
 
@@ -92,21 +103,28 @@ function resolveState({
 
 /**
  * @returns the components it shows as "under maintenance": of one to come all, unless that is switched off; of one that is going on
- *   those that are so now; of one that is over those that it said were.
+ *   those that are so now, and those that it said were and that have failed since, which are so again when that is over; of one that
+ *   is over those that it said were.
  */
 function listClaimed(maintenance: IStatuspageIncident, state: IncidentState): readonly string[] {
   const { auto_transition_to_maintenance_state: isClaiming, components } = maintenance;
-  const ids = components.map(({ id }) => id);
-  if (state === scheduled) return isClaiming === false ? [] : ids;
-  const underMaintenance = String(ComponentStatus.underMaintenance);
-  if (runningStates.includes(state)) {
-    return components.filter(({ status }) => status === underMaintenance).map(({ id }) => id);
-  }
-  const changes = maintenance.incident_updates
+  if (state === scheduled) return isClaiming === false ? [] : components.map(({ id }) => id);
+  const saidIds = listSaid(maintenance);
+  return components
+    .filter(({ id, status }) =>
+      runningStates.includes(state)
+        ? status === underMaintenance || (status !== operational && saidIds.has(id))
+        : saidIds.has(id),
+    )
+    .map(({ id }) => id);
+}
+
+/** @returns the components that a maintenance said were "under maintenance" while it was going on. */
+function listSaid({ incident_updates: updates }: IStatuspageIncident): ReadonlySet<string> {
+  const changes = updates
     .filter(({ status }) => runningStates.includes(status))
     .flatMap(({ affected_components }) => affected_components ?? []);
-  const claimedIds = new Set(
+  return new Set(
     changes.filter(({ new_status }) => new_status === underMaintenance).map(({ code }) => code),
   );
-  return ids.filter((id) => claimedIds.has(id));
 }

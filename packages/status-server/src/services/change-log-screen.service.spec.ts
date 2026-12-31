@@ -71,10 +71,11 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     await componentImports.writeDays(request('days'), []);
     await eventImports.writeDowntimes(request('downtimes'), []);
     await eventImports.writeIncidents(request('incidents'), []);
+    await eventImports.rebuildSpans(request('spans'), []);
     await templates.writeImported(request('templates'), []);
 
     expect(await readLog()).toMatch(
-      /The import brought over templates .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
+      /The import brought over templates .*The import brought over what components showed .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
     );
   });
 

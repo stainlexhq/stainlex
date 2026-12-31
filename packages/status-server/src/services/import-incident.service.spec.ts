@@ -211,6 +211,8 @@ describe('ImportIncidentService (F50, task 1805)', () => {
       ['major_outage', [mentioning], 'major_outage'],
       ['under_maintenance', [outage, work], 'under_maintenance'],
       ['under_maintenance', [outage], 'under_maintenance'],
+      // The work goes on after the outage.
+      ['major_outage', [outage, work], 'under_maintenance'],
       // Worse than the work on it: set by hand.
       ['major_outage', [work], 'major_outage'],
       ['major_outage', [], 'major_outage'],
@@ -318,6 +320,66 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     expect(await readTables()).toEqual(once);
   });
 
+  it('makes good what a stop left undone when it runs again', async () => {
+    const importId = await bring();
+    const once = await readTables();
+    await world.close();
+    world = await ImportWorld.open();
+    expect(await world.bringOver()).toBe(importId);
+    const { eventImports } = world.contents;
+    const rebuild = eventImports.rebuildSpans.bind(eventImports);
+    eventImports.rebuildSpans = (): Promise<never> => Promise.reject(new Error('Stopped.'));
+    await expect(world.bringEventsOver(importId)).rejects.toThrow('Stopped.');
+    eventImports.rebuildSpans = rebuild;
+
+    await world.bringEventsOver(importId);
+
+    expect(await readTables()).toEqual(once);
+  });
+
+  it('leaves an incident behind of which nothing was ever said, and the preview names it', async () => {
+    const account = readAccountWith({ component001: 'major_outage' }, [
+      {
+        ...{ id: 'outage', status: 'investigating' },
+        said: [['investigating', `${today}T06:00:00Z`]],
+      },
+      { id: 'silent', name: 'Never said', status: 'investigating', said: [] },
+      { id: 'written', name: 'Only a postmortem', status: 'postmortem', said: [] },
+    ]);
+    const [component] = account.components.filter(({ id }) => id === 'component001');
+    const written = findEvent(account, 'written').incident_updates;
+    const [model] = findEvent(account, 'outage').incident_updates;
+    if (component === undefined || model === undefined) throw new Error('Something is missing.');
+    findEvent(account, 'silent').components.push(component);
+    written.push({ ...model, id: 'text', status: 'postmortem' });
+
+    const importId = await bring(account);
+
+    const { events } = await world.readPublicModel();
+    expect(events.map(({ id }) => id)).toEqual(['outage']);
+    // No incident holds it, so it is down by itself.
+    expect(await readStatuses()).toMatchObject({ component001: 'major_outage' });
+    const report = await world.previews.createReport(importId);
+    const find = (subject: ImportSubject): object | undefined =>
+      report?.lines.find((line) => line.subject === subject);
+    expect(find(ImportSubject.incidents)).toMatchObject({ count: 1 });
+    expect(find(ImportSubject.emptyEvents)).toMatchObject({
+      ...{ count: 2, names: ['Never said', 'Only a postmortem'] },
+    });
+  });
+
+  it('takes no metadata for none', async () => {
+    const parts = { id: 'plain', status: 'investigating', metadata: null };
+    await bring(
+      readAccountWith({}, [{ ...parts, said: [['investigating', `${today}T06:00:00Z`]] }]),
+    );
+
+    const pageId = world.statuspage.account.page.id;
+    expect(await world.contents.incidents.read(pageId, 'plain')).toMatchObject({
+      metadataJson: null,
+    });
+  });
+
   it('leaves out a component that the page does not have', async () => {
     const at = `${today}T06:00:00Z`;
     const change = ['component001', 'operational', 'major_outage'] as const;
@@ -382,5 +444,11 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     expect(row).toEqual({ incidents: 1_500, updates: 15_000, outages: 1_500 });
     // Once between two batches at the least.
     expect(answerCount).toBeGreaterThanOrEqual(15);
+    // What the components showed is worked out once, and in portions.
+    const rebuilt = await world.access.server.store.reader.readAll<object>({
+      sql: "SELECT id FROM change WHERE action = 'importSpans'",
+      values: [],
+    });
+    expect(rebuilt).toHaveLength(2);
   }, 300_000);
 });

@@ -68,6 +68,8 @@ export interface IImportFacts {
   events: IImportEventFacts;
   /** The incidents with a postmortem that nobody has published. */
   drafts: INamedThings;
+  /** The incidents and maintenances of which nothing was ever said. */
+  emptyEvents: INamedThings;
   templates: IImportTemplateFacts;
   metrics: INamedThings;
   people: readonly IImportPeopleRow[];

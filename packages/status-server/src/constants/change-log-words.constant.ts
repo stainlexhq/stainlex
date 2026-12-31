@@ -90,6 +90,7 @@ export const changeLogWords = {
   importedDays: { before: 'brought over the uptime of past days', isAlone: true },
   importedIncidents: { before: 'brought over incidents', isAlone: true },
   importedDowntimes: { before: 'brought over planned downtime', isAlone: true },
+  importedSpans: { before: 'brought over what components showed', isAlone: true },
   importedTemplates: { before: 'brought over templates', isAlone: true },
   ordered: { before: 'changed the order of the components', isAlone: true },
   addedHubPages: { before: 'added pages to the status hub', isAlone: true },
