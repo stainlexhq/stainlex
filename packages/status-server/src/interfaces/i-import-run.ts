@@ -1,6 +1,7 @@
 import type { IStatusReader, IStatusStore, LogLine } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { ImportStage } from '../enums/import-stage.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
 import type { ImportChangeService } from '../services/import-change.service.js';
@@ -8,13 +9,14 @@ import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
 import type { IImportReport, IImportReportLine } from './i-import-report.js';
+import type { IImportSourceNote } from './i-import-source-note.js';
 import type { IImportProblem } from './i-import-writing.js';
 import type { ISourceApiClientParts } from './i-source-api-client-parts.js';
 import type { IStatusImport } from './i-status-import.js';
 
-/** A page of a Statuspage account. */
+/** A page of an account. */
 export interface IAccountPage {
-  /** Its id in Statuspage. */
+  /** Its id at its service. */
   id: string;
   name: string;
   /** Where its readers find it; `null` when the account has no address that is one. */
@@ -25,6 +27,8 @@ export interface IAccountPage {
 
 /** Which page of an account is to be read, and how. */
 export interface IAccountReadingRequest extends Pick<ISourceApiClientParts, 'apiKey' | 'signal'> {
+  /** The service that the key belongs to. */
+  source: ImportSource;
   /** The id of the page; `null` to find it out. */
   pageId: string | null;
   /** Asks a person which of several pages it is. @returns the page; `null` when nobody said so. */
@@ -50,7 +54,7 @@ export interface IImportWritingNote {
 }
 
 /** What an import did. */
-export interface IImportResult {
+export interface IImportResult extends IImportSourceNote {
   /** What the page is called at Statuspage. */
   pageName: string;
   /** Whether no import came before it. */
@@ -72,6 +76,8 @@ export interface IImportStanding {
   stage: ImportStage;
   /** The import; empty without one. */
   importId: string;
+  /** The service it is from; Statuspage without one. */
+  source: ImportSource;
   /** When its reading began, or when it was done, in milliseconds since 1970. */
   atMs: number;
   /** Whether an import is at work now, here or in another process. */

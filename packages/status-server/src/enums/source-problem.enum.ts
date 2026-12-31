@@ -1,4 +1,4 @@
-/** Why Statuspage could not be read (F50, design part 3 §13). */
+/** Why the service that a page is imported from could not be read (F50, design part 3 §13). */
 export enum SourceProblem {
   /** The key is wrong or has ended, or may not read the page. */
   keyRefused = 'keyRefused',

@@ -1,7 +1,7 @@
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
-import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { countLostPeople } from '../services/import-facts.function.js';
 import { countThings, importListNames } from './import-report-words.constant.js';
 
@@ -12,10 +12,10 @@ const otherColours = [
 ];
 
 /** @returns the images that have no place here. */
-function listOtherImages({ hero_cover, twitter_logo }: IStatuspagePage): string[] {
+function listOtherImages({ hero_cover, twitter_logo }: IStagedPage): string[] {
   return [
-    ...((hero_cover.original_url ?? '') === '' ? [] : ['Cover image']),
-    ...((twitter_logo.url ?? '') === '' ? [] : ['Picture for X']),
+    ...((hero_cover?.original_url ?? '') === '' ? [] : ['Cover image']),
+    ...((twitter_logo?.url ?? '') === '' ? [] : ['Picture for X']),
   ];
 }
 
@@ -41,7 +41,7 @@ export const importLeftRules: readonly IImportReportRule[] = [
     title: () => 'Time zone',
     text: () =>
       'Nobody here knows this name, so your page keeps its own. Look at it in the settings.',
-    names: ({ page }) => [page.time_zone],
+    names: ({ page }) => (page.time_zone === null ? [] : [page.time_zone]),
   },
   {
     subject: ImportSubject.postmortemDrafts,

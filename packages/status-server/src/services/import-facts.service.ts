@@ -19,6 +19,7 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { INamedThings } from '../interfaces/i-import-report.js';
 import type { StatuspageSubscriberCounts } from '../interfaces/i-statuspage-subscriber.js';
 import { formatDay } from './format-day.function.js';
+import { readImportSource } from './import-source.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import type { ImportSubscriberService } from './import-subscriber.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
@@ -162,6 +163,7 @@ export class ImportFactsService {
     const arrivals = await this.subscribers.count(importId);
     const counted = counts[0]?.document ?? {};
     return {
+      source: readImportSource(start.document),
       ...{ page: page.document, zoneId: resolveImportZone(page.document.time_zone) },
       ...{ components, events, templates, people, arrivals, uptime },
       lostOutages: toLostOutages(outages, resolveImportZone(page.document.time_zone)),

@@ -12,7 +12,7 @@ import type {
   IImportPageParts,
   IImportProblem,
 } from '../interfaces/i-import-writing.js';
-import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { isPrivatePage } from './import-facts.function.js';
 import { toImportRequest } from './import-request.function.js';
 import { resolveImportZone } from './import-time-zone.function.js';
@@ -68,7 +68,7 @@ export class ImportPageService {
   }
 
   /** Makes the page, without components: they come next. @returns its id. */
-  private async createPage(request: IContentRequest, page: IStatuspagePage): Promise<string> {
+  private async createPage(request: IContentRequest, page: IStagedPage): Promise<string> {
     await this.parts.pageImports.create(request, {
       name: page.name,
       timeZone: resolveImportZone(page.time_zone) ?? usualZone,
@@ -79,7 +79,7 @@ export class ImportPageService {
   }
 
   /** Fetches the images that have a place here. UNCONFIRMED: that `transactional_logo` is the logo of the page (raw 18). */
-  private async fetchImages(page: IStatuspagePage): Promise<ISettingsPart> {
+  private async fetchImages(page: IStagedPage): Promise<ISettingsPart> {
     const addresses: ReadonlyMap<IImageSlot['keyName'], string | undefined> = new Map([
       ['logoKey', page.transactional_logo.original_url],
       ['faviconKey', page.favicon_logo.url],
@@ -98,7 +98,7 @@ export class ImportPageService {
 }
 
 /** @returns the name, the texts, the links, the zone and what search engines are asked. */
-function readWords(page: IStatuspagePage): ISettingsPart {
+function readWords(page: IStagedPage): ISettingsPart {
   const zoneId = resolveImportZone(page.time_zone);
   const links = [
     { label: words.links.website, url: toWholeAddress(page.url?.trim() ?? '') },
@@ -114,7 +114,7 @@ function readWords(page: IStatuspagePage): ISettingsPart {
       ...description.fields,
       ...(zoneId === null ? {} : { timeZone: zoneId }),
       ...(usableLinks.length === 0 ? {} : { links: usableLinks }),
-      isHiddenFromSearch: page.hidden_from_search,
+      ...(page.hidden_from_search === null ? {} : { isHiddenFromSearch: page.hidden_from_search }),
     },
     problems: [
       ...headline.problems,
@@ -146,7 +146,7 @@ function isUsableLink({ url }: PageFields['links'][number]): boolean {
 }
 
 /** @returns the link colour as the one colour of the page. */
-function readColour({ css_link_color: digits }: IStatuspagePage): ISettingsPart {
+function readColour({ css_link_color: digits }: IStagedPage): ISettingsPart {
   const accentColour = `#${digits.toLowerCase()}`;
   return isColourText(accentColour)
     ? { fields: { accentColour }, problems: [] }

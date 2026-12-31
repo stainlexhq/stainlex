@@ -8,7 +8,7 @@ import type {
   IImportTarget,
   IImportTemplateParts,
 } from '../interfaces/i-import-writing.js';
-import type { IStatuspageTemplate } from '../interfaces/i-statuspage-template.js';
+import type { IStagedTemplate } from '../interfaces/i-staged-documents.js';
 import { toImportRequest } from './import-request.function.js';
 import { toImportedState } from './imported-event-parts.function.js';
 import { toKeptProblems } from './kept-problems.function.js';
@@ -65,7 +65,7 @@ function toTemplate({
   should_send_notifications: isTold,
   title,
   update_status,
-}: IStatuspageTemplate): Omit<ITemplate, 'body'> {
+}: IStagedTemplate): Omit<ITemplate, 'body'> {
   const named = toImportedState(update_status ?? '', investigating);
   const state = named === resolved ? monitoring : named;
   const isIncident = templateStates[TemplateKind.incident].includes(state);

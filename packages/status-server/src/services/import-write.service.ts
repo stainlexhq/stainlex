@@ -15,6 +15,7 @@ import type {
   IImportWritingNote,
 } from '../interfaces/i-import-run.js';
 import type { IImportProblem, IImportTarget } from '../interfaces/i-import-writing.js';
+import { readImportSource, toImportSourceNote } from './import-source.function.js';
 
 /** What brings one kind of thing over. */
 interface IStepWriter {
@@ -25,7 +26,7 @@ interface IStepWriter {
 /** One import while it is written. */
 interface IWritingRun {
   importId: string;
-  /** The id of the page in Statuspage. */
+  /** The id of the page at its service. */
   sourcePageId: string;
   /** What the preview said, and when it all began. */
   note: Omit<IImportWritingNote, 'signAtMs' | 'step'>;
@@ -181,6 +182,7 @@ export class ImportWriteService {
     const { changes, staging } = this.parts;
     const others = await staging.list(importId, ImportItemKind.otherPage, '', 1_000);
     const result = {
+      ...toImportSourceNote(readImportSource(note.report)),
       ...{ pageName: note.report.pageName, problems },
       ...(await changes.describe(importId, note.report, note)),
       otherPages: others.map(({ document }) => document),

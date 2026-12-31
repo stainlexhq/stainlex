@@ -1,7 +1,8 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { INamedThings } from './i-import-report.js';
 import type { IImportedSubscribers } from './i-imported-subscribers.js';
-import type { IStatuspagePage } from './i-statuspage-page.js';
+import type { IStagedPage } from './i-staged-documents.js';
 
 /** What the components of an account are like. */
 export interface IImportComponentFacts {
@@ -60,7 +61,9 @@ export interface IImportUptimeFacts {
 
 /** What the report of an import says things about: counts and names, and nobody's address. */
 export interface IImportFacts {
-  page: IStatuspagePage;
+  /** The service the account is of. */
+  source: ImportSource;
+  page: IStagedPage;
   /** The page's time zone by its IANA name; `null` when nobody knows the one Statuspage gave. */
   zoneId: string | null;
   components: IImportComponentFacts;

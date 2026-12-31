@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
@@ -24,7 +25,13 @@ afterEach(() => world.close());
 function createClient(): SourceApiClient {
   const { access, pause, statuspage } = world;
   return new SourceApiClient({
-    ...{ apiKey: standInKey, pause, clock: access.clock, httpRequester: statuspage },
+    ...{
+      api: statuspageApi,
+      apiKey: standInKey,
+      pause,
+      clock: access.clock,
+      httpRequester: statuspage,
+    },
     signal: new AbortController().signal,
     beforeRequest: () => Promise.resolve(),
   });

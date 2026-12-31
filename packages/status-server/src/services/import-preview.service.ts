@@ -14,6 +14,7 @@ import type {
 } from '../interfaces/i-import-report.js';
 import { isPrivatePage } from './import-facts.function.js';
 import type { ImportFactsService } from './import-facts.service.js';
+import { toImportSourceNote } from './import-source.function.js';
 
 /** The diagnostic of each outcome (appendix 2 §H). */
 const codes: Readonly<Record<ImportOutcome, IImportReportLine['code']>> = {
@@ -96,7 +97,7 @@ export class ImportPreviewService {
     const facts = await this.facts.readFacts(importId);
     if (facts === null) return null;
     return {
-      ...{ importId, pageName: facts.page.name },
+      ...{ ...toImportSourceNote(facts.source), importId, pageName: facts.page.name },
       lines: importReportRules.map(([outcome, rule]) => toLine(outcome, rule, facts)),
       question: toQuestion(facts),
       obstacle: toObstacle(facts),

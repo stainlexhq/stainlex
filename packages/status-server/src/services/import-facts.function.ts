@@ -1,6 +1,6 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportFacts, IImportPeopleRow } from '../interfaces/i-import-facts.js';
-import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 
 /** @returns how many people of some rows there are. */
 function sumPeople(
@@ -36,6 +36,6 @@ export function countLostPeople(facts: IImportFacts): number {
 export function isPrivatePage({
   ip_restrictions: addresses,
   viewers_must_be_team_members: isForTeam,
-}: IStatuspagePage): boolean {
+}: IStagedPage): boolean {
   return isForTeam || (addresses ?? '').trim() !== '';
 }

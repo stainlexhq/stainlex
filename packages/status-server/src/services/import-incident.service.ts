@@ -8,7 +8,7 @@ import type {
   IImportProblem,
   IImportTarget,
 } from '../interfaces/i-import-writing.js';
-import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
+import type { IStagedIncident } from '../interfaces/i-staged-documents.js';
 import { toImportRequest } from './import-request.function.js';
 import { rebuildImportedSpans } from './import-spans.function.js';
 import {
@@ -80,7 +80,7 @@ export class ImportIncidentService {
 
   /** @returns an incident as our page has it. */
   private toIncident(
-    incident: IStatuspageIncident,
+    incident: IStagedIncident,
     explainedIds: ReadonlySet<string>,
   ): IImportedIncident {
     const { postmortem_body: text, postmortem_published_at: publishedAt } = incident;

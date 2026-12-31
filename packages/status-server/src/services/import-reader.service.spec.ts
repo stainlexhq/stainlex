@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
 import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
@@ -250,7 +251,7 @@ describe('ImportReaderService (F50, task 1801)', () => {
 
     // Its last rows are younger than seven days, but half an import is of no use: it goes as a whole.
     clock.advance(1);
-    const next = await staging.open(statuspage.account.page.id);
+    const next = await staging.open(statuspage.account.page.id, ImportSource.statuspage);
     expect(next).not.toBe(stopped.importId);
     await retention.deleteOldRows('page');
     expect(await world.readRows()).toHaveLength(1);
@@ -353,7 +354,10 @@ describe('ImportReaderService (F50, task 1801)', () => {
   it('says which of the page and the key is wrong', async () => {
     const { signal } = new AbortController();
     await expect(
-      world.createReader().read({ pageId: 'zzzzzzzzzzzz', apiKey: standInKey, signal }),
+      world.createReader().read({
+        ...{ source: ImportSource.statuspage, pageId: 'zzzzzzzzzzzz' },
+        ...{ apiKey: standInKey, signal },
+      }),
     ).rejects.toMatchObject({ problem: SourceProblem.pageMissing });
     await expect(world.read(signal, 'anotherKey')).rejects.toMatchObject({
       problem: SourceProblem.keyRefused,

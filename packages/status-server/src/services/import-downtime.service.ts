@@ -8,7 +8,7 @@ import type {
   IImportProblem,
   IImportTarget,
 } from '../interfaces/i-import-writing.js';
-import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
+import type { IStagedIncident } from '../interfaces/i-staged-documents.js';
 import { toImportRequest } from './import-request.function.js';
 import { rebuildImportedSpans } from './import-spans.function.js';
 import {
@@ -80,7 +80,7 @@ export class ImportDowntimeService {
   }
 
   /** @returns a maintenance as our page has it. */
-  private toDowntime(maintenance: IStatuspageIncident): IImportedDowntime {
+  private toDowntime(maintenance: IStagedIncident): IImportedDowntime {
     const { components, scheduled_for, scheduled_until } = maintenance;
     const parts = toImportedParts(maintenance);
     const state = resolveState(maintenance);
@@ -104,7 +104,7 @@ function resolveState({
   resolved_at,
   scheduled_for,
   status,
-}: IStatuspageIncident): IncidentState {
+}: IStagedIncident): IncidentState {
   const state = toImportedState(status, scheduled);
   const hasBegun = updates.some((update) => runningStates.includes(update.status));
   const isEndedBefore =
@@ -117,7 +117,7 @@ function resolveState({
  *   those that are so now, and those that it said were and that have failed since, which are so again when that is over; of one that
  *   is over those that it said were.
  */
-function listClaimed(maintenance: IStatuspageIncident, state: IncidentState): readonly string[] {
+function listClaimed(maintenance: IStagedIncident, state: IncidentState): readonly string[] {
   const { auto_transition_to_maintenance_state: isClaiming, components } = maintenance;
   if (state === scheduled) return isClaiming === false ? [] : components.map(({ id }) => id);
   const saidIds = listSaid(maintenance);
@@ -131,7 +131,7 @@ function listClaimed(maintenance: IStatuspageIncident, state: IncidentState): re
 }
 
 /** @returns the components that a maintenance said were "under maintenance" while it was going on. */
-function listSaid({ incident_updates: updates }: IStatuspageIncident): ReadonlySet<string> {
+function listSaid({ incident_updates: updates }: IStagedIncident): ReadonlySet<string> {
   const changes = updates
     .filter(({ status }) => runningStates.includes(status))
     .flatMap(({ affected_components }) => affected_components ?? []);

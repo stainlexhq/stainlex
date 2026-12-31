@@ -1,11 +1,15 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
+import type { ISourceApi } from '../interfaces/i-source-api.js';
 import type { IStatuspageList } from '../interfaces/i-statuspage-list.js';
 
 /** How Statuspage's API is called (F50, design part 3 §13; raw 15 §10, raw 18). */
-export const statuspageApi = {
+export const statuspageApi: ISourceApi = {
+  source: ImportSource.statuspage,
   /** The one host that an import calls. It stands here and nowhere else, so that no setting can send the key away (X-7). */
   baseUrl: 'https://api.statuspage.io/v1',
   userAgent: 'stainlex-status',
+  toAuthorization: (apiKey) => `OAuth ${apiKey}`,
   /**
    * From one request to the next. The limit is 60 requests in any 60 seconds; at one second sharp, the seconds of the network
    * would sometimes put 61 into them.
@@ -14,7 +18,7 @@ export const statuspageApi = {
   /** How long an answer may take. A list of subscribers took 55 seconds once. It is shorter than a lease. */
   timeoutMs: 100_000,
   /** The statuses that mean too many requests. */
-  busyStatuses: [420, 429] as readonly number[],
+  busyStatuses: [420, 429],
   /** After too many requests: the whole time over which they count. */
   busyWaitMs: 60_000,
   /** After no answer, or a failure of the server. */
@@ -23,7 +27,7 @@ export const statuspageApi = {
   triesAtMost: 5,
   /** The most rows it gives at once. */
   pageSize: 100,
-} as const;
+};
 
 /** The lists of people are asked for in this order: in the usual one the answer took a minute, and new ones come at the end. */
 const oldestFirst = 'sort_field=created_at&sort_direction=asc';

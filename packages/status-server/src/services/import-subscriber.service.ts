@@ -11,7 +11,7 @@ import type {
   IImportedSubscribers,
   IImportSubscriberParts,
 } from '../interfaces/i-imported-subscribers.js';
-import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
+import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 import type { ImportLeaverService } from './import-leaver.service.js';
 import { findStatuspageChannel, readStatuspageAddress } from './statuspage-person.function.js';
 import { countArriving, toSubscriberImportLine } from './subscriber-import-line.function.js';
@@ -211,7 +211,7 @@ export class ImportSubscriberService {
 
   /** @returns somebody as they are here, under their id there. Whoever is asked first starts anew, and has seven days from then. */
   private toPerson(
-    { created_at, id, quarantined_at }: IStatuspageSubscriber,
+    { created_at, id, quarantined_at }: StagedSubscriber,
     place: ComingPlace,
     isDoubtful: boolean,
   ): IArrivingSubscriber {
@@ -237,7 +237,7 @@ export class ImportSubscriberService {
  * @remarks UNCONFIRMED: whoever has the whole page has no `components` (raw 18 §5), so an empty list is taken for no choice at all.
  */
 function readScope(
-  { components }: Pick<IStatuspageSubscriber, 'components'>,
+  { components }: Pick<StagedSubscriber, 'components'>,
   partIds: ReadonlySet<string>,
 ): Pick<ComingPlace, 'componentIds' | 'isWholePage'> {
   const isWholePage = components === undefined || components === null;

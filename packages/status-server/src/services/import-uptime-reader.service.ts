@@ -1,6 +1,7 @@
 import { LocalTimeService, uptimeDayCount } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
+import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { IImportItem, IImportUptime } from '../interfaces/i-import-item.js';
@@ -129,7 +130,7 @@ function toSums(
   answer: ISourceAnswer,
 ): Pick<IImportUptime, 'majorSeconds' | 'partialSeconds'> {
   if (refusalStatuses.includes(answer.status)) return { majorSeconds: null, partialSeconds: null };
-  assertAnswered(path, answer);
+  assertAnswered(statuspageApi.source, path, answer);
   const { major_outage, partial_outage } = answer.document as unknown as IStatuspageUptime;
   return { majorSeconds: major_outage, partialSeconds: partial_outage };
 }

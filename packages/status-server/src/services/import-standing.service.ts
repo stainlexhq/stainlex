@@ -11,6 +11,8 @@ import type {
   IImportStanding,
   IImportWritingNote,
 } from '../interfaces/i-import-run.js';
+import type { IImportSourceNote } from '../interfaces/i-import-source-note.js';
+import { readImportSource } from './import-source.function.js';
 
 /** The newest import. */
 interface IStandingRow {
@@ -68,7 +70,8 @@ export class ImportStandingService {
     ]);
     if (row === undefined) {
       return {
-        ...{ stage: ImportStage.none, importId: '', atMs: 0, isAtWork: false },
+        ...{ stage: ImportStage.none, importId: '', source: readImportSource({}) },
+        ...{ atMs: 0, isAtWork: false },
         ...{ note: null, result: null },
       };
     }
@@ -76,6 +79,7 @@ export class ImportStandingService {
     const stage = resolveStage(row);
     return {
       ...{ stage, importId, atMs, isAtWork: leases.length > 0 },
+      source: readImportSource(JSON.parse(documentJson) as IImportSourceNote),
       note: noteJson === null ? null : (JSON.parse(noteJson) as IImportWritingNote),
       result: stage === ImportStage.done ? (JSON.parse(documentJson) as IImportResult) : null,
     };

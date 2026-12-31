@@ -101,6 +101,7 @@ export class StatusImportCommandService {
       throw new StatusFileUnusableException(path, `The import needs its publishTo. ${faults}`);
     }
     return {
+      source: 'statuspage',
       databasePath: resolve(commandRun.startDirectory, state),
       ...{ storeAddress: publishTo, directory, isDryRun },
       pageId: page ?? null,

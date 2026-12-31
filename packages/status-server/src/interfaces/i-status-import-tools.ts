@@ -4,7 +4,7 @@ import type { IImportReport } from './i-import-report.js';
 import type { IImportResult } from './i-import-run.js';
 import type { IStatusImport, IStatusImportParts } from './i-status-import.js';
 
-/** What the command that imports from Statuspage needs of its host (F50, design appendix §C). */
+/** What the command that imports a page needs of its host (F50, design appendix §C). */
 export interface IStatusImportToolOptions extends Pick<
   IStatusImportParts,
   'guardedFetch' | 'httpRequester' | 'publishTarget' | 'reportFailure'

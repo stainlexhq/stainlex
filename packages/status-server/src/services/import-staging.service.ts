@@ -8,8 +8,10 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportDocuments, IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
 import type { IImportResult } from '../interfaces/i-import-run.js';
+import { toImportSourceNote } from './import-source.function.js';
 import { pause } from './pause.function.js';
 
 /** The row that a caller has of the import itself. */
@@ -50,12 +52,13 @@ export class ImportStagingService {
   /**
    * Finds the import of a page that has begun, or begins one.
    *
-   * @param pageId - the id of the page in Statuspage.
+   * @param pageId - the id of the page at its service.
+   * @param source - the service.
    * @param finishedKeptMs - how old one may be of which everything is read; an older one is not used again, and 0 is for a person who
    *   wants everything read afresh. Hold the lease.
    * @returns the import's id.
    */
-  async open(pageId: string, finishedKeptMs = importKeptMs): Promise<string> {
+  async open(pageId: string, source: ImportSource, finishedKeptMs = importKeptMs): Promise<string> {
     const nowMs = this.clock.now().getTime();
     const [begun] = await this.store.reader.readAll<IImportIdRow>({
       sql: `SELECT importId, state, readAt,
@@ -73,7 +76,7 @@ export class ImportStagingService {
         kind: ImportItemKind.import,
         externalId: pageId,
         state: ImportItemState.waiting,
-        document: { pageId },
+        document: { pageId, ...toImportSourceNote(source) },
       },
     ]);
     return importId;

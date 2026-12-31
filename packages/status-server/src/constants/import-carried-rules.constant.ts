@@ -2,7 +2,7 @@ import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
-import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { formatDay } from '../services/format-day.function.js';
 import { countPeopleWhoLeft } from '../services/import-facts.function.js';
 import { countThings, joinWords } from './import-report-words.constant.js';
@@ -21,7 +21,7 @@ function describeSettings({ page, zoneId }: IImportFacts): string {
     [isFilled(page.url), 'link to your website'],
     [isFilled(page.support_url), 'link to your support'],
     [zoneId !== null, `time zone (${zoneId ?? ''})`],
-    [page.hidden_from_search, 'that search engines leave it out'],
+    [page.hidden_from_search === true, 'that search engines leave it out'],
   ];
   const words = joinWords(settings.flatMap(([isSet, word]) => (isSet ? [word] : [])));
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}.`;
@@ -31,7 +31,7 @@ function describeSettings({ page, zoneId }: IImportFacts): string {
  * @returns the images that have a place here.
  * @remarks UNCONFIRMED: that `transactional_logo` is the logo of the page; the trial page had no image (raw 18).
  */
-function listImages({ favicon_logo, transactional_logo }: IStatuspagePage): string[] {
+function listImages({ favicon_logo, transactional_logo }: IStagedPage): string[] {
   return [
     ...(isFilled(transactional_logo.original_url ?? null) ? ['Logo'] : []),
     ...(isFilled(favicon_logo.url ?? null) ? ['Browser icon'] : []),

@@ -9,6 +9,7 @@ import {
 import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ImportSource } from '../enums/import-source.enum.js';
 import { createPeople, ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   findComponent,
@@ -482,7 +483,9 @@ describe('importing again (F50, task 1807)', () => {
       await openWith(readRecordedAccount());
       await stopImport(place, true);
       const { account } = world.statuspage;
-      await world.staging.discard(await world.staging.open(account.page.id));
+      await world.staging.discard(
+        await world.staging.open(account.page.id, ImportSource.statuspage),
+      );
       changeAtStatuspage(account);
 
       const problems = await world.importAll();
@@ -603,7 +606,7 @@ describe('importing again what was changed here (F50, task 1807)', () => {
     await expect(world.importAll()).rejects.toThrow('stopped');
     stopping.mockRestore();
     const { page } = world.statuspage.account;
-    await world.staging.discard(await world.staging.open(page.id));
+    await world.staging.discard(await world.staging.open(page.id, ImportSource.statuspage));
     Object.assign(page, { name: 'Renamed there', time_zone: 'London' });
 
     expect(listKept(await world.importAll())).toEqual([]);

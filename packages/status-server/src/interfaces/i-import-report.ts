@@ -1,6 +1,7 @@
 import type { ImportOutcome } from '../enums/import-outcome.enum.js';
 import type { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportFacts } from './i-import-facts.js';
+import type { IImportSourceNote } from './i-import-source-note.js';
 
 /** A release that something waits for, as the documents name it. */
 export type LaterRelease = 'R2' | 'R3' | 'R5';
@@ -42,7 +43,7 @@ export interface IImportObstacle {
 }
 
 /** What an import will do, before it does anything (F50, design part 3 §13). */
-export interface IImportReport {
+export interface IImportReport extends IImportSourceNote {
   importId: string;
   /** What the page is called at Statuspage. */
   pageName: string;

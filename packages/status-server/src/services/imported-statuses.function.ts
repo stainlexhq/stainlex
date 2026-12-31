@@ -5,7 +5,7 @@ import {
   type ImportedUpdate,
 } from '@stainlex/status';
 
-import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
+import type { IStagedIncident } from '../interfaces/i-staged-documents.js';
 import { toImportedStatus } from './imported-event-parts.function.js';
 
 /** What an update says of one component. */
@@ -31,7 +31,7 @@ const { operational, underMaintenance } = ComponentStatus;
  * @returns the updates.
  */
 export function withStatuses(
-  incident: IStatuspageIncident,
+  incident: IStagedIncident,
   updates: readonly ImportedUpdate[],
   explainedIds: ReadonlySet<string>,
 ): ImportedUpdate[] {
@@ -53,7 +53,7 @@ export function withStatuses(
 }
 
 /** @returns what each update says, by its id. */
-function listSaid({ incident_updates }: IStatuspageIncident): ReadonlyMap<string, SaidStatus[]> {
+function listSaid({ incident_updates }: IStagedIncident): ReadonlyMap<string, SaidStatus[]> {
   return new Map(
     incident_updates.map(({ affected_components: changes, id }) => [
       id,
@@ -69,7 +69,7 @@ function listSaid({ incident_updates }: IStatuspageIncident): ReadonlyMap<string
 
 /** @returns the components of an incident of which no update that counts says anything. The one that resolves it does not count. */
 function listUnspoken(
-  { components }: IStatuspageIncident,
+  { components }: IStagedIncident,
   updates: readonly ImportedUpdate[],
   isPast: boolean,
 ): SaidStatus[] {
@@ -94,7 +94,7 @@ function toOwnStatus(name: string): ComponentStatus {
 
 /** @returns what the last update of an open incident says, so that the page shows what Statuspage shows. */
 function toLastWords(
-  { components }: IStatuspageIncident,
+  { components }: IStagedIncident,
   updates: readonly ImportedUpdate[],
   explainedIds: ReadonlySet<string>,
 ): SaidStatus[] {

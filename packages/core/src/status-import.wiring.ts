@@ -12,10 +12,10 @@ import { StatusImportService } from './services/status-import.service.js';
 import { createPageStoreService } from './status-store-clients.wiring.js';
 
 /**
- * Binds `status import statuspage` (F50, design appendix §C).
+ * Binds `status import` (F50, design appendix §C).
  *
  * @param options - the front end's clock and randomness.
- * @param httpRequester - calls Statuspage, and Cloud Storage.
+ * @param httpRequester - calls the service, and Cloud Storage.
  * @param statusModule - the rules of the page.
  * @param serverModule - the admin, which has the import.
  * @returns the service. It is loaded only when the command runs.
@@ -32,6 +32,6 @@ export function createStatusImportService(
     openDatabase: (filePath) => runnersModule.openStatusDatabase(filePath),
     pageStoreService: createPageStoreService(options, httpRequester),
     guardedFetch: new NodeGuardedFetchService(new NodeDnsLookup(), stainlexVersion),
-    readKey: () => new EnvService().resolveStatuspageKey(),
+    readKey: (source) => new EnvService().resolveImportKey(source),
   });
 }

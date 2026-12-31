@@ -33,15 +33,24 @@ export class StatuspageAccountService {
     signal,
   }: Pick<ISourceApiClientParts, 'apiKey' | 'signal'>): Promise<readonly IAccountPage[]> {
     const beforeRequest = (): Promise<void> => Promise.resolve();
-    const client = new SourceApiClient({ ...this.clientParts, apiKey, signal, beforeRequest });
+    const client = new SourceApiClient({
+      ...{ ...this.clientParts, api: statuspageApi, apiKey, signal, beforeRequest },
+    });
     const pages = new Map<string, IAccountPage>();
     for (let number = 1; ; number += 1) {
       const path = `/pages?per_page=${String(statuspageApi.pageSize)}&page=${String(number)}`;
       const answer = await client.read(path);
       if (refusedStatuses.includes(answer.status)) {
-        throw new SourceUnreadableException(SourceProblem.keyRefused, path, answer.status);
+        throw new SourceUnreadableException(
+          statuspageApi.source,
+          SourceProblem.keyRefused,
+          path,
+          answer.status,
+        );
       }
-      const rows = requireRows(path, answer).filter(({ id }) => !pages.has(id));
+      const rows = requireRows(statuspageApi.source, path, answer).filter(
+        ({ id }) => !pages.has(id),
+      );
       if (rows.length === 0) return [...pages.values()];
       rows.forEach((row) => pages.set(row.id, toAccountPage(row as unknown as IStatuspagePage)));
     }

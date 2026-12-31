@@ -1,7 +1,7 @@
 import type { IHttpRequester } from '@stainlex/monitor';
 import type { IStatusModule } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
-import type { IGuardedFetch, IStatusServerModule } from '@stainlex/status-server';
+import type { IGuardedFetch, ImportSource, IStatusServerModule } from '@stainlex/status-server';
 
 import type { PageStoreService } from '../services/page-store.service.js';
 
@@ -15,8 +15,8 @@ export interface IStatusImportServiceParts {
   pageStoreService: Pick<PageStoreService, 'open'>;
   /** Fetches the images. */
   guardedFetch: IGuardedFetch;
-  /** Calls Statuspage. */
+  /** Calls the service. */
   httpRequester: IHttpRequester;
-  /** Reads the key when the command runs. It is kept in no field. */
-  readKey: () => string | null;
+  /** Reads the key of a service when the command runs. It is kept in no field. */
+  readKey: (source: ImportSource) => string | null;
 }

@@ -1,4 +1,5 @@
 import {
+  ImportSource,
   isStatuspageKey,
   type IStatusImportTools,
   OldSubscriberChoice,
@@ -20,7 +21,7 @@ const finishedKeptMs = 3_600_000;
 
 const stopped: IStatusImportOutcome = { report: null, result: null, text: '' };
 
-/** Imports a page from Atlassian Statuspage on the host, beside a running server or without one (F50, design part 3 §13). */
+/** Imports a page from another service on the host, beside a running server or without one (F50, design part 3 §13). */
 export class StatusImportService {
   /** @param parts - the admin's module and the adapters. */
   constructor(private readonly parts: IStatusImportServiceParts) {}
@@ -28,15 +29,16 @@ export class StatusImportService {
   /**
    * Reads the page, and imports it unless it is a dry run.
    *
-   * @param request - which page, and where to.
+   * @param request - from where, which page, and where to.
    * @param signal - stops it; what was read or written stays.
    * @returns how it ended.
    * @throws {ImportKeyRefusedException} when there is no key that can be sent.
    * @throws {ImportPageUnclearException} when the account has several pages and none was named.
    */
   async import(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome> {
-    const apiKey = this.parts.readKey()?.trim() ?? '';
-    if (!isStatuspageKey(apiKey)) throw new ImportKeyRefusedException(apiKey !== '');
+    const source = ImportSource[request.source];
+    const apiKey = this.parts.readKey(source)?.trim() ?? '';
+    if (!isStatuspageKey(apiKey)) throw new ImportKeyRefusedException(source, apiKey !== '');
     const { databasePath, directory, storeAddress } = request;
     const { guardedFetch, httpRequester, openDatabase, pageStoreService } = this.parts;
     const publishTarget = pageStoreService.open(storeAddress, directory, () => undefined);
@@ -59,9 +61,10 @@ export class StatusImportService {
   private async read(
     { describeProgress, readings }: IStatusImportTools,
     apiKey: string,
-    { onProgress, pageId }: IStatusImportRequest,
+    { onProgress, pageId, source: sourceName }: IStatusImportRequest,
     signal: AbortSignal,
   ): Promise<string | null> {
+    const source = ImportSource[sourceName];
     const tellProgress = async (): Promise<void> => {
       const line = await describeProgress();
       if (line !== null) onProgress(line);
@@ -69,8 +72,8 @@ export class StatusImportService {
     const telling = setInterval(() => void tellProgress().catch(() => undefined), progressMs);
     try {
       const reading = await readings.read({
-        ...{ apiKey, pageId, signal, finishedKeptMs },
-        choosePage: (pages) => Promise.reject(new ImportPageUnclearException(pages)),
+        ...{ source, apiKey, pageId, signal, finishedKeptMs },
+        choosePage: (pages) => Promise.reject(new ImportPageUnclearException(source, pages)),
       });
       return reading?.isComplete === true ? reading.importId : null;
     } finally {

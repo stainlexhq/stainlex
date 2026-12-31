@@ -19,10 +19,7 @@ import type {
   IImportProblem,
   IImportTarget,
 } from '../interfaces/i-import-writing.js';
-import type {
-  IStatuspageComponent,
-  IStatuspageComponentGroup,
-} from '../interfaces/i-statuspage-component.js';
+import type { StagedComponent, StagedComponentGroup } from '../interfaces/i-staged-documents.js';
 import { toImportRequest } from './import-request.function.js';
 import { toKeptProblems } from './kept-problems.function.js';
 
@@ -126,7 +123,7 @@ function isTooLong(description: string | null): boolean {
 
 /** @returns what is said of the descriptions that stay behind. */
 function findLongDescriptions(
-  parts: ReadonlyArray<Pick<IStatuspageComponent, 'name' | 'description'>>,
+  parts: ReadonlyArray<Pick<StagedComponent, 'name' | 'description'>>,
 ): IImportProblem[] {
   const most = componentTextLimits.description;
   return parts
@@ -138,7 +135,7 @@ function findLongDescriptions(
 }
 
 /** @returns what a group and a component both have. */
-function toImportedPart(part: IStatuspageComponent | IStatuspageComponentGroup): ImportedGroup {
+function toImportedPart(part: StagedComponent | StagedComponentGroup): ImportedGroup {
   const { created_at, description, id, name, position, updated_at } = part;
   return {
     ...{ id, name, position },
@@ -149,7 +146,7 @@ function toImportedPart(part: IStatuspageComponent | IStatuspageComponentGroup):
 
 /** @returns a component as our page has it. Its automation address is a secret and stays where it is. */
 function toImportedComponent(
-  component: IStatuspageComponent,
+  component: StagedComponent,
   namedIds: ReadonlySet<string>,
 ): IImportedComponent {
   const part = toImportedPart(component);

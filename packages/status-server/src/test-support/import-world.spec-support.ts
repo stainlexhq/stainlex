@@ -8,6 +8,7 @@ import {
 
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportProblem } from '../interfaces/i-import-writing.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
@@ -21,6 +22,8 @@ import { ImportStagingService } from '../services/import-staging.service.js';
 import type { ImportSubscriberService } from '../services/import-subscriber.service.js';
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
 import { PublishingPartService } from '../services/publishing-part.service.js';
+import { StatuspageAccountService } from '../services/statuspage-account.service.js';
+import { StatuspageSourceReader } from '../services/statuspage-source-reader.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatusImport } from '../status-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
@@ -127,9 +130,10 @@ export class ImportWorld {
   createReader(): ImportReaderService {
     const { clock, server } = this.access;
     const uptimes = new ImportUptimeReaderService(this.staging, clock);
-    return new ImportReaderService(server.store.leases, this.staging, uptimes, {
-      ...{ clock, httpRequester: this.statuspage, pause: this.pause },
-    });
+    const clientParts = { clock, httpRequester: this.statuspage, pause: this.pause };
+    const accounts = new StatuspageAccountService(clientParts);
+    const sources = [new StatuspageSourceReader(accounts, this.staging, uptimes)];
+    return new ImportReaderService(server.store.leases, this.staging, sources, clientParts);
   }
 
   /** Reads the account of the stand-in. */
@@ -138,7 +142,9 @@ export class ImportWorld {
     apiKey = standInKey,
   ): Promise<IImportReading> {
     const pageId = this.statuspage.account.page.id;
-    return this.createReader().read({ pageId, apiKey, signal });
+    return this.createReader().read({
+      ...{ source: ImportSource.statuspage, pageId, apiKey, signal },
+    });
   }
 
   /** Reads the account, and brings the page, its components and their uptime over. @returns the import's id. */

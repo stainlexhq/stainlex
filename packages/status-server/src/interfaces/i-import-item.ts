@@ -2,19 +2,21 @@ import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import-run.js';
-import type { IStatuspageComponent, IStatuspageComponentGroup } from './i-statuspage-component.js';
-import type { IStatuspageIncident } from './i-statuspage-incident.js';
-import type { IStatuspageMetric } from './i-statuspage-metric.js';
-import type { IStatuspagePage } from './i-statuspage-page.js';
+import type { IImportSourceNote } from './i-import-source-note.js';
 import type {
-  IStatuspageSubscriber,
-  StatuspageSubscriberCounts,
-} from './i-statuspage-subscriber.js';
-import type { IStatuspageTemplate } from './i-statuspage-template.js';
+  IStagedIncident,
+  IStagedPage,
+  IStagedTemplate,
+  StagedComponent,
+  StagedComponentGroup,
+  StagedMetric,
+  StagedSubscriber,
+} from './i-staged-documents.js';
+import type { StatuspageSubscriberCounts } from './i-statuspage-subscriber.js';
 
 /** What is noted about an import as a whole. */
-export interface IImportStart {
-  /** The id of the page in Statuspage. */
+export interface IImportStart extends IImportSourceNote {
+  /** The id of the page at its service. */
   pageId: string;
 }
 
@@ -48,17 +50,17 @@ export interface IImportChoice {
 export interface IImportDocuments {
   [ImportItemKind.import]: IImportStart;
   [ImportItemKind.list]: IImportListProgress;
-  [ImportItemKind.page]: IStatuspagePage;
-  [ImportItemKind.component]: IStatuspageComponent;
-  [ImportItemKind.componentGroup]: IStatuspageComponentGroup;
-  [ImportItemKind.incident]: IStatuspageIncident;
+  [ImportItemKind.page]: IStagedPage;
+  [ImportItemKind.component]: StagedComponent;
+  [ImportItemKind.componentGroup]: StagedComponentGroup;
+  [ImportItemKind.incident]: IStagedIncident;
   /** `null` before it is read, and when it was deleted meanwhile. */
-  [ImportItemKind.openMaintenance]: IStatuspageIncident | null;
-  [ImportItemKind.template]: IStatuspageTemplate;
-  [ImportItemKind.metric]: IStatuspageMetric;
-  [ImportItemKind.activeSubscriber]: IStatuspageSubscriber;
-  [ImportItemKind.quarantinedSubscriber]: IStatuspageSubscriber;
-  [ImportItemKind.unsubscribed]: IStatuspageSubscriber;
+  [ImportItemKind.openMaintenance]: IStagedIncident | null;
+  [ImportItemKind.template]: IStagedTemplate;
+  [ImportItemKind.metric]: StagedMetric;
+  [ImportItemKind.activeSubscriber]: StagedSubscriber;
+  [ImportItemKind.quarantinedSubscriber]: StagedSubscriber;
+  [ImportItemKind.unsubscribed]: StagedSubscriber;
   [ImportItemKind.subscriberCounts]: StatuspageSubscriberCounts;
   [ImportItemKind.uptime]: IImportUptime;
   [ImportItemKind.dayUnderWay]: IImportUptime;

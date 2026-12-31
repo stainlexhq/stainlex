@@ -2,7 +2,7 @@ import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
-import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { isPrivatePage } from '../services/import-facts.function.js';
 import { countThings } from './import-report-words.constant.js';
 
@@ -11,19 +11,16 @@ const usualFooter =
   /^You received this email because you are subscribed to .*'s service status notifications\.$/s;
 
 /** @returns the parts of the look of emails that somebody has set. */
-function listMailLook({ email_logo, notifications_email_footer }: IStatuspagePage): string[] {
+function listMailLook({ email_logo, notifications_email_footer }: IStagedPage): string[] {
   const footer = (notifications_email_footer ?? '').trim();
   return [
     ...(footer === '' || usualFooter.test(footer) ? [] : ['Footer']),
-    ...((email_logo.original_url ?? '') === '' ? [] : ['Logo']),
+    ...((email_logo?.original_url ?? '') === '' ? [] : ['Logo']),
   ];
 }
 
 /** @returns the ways to follow the page that are switched off there and are always there here. */
-function listClosedWays({
-  allow_email_subscribers,
-  allow_rss_atom_feeds,
-}: IStatuspagePage): string[] {
+function listClosedWays({ allow_email_subscribers, allow_rss_atom_feeds }: IStagedPage): string[] {
   return [
     ...(allow_email_subscribers ? [] : ['Email']),
     ...(allow_rss_atom_feeds ? [] : ['Feeds']),

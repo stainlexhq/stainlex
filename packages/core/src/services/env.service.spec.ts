@@ -47,6 +47,13 @@ describe('EnvService', () => {
     expect(new EnvService().resolveCacheDirectory()).toBe(join('/xdg', 'stainlex'));
   });
 
+  it('reads the key of an import from the variable of its own service', () => {
+    vi.stubEnv('STATUSPAGE_API_KEY', 'keyOfStatuspage');
+    vi.stubEnv('INSTATUS_API_KEY', '');
+    expect(new EnvService().resolveImportKey('statuspage')).toBe('keyOfStatuspage');
+    expect(new EnvService().resolveImportKey('instatus')).toBeNull();
+  });
+
   it('resolves a relative STAINLEX_CACHE_DIR to an absolute path', () => {
     vi.stubEnv('STAINLEX_CACHE_DIR', join('relative', 'cache'));
 

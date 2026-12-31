@@ -11,6 +11,7 @@ import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-suppor
 import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import { createStatusImport } from '../status-import.module.js';
 import { createPeople } from '../test-support/import-world.spec-support.js';
 import { SubscriberChoiceService } from './subscriber-choice.service.js';
@@ -104,7 +105,7 @@ async function leaveStatuspage(email: string): Promise<void> {
     contents: createStatusModule(people.access.parts).createContentServices(server.store),
     reportFailure: (line) => void people.logLines.push(line),
   });
-  const importId = await staging.open('page');
+  const importId = await staging.open('page', ImportSource.statuspage);
   await staging.save(
     importId,
     createPeople(1, { email }).map((document) => ({

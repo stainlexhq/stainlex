@@ -26,12 +26,13 @@ import { ImportUptimeReaderService } from './services/import-uptime-reader.servi
 import { ImportWriteService } from './services/import-write.service.js';
 import { pause } from './services/pause.function.js';
 import { StatuspageAccountService } from './services/statuspage-account.service.js';
+import { StatuspageSourceReader } from './services/statuspage-source-reader.service.js';
 import { SubscriberArrivalService } from './services/subscriber-arrival.service.js';
 import { SubscriberMergeService } from './services/subscriber-merge.service.js';
 import { TeamImageService } from './services/team-image.service.js';
 
 /** The services that write what was read, each its own kind. */
-type StatuspageWriters = Pick<
+type ImportWriters = Pick<
   IStatusImport,
   'components' | 'downtimes' | 'incidents' | 'pages' | 'subscribers' | 'templates' | 'uptimes'
 >;
@@ -60,7 +61,7 @@ function createWriters(
   parts: IStatusImportParts,
   staging: ImportStagingService,
   subscribers: ImportSubscriberService,
-): StatuspageWriters {
+): ImportWriters {
   const { contents, random, secretSource } = parts;
   const teamImages = new TeamImageService(parts.publishTarget);
   const uploads = new ImageUploadService(teamImages, parts.reportFailure);
@@ -84,7 +85,7 @@ function createWriters(
 }
 
 /**
- * Builds the import from Statuspage (F50, design part 3 §13).
+ * Builds the import of a page from another service (F50, design part 3 §13).
  *
  * @param store - the status page's database.
  * @param parts - the calls, the public store, what writes the page, the clock and the randomness.
@@ -100,12 +101,17 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
   const writers = createWriters(store, parts, staging, subscribers);
   const previews = new ImportPreviewService(new ImportFactsService(reader, staging, subscribers));
   const clientParts = { clock, httpRequester, pause };
-  const uptimeReader = new ImportUptimeReaderService(staging, clock);
-  const pageReader = new ImportReaderService(leases, staging, uptimeReader, clientParts);
-  const accounts = new StatuspageAccountService(clientParts);
+  const sources = [
+    new StatuspageSourceReader(
+      new StatuspageAccountService(clientParts),
+      staging,
+      new ImportUptimeReaderService(staging, clock),
+    ),
+  ];
+  const pageReader = new ImportReaderService(leases, staging, sources, clientParts);
   return {
     ...{ reader: pageReader, staging, previews, choices, ...writers },
-    readings: new ImportReadingService(accounts, pageReader, staging, reader),
+    readings: new ImportReadingService(sources, pageReader, staging, reader),
     standings: new ImportStandingService(reader, clock),
     writer: new ImportWriteService({
       ...{ store, clock, staging, choices, previews, writers },

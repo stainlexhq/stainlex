@@ -3,7 +3,7 @@ import { logLine } from '@stainlex/status';
 
 import { importRules } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
-import { sourceProblemWords } from '../constants/source-problem-words.constant.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import { ImportStage } from '../enums/import-stage.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
@@ -55,16 +55,17 @@ export class ImportRunService {
   /**
    * Begins to read an account. While other work is under way here it does nothing: the screen shows that.
    *
-   * @param apiKey - the key of Statuspage's API.
+   * @param source - the service that has it.
+   * @param apiKey - the key of its API.
    * @param isStillSignedIn - whether whoever gave it is. It counts while the key waits for a page to be chosen.
    */
-  startReading(apiKey: string, isStillSignedIn: IsStillSignedIn): void {
+  startReading(source: ImportSource, apiKey: string, isStillSignedIn: IsStillSignedIn): void {
     this.start(async () => {
       this.isStillSignedIn = isStillSignedIn;
       this.isReading = true;
       const { importer, stopSignal: signal } = this.parts;
       await importer.readings.read({
-        ...{ apiKey, signal, pageId: null, finishedKeptMs: 0 },
+        ...{ source, apiKey, signal, pageId: null, finishedKeptMs: 0 },
         choosePage: (pages) => this.waitForChoice(pages),
       });
     });
@@ -190,9 +191,7 @@ export class ImportRunService {
 
   /** @returns why the work failed, for whoever looks at the screen. What nobody foresaw goes to the log, without its text. */
   private describe(error: unknown): string {
-    if (error instanceof SourceUnreadableException) {
-      return sourceProblemWords[error.problem];
-    }
+    if (error instanceof SourceUnreadableException) return error.explanation;
     if (error instanceof DomainException) return error.message;
     this.parts.reportFailure(logLine`The import failed: ${describeError(error)}`);
     return failures.unforeseen;

@@ -118,11 +118,12 @@ export interface IStatusCore {
   preview(request: IStatusPreviewRequest): Promise<IStorePublishOutcome>;
 
   /**
-   * Imports a page from Atlassian Statuspage (`status import statuspage`). The key is `STATUSPAGE_API_KEY`.
+   * Imports a page from another service (`status import statuspage`). The key is in the variable of that service, here
+   * `STATUSPAGE_API_KEY`.
    *
    * @param request - which page, and into which database.
    * @param signal - stops it. What was read or written stays, and the next run goes on from there.
-   * @returns how it ended; rejects when Statuspage cannot be read, another import runs, or the database cannot be used.
+   * @returns how it ended; rejects when the service cannot be read, another import runs, or the database cannot be used.
    */
   importPage(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome>;
 

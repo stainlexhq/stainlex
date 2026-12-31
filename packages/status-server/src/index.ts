@@ -56,6 +56,8 @@ export { GuardedFetchProblem } from './enums/guarded-fetch-problem.enum.js';
 export { GuardedFetchFailedException } from './exceptions/guarded-fetch-failed.exception.js';
 export { isStatuspageKey } from './services/is-statuspage-key.function.js';
 export { createStatusImport } from './status-import.module.js';
+export { importSourceNames } from './constants/import-source-names.constant.js';
+export { ImportSource } from './enums/import-source.enum.js';
 export type { IAccountPage, IImportResult } from './interfaces/i-import-run.js';
 export type {
   IStatusImportToolOptions,

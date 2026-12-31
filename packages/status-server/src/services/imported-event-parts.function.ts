@@ -6,10 +6,7 @@ import {
   type ImportedUpdate,
 } from '@stainlex/status';
 
-import type {
-  IStatuspageIncident,
-  IStatuspageIncidentUpdate,
-} from '../interfaces/i-statuspage-incident.js';
+import type { IStagedIncident, IStagedIncidentUpdate } from '../interfaces/i-staged-documents.js';
 import type { HtmlToMarkdownService } from './html-to-markdown.service.js';
 
 /** The states by Statuspage's names, which are ours too. */
@@ -30,12 +27,12 @@ const statuses: ReadonlyMap<string, ComponentStatus> = new Map(
 );
 
 /** @returns whether a row of Statuspage's incidents is a planned maintenance, as the preview counts them. */
-export function isMaintenance({ scheduled_for }: IStatuspageIncident): boolean {
+export function isMaintenance({ scheduled_for }: IStagedIncident): boolean {
   return scheduled_for !== null;
 }
 
 /** @returns whether anything was ever said about an incident, besides a postmortem. Here its state follows from that. */
-export function hasUpdates({ incident_updates }: IStatuspageIncident): boolean {
+export function hasUpdates({ incident_updates }: IStagedIncident): boolean {
   return incident_updates.some(({ status }) => status !== 'postmortem');
 }
 
@@ -58,7 +55,7 @@ export function toImportedParts({
   metadata,
   name,
   updated_at,
-}: IStatuspageIncident): Omit<IImportedIncident, 'updates' | 'startedAt' | 'postmortem'> {
+}: IStagedIncident): Omit<IImportedIncident, 'updates' | 'startedAt' | 'postmortem'> {
   const metadataJson = JSON.stringify(metadata ?? {});
   return {
     ...{ id, name, createdAt: Date.parse(created_at), updatedAt: Date.parse(updated_at) },
@@ -82,7 +79,7 @@ export function toImportedParts({
  * @returns the updates, without what they say of components.
  */
 export function toImportedUpdates(
-  { incident_updates }: IStatuspageIncident,
+  { incident_updates }: IStagedIncident,
   state: IncidentState,
   texts: HtmlToMarkdownService,
 ): ImportedUpdate[] {
@@ -107,7 +104,7 @@ export function toImportedUpdates(
 }
 
 function toUpdate(
-  { body, created_at, display_at, id, status }: IStatuspageIncidentUpdate,
+  { body, created_at, display_at, id, status }: IStagedIncidentUpdate,
   state: IncidentState,
   texts: HtmlToMarkdownService,
 ): ImportedUpdate {

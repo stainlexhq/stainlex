@@ -1,6 +1,6 @@
 import { SubscriberChannel } from '@stainlex/status';
 
-import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
+import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 import { toSubscriberAddress } from './subscriber-address.function.js';
 
 /**
@@ -12,7 +12,7 @@ import { toSubscriberAddress } from './subscriber-address.function.js';
 export function findStatuspageChannel({
   endpoint,
   mode,
-}: Pick<IStatuspageSubscriber, 'endpoint' | 'mode'>): SubscriberChannel | null {
+}: Pick<StagedSubscriber, 'endpoint' | 'mode'>): SubscriberChannel | null {
   switch (mode) {
     case 'email':
       return SubscriberChannel.email;
@@ -32,7 +32,7 @@ function toPhoneAddress({
   display_phone_number: shown,
   phone_country: country,
   phone_number: number,
-}: IStatuspageSubscriber): string {
+}: StagedSubscriber): string {
   const typed = (shown ?? '').trim();
   if (typed.startsWith('+')) return `+${typed.replace(/\D/g, '')}`;
   return (number ?? '').trim() === '' ? '' : `${country ?? ''} ${number ?? ''}`.trim();
@@ -47,7 +47,7 @@ function toPhoneAddress({
  * @remarks UNCONFIRMED: how a telephone number is written there, since the trial had none (raw 18 §6).
  */
 export function readStatuspageAddress(
-  subscriber: IStatuspageSubscriber,
+  subscriber: StagedSubscriber,
   channel: SubscriberChannel,
 ): string | null {
   if (channel === SubscriberChannel.email) return toSubscriberAddress(subscriber.email ?? '');

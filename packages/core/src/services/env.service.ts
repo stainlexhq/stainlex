@@ -11,7 +11,7 @@ import { postmanConverterCacheFolder, postmanConverterVersion } from '@stainlex/
 
 import { isolatedEnvironmentKeys } from '../constants/isolated-environment-keys.constant.js';
 import { statusAdminKeyVariable } from '../constants/status-admin-client.constant.js';
-import { statuspageKeyVariable } from '../constants/statuspage-key-variable.constant.js';
+import { importKeyVariables } from '../constants/import-key-variables.constant.js';
 
 /** The port `monitor serve` listens on when `PORT` is not set: Cloud Run's default (G16). */
 const defaultServePort = 8080;
@@ -232,13 +232,13 @@ export class EnvService {
   }
 
   /**
-   * Reads the API key of Atlassian Statuspage that `status import statuspage` reads an account with (`STATUSPAGE_API_KEY`, F50,
-   * appendix §C).
+   * Reads the API key that `status import` reads an account with, such as `STATUSPAGE_API_KEY` (F50, appendix §C).
    *
+   * @param source - the service. Each has a variable of its own, so that no key goes to another one.
    * @returns the key, or `null` when it is unset or empty. It is a secret: never print it, and keep it in memory only.
    */
-  resolveStatuspageKey(): string | null {
-    return this.readSetVariable(statuspageKeyVariable);
+  resolveImportKey(source: keyof typeof importKeyVariables): string | null {
+    return this.readSetVariable(importKeyVariables[source]);
   }
 
   /**

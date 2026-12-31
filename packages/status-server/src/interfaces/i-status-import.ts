@@ -19,9 +19,9 @@ import type { ImportSubscriberService } from '../services/import-subscriber.serv
 import type { ImportUptimeService } from '../services/import-uptime.service.js';
 import type { ImportWriteService } from '../services/import-write.service.js';
 
-/** What the import from Statuspage works with. */
+/** What the import of a page works with. */
 export interface IStatusImportParts {
-  /** Calls Statuspage, and follows no redirect to another host. */
+  /** Calls the service, and follows no redirect to another host. */
   httpRequester: IHttpRequester;
   /** The only source of now. */
   clock: IClock;
@@ -47,7 +47,7 @@ export interface IStatusImportParts {
   random: IRandom;
 }
 
-/** The import from Statuspage (F50, design part 3 §13). */
+/** The import of a page from another service (F50, design part 3 §13). */
 export interface IStatusImport {
   /** Finds the page of an account, and reads it: where the screen and the command begin. */
   readings: ImportReadingService;

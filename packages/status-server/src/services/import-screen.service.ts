@@ -1,5 +1,6 @@
 import { importAgainPath, importKeyField, importPath } from '../constants/import-rules.constant.js';
 import { importScreenWords as words } from '../constants/import-screen-words.constant.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import { ImportStage } from '../enums/import-stage.enum.js';
 import { ImportStep } from '../enums/import-step.enum.js';
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -88,7 +89,9 @@ export class ImportScreenService {
       return this.respond(member, this.toStart(member, error), 422);
     }
     const { clock, reader, runs } = this.parts;
-    runs.startReading(apiKey, () => isSessionOpen(reader, member.formToken, clock.now().getTime()));
+    runs.startReading(ImportSource.statuspage, apiKey, () =>
+      isSessionOpen(reader, member.formToken, clock.now().getTime()),
+    );
     return toScreen();
   }
 
