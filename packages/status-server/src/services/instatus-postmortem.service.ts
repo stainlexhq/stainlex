@@ -1,17 +1,10 @@
 import { instatusPostmortem } from '../constants/instatus-words.constant.js';
-import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { IImportRun } from '../interfaces/i-import-reading.js';
-import type { ImportStagingService } from './import-staging.service.js';
 import { isPublished } from './instatus-event.function.js';
 import type { InstatusPublicPageService } from './instatus-public-page.service.js';
 import type { InstatusRow } from './instatus-row.service.js';
-import { listVisibleAddresses, readVisibleText } from './visible-html.function.js';
-
-/** @returns whether some words are in a text, as whole words. */
-function hasWords(text: string, words: string): boolean {
-  return ` ${text} `.includes(` ${words} `);
-}
+import type { PublicProofService } from './public-proof.service.js';
+import { hasWords, listVisibleAddresses, readVisibleText } from './visible-html.function.js';
 
 /** @returns what a reader sees of a message of Instatus. */
 function readWords(row: InstatusRow): string {
@@ -50,11 +43,11 @@ function isSaidOtherwise(incident: InstatusRow, words: string): boolean {
 export class InstatusPostmortemService {
   /**
    * @param pages - asks the public page.
-   * @param staging - keeps what was found out: never the text.
+   * @param proofs - keeps what was found out.
    */
   constructor(
     private readonly pages: Pick<InstatusPublicPageService, 'readEach'>,
-    private readonly staging: ImportStagingService,
+    private readonly proofs: PublicProofService,
   ) {}
 
   /**
@@ -72,30 +65,13 @@ export class InstatusPostmortemService {
     for (const incident of incidents.filter(isPublished)) {
       for (const update of incident.rows('updates')) {
         if (update.text('status') !== instatusPostmortem) continue;
-        if (await this.isPublic(run, incident, update)) publicIds.add(update.id());
+        const isShown = await this.proofs.resolve(run.importId, update, () =>
+          this.isShown(run, incident, update),
+        );
+        if (isShown) publicIds.add(update.id());
       }
     }
     return publicIds;
-  }
-
-  /** @returns whether readers see a postmortem, by what is noted or by the page of its incident. */
-  private async isPublic(
-    run: IImportRun,
-    incident: InstatusRow,
-    update: InstatusRow,
-  ): Promise<boolean> {
-    const { postmortem: kind } = ImportItemKind;
-    const [externalId, updatedAt] = [update.id(), update.time('updatedAt')];
-    const known = await this.staging.find(run.importId, kind, externalId);
-    if (known?.document.updatedAt === updatedAt) return known.document.isPublic;
-    const isPublic = await this.isShown(run, incident, update);
-    // A trouble that passes is no answer. It is asked again when this list is read again.
-    if (isPublic === null) return false;
-    const document = { name: incident.name(), updatedAt, isPublic };
-    await this.staging.save(run.importId, [
-      { kind, externalId, state: ImportItemState.read, document },
-    ]);
-    return isPublic;
   }
 
   /** @returns whether the public page shows a postmortem; `null` when nobody could tell now. */

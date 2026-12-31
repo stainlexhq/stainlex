@@ -196,20 +196,22 @@ function toMaintenanceUpdates(
  * Instatus shows it. One that was over before its start was called off, which `ImportDowntimeService` finds out.
  *
  * @param row - the maintenance.
- * @returns as {@link toIncidentItem}. One that does not say who may see it is only named: no private one was seen, so nobody knows how it is
- *   told (raw 21 §5 has no field for it).
+ * @param publicIds - the ids of those that the public page shows. They do not say themselves who may see them.
+ * @returns as {@link toIncidentItem}; only the name of one that the public page did not show.
  */
 export function toMaintenanceItem(
   row: InstatusRow,
+  publicIds: ReadonlySet<string>,
 ): IImportItem<ImportItemKind.incident | ImportItemKind.unprovenMaintenance> | null {
-  if (!row.has('visibilityState')) {
-    const id = row.id();
+  const id = row.id();
+  const isMarked = row.has('visibilityState');
+  if (!isMarked && !publicIds.has(id)) {
     return {
       ...{ kind: ImportItemKind.unprovenMaintenance, externalId: id, state: ImportItemState.read },
       document: { id, name: row.name() },
     };
   }
-  if (!isPublished(row)) return null;
+  if (isMarked && !isPublished(row)) return null;
   const state = row.word('status', instatusMaintenanceStates);
   const resolvedAt = row.timeOrNull('resolved');
   const updates = row.rows('updates').map((update) => ({

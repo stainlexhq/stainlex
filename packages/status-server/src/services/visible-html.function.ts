@@ -251,6 +251,17 @@ export function readVisibleText(html: string): string {
 }
 
 /**
+ * Says whether some words are in a text, as whole words.
+ *
+ * @param text - the text, as {@link readVisibleText} gives it.
+ * @param words - the words, in the same way.
+ * @returns whether they are.
+ */
+export function hasWords(text: string, words: string): boolean {
+  return ` ${text} `.includes(` ${words} `);
+}
+
+/**
  * Lists the addresses that a reader can open from some HTML, and those of its pictures.
  *
  * @param html - a page, or a part of one.

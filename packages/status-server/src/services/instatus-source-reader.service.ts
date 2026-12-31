@@ -14,7 +14,12 @@ import type { IImportItem, IImportListProgress } from '../interfaces/i-import-it
 import type { IImportRun } from '../interfaces/i-import-reading.js';
 import type { IAccountPage } from '../interfaces/i-import-run.js';
 import type { IInstatusList } from '../interfaces/i-instatus-list.js';
-import type { IInstatusTaking, ILatestComponents, PublicComponents } from '../interfaces/i-instatus-reading.js';
+import type {
+  IInstatusPublicThings,
+  IInstatusTaking,
+  ILatestComponents,
+  PublicComponents,
+} from '../interfaces/i-instatus-reading.js';
 import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
 import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
 import type { ImportStagingService } from './import-staging.service.js';
@@ -27,6 +32,7 @@ import {
 } from './instatus-answer.function.js';
 import { toInstatusPage } from './instatus-page.function.js';
 import { takeInstatusRows } from './instatus-thing.function.js';
+import type { InstatusMaintenanceService } from './instatus-maintenance.service.js';
 import type { InstatusPostmortemService } from './instatus-postmortem.service.js';
 import type { InstatusPublicComponentService } from './instatus-public-component.service.js';
 import type { InstatusRow } from './instatus-row.service.js';
@@ -34,6 +40,8 @@ import type { OutageUptimeService } from './outage-uptime.service.js';
 
 /** What the reader of Instatus works with besides. */
 interface IInstatusReaderParts {
+  /** Finds out which maintenances everybody can see. */
+  maintenances: InstatusMaintenanceService;
   /** Finds out which postmortems everybody can read. */
   postmortems: InstatusPostmortemService;
   /** Knows which components the public page shows. */
@@ -156,7 +164,7 @@ export class InstatusSourceReader implements IImportSourceReader {
     const rows = isRefused ? [] : requireInstatusRows(path, answer);
     const { publicComponents, uptimes } = this.parts;
     // Before anything of the answer is staged: a draft never is.
-    const shown = { components, postmortemIds: await this.listPostmortems(run, kind, rows) };
+    const shown = { components, ...(await this.listProven(run, kind, rows)) };
     const firstPosition = (page - 1) * instatusApi.pageSize + 1;
     const taking = takeInstatusRows(kind, rows, firstPosition, shown);
     const aligned = await publicComponents.alignNamed(importId, taking.items);
@@ -174,13 +182,18 @@ export class InstatusSourceReader implements IImportSourceReader {
     );
   }
 
-  /** @returns the ids of the postmortems that everybody can read, of a list that has any. */
-  private listPostmortems(
+  /** @returns the ids of the postmortems and of the maintenances that the public page shows, of a list that has any. */
+  private async listProven(
     run: IImportRun,
     kind: ImportItemKind,
     rows: readonly InstatusRow[],
-  ): Promise<ReadonlySet<string>> {
-    return this.parts.postmortems.listPublic(run, kind === ImportItemKind.incident ? rows : []);
+  ): Promise<Pick<IInstatusPublicThings, 'maintenanceIds' | 'postmortemIds'>> {
+    const { incident, maintenance } = ImportItemKind;
+    const { maintenances, postmortems } = this.parts;
+    return {
+      postmortemIds: await postmortems.listPublic(run, kind === incident ? rows : []),
+      maintenanceIds: await maintenances.listPublic(run, kind === maintenance ? rows : []),
+    };
   }
 
   /** Reads the public list once more at the end of the list of components. @returns what that changes; nothing for any other list. */

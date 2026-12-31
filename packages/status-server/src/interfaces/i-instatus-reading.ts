@@ -30,6 +30,7 @@ export interface IInstatusPublicThings {
   components: PublicComponents;
   /** The updates that are postmortems. */
   postmortemIds: ReadonlySet<string>;
+  maintenanceIds: ReadonlySet<string>;
 }
 
 /** What became of the rows of one answer. */

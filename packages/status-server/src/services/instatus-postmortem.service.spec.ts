@@ -67,7 +67,7 @@ async function readShown(): Promise<string | undefined> {
 function listAskedIncidents(): string[] {
   return world.images.requests
     .map(({ address }) => address)
-    .filter((address) => !address.endsWith('.json'));
+    .filter((address) => !address.endsWith('.json') && !address.includes('/cm0maint'));
 }
 
 /** Changes the incident with the postmortem at Instatus. */
@@ -325,7 +325,10 @@ describe('InstatusPostmortemService (F50, task 1908)', () => {
 
   it('notes nothing of a page that did not answer', async () => {
     const isNoted = async (): Promise<boolean> =>
-      (await world.readRows()).some(({ kind }) => kind === ImportItemKind.postmortem);
+      (await world.readRows()).some(
+        ({ externalId, kind }) =>
+          kind === ImportItemKind.publicProof && externalId.startsWith('cm0update'),
+      );
 
     expect(await readWith(() => ({ status: 429 }))).toBeNull();
     expect(await isNoted()).toBe(false);

@@ -78,7 +78,9 @@ const listThings: Readonly<Record<InstatusListKind, ListThings>> = {
   [ImportItemKind.incident]: (row, _position, { postmortemIds }) => [
     { row, toItem: () => toIncidentItem(row, postmortemIds) },
   ],
-  [ImportItemKind.maintenance]: (row) => [{ row, toItem: () => toMaintenanceItem(row) }],
+  [ImportItemKind.maintenance]: (row, _position, { maintenanceIds }) => [
+    { row, toItem: () => toMaintenanceItem(row, maintenanceIds) },
+  ],
   // One that was deleted is no template any more, and a notice that is hidden no notice.
   [ImportItemKind.template]: (row) =>
     row.has('deletedAt') ? [] : [{ row, toItem: () => toTemplateItem(row) }],

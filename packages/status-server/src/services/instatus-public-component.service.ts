@@ -10,11 +10,11 @@ import { SourceUnreadableException } from '../exceptions/source-unreadable.excep
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportRun } from '../interfaces/i-import-reading.js';
 import type { ILatestComponents, PublicComponents } from '../interfaces/i-instatus-reading.js';
-import type { JsonValue } from '../interfaces/i-json-value.js';
 import type { IStagedIncident, IStagedTemplate } from '../interfaces/i-staged-documents.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import type { InstatusPublicPageService } from './instatus-public-page.service.js';
 import { InstatusRow } from './instatus-row.service.js';
+import { parseJson } from './parse-json.function.js';
 
 /** The public list of all components, groups among them (raw 21 §8). */
 const listPath = '/components.json';
@@ -42,15 +42,6 @@ function withLatestStatus(
   const status = instatusStatuses.get(latest.get(item.externalId) ?? '');
   if (status === undefined || String(status) === document.status) return [];
   return [{ ...item, document: { ...document, status } }];
-}
-
-/** @returns the JSON in a text; `undefined` when it is none. */
-function parseJson(text: string): JsonValue | undefined {
-  try {
-    return JSON.parse(text) as JsonValue;
-  } catch {
-    return undefined;
-  }
 }
 
 /**
@@ -116,7 +107,8 @@ export class InstatusPublicComponentService {
     const { batchSize } = importRules;
     for (const kind of [ImportItemKind.component, ImportItemKind.componentGroup] as const) {
       for await (const batch of this.staging.readBatches(importId, kind, batchSize)) {
-        const isShown = ({ externalId: id }: IImportItem): boolean => first.has(id) && latest.has(id);
+        const isShown = ({ externalId: id }: IImportItem): boolean =>
+          first.has(id) && latest.has(id);
         removed.push(...batch.filter((item) => !isShown(item)));
         changed.push(...batch.filter(isShown).flatMap((item) => withLatestStatus(item, latest)));
       }

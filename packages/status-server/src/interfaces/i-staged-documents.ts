@@ -149,10 +149,8 @@ export interface IStagedOutage {
   endedAt: string | null;
 }
 
-/** What is known of a postmortem that a service gave. */
-export interface IStagedPostmortem {
-  /** The name of its incident. */
-  name: string;
+/** What was found out about something that a service gave without saying who may see it. */
+export interface IStagedProof {
   /** When it was changed last: another one is looked at anew. */
   updatedAt: string;
   /** Whether the public page shows it. Else it stays behind. */

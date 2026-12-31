@@ -18,12 +18,12 @@ export enum ImportItemKind {
   openMaintenance = 'openMaintenance',
   /** The list of planned maintenances of a service that has one. Its rows are `incident`. */
   maintenance = 'maintenance',
-  /** A maintenance that does not say who may see it. Only its name is kept, for the team. */
+  /** A maintenance that the public page did not show. Only its name is kept, for the team. */
   unprovenMaintenance = 'unprovenMaintenance',
   /** When a component did not work, of a service that lists that (task 1908). What the public page does not show is not among them. */
   outage = 'outage',
-  /** Whether everybody can read a postmortem, of a service that does not say it. It never has the text. */
-  postmortem = 'postmortem',
+  /** Whether the public page shows a postmortem or a maintenance, of a service that does not say it. It never has the text. */
+  publicProof = 'publicProof',
   /** A template for incidents. */
   template = 'template',
   /** What a metric is; its points cannot be read. */

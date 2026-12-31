@@ -134,14 +134,14 @@ export class ImportStagingService {
    * @param untilMs - what is as old as this, or older, goes.
    */
   async forgetOld(importId: string, untilMs: number): Promise<void> {
-    const { dayUnderWay, incident, list, maintenance, openMaintenance, postmortem } =
+    const { dayUnderWay, incident, list, maintenance, openMaintenance, publicProof } =
       ImportItemKind;
     const { component, hiddenComponent, unprovenMaintenance } = ImportItemKind;
     const oldLists = `SELECT externalId FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`;
     await this.store.outsideWrites.write([
       {
         sql: `DELETE FROM importItem WHERE importId = ?1 AND (kind IN (${oldLists})
-    OR kind IN ('${openMaintenance}', '${postmortem}', '${unprovenMaintenance}') AND '${incident}' IN (${oldLists})
+    OR kind IN ('${openMaintenance}', '${publicProof}', '${unprovenMaintenance}') AND '${incident}' IN (${oldLists})
     OR kind = '${list}' AND externalId = '${maintenance}' AND '${incident}' IN (${oldLists})
     OR kind IN ('${dayUnderWay}', '${hiddenComponent}') AND '${component}' IN (${oldLists}))`,
         values: [importId, untilMs],

@@ -67,18 +67,6 @@ export function readInstatusAccount(): IInstatusAccount {
   };
 }
 
-/**
- * Makes every maintenance of an account say that everybody may see it, as an incident does.
- *
- * @remarks **Not seen:** the maintenances of the recorded account have no such field.
- */
-export function publishMaintenances(account: IInstatusAccount): IInstatusAccount {
-  account.maintenances = account.maintenances.map((one) => ({
-    ...{ ...one, visibilityState: 'PUBLISHED' },
-  }));
-  return account;
-}
-
 /** What a spec makes the stand-in answer in place of the account; `null` for the account. */
 type AnswerFirst = (path: string, request: IncomingMessage) => IStandInAnswer | null;
 

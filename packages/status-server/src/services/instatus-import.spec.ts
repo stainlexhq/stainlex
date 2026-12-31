@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
 import {
-  publishMaintenances,
   readInstatusAccount,
   readInstatusFixture,
 } from '../test-support/instatus-stand-in.spec-support.js';
@@ -22,7 +21,7 @@ const dayMs = 86_400_000;
 let world: InstatusWorld;
 
 beforeEach(async () => {
-  world = await InstatusWorld.open(publishMaintenances(readInstatusAccount()));
+  world = await InstatusWorld.open();
 });
 
 afterEach(() => world.close());
@@ -67,8 +66,6 @@ describe('an import from Instatus (F50, task 1908)', () => {
         // Its start is past, and Instatus still calls it planned.
         ['Oiling the winch', 'scheduled'],
         ['Changing the lamp', 'scheduled'],
-        // It was over before its start, so it was called off.
-        ['Moving the buoy', 'cancelled'],
       ]),
     );
     const slow = events.find(({ name }) => name === 'Checkout is slow');
@@ -92,7 +89,7 @@ describe('an import from Instatus (F50, task 1908)', () => {
   });
 
   it('ends a maintenance at its real end when no update says so', async () => {
-    const account = publishMaintenances(readInstatusAccount());
+    const account = readInstatusAccount();
     account.maintenances = account.maintenances.map((one) => ({
       ...one,
       updates: ((one.updates ?? []) as readonly IJsonObject[]).filter(

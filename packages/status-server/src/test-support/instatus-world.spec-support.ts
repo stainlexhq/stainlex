@@ -59,7 +59,10 @@ export class InstatusWorld {
     });
     this.images.rules.set('larkmoor.instatus.com', (path) => {
       if (path === '/components.json') return (this.answerPublicList ?? this.listComponents)(path);
-      return this.answerIncidentPage(path);
+      if (path === '/v3/summary.json') return this.answerSummary(path);
+      const { maintenances } = instatus.account;
+      const isMaintenance = maintenances.some(({ id }) => path === `/${id as string}`);
+      return (isMaintenance ? this.answerMaintenancePage : this.answerIncidentPage)(path);
     });
     instatus.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
@@ -83,6 +86,31 @@ export class InstatusWorld {
     return {
       text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
     };
+  };
+
+  /** What the summary answers: the maintenances that go on or are to come. */
+  answerSummary: HostRule = () => {
+    const active = this.instatus.account.maintenances
+      .filter(({ status }) => status !== 'COMPLETED')
+      .filter(({ id }) => !this.instatus.account.unlistedIds.includes(id as string))
+      .map(({ id, name }) => ({ id, name }));
+    return { text: JSON.stringify({ page: {}, activeMaintenances: active }) };
+  };
+
+  /**
+   * What the public page of a maintenance answers, as it was seen (raw 21 §1 and §5): 200 for a public one, the way to the front page
+   * for a private one, and 500 for one that was called off.
+   */
+  answerMaintenancePage: HostRule = (path) => {
+    const { maintenances, unlistedIds } = this.instatus.account;
+    const found = maintenances.find(({ id }) => path === `/${id as string}`);
+    if (unlistedIds.includes(path.slice(1))) {
+      return { text: '<h1>Larkmoor</h1>', address: 'https://larkmoor.instatus.com/' };
+    }
+    const { resolved = null, start = null } = found ?? {};
+    const isCalledOff =
+      typeof resolved === 'string' && typeof start === 'string' && resolved < start;
+    return isCalledOff ? { status: 500 } : { text: `<h1>${found?.name as string}</h1>` };
   };
 
   /** What the stand-in does when a request comes, beside noting the time. */

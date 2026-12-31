@@ -23,6 +23,9 @@ const hasOwnPercentage = `EXISTS (SELECT 1 FROM json_each(documentJson, '$.incid
 const isPostmortemKept = `documentJson ->> 'is_postmortem_unproven' = 1
     AND EXISTS (SELECT 1 FROM incident WHERE incident.id = externalId AND postmortemText IS NOT NULL)`;
 
+/** Whether an incident or a maintenance is on the page here. */
+const isEventHere = 'EXISTS (SELECT 1 FROM incident WHERE incident.id = externalId)';
+
 /** Whether a component or a group is on the page here. */
 const isComponentHere = `(EXISTS (SELECT 1 FROM component WHERE component.id = externalId AND archivedAt IS NULL)
     OR EXISTS (SELECT 1 FROM componentGroup WHERE componentGroup.id = externalId))`;
@@ -64,6 +67,7 @@ export class ImportLeftFactsService {
       hiddenComponents,
       keptComponents,
       unprovenMaintenances,
+      keptMaintenances,
     ] = await Promise.all([
       this.readNames(importId, notice, 'TRUE'),
       this.readNames(importId, incident, hasOwnPercentage),
@@ -73,12 +77,13 @@ export class ImportLeftFactsService {
       this.readNames(importId, hiddenComponent, 'TRUE'),
       this.readNames(importId, hiddenComponent, isComponentHere),
       this.readNames(importId, unprovenMaintenance, 'TRUE'),
+      this.readNames(importId, unprovenMaintenance, isEventHere),
     ]);
     const eventKinds: readonly string[] = [incident, maintenance];
     return {
       ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
       ...{ unprovenPostmortems, keptPostmortems, hiddenComponents, keptComponents },
-      unprovenMaintenances,
+      ...{ unprovenMaintenances, keptMaintenances },
       hiddenEventCount: lists
         .filter(({ externalId }) => eventKinds.includes(externalId))
         .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),

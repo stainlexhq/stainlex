@@ -252,10 +252,12 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
   without it the import stops (`SourceProblem.publicPageUnread`). For 1910: `left.hiddenComponents` ("2 components that your page does not show", with their uptime) and `left.keptComponents`, those of them that are here from an import
   before: "They stay as they are here, and readers see them. Delete them here if nobody should." Incidents, maintenances, templates and people's choices lose only the name.
 - **What the public list cannot prevent:** a cache may keep it for about three minutes (`max-age=120`, `stale-while-revalidate=60`, [raw 20 §6][r20]), so a component that was hidden within those can still come over. Its status is the one of that list
-  too, where the API says another: one that recovered within those minutes can come over as down, until somebody corrects it or imports again.
+  too, where the API says another: one that recovered within those minutes can come over as down. The next change of its status or the next import corrects it.
 - **Texts, from the review of 2026-12-31:** every text goes through `keepVisibleHtml` on its way into the staging: comments, scripts, hidden elements, attributes and the words behind a picture are left out. Every address in a postmortem has to be on the
   public page as well. The public page is asked at the domain of the team, then at `<subdomain>.instatus.com`; an answer with `data-status-live` is a page of ours and proves nothing. After three tries in vain nothing is noted.
-- **Maintenances stay behind for now, named** (`left.unprovenMaintenances`), unless they say `PUBLISHED`: the recorded account has no `visibilityState` on any of them, and no private one was seen.
+- **Maintenances, decided 2026-12-31:** they say nothing of who may see them, so the public page proves them. `/v3/summary.json` has all that go on or are to come, in one request; every other one is asked for at `/<id>`, and has to say its name there.
+  300 past ones take 300 requests, about 15 minutes. A private one leads to the front page, and one that was called off answers 500: both stay behind, as any that cannot be read. `left.unprovenMaintenances` names them, and
+  `left.keptMaintenances` those that are here already, which stay as they are.
 - **Still open for 1912:** that a published postmortem is found on its page, and what a draft looks like; hidden components, tables and code from the dashboard, whether a team's own picture can be at `instatus.com`
   (it would stay behind, named), a 429, a repeated maintenance, one that says `INPROGRESS`.
 

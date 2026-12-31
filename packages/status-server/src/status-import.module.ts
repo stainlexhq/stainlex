@@ -28,11 +28,13 @@ import { ImportUptimeReaderService } from './services/import-uptime-reader.servi
 import { ImportWriteService } from './services/import-write.service.js';
 import { InstatusAccountService } from './services/instatus-account.service.js';
 import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
+import { InstatusMaintenanceService } from './services/instatus-maintenance.service.js';
 import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
 import { InstatusPublicComponentService } from './services/instatus-public-component.service.js';
 import { InstatusPublicPageService } from './services/instatus-public-page.service.js';
 import { OutageUptimeService } from './services/outage-uptime.service.js';
 import { pause } from './services/pause.function.js';
+import { PublicProofService } from './services/public-proof.service.js';
 import { StatuspageAccountService } from './services/statuspage-account.service.js';
 import { StatuspageSourceReader } from './services/statuspage-source-reader.service.js';
 import { SubscriberArrivalService } from './services/subscriber-arrival.service.js';
@@ -108,6 +110,7 @@ export function createImportSources(
 ): readonly IImportSourceReader[] {
   const { clock, guardedFetch } = clientParts;
   const publicPages = new InstatusPublicPageService(guardedFetch, staging);
+  const proofs = new PublicProofService(staging);
   return [
     new StatuspageSourceReader(
       new StatuspageAccountService(clientParts),
@@ -118,7 +121,8 @@ export function createImportSources(
       new InstatusAccountService(clientParts),
       staging,
       {
-        postmortems: new InstatusPostmortemService(publicPages, staging),
+        postmortems: new InstatusPostmortemService(publicPages, proofs),
+        maintenances: new InstatusMaintenanceService(publicPages, proofs),
         publicComponents: new InstatusPublicComponentService(publicPages, staging, reader),
         uptimes: new OutageUptimeService(reader, staging, clock),
       },
