@@ -74,6 +74,18 @@ const pageSchema: SchemaObject = {
   },
 };
 
+const importedDayFields: Readonly<Record<string, SchemaObject>> = {
+  day: daySchema,
+  majorSeconds: countSchema,
+  partialSeconds: countSchema,
+};
+
+/** An imported day, or several next to each other: versions 1 and 2 had one entry for each. */
+const importedDaySchema: SchemaObject = {
+  ...buildObjectSchema(importedDayFields),
+  properties: { ...importedDayFields, dayCount: { type: 'integer', minimum: 2 } },
+};
+
 const uptimeSchema: SchemaObject = {
   ...buildObjectSchema({
     uptimePercent: { type: 'number', minimum: 0, maximum: 100, nullable: true },
@@ -87,11 +99,7 @@ const uptimeSchema: SchemaObject = {
       startedAtMs: timeSchema,
       endedAtMs: optionalTimeSchema,
     }),
-    importedDays: buildListSchema({
-      day: daySchema,
-      majorSeconds: countSchema,
-      partialSeconds: countSchema,
-    }),
+    importedDays: { type: 'array', items: importedDaySchema },
   }),
   nullable: true,
 };

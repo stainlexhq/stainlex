@@ -84,6 +84,49 @@ describe('ImportComponentService (F50, task 1803)', () => {
     expect(statuses).toContainEqual(['component004', ComponentStatus.operational]);
   });
 
+  it.each(['investigating', 'identified', 'monitoring', 'verifying'])(
+    'leaves the status to an incident that is %s',
+    async (status) => {
+      const account = readRecordedAccount();
+      const [open] = account.incidents;
+      if (open === undefined) throw new Error('The account has no incident.');
+      const named = { ...find(account, 'component004'), status: 'major_outage' };
+      account.components = account.components.map((one) => (one.id === named.id ? named : one));
+      account.incidents = [{ ...open, status, components: [named] }];
+      await openWith(account);
+
+      await world.bringOver();
+
+      const present = await world.contents.components.list(account.page.id);
+      expect(present.find(({ id }) => id === named.id)?.ownStatus).toBe(
+        ComponentStatus.operational,
+      );
+    },
+  );
+
+  it('leaves out a description that no form here would take, and names it', async () => {
+    const account = readRecordedAccount();
+    const description = 'x'.repeat(1_001);
+    account.components = account.components.map((one) =>
+      one.id === 'component001' ? { ...one, description } : one,
+    );
+    account.groups = account.groups.map((one) => ({ ...one, description }));
+    await openWith(account);
+    const { importId } = await world.read();
+    const { pageId } = await world.importer.pages.write(importId);
+
+    const problems = await world.importer.components.write({ importId, pageId });
+
+    expect(problems).toEqual(
+      ['Payments', 'API (example)'].map((name) => ({
+        name,
+        text: 'Its description has 1,001 characters, and 1,000 is the most. Add a shorter one here.',
+      })),
+    );
+    const present = await world.contents.components.list(pageId);
+    expect(present.find(({ id }) => id === 'component001')?.description).toBeNull();
+  });
+
   it('brings over more components than one batch holds, and the same again', async () => {
     const account = readRecordedAccount();
     const model = find(account, 'component001');

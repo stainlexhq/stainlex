@@ -118,6 +118,26 @@ describe('ImportPageService (F50, task 1803)', () => {
     expect(problems.map(({ name }) => name)).toEqual(['Website']);
   });
 
+  it('leaves out a text that the settings here would not take, and names it', async () => {
+    const { pageId, problems } = await bringPage({
+      ...{ page_description: 'x'.repeat(5_000), headline: 'y'.repeat(256) },
+    });
+
+    expect(await world.contents.pageSettings.read(pageId)).toMatchObject({
+      ...{ headline: null, description: null },
+    });
+    expect(problems).toEqual([
+      {
+        name: 'Headline',
+        text: 'It has 256 characters, and 255 is the most. Add a shorter one in the settings.',
+      },
+      {
+        name: 'Description',
+        text: 'It has 5,000 characters, and 1,000 is the most. Add a shorter one in the settings.',
+      },
+    ]);
+  });
+
   it('refuses a page that only some people may read, and writes nothing', async () => {
     await expect(bringPage({ ip_restrictions: '192.0.2.0/24' })).rejects.toMatchObject({
       code: 'importRefused',

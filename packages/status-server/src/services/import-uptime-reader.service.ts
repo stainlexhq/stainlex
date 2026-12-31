@@ -13,9 +13,12 @@ import type { IStatuspageAnswer } from '../interfaces/i-statuspage-client-parts.
 import type { ImportStagingService } from './import-staging.service.js';
 import { assertAnswered } from './statuspage-answer.function.js';
 
-type UptimeItem = IImportItem<ImportItemKind.uptime>;
+type UptimeItem = IImportItem<ImportItemKind.uptime | ImportItemKind.dayUnderWay>;
 
-/** The place where a day ends last, twelve hours behind UTC: a day that is over there is over everywhere. */
+/**
+ * The place where a day ends last, twelve hours behind UTC: a day that is over there is over everywhere. It stands in for a zone
+ * that nobody knows.
+ */
 const lastZone = 'Etc/GMT+12';
 
 /** What Statuspage answers for a component that shows no uptime (any more), starts later, or was deleted. */
@@ -47,21 +50,29 @@ export class ImportUptimeReaderService {
   }
 
   /**
-   * Lists what is to be asked for some components: the days that the page can show, today left out.
+   * Lists what is to be asked for some components: the days that the page can show, and today for those that somebody has changed
+   * today. Statuspage does not list the statuses that were set by hand, and only today's downtime tells of one that is over.
    *
    * @param components - the components.
    * @param zoneId - the page's time zone, as IANA names it; `null` when nobody knows it.
-   * @returns one row for each component that shows its uptime and is older than today.
+   * @returns the rows; none for a component without uptime.
    */
   plan(components: readonly IStatuspageComponent[], zoneId: string | null): UptimeItem[] {
-    const [firstDay = '', lastDay = ''] = this.findDays(zoneId);
-    return components
-      .filter(({ group, showcase }) => showcase && !group)
+    const nowMs = this.clock.now().getTime();
+    const days = this.localTimes.cutLatestDays(uptimeDayCount + 1, nowMs, zoneId ?? lastZone);
+    const [firstDay, lastDay, today] = [days.at(0), days.at(-2), days.at(-1)];
+    if (firstDay === undefined || lastDay === undefined || today === undefined) return [];
+    const shown = components.filter(({ group, showcase }) => showcase && !group);
+    const pastDays = shown
       .map(({ id, start_date }) => {
-        const isYounger = start_date !== null && start_date > firstDay;
-        return toWaitingItem(id, isYounger ? start_date : firstDay, lastDay);
+        const isYounger = start_date !== null && start_date > firstDay.date;
+        return toWaitingItem(id, isYounger ? start_date : firstDay.date, lastDay.date);
       })
       .filter(({ document }) => document.firstDay <= document.lastDay);
+    const changedToday = shown
+      .filter(({ updated_at }) => Date.parse(updated_at) >= today.startsAt)
+      .map(({ id }) => toWaitingItem(id, today.date, today.date, ImportItemKind.dayUnderWay));
+    return [...pastDays, ...changedToday];
   }
 
   /**
@@ -86,15 +97,6 @@ export class ImportUptimeReaderService {
       { ...item, state: ImportItemState.read, document: { ...item.document, ...sums } },
     ]);
   }
-
-  /** @returns the first and the last of the days that are over in the page's zone, or everywhere when nobody knows the zone. */
-  private findDays(zoneId: string | null): [string | undefined, string | undefined] {
-    const nowMs = this.clock.now().getTime();
-    const days = this.localTimes
-      .cutLatestDays(uptimeDayCount + 1, nowMs, zoneId ?? lastZone)
-      .slice(0, -1);
-    return [days.at(0)?.date, days.at(-1)?.date];
-  }
 }
 
 /** @returns the downtime in an answer; `null` twice when Statuspage gives none of this component. */
@@ -109,9 +111,14 @@ function toSums(
 }
 
 /** @returns the row of a range that is to be asked for. */
-function toWaitingItem(componentId: string, firstDay: string, lastDay: string): UptimeItem {
+function toWaitingItem(
+  componentId: string,
+  firstDay: string,
+  lastDay: string,
+  kind: UptimeItem['kind'] = ImportItemKind.uptime,
+): UptimeItem {
   return {
-    kind: ImportItemKind.uptime,
+    kind,
     externalId: `${componentId}/${firstDay}/${lastDay}`,
     state: ImportItemState.waiting,
     document: { componentId, firstDay, lastDay, majorSeconds: null, partialSeconds: null },
