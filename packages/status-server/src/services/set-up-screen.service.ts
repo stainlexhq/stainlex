@@ -4,6 +4,7 @@ import {
   ChangeRefusal,
   ChangeRefusedException,
   createStatusId,
+  newStatusIdPattern,
 } from '@stainlex/status';
 
 import { alreadySetUpWords } from '../constants/refusal-words.constant.js';
@@ -77,7 +78,7 @@ export class SetUpScreenService {
   /** Makes the page. The publisher sees the change by itself, as every other one. */
   private async publish(request: Request, { member }: IMemberRouteContext): Promise<Response> {
     const form = await request.formData();
-    const pageId = requireText(form, 'pageId', /^[a-z0-9]{12}$/);
+    const pageId = requireText(form, 'pageId', newStatusIdPattern);
     const reading = readSetUpForm(form);
     if (reading.typed.errors.size > 0) {
       return this.showForm(member, reading.typed);

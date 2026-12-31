@@ -2,7 +2,7 @@
 export const apiRules = {
   /**
    * What stands for the id of the page in an address, for a caller that does not know it yet. A server has one page. No id is
-   * like it: ours have 12 letters and digits, and so have Statuspage's.
+   * like it: every id is made of letters and digits.
    */
   ownPageId: '-',
   /**

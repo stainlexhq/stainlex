@@ -185,18 +185,18 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     const opened = `${today}T06:00:00Z`;
     const later = `${today}T07:00:00Z`;
     const outage: IEventParts = {
-      ...{ id: 'outage', status: 'identified' },
+      ...{ id: 'outage000000', status: 'identified' },
       said: [
         ['investigating', opened, ['component001', 'operational', 'partial_outage']],
         ['identified', later],
       ],
     };
     const mentioning: IEventParts = {
-      ...{ id: 'mentioning', status: 'investigating' },
+      ...{ id: 'mentioning00', status: 'investigating' },
       said: [['investigating', opened, ['component001', 'operational', 'operational']]],
     };
     const work: IEventParts = {
-      ...{ id: 'work', status: 'in_progress', scheduled_for: opened },
+      ...{ id: 'work00000000', status: 'in_progress', scheduled_for: opened },
       scheduled_until: '2027-01-02T00:00:00Z',
       said: [['in_progress', opened, ['component001', 'operational', 'under_maintenance']]],
     };
@@ -226,7 +226,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
 
       if (events.includes(outage)) {
         const end = { state: IncidentState.resolved, message: 'Done.' };
-        await world.contents.incidents.update(ask('end'), 'outage', end);
+        await world.contents.incidents.update(ask('end'), 'outage000000', end);
       }
       expect((await readStatuses()).component001, `${label}, after it`).toBe(afterwards);
     }
@@ -241,14 +241,14 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     await bring(
       readAccountWith({}, [
         {
-          ...{ id: 'morning', status: 'resolved', resolved_at: `${today}T06:10:00Z` },
+          ...{ id: 'morning00000', status: 'resolved', resolved_at: `${today}T06:10:00Z` },
           said: [
             ['investigating', `${today}T06:00:00Z`, changes('operational', 'major_outage')],
             ['resolved', `${today}T06:10:00Z`, changes('major_outage', 'operational')],
           ],
         },
         {
-          ...{ id: 'typed', status: 'resolved', resolved_at: `${today}T03:00:00Z` },
+          ...{ id: 'typed0000000', status: 'resolved', resolved_at: `${today}T03:00:00Z` },
           created_at: `${today}T01:00:00Z`,
           said: [['resolved', `${today}T03:00:00Z`, changes('major_outage', 'major_outage')]],
         },
@@ -343,7 +343,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     const outageOf = (id: string): IStandInAccount =>
       readAccountWith({}, [
         {
-          ...{ id: 'outage', status: 'resolved', resolved_at: `${today}T07:00:00Z` },
+          ...{ id: 'outage000000', status: 'resolved', resolved_at: `${today}T07:00:00Z` },
           said: [
             ['investigating', `${today}T06:00:00Z`, [id, 'operational', 'major_outage']],
             ['resolved', `${today}T07:00:00Z`, [id, 'major_outage', 'operational']],
@@ -355,7 +355,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     if (incident === undefined) throw new Error('There is no incident.');
     const kind = ImportItemKind.incident;
     await world.staging.save(importId, [
-      { kind, externalId: 'outage', state: ImportItemState.read, document: incident },
+      { kind, externalId: 'outage000000', state: ImportItemState.read, document: incident },
     ]);
 
     await world.bringEventsOver(importId);
@@ -371,23 +371,23 @@ describe('ImportIncidentService (F50, task 1805)', () => {
   it('leaves an incident behind of which nothing was ever said, and the preview names it', async () => {
     const account = readAccountWith({ component001: 'major_outage' }, [
       {
-        ...{ id: 'outage', status: 'investigating' },
+        ...{ id: 'outage000000', status: 'investigating' },
         said: [['investigating', `${today}T06:00:00Z`]],
       },
-      { id: 'silent', name: 'Never said', status: 'investigating', said: [] },
-      { id: 'written', name: 'Only a postmortem', status: 'postmortem', said: [] },
+      { id: 'silent000000', name: 'Never said', status: 'investigating', said: [] },
+      { id: 'written00000', name: 'Only a postmortem', status: 'postmortem', said: [] },
     ]);
     const [component] = account.components.filter(({ id }) => id === 'component001');
-    const written = findEvent(account, 'written').incident_updates;
-    const [model] = findEvent(account, 'outage').incident_updates;
+    const written = findEvent(account, 'written00000').incident_updates;
+    const [model] = findEvent(account, 'outage000000').incident_updates;
     if (component === undefined || model === undefined) throw new Error('Something is missing.');
-    findEvent(account, 'silent').components.push(component);
+    findEvent(account, 'silent000000').components.push(component);
     written.push({ ...model, id: 'text', status: 'postmortem' });
 
     const importId = await bring(account);
 
     const { events } = await world.readPublicModel();
-    expect(events.map(({ id }) => id)).toEqual(['outage']);
+    expect(events.map(({ id }) => id)).toEqual(['outage000000']);
     // No incident holds it, so it is down by itself.
     expect(await readStatuses()).toMatchObject({ component001: 'major_outage' });
     const report = await world.previews.createReport(importId);
@@ -400,13 +400,13 @@ describe('ImportIncidentService (F50, task 1805)', () => {
   });
 
   it('takes no metadata for none', async () => {
-    const parts = { id: 'plain', status: 'investigating', metadata: null };
+    const parts = { id: 'plain0000000', status: 'investigating', metadata: null };
     await bring(
       readAccountWith({}, [{ ...parts, said: [['investigating', `${today}T06:00:00Z`]] }]),
     );
 
     const pageId = world.statuspage.account.page.id;
-    expect(await world.contents.incidents.read(pageId, 'plain')).toMatchObject({
+    expect(await world.contents.incidents.read(pageId, 'plain0000000')).toMatchObject({
       metadataJson: null,
     });
   });
@@ -415,9 +415,9 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     const at = `${today}T06:00:00Z`;
     const change = ['component001', 'operational', 'major_outage'] as const;
     const account = readAccountWith({ component001: 'major_outage' }, [
-      { id: 'outage', status: 'investigating', said: [['investigating', at, change]] },
+      { id: 'outage000000', status: 'investigating', said: [['investigating', at, change]] },
     ]);
-    const outage = findEvent(account, 'outage');
+    const outage = findEvent(account, 'outage000000');
     const [update] = outage.incident_updates;
     const [named] = outage.components;
     if (update === undefined || named === undefined) throw new Error('It names nothing.');
@@ -433,7 +433,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
 
     await bring(account);
 
-    const { components } = await findPublic('outage');
+    const { components } = await findPublic('outage000000');
     expect(components).toEqual([
       { componentId: 'component001', name: 'API (example)', status: ComponentStatus.majorOutage },
     ]);
