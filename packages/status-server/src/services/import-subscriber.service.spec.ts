@@ -607,6 +607,47 @@ describe('ImportSubscriberService, run again (F50, task 1807)', () => {
     expect(await readAll()).toEqual(before);
   });
 
+  it('never widens a choice when the team moves a chosen component out of its group here', async () => {
+    const chosen = { components: ['group0000001', 'component004'] };
+    await reopenWith({ active: [person('dan000000000', chosen)] });
+    await importAll();
+    await world.access.server.database.writeBatch([
+      { sql: `UPDATE component SET groupId = NULL WHERE id = 'component004'`, values: [] },
+    ]);
+    const before = await readAll();
+
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 1 });
+
+    expect(await readAll()).toEqual(before);
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual([
+      { subscriberId: 'dan000000000', componentId: 'component004' },
+    ]);
+  });
+
+  it('gives whoever came back there under a new id what they chose then', async () => {
+    await reopenWith({ active: [person('bob000000000')] });
+    await importAll();
+    const again = { email: 'bob000000000@example.com', components: ['component003'] };
+    world.statuspage.account.active = [person('bob200000000', again)];
+
+    expect((await importAll()).counts).toMatchObject({ refreshed: 1, known: 0 });
+
+    expect(await listSubscribers()).toMatchObject([{ id: 'bob000000000', isWholePage: 0 }]);
+    const only = [{ subscriberId: 'bob000000000', componentId: 'component003' }];
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual(only);
+    const before = await readAll();
+    world.access.clock.advance(60_000);
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 1 });
+    expect(await readAll()).toEqual(before);
+    // Whoever chose here meanwhile stays as they are, under any id.
+    await run(`UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true'))`);
+    world.statuspage.account.active = [
+      person('bob300000000', { email: 'bob000000000@example.com' }),
+    ];
+    expect((await importAll()).counts).toMatchObject({ refreshed: 0, known: 1 });
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual(only);
+  });
+
   it('keeps what somebody chose here, also when they chose it back', async () => {
     await reopenWith({ active: [person('ada000000000'), person('bob000000000')] });
     await importAll();
