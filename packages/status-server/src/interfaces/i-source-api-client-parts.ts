@@ -21,7 +21,7 @@ export interface ISourceApiClientParts {
   apiKey: string;
   /** Stops it. */
   signal: AbortSignal;
-  /** Is called before every request, which it can prevent by rejecting. */
+  /** Is called before every request, which it can prevent by rejecting, and again and again while it waits long for the next. */
   beforeRequest: () => Promise<void>;
 }
 

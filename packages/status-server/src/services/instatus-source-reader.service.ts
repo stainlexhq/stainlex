@@ -1,0 +1,160 @@
+import type { IClock } from '@stainlex/writer-kit';
+
+import { importRules } from '../constants/import-rules.constant.js';
+import {
+  instatusApi,
+  instatusLists,
+  instatusPagesPath,
+} from '../constants/instatus-api.constant.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
+import type { IImportItem, IImportListProgress } from '../interfaces/i-import-item.js';
+import type { IImportRun } from '../interfaces/i-import-reading.js';
+import type { IAccountPage } from '../interfaces/i-import-run.js';
+import type { IInstatusList } from '../interfaces/i-instatus-list.js';
+import type { IInstatusTaking } from '../interfaces/i-instatus-reading.js';
+import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
+import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
+import type { ImportStagingService } from './import-staging.service.js';
+import type { InstatusAccountService } from './instatus-account.service.js';
+import {
+  isRoleRefused,
+  readInstatusPages,
+  requireInstatusRows,
+  toInstatusListPath,
+} from './instatus-answer.function.js';
+import { toInstatusPage } from './instatus-page.function.js';
+import { takeInstatusRows } from './instatus-thing.function.js';
+import type { OutageUptimeService } from './outage-uptime.service.js';
+
+const nothingTaken: IInstatusTaking = { items: [], hiddenCount: 0, unknownNames: [] };
+
+/** @returns how far a list is, with what of it stays behind so far. */
+function toProgress(
+  before: IImportListProgress | undefined,
+  { hiddenCount, unknownNames }: IInstatusTaking,
+  fields: Pick<IImportListProgress, 'isRefused' | 'nextPage' | 'readAtMs'>,
+): IImportListProgress {
+  const known = before?.unknownThings ?? { count: 0, names: [] };
+  return {
+    ...fields,
+    hiddenCount: (before?.hiddenCount ?? 0) + hiddenCount,
+    unknownThings: {
+      count: known.count + unknownNames.length,
+      names: [...known.names, ...unknownNames].slice(0, importRules.namedAtMost),
+    },
+  };
+}
+
+/**
+ * Reads an Instatus account (F50, task 1908), a hundred rows at a time.
+ *
+ * @remarks
+ * - **What the public page does not show never comes into the staging table,** in no field: Instatus lists private incidents and their
+ *   outages among the others. They are counted, and nobody's name is kept.
+ * - Each thing is turned into the shape that the rest of the import knows (`instatus-thing.function.ts`), field by field.
+ * - **Who is subscribed is not read here yet.** Task 1909 asks for the people in {@link readAccount}, after the settings and before the
+ *   lists, so that a key that may not read them says so before the reading that takes long.
+ */
+export class InstatusSourceReader implements IImportSourceReader {
+  /** @inheritdoc */
+  readonly api = instatusApi;
+
+  /**
+   * @param accounts - knows the pages of an account.
+   * @param staging - keeps what was read.
+   * @param uptimes - works the days out from the outages.
+   * @param clock - the only source of now.
+   */
+  constructor(
+    private readonly accounts: Pick<InstatusAccountService, 'listPages'>,
+    private readonly staging: ImportStagingService,
+    private readonly uptimes: OutageUptimeService,
+    private readonly clock: IClock,
+  ) {}
+
+  /** @inheritdoc */
+  listPages(
+    request: Pick<ISourceApiClientParts, 'apiKey' | 'signal'>,
+  ): Promise<readonly IAccountPage[]> {
+    return this.accounts.listPages(request);
+  }
+
+  /** @inheritdoc */
+  async readAccount(run: IImportRun): Promise<void> {
+    await this.readSettings(run);
+    for (const list of instatusLists) await this.readList(run, list);
+    await this.uptimes.workOut(run.importId);
+  }
+
+  /** Reads the settings of the page, unless they are read. */
+  private async readSettings({ client, importId, pageId }: IImportRun): Promise<void> {
+    const { list, page: kind } = ImportItemKind;
+    if ((await this.staging.find(importId, list, kind)) !== null) return;
+    for await (const rows of readInstatusPages(client)) {
+      const row = rows.find((one) => one.id() === pageId);
+      if (row === undefined) continue;
+      const document = toInstatusPage(row);
+      const progress = toProgress(undefined, nothingTaken, this.toStep(1, false));
+      await this.staging.save(importId, [
+        { kind, externalId: pageId, state: ImportItemState.read, document },
+        { kind: list, externalId: kind, state: ImportItemState.read, document: progress },
+      ]);
+      return;
+    }
+    const { source } = instatusApi;
+    throw new SourceUnreadableException(source, SourceProblem.pageMissing, instatusPagesPath, 200);
+  }
+
+  /** Reads one list from where it stands to its end. */
+  private async readList(run: IImportRun, list: IInstatusList): Promise<void> {
+    for (;;) {
+      const item = await this.staging.find(run.importId, ImportItemKind.list, list.kind);
+      if (item?.state === ImportItemState.read) return;
+      await this.readPage(run, list, item?.document);
+    }
+  }
+
+  /** Reads one page of a list, and writes its rows together with how far the list is now. */
+  private async readPage(
+    { client, importId, pageId }: IImportRun,
+    { isOptional, kind, name, version }: IInstatusList,
+    before: IImportListProgress | undefined,
+  ): Promise<void> {
+    const page = before?.nextPage ?? 1;
+    const path = toInstatusListPath(`/${version}/${encodeURIComponent(pageId)}/${name}`, page);
+    const answer = await client.read(path);
+    const isRefused = isOptional && isRoleRefused(answer);
+    const rows = isRefused ? [] : requireInstatusRows(path, answer);
+    const taking = takeInstatusRows(kind, rows, (page - 1) * instatusApi.pageSize + 1);
+    const progress = toProgress(before, taking, this.toStep(page + 1, isRefused));
+    // Only an empty page is surely the last one.
+    const state = rows.length === 0 ? ImportItemState.read : ImportItemState.waiting;
+    // The groups are among the components, and have a kind of their own.
+    const listKinds = kind === ImportItemKind.component ? [ImportItemKind.componentGroup] : [];
+    await this.staging.save(importId, [
+      ...(await this.uptimes.withStatusStart(importId, taking.items)),
+      ...listKinds.map((other) => toListItem(other, state, this.toStep(page + 1, isRefused))),
+      toListItem(kind, state, progress),
+    ]);
+  }
+
+  /** @returns which page of a list comes next, and when this one was read. */
+  private toStep(
+    nextPage: number,
+    isRefused: boolean,
+  ): Pick<IImportListProgress, 'isRefused' | 'nextPage' | 'readAtMs'> {
+    return { nextPage, isRefused, readAtMs: this.clock.now().getTime() };
+  }
+}
+
+/** @returns how far a list is, as a row. */
+function toListItem(
+  kind: ImportItemKind,
+  state: ImportItemState,
+  document: IImportListProgress,
+): IImportItem {
+  return { kind: ImportItemKind.list, externalId: kind, state, document };
+}

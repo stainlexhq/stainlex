@@ -2,6 +2,6 @@
 export enum ImportSource {
   /** Atlassian Statuspage. */
   statuspage = 'statuspage',
-  /** Instatus. Until task 1908 nothing reads it. */
+  /** Instatus. */
   instatus = 'instatus',
 }

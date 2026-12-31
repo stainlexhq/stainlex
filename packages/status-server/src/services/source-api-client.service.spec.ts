@@ -70,6 +70,52 @@ describe('SourceApiClient (F50, task 1801)', () => {
     }
   });
 
+  it('waits as long as the service says, and never longer than ten minutes', async () => {
+    const { access, requestTimes, statuspage } = world;
+    /** @returns how long it waits after a 429 with these headers. */
+    const measureWait = async (headers: Record<string, string>): Promise<number> => {
+      const { length: askedBefore } = requestTimes;
+      statuspage.answerFirst = (): IStandInAnswer | null =>
+        requestTimes.length === askedBefore + 1 ? { status: 429, body: '', headers } : null;
+      await createClient().read(pagePath);
+      const [first = 0, second = 0] = requestTimes.slice(askedBefore);
+      return second - first;
+    };
+
+    expect(await measureWait({ 'Retry-After': '7' })).toBe(7_000);
+    expect(await measureWait({ 'Retry-After': '290' })).toBe(290_000);
+    expect(await measureWait({ 'Retry-After': '86400' })).toBe(600_000);
+    // It never asks faster than usual.
+    expect(await measureWait({ 'Retry-After': '0' })).toBe(statuspageApi.intervalMs);
+    expect(await measureWait({ 'Retry-After': 'soon' })).toBe(60_000);
+    expect(await measureWait({ 'RateLimit-Reset': '120' })).toBe(120_000);
+    const later = new Date(access.clock.now().getTime() + 91_100).toUTCString();
+    expect(await measureWait({ 'Retry-After': later })).toBeGreaterThan(80_000);
+  });
+
+  it('says that it is still at work while it waits long, and can be stopped', async () => {
+    const { access, pause, statuspage } = world;
+    const signs: number[] = [];
+    const stop = new AbortController();
+    const client = new SourceApiClient({
+      ...{ api: statuspageApi, apiKey: standInKey, clock: access.clock, pause },
+      ...{ httpRequester: statuspage, signal: stop.signal },
+      beforeRequest: (): Promise<void> => {
+        signs.push(access.clock.now().getTime());
+        if (signs.length === 6) stop.abort();
+        return Promise.resolve();
+      },
+    });
+    answerAlways({ status: 429, body: '', headers: { 'Retry-After': '600' } });
+
+    await expect(client.read(pagePath)).rejects.toMatchObject({ name: 'AbortError' });
+
+    expect(statuspage.paths).toHaveLength(1);
+    const gaps = signs.slice(1).map((time, place) => time - (signs[place] ?? 0));
+    expect(gaps).toHaveLength(5);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(60_000);
+  });
+
   it('calls no host but the one of the Statuspage API', async () => {
     const { statuspage } = world;
     const elsewhere = await ImportWorld.open();

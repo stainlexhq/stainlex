@@ -1,0 +1,211 @@
+import { readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import {
+  type IHttpRequester,
+  type IMonitorHttpExchange,
+  type IMonitorHttpRequest,
+  NodeHttpRequester,
+} from '@stainlex/monitor';
+
+import type { IJsonObject } from '../interfaces/i-json-value.js';
+import type { IStandInAnswer } from './statuspage-stand-in.spec-support.js';
+
+const fixtureFolder = new URL('../fixtures/instatus-account/', import.meta.url);
+
+/** The host of the real API, which no spec may reach. */
+export const instatusOrigin = 'https://api.instatus.com';
+
+/** The key of the stand-in. */
+export const instatusStandInKey = 'inst_sk_sentinelKey0123456789';
+
+/** Over how long the requests to one address count (raw 20 §2). */
+const limitWindowMs = 300_000;
+
+/** @returns a recorded answer (task 1905). */
+export function readInstatusFixture<TDocument>(name: string): TDocument {
+  return JSON.parse(readFileSync(new URL(`${name}.json`, fixtureFolder), 'utf8')) as TDocument;
+}
+
+/** The refusals that were recorded. */
+export interface IInstatusRefusals {
+  badKey: IStandInAnswer;
+  otherPage: IStandInAnswer;
+  undocumentedAddress: IStandInAnswer;
+  roleSubscribers: IStandInAnswer;
+  roleMetrics: IStandInAnswer;
+}
+
+/** What an account holds. A spec may change it before and while it is read. */
+export interface IInstatusAccount {
+  pages: IJsonObject[];
+  components: IJsonObject[];
+  outages: IJsonObject[];
+  incidents: IJsonObject[];
+  maintenances: IJsonObject[];
+  templates: IJsonObject[];
+  notices: IJsonObject[];
+  /** `null` for a key whose role may not read them, as the recorded one. */
+  metrics: IJsonObject[] | null;
+}
+
+/** @returns the account of the recorded trial page. */
+export function readInstatusAccount(): IInstatusAccount {
+  return {
+    pages: readInstatusFixture('pages'),
+    components: readInstatusFixture('components'),
+    outages: readInstatusFixture('outages'),
+    incidents: readInstatusFixture('incidents'),
+    maintenances: readInstatusFixture('maintenances'),
+    templates: readInstatusFixture('templates'),
+    notices: readInstatusFixture('general-notices'),
+    metrics: null,
+  };
+}
+
+/** What a spec makes the stand-in answer in place of the account; `null` for the account. */
+type AnswerFirst = (path: string, request: IncomingMessage) => IStandInAnswer | null;
+
+/** How often one address was asked for since a moment. */
+interface IAddressCount {
+  sinceMs: number;
+  count: number;
+}
+
+/** Cuts a page as the real one does: at most a hundred rows, and page 0 is the first one too. */
+function cutPage(rows: readonly IJsonObject[], query: URLSearchParams): IStandInAnswer {
+  const size = Math.min(100, Number(query.get('per_page') ?? 50));
+  const page = Math.max(1, Number(query.get('page') ?? 1));
+  return { status: 200, body: rows.slice((page - 1) * size, page * size) };
+}
+
+/**
+ * Instatus's API on a loopback port, as a real account was seen to answer (raw 20 and 21). It takes the calls of the real host; a
+ * call to any other is an error, and so is any but a GET.
+ *
+ * @remarks
+ * **Not seen, so not in its account:** a component that is hidden, a group without components, a maintenance that repeats or says
+ * `INPROGRESS`, a private page, a metric. That a 429 has `Retry-After` is not seen either.
+ */
+export class InstatusStandIn implements IHttpRequester {
+  /** Every request that came, in order. */
+  readonly paths: string[] = [];
+
+  /** The addresses that were asked for. */
+  readonly urls: string[] = [];
+
+  /** How many requests to one address it takes in five minutes. */
+  requestsAtMost = 100;
+
+  /** How often it said that there were too many. */
+  busyCount = 0;
+
+  private readonly counts = new Map<string, IAddressCount>();
+
+  private readonly inner = new NodeHttpRequester({ nowMs: (): number => 0 });
+
+  private readonly refusals = readInstatusFixture<IInstatusRefusals>('refusals');
+
+  private constructor(
+    private readonly server: Server,
+    readonly account: IInstatusAccount,
+    private readonly readNowMs: () => number,
+  ) {}
+
+  /**
+   * Starts it; close it after the test.
+   *
+   * @param account - what it answers from.
+   * @param readNowMs - the clock by which it counts the requests.
+   */
+  static async start(account: IInstatusAccount, readNowMs: () => number): Promise<InstatusStandIn> {
+    const server = createServer((request, response) => {
+      const path = request.url ?? '';
+      standIn.paths.push(path);
+      standIn.onRequest(path);
+      const answer = standIn.answerFirst(path, request) ?? standIn.answer(path, request);
+      response.writeHead(answer.status, answer.headers);
+      response.end(typeof answer.body === 'string' ? answer.body : JSON.stringify(answer.body));
+    });
+    const standIn = new InstatusStandIn(server, account, readNowMs);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    return standIn;
+  }
+
+  /** What it answers instead; `null` for the account. */
+  answerFirst: AnswerFirst = (): null => null;
+
+  /** Is called when a request has come, before its answer. */
+  onRequest: (path: string) => void = () => undefined;
+
+  /** Stops it. */
+  close(): Promise<void> {
+    this.server.closeAllConnections();
+    return new Promise((resolve) => this.server.close(() => resolve()));
+  }
+
+  /** Sends a call for the real host here. */
+  send(request: IMonitorHttpRequest, signal: AbortSignal): Promise<IMonitorHttpExchange> {
+    this.urls.push(request.url);
+    const { origin, pathname, search } = new URL(request.url);
+    if (origin !== instatusOrigin) throw new Error(`A call to ${origin}.`);
+    if (request.method !== 'GET') throw new Error(`A ${request.method} was sent.`);
+    const { port } = this.server.address() as AddressInfo;
+    const url = `http://127.0.0.1:${String(port)}${pathname}${search}`;
+    return this.inner.send({ ...request, url }, signal);
+  }
+
+  /** Answers from the account, with the headers that count the requests. */
+  private answer(path: string, request: IncomingMessage): IStandInAnswer {
+    if (request.headers.authorization !== `Bearer ${instatusStandInKey}`) {
+      return this.refusals.badKey;
+    }
+    const { pathname, searchParams } = new URL(path, instatusOrigin);
+    const { count, sinceMs } = this.countRequest(pathname);
+    const resetSeconds = String(Math.ceil((sinceMs + limitWindowMs - this.readNowMs()) / 1_000));
+    const headers = {
+      'RateLimit-Limit': String(this.requestsAtMost),
+      'RateLimit-Remaining': String(Math.max(0, this.requestsAtMost - count)),
+      'RateLimit-Reset': resetSeconds,
+      'x-instatus-key-name': 'A name that its owner chose',
+      'x-instatus-key-role': 'EDITOR',
+    };
+    if (count > this.requestsAtMost) {
+      this.busyCount += 1;
+      const body = { error: { code: 'rate_limited', message: 'Too many requests.' } };
+      return { status: 429, body, headers: { ...headers, 'Retry-After': resetSeconds } };
+    }
+    return { ...this.answerAddress(pathname, searchParams), headers };
+  }
+
+  private countRequest(address: string): IAddressCount {
+    const nowMs = this.readNowMs();
+    const known = this.counts.get(address);
+    const isOver = known === undefined || nowMs >= known.sinceMs + limitWindowMs;
+    const count = isOver ? { sinceMs: nowMs, count: 1 } : { ...known, count: known.count + 1 };
+    this.counts.set(address, count);
+    return count;
+  }
+
+  private answerAddress(address: string, query: URLSearchParams): IStandInAnswer {
+    const { account, refusals } = this;
+    if (address === '/v2/pages') return cutPage(account.pages, query);
+    const [, version = '', pageId, list = ''] = address.split('/');
+    const lists = new Map<string, readonly IJsonObject[] | null>([
+      ['v2/components', account.components],
+      ['v1/outages', account.outages],
+      ['v1/incidents', account.incidents],
+      ['v1/maintenances', account.maintenances],
+      ['v1/templates', account.templates],
+      ['v1/generic-notices', account.notices],
+      ['v1/metrics', account.metrics],
+    ]);
+    const rows = lists.get(`${version}/${list}`);
+    if (rows === undefined) {
+      return list === 'subscribers' ? refusals.roleSubscribers : refusals.undocumentedAddress;
+    }
+    if (!account.pages.some(({ id }) => id === pageId)) return refusals.otherPage;
+    return rows === null ? refusals.roleMetrics : cutPage(rows, query);
+  }
+}

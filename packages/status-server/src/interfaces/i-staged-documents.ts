@@ -1,3 +1,5 @@
+import type { ComponentStatus } from '@stainlex/status';
+
 import type { IStatuspageComponent, IStatuspageComponentGroup } from './i-statuspage-component.js';
 import type {
   IStatuspageAffectedComponent,
@@ -15,8 +17,6 @@ import type { IStatuspageTemplate } from './i-statuspage-template.js';
 /** The settings of a page that everything after the reading needs. */
 type NeededPageFields = Pick<
   IStatuspagePage,
-  | 'allow_email_subscribers'
-  | 'allow_rss_atom_feeds'
   | 'css_link_color'
   | 'favicon_logo'
   | 'headline'
@@ -41,12 +41,28 @@ type ReportedPageFields = Pick<
   | 'twitter_username'
 >;
 
+/** What of a page stays at its service, by the names that the service has for it. */
+export interface IStagedPageNotes {
+  /** The places in which the team has CSS or HTML of its own. */
+  customCode: readonly string[];
+  /** The languages beside the first one. */
+  otherLanguages: readonly string[];
+  /** The pictures that are the service's own, since the team chose none. */
+  usualImages: readonly string[];
+}
+
 /** The settings of a page. */
 export interface IStagedPage extends NeededPageFields, Partial<ReportedPageFields> {
   /** `null` when the service does not give it: then the page here keeps its own. */
   hidden_from_search: boolean | null;
   /** As `hidden_from_search`. */
   time_zone: string | null;
+  /** Whether people can subscribe by email; `null` when the service does not say. */
+  allow_email_subscribers: boolean | null;
+  /** The same of feeds. */
+  allow_rss_atom_feeds: boolean | null;
+  /** Left out by a service of which the report says it for every page. */
+  notes?: IStagedPageNotes;
 }
 
 /** A component. A group among them has `group: true`, and is left out. */
@@ -73,17 +89,20 @@ export type StagedComponentGroup = Pick<
 >;
 
 /** What an update changed about one component. */
-type StagedAffectedComponent = Pick<
+interface IStagedAffectedComponent extends Pick<
   IStatuspageAffectedComponent,
   'code' | 'new_status' | 'old_status'
->;
+> {
+  /** How much of the time counts as down, in per cent, when the team said so. Here the status decides, so the report names it. */
+  own_percentage?: number;
+}
 
 /** An update of an incident. */
 export interface IStagedIncidentUpdate extends Pick<
   IStatuspageIncidentUpdate,
   'body' | 'created_at' | 'display_at' | 'id' | 'status'
 > {
-  affected_components: readonly StagedAffectedComponent[] | null;
+  affected_components: readonly IStagedAffectedComponent[] | null;
 }
 
 /** An incident or a planned maintenance. */
@@ -111,6 +130,25 @@ export interface IStagedIncident extends Pick<
   incident_updates: readonly IStagedIncidentUpdate[];
   /** With the status that each has now. */
   components: ReadonlyArray<Pick<IStatuspageComponent, 'id' | 'status'>>;
+  /** Whether it is a maintenance that comes again and again. Only this one comes over. */
+  is_repeated?: boolean;
+}
+
+/** From when to when a component did not work, of a service that lists that. */
+export interface IStagedOutage {
+  componentId: string;
+  /** The incident that says so; `null` without one, as for a maintenance. */
+  incidentId: string | null;
+  status: ComponentStatus;
+  startedAt: string;
+  /** `null` while it goes on. */
+  endedAt: string | null;
+}
+
+/** An announcement, of which only the name is told. */
+export interface IStagedNotice {
+  id: string;
+  name: string;
 }
 
 /** A template for incidents. */
