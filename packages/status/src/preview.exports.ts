@@ -30,6 +30,7 @@ export type { IRepeatedTimeWords, ISkippedTimeWords } from './interfaces/i-clock
 export { pageWords } from './constants/page-words.constant.js';
 export { downtimeFormWords } from './constants/downtime-form-words.constant.js';
 export { clockTimes } from './constants/clock-times.constant.js';
+export { isReminderAfterNews } from './constants/reminder-after-news.constant.js';
 export type { IDowntimeTelling } from './interfaces/i-downtime-steps.js';
 export { downtimeLengths } from './constants/downtime-lengths.constant.js';
 export { DowntimeWindowService } from './services/downtime-window.service.js';

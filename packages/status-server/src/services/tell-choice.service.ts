@@ -1,4 +1,9 @@
-import { type IIncident, type IStatusReader, NoticeAudienceService } from '@stainlex/status';
+import {
+  type IIncident,
+  type IStatusReader,
+  type IStatusStatement,
+  NoticeAudienceService,
+} from '@stainlex/status';
 
 import { tellWords } from '../browser/tell-words.js';
 import type { IAudienceGroup, ITellAudience } from '../interfaces/i-tell-audience.js';
@@ -14,9 +19,14 @@ interface IGroupRow {
   count: number;
 }
 
-/** The components of a notice. */
-interface IToldComponentsRow {
-  componentIdsJson: string;
+/** A notice. */
+interface INoticeRow {
+  id: string;
+}
+
+/** The page's revision that a change made. */
+interface IRevisionRow {
+  revision: number | null;
 }
 
 /** The one row that counts people. */
@@ -54,10 +64,7 @@ export class TellChoiceService {
   async findOffer(pageId: string, componentIds: readonly string[]): Promise<ITellOffer | null> {
     if (this.sendSwitch === null) return null;
     if (!(await this.sendSwitch.isOn())) return { count: null };
-    const [row] = await this.reader.readAll<IPeopleRow>(
-      this.audiences.toCount(pageId, componentIds),
-    );
-    return { count: row?.count ?? 0 };
+    return { count: await this.count(this.audiences.toCount(pageId, componentIds)) };
   }
 
   /**
@@ -99,32 +106,24 @@ export class TellChoiceService {
   /**
    * Counts who is told of one change of an incident or a downtime.
    *
-   * @param pageId - the page.
    * @param eventId - the incident or the downtime.
-   * @param atMs - the time of the change, which its notice has too.
+   * @param revision - the page's revision that the change made.
    * @returns how many people; `null` while no status update goes out by email.
    */
-  async countTold(pageId: string, eventId: string, atMs: number): Promise<number | null> {
-    const [notice] = await this.reader.readAll<IToldComponentsRow>({
-      sql: `SELECT json_extract(detailJson, '$.componentIds') AS componentIdsJson FROM notice
-  WHERE subjectKind = 'incident' AND subjectId = ?1 AND createdAt = ?2 AND kind = 'update' LIMIT 1`,
-      values: [eventId, atMs],
-    });
-    const componentIds = JSON.parse(notice?.componentIdsJson ?? '[]') as string[];
-    const offer = await this.findOffer(pageId, componentIds);
-    if (typeof offer?.count !== 'number') return null;
-    return notice === undefined ? 0 : offer.count;
+  async countTold(eventId: string, revision: number | null): Promise<number | null> {
+    if (this.sendSwitch === null || !(await this.sendSwitch.isOn())) return null;
+    return (await this.countNotice(eventId, revision)) ?? 0;
   }
 
   /**
    * Decides whether an update is to be told, by what its maker chose and what its screen has said.
    *
-   * @param isChosen - what the form says; `undefined` when it did not ask.
+   * @param isChosen - what the form says; `undefined` when it did not ask. Then it said that nobody is told, so nobody is.
    * @returns the choice for the update; `undefined` when nobody can sign up, which leaves it as usual.
    */
   async resolveWanted(isChosen: boolean | undefined): Promise<boolean | undefined> {
     if (this.sendSwitch === null) return undefined;
-    return (await this.sendSwitch.isOn()) && isChosen !== false;
+    return (await this.sendSwitch.isOn()) && isChosen === true;
   }
 
   /**
@@ -132,18 +131,43 @@ export class TellChoiceService {
    *
    * @param pageId - the page.
    * @param event - the incident or the downtime as it is now.
-   * @returns the sentence; empty when nobody can sign up, and when its last change said nothing to readers.
+   * @returns the sentence; empty when nobody can sign up, and when its last change had nothing to tell.
    */
   async describeTold(
     pageId: string,
-    event: Pick<IIncident, 'components' | 'updates' | 'updatedAt'>,
+    { id, updatedAt, updates }: Pick<IIncident, 'id' | 'updates' | 'updatedAt'>,
   ): Promise<string> {
-    const said = event.updates.find(
-      ({ createdAt, isPublic }) => isPublic && createdAt === event.updatedAt,
-    );
-    const offer = said === undefined ? null : await this.findOfferFor(pageId, event);
-    if (said === undefined || offer === null) return '';
-    if (offer.count === null) return tellWords.off;
-    return said.isTellingWanted ? tellWords.beingTold(offer.count) : tellWords.nobodyIs;
+    if (this.sendSwitch === null) return '';
+    const isSaid = updates.some(({ createdAt, isPublic }) => isPublic && createdAt === updatedAt);
+    const [change] = await this.reader.readAll<IRevisionRow>({
+      sql: `SELECT json_extract(detailJson, '$.revision') AS revision FROM change
+  WHERE pageId = ?1 AND at = ?2 AND targetId = ?3 ORDER BY rowid DESC LIMIT 1`,
+      values: [pageId, updatedAt, id],
+    });
+    const count = await this.countNotice(id, change?.revision ?? null);
+    // A component that joins has people told, though the change says nothing itself.
+    if (!isSaid && count === null) return '';
+    if (!(await this.sendSwitch.isOn())) return tellWords.off;
+    return count === null ? tellWords.nobodyIs : tellWords.beingTold(count);
+  }
+
+  /**
+   * Counts whom the notice of a change goes to. It is known by the revision, since one that waits still keeps its time when a
+   * later change makes it be for more people.
+   *
+   * @returns how many people; `null` when the change has people told of nothing.
+   */
+  private async countNotice(eventId: string, revision: number | null): Promise<number | null> {
+    const [notice] = await this.reader.readAll<INoticeRow>({
+      sql: `SELECT id FROM notice WHERE subjectKind = 'incident' AND subjectId = ?1 AND kind = 'update'
+    AND json_extract(detailJson, '$.revision') = ?2 ORDER BY createdAt DESC LIMIT 1`,
+      values: [eventId, revision],
+    });
+    return notice === undefined ? null : this.count(this.audiences.toNoticeCount(notice.id));
+  }
+
+  private async count(statement: IStatusStatement): Promise<number> {
+    const [row] = await this.reader.readAll<IPeopleRow>(statement);
+    return row?.count ?? 0;
   }
 }

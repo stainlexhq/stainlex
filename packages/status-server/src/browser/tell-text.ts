@@ -1,7 +1,12 @@
-import { clockTimes } from '@stainlex/status/preview';
+import { clockTimes, isReminderAfterNews } from '@stainlex/status/preview';
 
 import { tellWords } from './tell-words.js';
-import type { IDowntimeTellPlan, IDowntimeTold } from '../interfaces/i-downtime-telling.js';
+import type {
+  IDowntimeNews,
+  IDowntimeNewsParts,
+  IDowntimeTellPlan,
+  IDowntimeTold,
+} from '../interfaces/i-downtime-telling.js';
 import type { ITellAudience } from '../interfaces/i-tell-audience.js';
 import type { ITellChoiceState, ITellOffer } from '../interfaces/i-tell-offer.js';
 
@@ -11,7 +16,7 @@ import type { ITellChoiceState, ITellOffer } from '../interfaces/i-tell-offer.js
  */
 
 const { downtime: words, nobodyWill, off } = tellWords;
-const { missedAfterMs, noReminderAfterNewsMs, remindBeforeMs } = clockTimes;
+const { missedAfterMs, remindBeforeMs } = clockTimes;
 
 /** What is said when nobody hears of anything. */
 const nothingTold: Omit<IDowntimeTold, 'sentence'> = { now: '', before: '', start: '', end: '' };
@@ -49,14 +54,40 @@ export function countPeople(
         .reduce((sum, { count }) => sum + count, wholePageCount);
 }
 
+/**
+ * Finds what saving the form of a downtime has people told of, as the server does it: a new message also goes to whoever follows a
+ * component that leaves with it.
+ *
+ * @param values - what the form says.
+ * @param seen - what it held at first; `null` for new downtime, and when nobody is to be told now.
+ * @returns it.
+ */
+export function findDowntimeNews(
+  values: IDowntimeNewsParts,
+  seen: IDowntimeNewsParts | null,
+): IDowntimeNews {
+  const { componentIds } = values;
+  if (seen === null) return { hasNews: false, componentIds };
+  if (values.message !== '' && values.message !== seen.message) {
+    return { hasNews: true, componentIds: [...new Set([...seen.componentIds, ...componentIds])] };
+  }
+  return { hasNews: componentIds.some((id) => !seen.componentIds.includes(id)), componentIds };
+}
+
+/** @returns whether the clock skips the reminder, because people hear of the downtime now or have just heard of it. */
+function isReminderSkipped(plan: IDowntimeTellPlan, startMs: number): boolean {
+  const { hasNews, isNew, isTelling, nowMs } = plan;
+  const newsMs = isTelling && (isNew || hasNews) ? nowMs : plan.newsMs;
+  return newsMs !== null && isReminderAfterNews(startMs, newsMs);
+}
+
 /** @returns whether a downtime that is saved now is still to be reminded of one hour before; as `DowntimeReminderService` does it. */
 function describeReminder(plan: IDowntimeTellPlan): 'before' | 'now' | null {
-  const { isNew, isTelling, nowMs, startMs, telling } = plan;
+  const { nowMs, startMs, telling } = plan;
   if (!telling.isReminding) return null;
   if (startMs === null) return 'before';
-  const isToldNow = isNew && isTelling;
+  if (isReminderSkipped(plan, startMs)) return null;
   const dueMs = startMs - remindBeforeMs;
-  if (isToldNow) return dueMs - noReminderAfterNewsMs >= nowMs ? 'before' : null;
   if (dueMs > nowMs) return 'before';
   return nowMs - dueMs > missedAfterMs ? null : 'now';
 }
@@ -100,7 +131,7 @@ export function describeDowntimeTold(
   return {
     sentence: words.willBeTold(count, moments),
     now: isIn(words.now, words.steps.now(count)),
-    before: isIn(words.before, words.steps.reminded(count)),
+    before: isIn(words.before, words.steps.reminded(plan.laterCount ?? count)),
     start: isIn(words.start, words.steps.told),
     end: isIn(words.end, words.steps.told),
   };

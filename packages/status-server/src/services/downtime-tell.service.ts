@@ -21,16 +21,26 @@ export class DowntimeTellService {
    * Finds how many people would be told.
    *
    * @param pageId - the page.
-   * @param parts - the ids of the components, with a space between them.
+   * @param componentIds - the ids of the components.
    * @returns how it stands; `null` when nobody can sign up.
    */
-  findOffer(pageId: string, parts: string): Promise<ITellOffer | null> {
-    return this.tells.findOffer(pageId, parts === '' ? [] : parts.split(' '));
+  findOffer(pageId: string, componentIds: readonly string[]): Promise<ITellOffer | null> {
+    return this.tells.findOffer(pageId, componentIds);
   }
 
   /** @returns how many people follow what, as `TellChoiceService` finds it. */
   findAudience(pageId: string): Promise<ITellAudience | null> {
     return this.tells.findAudience(pageId);
+  }
+
+  /**
+   * Finds when people were last told of a downtime, by which the clock skips its reminder.
+   *
+   * @param downtimeId - the downtime.
+   * @returns the time, in milliseconds since 1970; `null` when they never were.
+   */
+  async findNewsTime(downtimeId: string): Promise<number | null> {
+    return (await this.deliveryCounts.listTold(downtimeId)).at(-1)?.createdAt ?? null;
   }
 
   /**
@@ -44,10 +54,11 @@ export class DowntimeTellService {
     const offer = await this.tells.findOfferFor(pageId, downtime);
     if (offer === null) return null;
     const isOn = offer.count !== null;
-    const isKnown = isOn && (await this.deliveryCounts.listTold(downtime.id)).length > 0;
+    const newsMs = await this.findNewsTime(downtime.id);
+    const isKnown = isOn && newsMs !== null;
     const { isTellingStart, isTellingEnd } = downtime.steps.telling;
     return {
-      offer,
+      ...{ offer, newsMs },
       ...{ isStartTold: isOn && isTellingStart, isFinishTold: isOn && isTellingEnd },
       ...{ isExtendTold: isKnown, isCancelTold: isKnown },
     };

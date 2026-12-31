@@ -66,4 +66,40 @@ describe('telling people through the API (F50, task 1796)', () => {
     const changed = await send('PATCH', `/incidents/${body.id}`, more);
     expect(changed.body).toMatchObject({ people_told: 0, scheduled_remind_prior: true });
   });
+
+  it('counts whom a component that joins without a message brings, before and after the first mails went', async () => {
+    const [first, second] = await api.screens.content.components.list('page');
+    if (first === undefined || second === undefined) throw new Error('no components');
+    await api.screens.access.server.database.writeBatch([
+      {
+        sql: `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+  VALUES ('p3', 'page', 'email', 'cy@example.com', 'h3', 'active', 0, 't3', 0, '{}')`,
+        values: [],
+      },
+      { sql: "INSERT INTO subscriberComponent VALUES ('p3', ?1)", values: [second.id] },
+    ]);
+    for (const [isReleased, expected] of [
+      [true, 1],
+      [false, 3],
+    ] as const) {
+      const plan = {
+        ...{ name: 'Upgrade', body: 'Planned.', component_ids: [first.id] },
+        ...{ scheduled_for: '2027-02-02T00:00:00Z', scheduled_until: '2027-02-02T01:00:00Z' },
+      };
+      const opened = await send('POST', '/incidents', plan, `open ${String(isReleased)}`);
+      expect(opened.body.people_told).toBe(2);
+      if (isReleased) {
+        await api.screens.access.server.database.writeBatch([
+          { sql: 'UPDATE notice SET fannedOutAt = createdAt', values: [] },
+        ]);
+      }
+      api.screens.access.clock.advance(1_000);
+      const path = `/incidents/${opened.body.id}`;
+      const joining = { component_ids: [first.id, second.id] };
+      const joined = await send('PATCH', path, joining);
+      const again = await send('PATCH', path, joining);
+      expect([joined.body.people_told, again.body.people_told]).toEqual([expected, expected]);
+      api.screens.access.clock.advance(1_000);
+    }
+  });
 });

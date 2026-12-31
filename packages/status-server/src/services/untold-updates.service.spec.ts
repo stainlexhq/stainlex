@@ -72,6 +72,7 @@ describe('updates that were published without the admin (F50, task 1796)', () =>
     const html = await screens.open('/');
     const once = await screens.submit(html, marker, { action: 'tell' });
     const again = await screens.submit(html, marker, { action: 'tell' });
+    expect(readMain(await screens.follow(again))).toContain('People are being told.');
     expect([once.status, again.status]).toEqual([303, 303]);
     const after = readMain(await screens.follow(once));
     expect(after).toContain('People are being told.');
@@ -108,6 +109,36 @@ describe('updates that were published without the admin (F50, task 1796)', () =>
     expect(home).toContain('It is no news any more, so nobody is told of it.');
     expect(home).not.toMatch(/Tell [\d,]+ people/);
     expect(home).toContain('Remove this note');
+  });
+
+  it('goes by the newest update of an incident, though an earlier one is no news any more', async () => {
+    const address = await writeWithoutAdmin();
+    screens.wait(1);
+    const id = address.replace(/.*\//, '');
+    const { incidents } = screens.content;
+    await incidents.update(screens.asMember('owner'), id, { message: 'We are on it.' });
+    await release(screens);
+    screens.wait(1);
+    const later = { updateId: 'reportsares3', message: 'More.', isTellingWanted: false };
+    await incidents.update(screens.asMember('owner', ChangeActorKind.emergency), id, later);
+    await noteTakenIn(later.updateId);
+
+    const home = readMain(await screens.open('/'));
+
+    expect(home).toContain('Tell 307 people');
+    expect(home).not.toContain('It is no news any more');
+  });
+
+  it('does not say that people are being told when somebody else decided against it first', async () => {
+    await writeWithoutAdmin();
+    const html = await screens.open('/');
+    await screens.submit(html, marker, { action: 'leave' });
+
+    const late = await screens.submit(html, marker, { action: 'tell' });
+
+    expect(readMain(await screens.follow(late))).toContain('Nobody is told.');
+    await release(screens);
+    expect(await countRecipients(screens)).toBe(0);
   });
 
   it('asks nothing about what is a week old, or while nobody can be told', async () => {

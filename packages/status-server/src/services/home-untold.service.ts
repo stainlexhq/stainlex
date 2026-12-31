@@ -16,7 +16,7 @@ import { renderPanel, toIncidentPath } from './incident-facts.function.js';
 import { formatClockBeside } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readList, readText } from './sent-form.function.js';
-import type { UntoldUpdatesService } from './untold-updates.service.js';
+import { listNewest, type UntoldUpdatesService } from './untold-updates.service.js';
 
 const path = '/untold';
 const { untold: words } = tellWords;
@@ -56,10 +56,10 @@ export class HomeUntoldService {
     const found = await this.untold.findUntold(view.page.id, view.nowMs);
     if (found === null) return '';
     const { updates } = found;
-    const events = new Map(updates.map((update) => [update.eventId, update]));
-    const rows = [...events.values()].map((newest) => renderEvent(view, newest, updates));
+    const events = listNewest(updates);
+    const rows = events.map((newest) => renderEvent(view, newest, updates));
     const isTold = updates.some(({ isNews }) => isNews) && found.peopleCount > 0;
-    const isSeveral = events.size < updates.length && isTold;
+    const isSeveral = events.length < updates.length && isTold;
     const text = `${words.text}${isSeveral ? ` ${words.newestOnly}` : ''}`;
     return renderPanel(
       words.title(updates.length),
@@ -106,8 +106,8 @@ export class HomeUntoldService {
       return pages.toRedirect('/', { done: 'left' });
     }
     const contentRequest = changeForms.readRequest(form, page, member);
-    await this.untold.tell(contentRequest, clock.now().getTime(), updateIds);
-    return pages.toRedirect('/', { done: 'told' });
+    const toldCount = await this.untold.tell(contentRequest, clock.now().getTime(), updateIds);
+    return pages.toRedirect('/', { done: toldCount === 0 ? 'left' : 'told' });
   }
 }
 

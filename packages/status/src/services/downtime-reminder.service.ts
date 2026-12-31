@@ -1,10 +1,11 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import { clockTimes } from '../constants/clock-times.constant.js';
+import { toReminderAfterNewsSql } from '../constants/reminder-after-news.constant.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
 
-const { remindBeforeMs, missedAfterMs, noReminderAfterNewsMs } = clockTimes;
+const { remindBeforeMs, missedAfterMs } = clockTimes;
 
 /**
  * SQL for the downtime of page `?1` of which people are to be reminded at `?2`: its hour before has come, less than 15 minutes ago,
@@ -14,7 +15,7 @@ const dueSql = `FROM incident WHERE pageId = ?1 AND kind = 'maintenance' AND sta
     AND scheduledFor > ?2 AND scheduledFor - ${String(remindBeforeMs)} BETWEEN ?2 - ${String(missedAfterMs)} AND ?2
     AND COALESCE(json_extract(stepsJson, '$.telling.isReminding'), 1) = 1
     AND NOT EXISTS (SELECT 1 FROM notice WHERE subjectKind = 'incident' AND subjectId = incident.id
-      AND (notice.createdAt > scheduledFor - ${String(remindBeforeMs + noReminderAfterNewsMs)}
+      AND (${toReminderAfterNewsSql('scheduledFor', 'notice.createdAt')}
         OR (notice.kind = 'reminder' AND notice.occasion = CAST(incident.scheduledFor - ${String(remindBeforeMs)} AS TEXT))))`;
 
 /** Writes down that subscribers are to be reminded of downtime one hour before it starts (F50, design part 2 §8.2; SP-55). */
