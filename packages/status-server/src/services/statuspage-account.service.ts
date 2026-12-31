@@ -4,6 +4,7 @@ import { SourceUnreadableException } from '../exceptions/source-unreadable.excep
 import type { IAccountPage } from '../interfaces/i-import-run.js';
 import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
+import { toHostAddress } from './host-address.function.js';
 import { isPrivatePage } from './import-facts.function.js';
 import { requireRows } from './source-answer.function.js';
 import { SourceApiClient } from './source-api-client.service.js';
@@ -61,15 +62,6 @@ export class StatuspageAccountService {
 function toAccountPage(page: IStatuspagePage): IAccountPage {
   const { domain, id, name, subdomain } = page;
   const own = `${subdomain}.statuspage.io`;
-  const url = toPageAddress(domain ?? '') ?? toPageAddress(own);
+  const url = toHostAddress(domain ?? '') ?? toHostAddress(own);
   return { id, name, url, isPrivate: isPrivatePage(page) };
-}
-
-/** @returns the address of a host as somebody has typed it at Statuspage; `null` when it is none. */
-function toPageAddress(typed: string): string | null {
-  const host = typed
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/$/, '');
-  return /^[a-z\d](?:[a-z\d-]*\.)+[a-z\d-]+$/i.test(host) ? `https://${host}` : null;
 }

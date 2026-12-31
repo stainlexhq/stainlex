@@ -1,5 +1,6 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportSource } from '../enums/import-source.enum.js';
+import type { ImportSubject } from '../enums/import-subject.enum.js';
 import type { INamedThings } from './i-import-report.js';
 import type { IImportedSubscribers } from './i-imported-subscribers.js';
 import type { IStagedPage } from './i-staged-documents.js';
@@ -59,6 +60,22 @@ export interface IImportUptimeFacts {
   lastDay: string | null;
 }
 
+/** What of an account stays where it is, and what its service does not say (F50, task 1908). For Statuspage there is nothing of it. */
+export interface IImportLeftFacts {
+  /** Incidents and maintenances that the public page does not show. Only their number may be told. */
+  hiddenEventCount: number;
+  /** Things with a state that nobody here knows. */
+  unknownThings: INamedThings;
+  /** Announcements that readers see there now. There is no place for them here. */
+  notices: INamedThings;
+  /** Incidents that say by themselves how much of the time counts as down: here the uptime of their days differs. */
+  ownPercentages: INamedThings;
+  /** Maintenances that come again and again. Only the one that is listed comes over. */
+  repeatedMaintenances: INamedThings;
+  /** What the service gives of no account. */
+  notGiven: readonly ImportSubject[];
+}
+
 /** What the report of an import says things about: counts and names, and nobody's address. */
 export interface IImportFacts {
   /** The service the account is of. */
@@ -86,4 +103,5 @@ export interface IImportFacts {
   lostOutages: INamedThings;
   /** The lists that Statuspage did not give to this key or this plan. */
   refusedLists: readonly ImportItemKind[];
+  left: IImportLeftFacts;
 }

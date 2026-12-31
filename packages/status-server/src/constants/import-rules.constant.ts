@@ -27,6 +27,9 @@ export const importRules = {
   leaseRetryMs: 10_000,
 } as const;
 
+/** The time zone of a new page when nobody knows the one it had. */
+export const usualTimeZone = 'UTC';
+
 /** The screen of the import (F50, design appendix §D, screen 11). */
 export const importPath = '/import';
 

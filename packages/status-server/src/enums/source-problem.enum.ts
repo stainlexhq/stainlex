@@ -10,6 +10,10 @@ export enum SourceProblem {
   tooBusy = 'tooBusy',
   /** It did not answer, or only with a failure of its own, again and again. */
   noAnswer = 'noAnswer',
+  /** The role of the key may not read something that the page needs. */
+  roleRefused = 'roleRefused',
+  /** Something it gave is not as this release knows it. */
+  formUnknown = 'formUnknown',
   /** It answered something that this release cannot read. */
   answerUnknown = 'answerUnknown',
 }

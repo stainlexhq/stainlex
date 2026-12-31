@@ -22,8 +22,8 @@ function listMailLook({ email_logo, notifications_email_footer }: IStagedPage): 
 /** @returns the ways to follow the page that are switched off there and are always there here. */
 function listClosedWays({ allow_email_subscribers, allow_rss_atom_feeds }: IStagedPage): string[] {
   return [
-    ...(allow_email_subscribers ? [] : ['Email']),
-    ...(allow_rss_atom_feeds ? [] : ['Feeds']),
+    ...(allow_email_subscribers === false ? ['Email'] : []),
+    ...(allow_rss_atom_feeds === false ? ['Feeds'] : []),
   ];
 }
 

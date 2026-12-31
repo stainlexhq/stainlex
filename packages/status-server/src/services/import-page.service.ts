@@ -3,6 +3,7 @@ import { type IContentRequest, isColourText, isSafeLink, type PageFields } from 
 import { imageSlots } from '../constants/image-slots.constant.js';
 import { importProblemWords as words } from '../constants/import-problem-words.constant.js';
 import { describePrivatePage } from '../constants/import-report-words.constant.js';
+import { usualTimeZone } from '../constants/import-rules.constant.js';
 import { importSourceWords } from '../constants/import-source-words.constant.js';
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
@@ -22,9 +23,6 @@ import { resolveImportZone } from './import-time-zone.function.js';
 import { toKeptSettings } from './kept-problems.function.js';
 import { readPage } from './read-page.function.js';
 import { toWholeAddress } from './whole-address.function.js';
-
-/** The zone of a new page when nobody knows the one it had. */
-const usualZone = 'UTC';
 
 /** Some settings, and what of them could not be brought over. */
 interface ISettingsPart {
@@ -78,7 +76,7 @@ export class ImportPageService {
   private async createPage(request: IContentRequest, page: IStagedPage): Promise<string> {
     await this.parts.pageImports.create(request, {
       name: page.name,
-      timeZone: resolveImportZone(page.time_zone) ?? usualZone,
+      timeZone: resolveImportZone(page.time_zone) ?? usualTimeZone,
       componentNames: [],
       suppressionKey: this.parts.secretSource.createSecret(),
     });

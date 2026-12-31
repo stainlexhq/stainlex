@@ -9,6 +9,10 @@ import type {
   ISourceAnswer,
   ISourceApiClientParts,
 } from '../interfaces/i-source-api-client-parts.js';
+import { resolveBusyWaitMs, resolveSpentWaitMs } from './source-wait.function.js';
+
+/** The longest of one wait. A longer one is several, so that a lease, which lasts two minutes, is renewed in between. */
+const longestPauseMs = 60_000;
 
 /** The status of a wrong key, of a missing one, and as far as we know of one that has ended. */
 const unauthorizedStatus = 401;
@@ -21,15 +25,22 @@ const unauthorizedStatus = 401;
  * It calls the one host of that service, follows no redirect to another, and can only read. The key goes into one header. It is in no error
  * and no log, and neither is what came back, which may hold addresses. After too many requests, or a failure that may pass, it
  * waits and asks again, five times in all.
+ *
+ * **It waits as long as the service says** (`Retry-After`, else `RateLimit-Reset`), but never longer than ten minutes: then it asks
+ * again, and after the fifth time it stops with a sentence that says so. A service that says that no request remains is not asked
+ * before it takes one again.
  */
 export class SourceApiClient {
   /** Before then nothing is asked. */
-  private nextRequestAtMs: number;
+  private nextRequestAtMs = 0;
+
+  /** How long that was when it was settled. */
+  private waitMs = 0;
 
   /** @param parts - the service, its key, and what the client works with. */
   constructor(private readonly parts: ISourceApiClientParts) {
     // An import that was stopped a moment ago may just have asked something.
-    this.nextRequestAtMs = this.nowMs + parts.api.intervalMs;
+    this.waitFrom(parts.api.intervalMs);
   }
 
   /**
@@ -40,7 +51,7 @@ export class SourceApiClient {
    * @throws {SourceUnreadableException} when the key is refused, or the trouble does not pass.
    */
   async read(path: string): Promise<ISourceAnswer> {
-    const { busyWaitMs, failureWaitMs, source, triesAtMost } = this.parts.api;
+    const { busyWaitMs, failureWaitMs, intervalMs, source, triesAtMost } = this.parts.api;
     for (let tryNumber = 1; ; tryNumber += 1) {
       const exchange = await this.request(path);
       const trouble = findPassingTrouble(this.parts.api, exchange);
@@ -48,8 +59,11 @@ export class SourceApiClient {
       if (tryNumber === triesAtMost) {
         throw new SourceUnreadableException(source, trouble, path, exchange.status);
       }
-      const waitMs = trouble === SourceProblem.tooBusy ? busyWaitMs : failureWaitMs;
-      this.nextRequestAtMs = this.nowMs + waitMs;
+      const waitMs =
+        trouble === SourceProblem.tooBusy
+          ? resolveBusyWaitMs(exchange.headers, this.nowMs, busyWaitMs)
+          : failureWaitMs;
+      this.waitFrom(Math.max(waitMs, intervalMs));
     }
   }
 
@@ -57,15 +71,32 @@ export class SourceApiClient {
     return this.parts.clock.now().getTime();
   }
 
+  /** Settles that nothing is asked for some time from now. */
+  private waitFrom(durationMs: number): void {
+    this.waitMs = durationMs;
+    this.nextRequestAtMs = this.nowMs + durationMs;
+  }
+
+  /** Waits until the next request may be made. */
+  private async waitForTurn(): Promise<void> {
+    const { beforeRequest, pause, signal } = this.parts;
+    // A clock that is set back meanwhile makes no wait longer than it was to be.
+    let leftMs = Math.min(this.nextRequestAtMs - this.nowMs, this.waitMs);
+    while (leftMs > 0) {
+      await pause(Math.min(leftMs, longestPauseMs), signal);
+      signal.throwIfAborted();
+      leftMs -= longestPauseMs;
+      if (leftMs > 0) await beforeRequest();
+    }
+    signal.throwIfAborted();
+  }
+
   /** Makes one request, when its time has come. */
   private async request(path: string): Promise<IMonitorHttpExchange> {
-    const { api, apiKey, beforeRequest, httpRequester, pause, signal } = this.parts;
-    // A clock that is set back meanwhile makes no wait longer than the longest.
-    const waitMs = Math.min(this.nextRequestAtMs - this.nowMs, api.busyWaitMs);
-    if (waitMs > 0) await pause(waitMs, signal);
-    signal.throwIfAborted();
+    const { api, apiKey, beforeRequest, httpRequester, signal } = this.parts;
+    await this.waitForTurn();
     await beforeRequest();
-    this.nextRequestAtMs = this.nowMs + api.intervalMs;
+    this.waitFrom(api.intervalMs);
     const exchange = await httpRequester.send(
       {
         method: 'GET',
@@ -82,6 +113,8 @@ export class SourceApiClient {
       signal,
     );
     signal.throwIfAborted();
+    const spentWaitMs = resolveSpentWaitMs(exchange.headers, this.nowMs);
+    if (spentWaitMs > api.intervalMs) this.waitFrom(spentWaitMs);
     return exchange;
   }
 }

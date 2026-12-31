@@ -94,7 +94,6 @@ export class ImportStagingService {
     items: readonly IImportItem[],
     replaced?: Pick<IImportItem, 'kind' | 'externalId'>,
   ): Promise<void> {
-    const readAt = this.clock.now().getTime();
     const deletion: IStatusStatement[] =
       replaced === undefined
         ? []
@@ -104,13 +103,7 @@ export class ImportStagingService {
               values: [importId, replaced.kind, replaced.externalId],
             },
           ];
-    const insertions = items.map(({ kind, externalId, document, state }) => ({
-      sql: `INSERT INTO importItem (importId, kind, externalId, documentJson, state, readAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-  ON CONFLICT (importId, kind, externalId) DO UPDATE SET documentJson = excluded.documentJson, state = excluded.state,
-    readAt = excluded.readAt`,
-      values: [importId, kind, externalId, JSON.stringify(document), state, readAt],
-    }));
-    await this.store.outsideWrites.write([...deletion, ...insertions]);
+    await this.store.outsideWrites.write([...deletion, ...this.toInsertions(importId, items)]);
   }
 
   /**
@@ -140,17 +133,19 @@ export class ImportStagingService {
 
   /**
    * Deletes what a stopped reading had read too long ago, so that it is read again: whole lists, since any row of one can have changed.
+   * A list of maintenances goes with that of the incidents, among which its rows are.
    *
    * @param importId - the import.
    * @param untilMs - what is as old as this, or older, goes.
    */
   async forgetOld(importId: string, untilMs: number): Promise<void> {
-    const { dayUnderWay, list, openMaintenance } = ImportItemKind;
+    const { dayUnderWay, incident, list, maintenance, openMaintenance } = ImportItemKind;
     const oldLists = `SELECT externalId FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`;
     await this.store.outsideWrites.write([
       {
         sql: `DELETE FROM importItem WHERE importId = ?1 AND (kind IN (${oldLists})
-    OR kind = '${openMaintenance}' AND '${ImportItemKind.incident}' IN (${oldLists})
+    OR kind = '${openMaintenance}' AND '${incident}' IN (${oldLists})
+    OR kind = '${list}' AND externalId = '${maintenance}' AND '${incident}' IN (${oldLists})
     OR kind = '${dayUnderWay}' AND '${ImportItemKind.component}' IN (${oldLists}))`,
         values: [importId, untilMs],
       },
@@ -192,6 +187,28 @@ export class ImportStagingService {
     return new Set(
       rows.filter((row) => row.lastDay === lastDay).map(({ componentId }) => componentId),
     );
+  }
+
+  /**
+   * Writes the uptime of some components in the place of what is there of them.
+   *
+   * @param importId - the import.
+   * @param componentIds - the components.
+   * @param items - all their days.
+   */
+  async replaceUptimes(
+    importId: string,
+    componentIds: readonly string[],
+    items: ReadonlyArray<IImportItem<ImportItemKind.uptime | ImportItemKind.dayUnderWay>>,
+  ): Promise<void> {
+    await this.store.outsideWrites.write([
+      {
+        sql: `DELETE FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.uptime}', '${ImportItemKind.dayUnderWay}')
+  AND documentJson ->> 'componentId' IN (SELECT value FROM json_each(?2))`,
+        values: [importId, JSON.stringify(componentIds)],
+      },
+      ...this.toInsertions(importId, items),
+    ]);
   }
 
   /**
@@ -322,6 +339,17 @@ export class ImportStagingService {
       await pause(0, new AbortController().signal);
       batch = await this.list(importId, kind, batch.at(-1)?.externalId ?? '', size);
     }
+  }
+
+  /** @returns the statements that write rows, over those that are there. */
+  private toInsertions(importId: string, items: readonly IImportItem[]): IStatusStatement[] {
+    const readAt = this.clock.now().getTime();
+    return items.map(({ kind, externalId, document, state }) => ({
+      sql: `INSERT INTO importItem (importId, kind, externalId, documentJson, state, readAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+  ON CONFLICT (importId, kind, externalId) DO UPDATE SET documentJson = excluded.documentJson, state = excluded.state,
+    readAt = excluded.readAt`,
+      values: [importId, kind, externalId, JSON.stringify(document), state, readAt],
+    }));
   }
 
   /** Reads rows of one kind; the statement is what comes after `WHERE`. */

@@ -1,6 +1,13 @@
+import { importRules } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportFacts, IImportPeopleRow } from '../interfaces/i-import-facts.js';
+import type { INamedThings } from '../interfaces/i-import-report.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
+
+/** @returns how many things there are, with the names of the first. */
+export function toNamedThings(names: readonly string[]): INamedThings {
+  return { count: names.length, names: names.slice(0, importRules.namedAtMost) };
+}
 
 /** @returns how many people of some rows there are. */
 function sumPeople(
