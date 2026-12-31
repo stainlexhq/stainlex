@@ -30,6 +30,9 @@ vi.mock('./pause.function.js', async (importOriginal) => {
   };
 });
 
+/** What no file and no address may be called. */
+const unusableIds = ['K3J9X2M1Q8ZP', 'tooshort', 'a'.repeat(60), '../../index.html'];
+
 let screens: ImportScreens;
 
 afterEach(() => screens.close());
@@ -201,6 +204,23 @@ describe('ImportScreenService (F50, task 1808)', () => {
     expect(screens.statuspage.paths.every((path) => path.startsWith('/pages?'))).toBe(true);
     expect(await count('page')).toBe(0);
   });
+
+  it.each(unusableIds)(
+    'stops before it writes anything when the page has the id %s',
+    async (id) => {
+      const { page } = readRecordedAccount();
+      screens = await ImportScreens.start(changeAccount({ page: { ...page, id } }));
+      await screens.readAccount();
+
+      const text = await screens.readText();
+      expect(text).toContain('The id of this page at Statuspage cannot be used here.');
+      expect(text).toContain('bring its subscribers over as a CSV file');
+      expect(text).not.toContain(id);
+      expect(screens.statuspage.paths.every((path) => path.startsWith('/pages?'))).toBe(true);
+      expect(await count('page')).toBe(0);
+      expect(await count('importItem')).toBe(0);
+    },
+  );
 
   it('imports nothing before the one question is answered', async () => {
     const active = createPeople(3, { created_at: '2023-05-01T10:00:00Z' });
