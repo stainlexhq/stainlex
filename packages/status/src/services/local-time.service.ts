@@ -89,9 +89,11 @@ export class LocalTimeService {
     const days: ILocalDay[] = [];
     let startsAt = this.resolveDayStart(firstDay, zoneId);
     for (let day = firstDay; day <= today; day += MS_PER_DAY) {
-      const endsAt = day === today ? now : this.resolveDayStart(day + MS_PER_DAY, zoneId);
-      days.push({ date: new Date(day).toISOString().slice(0, 10), startsAt, endsAt });
-      startsAt = endsAt;
+      const nextStartsAt = this.resolveDayStart(day + MS_PER_DAY, zoneId);
+      const endsAt = day === today ? now : nextStartsAt;
+      const lengthMs = nextStartsAt - startsAt;
+      days.push({ date: new Date(day).toISOString().slice(0, 10), startsAt, endsAt, lengthMs });
+      startsAt = nextStartsAt;
     }
     return days;
   }

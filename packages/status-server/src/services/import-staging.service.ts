@@ -175,6 +175,25 @@ export class ImportStagingService {
     });
   }
 
+  /**
+   * Goes through all rows of a kind, batch after batch.
+   *
+   * @param importId - the import.
+   * @param kind - what the rows are.
+   * @param size - the most rows of a batch.
+   */
+  async *readBatches<TKind extends ImportItemKind>(
+    importId: string,
+    kind: TKind,
+    size: number,
+  ): AsyncGenerator<Array<IImportItem<TKind>>> {
+    let batch = await this.list(importId, kind, '', size);
+    while (batch.length > 0) {
+      yield batch;
+      batch = await this.list(importId, kind, batch.at(-1)?.externalId ?? '', size);
+    }
+  }
+
   /** Reads rows of one kind; the statement is what comes after `WHERE`. */
   private async select<TKind extends ImportItemKind>(
     kind: TKind,

@@ -103,7 +103,7 @@ site.json       { schemaVersion, serial, changedAtMs, days: { firstDay, lastDay 
                           shownStatus, ownStatus, isShownOnlyWhenDegraded, uptime }],
                           uptime: { uptimePercent, runs: [{ firstDay, dayCount, status }],
                                     spans: [{ status, startedAtMs, endedAtMs }],
-                                    importedDays: [{ day, majorSeconds, partialSeconds }] }, null if not shown
+                                    importedDays: [{ day, dayCount?, majorSeconds, partialSeconds }] }, null if not shown
                   events: [{ id, kind, state, name, impact, publishedAtMs, updatedAtMs, startedAtMs,
                           monitoringAtMs, resolvedAtMs, scheduledForMs, scheduledUntilMs,
                           postmortem: { text, publishedAtMs }, components: [{ componentId, name, status }],

@@ -6,6 +6,7 @@ import type { IUptimeSpan } from '../interfaces/i-uptime-span.js';
 import type { IUptimeStoredDay } from '../interfaces/i-uptime-stored-day.js';
 
 const MS_PER_SECOND = 1_000;
+const MS_PER_DAY = 86_400_000;
 
 /**
  * Works out what each day of a component was like (F50, design part 2 §8.4).
@@ -18,14 +19,14 @@ const MS_PER_SECOND = 1_000;
 export class UptimeDayService {
   /**
    * @param history - the component's start date, spans and stored days.
-   * @param days - the days to work out, from `LocalTimeService`.
+   * @param days - the days to work out, next to each other, from `LocalTimeService`.
    * @returns one entry a day, in the order given.
    */
   workOutDays(history: IUptimeHistory, days: readonly ILocalDay[]): IUptimeDay[] {
-    const storedDays = new Map(history.storedDays.map((stored) => [stored.day, stored]));
-    return days.map((day) => {
+    const storedDays = placeStoredDays(history.storedDays, days);
+    return days.map((day, place) => {
       if (history.startDate !== null && day.date < history.startDate) return this.toUnknownDay(day);
-      const stored = storedDays.get(day.date);
+      const stored = storedDays.get(place);
       return stored === undefined
         ? this.toSpanDay(day, history.spans)
         : this.toStoredDay(day, stored);
@@ -39,7 +40,7 @@ export class UptimeDayService {
 
   /** @returns the day a stored row describes; its outages are never longer than the day, which may have 23 hours. */
   private toStoredDay(day: ILocalDay, stored: IUptimeStoredDay): IUptimeDay {
-    const countedMs = day.endsAt - day.startsAt;
+    const countedMs = day.lengthMs;
     const majorMs = Math.min(stored.majorSeconds * MS_PER_SECOND, countedMs);
     const partialMs = Math.min(stored.partialSeconds * MS_PER_SECOND, countedMs - majorMs);
     const outage = partialMs > 0 ? ComponentStatus.partialOutage : ComponentStatus.operational;
@@ -61,7 +62,7 @@ export class UptimeDayService {
     return {
       date: day.date,
       state: worst ?? ComponentStatus.operational,
-      countedMs: day.endsAt - day.startsAt,
+      countedMs: day.lengthMs,
       majorMs: shownMs.get(ComponentStatus.majorOutage) ?? 0,
       partialMs: shownMs.get(ComponentStatus.partialOutage) ?? 0,
     };
@@ -80,4 +81,19 @@ export class UptimeDayService {
     }
     return shownMs;
   }
+}
+
+/** @returns the stored totals by the place of their day among the days to work out. */
+function placeStoredDays(
+  storedDays: readonly IUptimeStoredDay[],
+  days: readonly ILocalDay[],
+): ReadonlyMap<number, IUptimeStoredDay> {
+  const placed = new Map<number, IUptimeStoredDay>();
+  const firstMs = Date.parse(days[0]?.date ?? '');
+  for (const stored of storedDays) {
+    const start = (Date.parse(stored.day) - firstMs) / MS_PER_DAY;
+    const end = Math.min(start + (stored.dayCount ?? 1), days.length);
+    for (let place = Math.max(start, 0); place < end; place += 1) placed.set(place, stored);
+  }
+  return placed;
 }

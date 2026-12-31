@@ -1,22 +1,27 @@
+import {
+  createStatusModule,
+  type ISiteComponent,
+  type ISiteModel,
+  type IStatusContentServices,
+} from '@stainlex/status';
+
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
+import type { IStatuspageImport } from '../interfaces/i-statuspage-import.js';
 import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
 import { ImportChoiceService } from '../services/import-choice.service.js';
-import { ImportConsentService } from '../services/import-consent.service.js';
-import { ImportFactsService } from '../services/import-facts.service.js';
-import { ImportLeaseService } from '../services/import-lease.service.js';
-import { ImportLeaverService } from '../services/import-leaver.service.js';
-import { ImportPreviewService } from '../services/import-preview.service.js';
+import type { ImportPreviewService } from '../services/import-preview.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
 import { ImportStagingService } from '../services/import-staging.service.js';
-import { ImportSubscriberService } from '../services/import-subscriber.service.js';
+import type { ImportSubscriberService } from '../services/import-subscriber.service.js';
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
-import { SubscriberArrivalService } from '../services/subscriber-arrival.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
+import { createStatuspageImport } from '../statuspage-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
+import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import {
   type IStandInAccount,
   readRecordedAccount,
@@ -61,6 +66,15 @@ export class ImportWorld {
   /** Brings the subscribers over. */
   readonly subscribers: ImportSubscriberService;
 
+  /** Answers for the images of the page. */
+  readonly images = new FakeGuardedFetch();
+
+  /** What a person can change on the page here. */
+  readonly contents: IStatusContentServices;
+
+  /** The import as the module builds it. */
+  readonly importer: IStatuspageImport;
+
   private constructor(
     readonly access: AdminAccess,
     readonly statuspage: StatuspageStandIn,
@@ -68,17 +82,17 @@ export class ImportWorld {
     const { clock, server } = access;
     this.staging = new ImportStagingService(server.store, clock, new CountingRandom());
     this.choices = new ImportChoiceService(this.staging);
-    this.subscribers = new ImportSubscriberService(
-      {
-        ...{ store: server.store, staging: this.staging, choices: this.choices, clock },
-        ...{ random: new CountingRandom(7), consents: new ImportConsentService() },
-        arrivals: new SubscriberArrivalService(server.store, clock, new WebCryptoSecretSource()),
-        importLease: new ImportLeaseService(server.store.leases),
+    this.contents = createStatusModule(access.parts).createContentServices(server.store);
+    this.importer = createStatuspageImport(server.store, {
+      ...{ clock, contents: this.contents, httpRequester: statuspage, guardedFetch: this.images },
+      ...{ publishTarget: access.publishTarget, secretSource: new WebCryptoSecretSource() },
+      random: new CountingRandom(5),
+      reportFailure: (line): never => {
+        throw new Error(line);
       },
-      new ImportLeaverService(server.store, this.staging, clock),
-    );
-    const facts = new ImportFactsService(server.store.reader, this.staging, this.subscribers);
-    this.previews = new ImportPreviewService(facts);
+    });
+    this.subscribers = this.importer.subscribers;
+    this.previews = this.importer.previews;
     statuspage.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
       this.onRequest(path);
@@ -122,6 +136,32 @@ export class ImportWorld {
   ): Promise<IImportReading> {
     const pageId = this.statuspage.account.page.id;
     return this.createReader().read({ pageId, apiKey, signal });
+  }
+
+  /** Reads the account, and brings the page, its components and their uptime over. @returns the import's id. */
+  async bringOver(): Promise<string> {
+    const { importId } = await this.read();
+    const { pageId } = await this.importer.pages.write(importId);
+    await this.importer.components.write({ importId, pageId });
+    await this.importer.uptimes.write({ importId, pageId });
+    return importId;
+  }
+
+  /** @returns what readers get now. */
+  readPublicModel(): Promise<ISiteModel> {
+    const previews = createStatusModule(this.access.parts).createPagePreview(
+      this.access.server.store,
+    );
+    const addresses = { publicUrl: 'https://status.example.com', signUp: undefined };
+    return previews.readModel(this.statuspage.account.page.id, addresses);
+  }
+
+  /** @returns a component as readers get it now. */
+  async findPublicComponent(componentId: string): Promise<ISiteComponent> {
+    const { components } = await this.readPublicModel();
+    const component = components.find(({ id }) => id === componentId);
+    if (component === undefined) throw new Error(`There is no component ${componentId}.`);
+    return component;
   }
 
   /** @returns every row of a kind that an import has read. */

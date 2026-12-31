@@ -33,6 +33,7 @@ export enum ImportSubject {
   unusableAddresses = 'unusableAddresses',
   unconfirmedSubscribers = 'unconfirmedSubscribers',
   hiddenUptime = 'hiddenUptime',
+  lostOutages = 'lostOutages',
   otherImages = 'otherImages',
   otherColours = 'otherColours',
   senderAddress = 'senderAddress',

@@ -85,6 +85,9 @@ export const changeLogWords = {
   /** For a change of which nobody can tell what it was about. */
   thePage: 'the page',
   setUp: { before: 'set up the page', isAlone: true },
+  importedGroups: { before: 'brought over groups of components', isAlone: true },
+  importedComponents: { before: 'brought over components', isAlone: true },
+  importedDays: { before: 'brought over the uptime of past days', isAlone: true },
   ordered: { before: 'changed the order of the components', isAlone: true },
   addedHubPages: { before: 'added pages to the status hub', isAlone: true },
   changedHubPage: { before: 'changed a page of the status hub', isAlone: true },

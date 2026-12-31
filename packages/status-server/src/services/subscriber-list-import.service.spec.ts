@@ -1,12 +1,13 @@
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
-import { ChangeActorKind, type ILease, LeaseName } from '@stainlex/status';
+import { ChangeActorKind, createStatusModule, type ILease, LeaseName } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import type { IOwnerWords, ISubscriberListImport } from '../interfaces/i-subscriber-list.js';
 import type { ISubscriberHostTools } from '../interfaces/i-subscriber-host-tools.js';
 import { DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
+import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-support.js';
 import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
@@ -98,6 +99,10 @@ async function leaveStatuspage(email: string): Promise<void> {
   const { staging, subscribers } = createStatuspageImport(server.store, {
     ...{ clock, random, secretSource: new WebCryptoSecretSource() },
     httpRequester: { send: () => Promise.reject(new Error('Nothing is asked here.')) },
+    guardedFetch: new FakeGuardedFetch(),
+    publishTarget: people.access.publishTarget,
+    contents: createStatusModule(people.access.parts).createContentServices(server.store),
+    reportFailure: (line) => void people.logLines.push(line),
   });
   const importId = await staging.open('page');
   await staging.save(

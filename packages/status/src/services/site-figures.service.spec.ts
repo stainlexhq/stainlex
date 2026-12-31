@@ -21,6 +21,7 @@ const days: ILocalDay[] = Array.from({ length: 10 }, (_, index) => {
     date: new Date(startsAt).toISOString().slice(0, 10),
     startsAt,
     endsAt: startsAt + dayMs,
+    lengthMs: dayMs,
   };
 });
 
