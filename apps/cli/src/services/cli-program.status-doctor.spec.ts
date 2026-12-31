@@ -22,6 +22,7 @@ import type { IStatusServeJsonReport } from '../interfaces/i-status-serve-json-r
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+import { readServedFile } from './served-folder.spec-support.js';
 
 const clock = new SystemClock();
 
@@ -123,19 +124,15 @@ beforeEach(async () => {
   adminPort = null;
   site = createServer((request, response) => {
     const key = (request.url ?? '').slice(1);
-    const path = join(folder, 'page', key);
-    void readFile(path)
-      .catch(() => readFile(join(path, 'index.html')))
-      .catch(() => null)
-      .then((body) => {
-        const { cacheControl, contentType } = resolvePublishHeaders(key);
-        response
-          .writeHead(body === null ? 404 : 200, {
-            ...{ 'Content-Type': contentType, 'Cache-Control': cacheControl },
-            'Access-Control-Allow-Origin': '*',
-          })
-          .end(body ?? '');
-      });
+    void readServedFile(join(folder, 'page'), key).then((body) => {
+      const { cacheControl, contentType } = resolvePublishHeaders(key);
+      response
+        .writeHead(body === null ? 404 : 200, {
+          ...{ 'Content-Type': contentType, 'Cache-Control': cacheControl },
+          'Access-Control-Allow-Origin': '*',
+        })
+        .end(body ?? '');
+    });
   });
   proxy = createServer((request, response) => {
     if (adminPort === null) {

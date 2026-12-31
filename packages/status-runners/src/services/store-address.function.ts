@@ -1,3 +1,5 @@
+import { removeTrailingSlashes } from '@stainlex/status';
+
 import { StoreAddressInvalidException } from '../exceptions/store-address-invalid.exception.js';
 import type { IStoreAddress } from '../interfaces/i-store-address.js';
 
@@ -17,7 +19,7 @@ const urlSchemePattern = /^[a-z][a-z0-9+.-]+:\/\//i;
 export function parseStoreAddress(address: string): IStoreAddress | null {
   const [, scheme, bucket, prefix = ''] = storeAddressPattern.exec(address) ?? [];
   if (scheme !== undefined && bucket !== undefined) {
-    return { scheme: scheme === 's3' ? 's3' : 'gs', bucket, prefix: prefix.replace(/\/+$/, '') };
+    return { scheme: scheme === 's3' ? 's3' : 'gs', bucket, prefix: removeTrailingSlashes(prefix) };
   }
   if (urlSchemePattern.test(address) || address.trim() === '') {
     throw new StoreAddressInvalidException();

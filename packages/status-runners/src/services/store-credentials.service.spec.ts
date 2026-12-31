@@ -24,7 +24,7 @@ describe('StoreCredentialsService (F50, task 1732)', () => {
   beforeEach(async () => {
     signatures = [];
     server = createServer((request, response) => {
-      const credential = /Credential=([^/]+)\/\d+\/([^/]+)/u.exec(
+      const credential = /^AWS4-HMAC-SHA256 Credential=([^/]+)\/\d+\/([^/]+)/u.exec(
         request.headers.authorization ?? '',
       );
       signatures.push(`${credential?.[1] ?? ''} ${credential?.[2] ?? ''}`);

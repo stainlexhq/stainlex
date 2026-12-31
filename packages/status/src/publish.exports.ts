@@ -15,6 +15,7 @@ export type { IStoreChanges } from './interfaces/i-store-changes.js';
 export type { IStorePublishOutcome } from './interfaces/i-store-publish-outcome.js';
 export type { IStorePublishRequest } from './interfaces/i-store-publish-request.js';
 export { StatusPageMissingException } from './exceptions/status-page-missing.exception.js';
+export { removeTrailingSlashes } from './services/trailing-slashes.function.js';
 export { PublicPageSourceService } from './services/public-page-source.service.js';
 export type { StorePublishService } from './services/store-publish.service.js';
 export { resolveNextSerial } from './services/resolve-next-serial.function.js';

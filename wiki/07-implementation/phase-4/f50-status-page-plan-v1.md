@@ -165,7 +165,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1775 | Security evidence | M | 1743, 1750, 1752, 1753, 1757, 1758, 1762, 1765, 1766, 1767, 1768, 1782, 1783 |
 | 1776 | Everyone can use it | M | 1734, 1737, 1750, 1752, 1753, 1768 |
 | 1777 | Preview's documents | M | 1762, 1771, 1772, 1773, 1774 |
-| 1778 | A real outage drill | S | 1777 |
+| 1778 | A real outage drill (held 2026-12-30, [passed](preview-drill-v1.md)) | S | 1777 |
 | 1779 | Security review by a person | S | 1775, 1777 |
 | 1780 | The Preview gate | S | 1711, 1770, 1776, 1778, 1816, 1817 |
 | 1815 | The plan for the README and the website | M | — |
@@ -238,7 +238,7 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 |---|---|---|---|
 | Every task | before merge | Its tests, lint, harness, types, review | The controller |
 | G1 | 1711 | Full `pnpm check`, monitor image smoke test, upgrade of a real old history | The user releases |
-| G2 | 1778 | **A real outage drill,** below | The user and an agent together |
+| G2 | 1778 | **A real outage drill,** below. Held 2026-12-30 in a short version, [passed](preview-drill-v1.md); not signed | The user and an agent together |
 | G3 | 1779 | **Security review of the admin, after the release,** against design part 3 §15. It no longer holds the release back (D270, 2026-12-30). Findings lead to a fix release | A named person, never an agent (D260) |
 | Preview | 1780 | Acceptance 1 to 22 of [F50][f50], the part of 22 that needs a person left out (D270) | The user releases |
 | G4 | 1813 | **Second review before Core:** sign-up, the queue, the import | A named person |

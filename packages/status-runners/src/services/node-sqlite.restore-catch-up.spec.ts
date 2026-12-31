@@ -227,6 +227,16 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     );
   });
 
+  it('keeps the time of the last change of the text over a restore', async () => {
+    const { backup } = await loseDisk();
+    const { changedAtMs } = readModel();
+    page.clock.nowMs += 10 * minuteMs;
+
+    await openAdmin(await restore(backup)).publish();
+
+    expect(readModel().changedAtMs).toBe(changedAtMs);
+  });
+
   it('takes back once, and what the team does afterwards stays', async () => {
     const { backup, ids } = await loseDisk();
     const admin = openAdmin(await restore(backup));

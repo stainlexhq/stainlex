@@ -43,7 +43,7 @@ describe('IncidentMarkdownService (F50, task 1734)', () => {
   it('keeps only https, http and mailto links', () => {
     const kept = ['https://example.com/a?b=1&c=2', 'http://example.com/', 'mailto:ana@example.com'];
     expect(kept.flatMap((address) => readLinks(`[words](${address})`))).toEqual(
-      kept.map((address) => address.replace('&', '&amp;')),
+      kept.map((address) => address.replaceAll('&', '&amp;')),
     );
 
     const refused = [

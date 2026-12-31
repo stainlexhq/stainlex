@@ -602,7 +602,9 @@ describe('the image job', () => {
         `${rehearsalRepository}:rehearsal-${fakeRunId}`,
       ]);
       // Every script names the repository only through IMAGE_REPOSITORY, so the choice above is the only one.
-      expect(imageSteps.filter((step) => step.run?.includes('ghcr.io') === true)).toEqual([]);
+      const [registry = ''] = rehearsalRepository.split('/');
+      expect(registry).toBe('ghcr.io');
+      expect(imageSteps.filter((step) => step.run?.includes(registry) === true)).toEqual([]);
     },
   );
 
