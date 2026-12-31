@@ -93,7 +93,7 @@ export class ImportSubscriberService {
   }
 
   /**
-   * Writes the people, then takes out those who left Statuspage since an earlier import.
+   * Writes the people, then takes out those who left Statuspage and are here only because an import brought them.
    *
    * @param importId - the import, of which everything is read.
    * @param held - the lease of an import that a caller holds already, who gives it up; `null` to take it here.
@@ -114,9 +114,7 @@ export class ImportSubscriberService {
       await beforeWrite();
       await this.note(page.id, planned);
       const pass = await this.openPass(importId, beforeWrite);
-      const imported = await this.takeAll(pass);
-      await this.leavers.keepOut(importId, pass.run, beforeWrite);
-      return imported;
+      return this.takeAll(pass);
     });
   }
 
@@ -150,8 +148,17 @@ export class ImportSubscriberService {
     return { importId, beforeWrite, run, choice, partIds };
   }
 
-  /** Goes through both lists, a batch after the other. */
+  /** Goes through the people who come over, then through those who left. */
   private async takeAll(pass: IComingPass): Promise<IImportedSubscribers> {
+    const coming = await this.takeComing(pass);
+    const { beforeWrite, importId, run } = pass;
+    return { ...coming, takenOutCount: await this.leavers.keepOut(importId, run, beforeWrite) };
+  }
+
+  /** Goes through both lists, a batch after the other. */
+  private async takeComing(
+    pass: IComingPass,
+  ): Promise<Omit<IImportedSubscribers, 'takenOutCount'>> {
     const { beforeWrite, importId, run } = pass;
     const { arrivals, staging } = this.parts;
     let [unusableCount, oldCount] = [0, 0];

@@ -1,10 +1,7 @@
-/** How the proof of everybody from Statuspage begins. An import knows by it whom an earlier one brought. */
-export const statuspageSourceStart = 'Imported from Statuspage, created on ';
-
 /** What is kept as the proof that somebody agreed elsewhere, or as the reason to ask them (F50, design part 3 §13 and §17). */
 export const importConsentWords = {
   /** @returns where the person comes from: Statuspage says no more than the day. */
-  statuspageSource: (day: string): string => `${statuspageSourceStart}${day}`,
+  statuspageSource: (day: string): string => `Imported from Statuspage, created on ${day}`,
   statuspage: 'Confirmed in Atlassian Statuspage.',
   /** For somebody who may have been added without being asked, and whom the team keeps. */
   statuspageKept:

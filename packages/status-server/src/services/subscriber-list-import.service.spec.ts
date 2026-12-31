@@ -209,6 +209,29 @@ describe('SubscriberListImportService (F50, task 1806)', () => {
     expect((await people.listSubscribers()).map(({ address }) => address)).toEqual([ada, cyd]);
   });
 
+  it('takes out whoever left Statuspage, whichever import came first, but not who confirmed here', async () => {
+    const list = [header, `${ada},,2025-05-01,Our old list`, `${bob},,2025-05-01,Our old list`];
+    await importLines(list);
+    await people.subscribe(cyd);
+    // A list brought Bob too, and he has changed his choice here since, by the link in an email.
+    await people.write(
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source',
+        'The page to change the status updates from https://status.example.com, opened by the link in an email')
+        WHERE address = '${bob}'`,
+    );
+    for (const address of [ada, bob, cyd]) await leaveStatuspage(address);
+    const listThenLeave = (await people.listSubscribers()).map(({ address }) => address).sort();
+    expect(listThenLeave).toEqual([bob, cyd]);
+    expect((await importLines(list)).counts).toMatchObject({ added: 0, left: 1, known: 1 });
+
+    // The other way round, for somebody nobody knows yet.
+    const dan = 'dan@example.com';
+    await leaveStatuspage(dan);
+    const late = await importLines([header, `${dan},,2025-05-01,Our old list`]);
+    expect(late.counts).toMatchObject({ added: 0, left: 1 });
+    expect(await people.read('SELECT addressHash FROM suppression')).toHaveLength(2);
+  });
+
   it('asks nobody whose hash is there, whoever put it there and when', async () => {
     await importLines([header, `${ada},,,`, `${bob},,,`]);
     const leave = async (address: string): Promise<void> =>
@@ -280,7 +303,9 @@ describe('SubscriberListImportService (F50, task 1806)', () => {
     expect(others.problems.map(({ line }) => line)).toEqual([2]);
     expect(await people.readSubscriber()).toMatchObject({ address: bob, isWholePage: 1 });
   });
+});
 
+describe('SubscriberListImportService beside others (F50, task 1806)', () => {
   it('lets one import write at a time, and logs it once', async () => {
     const list = [header, `${ada},,2025-05-01,The form`];
     const both = await Promise.allSettled([importLines(list), importLines(list)]);

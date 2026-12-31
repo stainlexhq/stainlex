@@ -70,6 +70,7 @@ A comma, a semicolon or a tab may stand between the cells, and the text may be U
 - **Whoever has none is asked once,** by one email with a link to confirm, and gets nothing else before they say yes. After seven days without an answer they are forgotten, and no later import asks them again.
 - **The import itself sends nothing.** The server asks people by itself, up to 100 each minute, once your [test email](../guides/status-page-hosting.md#let-readers-sign-up-for-status-updates) has passed. If that takes more than seven days, import the list again.
 - **Whoever left, or was deleted here, never comes back,** whatever the list says. They can sign up again themselves.
+- **Whoever left Statuspage stays out too,** once you have imported your page from there: whoever only a list brought is then taken out, unless they confirmed here themselves.
 - **Whoever is here already stays as they are.** The same list a second time changes nothing.
 - **For a list you can vouch for,** such as your own staff, an owner stands for all rows without a proof: `--owner`, `--consent` and `--confirmed-at` belong together. The words and the id of the owner are kept as the proof. A row whose `state` is `unconfirmed` is asked all the same.
 - **Nobody hears of more than they chose.** In a file with the column `whole_page`, as our own export has it, `yes` and `no` decide. `no` without a component is somebody whose choice is gone: they come over and get nothing until they choose anew on your page.

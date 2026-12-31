@@ -5,6 +5,19 @@ import type { RefusalStatus } from './refusal-words.constant.js';
 
 const { signUp } = pageWords;
 
+/**
+ * How the proof begins or ends of whoever did something here themselves. An import from Statuspage tells them by it from those whom
+ * only a list brought.
+ */
+export const ownSourceMarks = {
+  /** They typed their address into the form. */
+  formStart: 'The form on ',
+  /** They pressed the button behind the link. */
+  confirmedEnd: ', confirmed by the link in the email',
+  /** They chose something else later. */
+  changedStart: 'The page to change the status updates from ',
+} as const;
+
 /** The words of the pages of the subscriber port (F50, design part 2 §10.1). */
 export const subscriberWords = {
   confirm: {
@@ -77,16 +90,15 @@ export const subscriberWords = {
   signUpAgain: 'Back to the status page',
 
   /** Where the person asked, as it is kept until they confirm. */
-  formSource: (publicUrl: string): string => `The form on ${publicUrl}`,
+  formSource: (publicUrl: string): string => `${ownSourceMarks.formStart}${publicUrl}`,
   /** The same for somebody whom a key of the API added. */
   apiSource: 'The API of the status page',
   /** Where the person agreed, as it is kept with their subscription. */
-  confirmedSource: (askedSource: string): string =>
-    `${askedSource}, confirmed by the link in the email`,
+  confirmedSource: (askedSource: string): string => `${askedSource}${ownSourceMarks.confirmedEnd}`,
 
   /** Where the person agreed to another choice. */
   changedSource: (publicUrl: string): string =>
-    `The page to change the status updates from ${publicUrl}, opened by the link in an email`,
+    `${ownSourceMarks.changedStart}${publicUrl}, opened by the link in an email`,
 };
 
 /** What this port says when it does not do what was asked. The admin's words would lead a reader to a sign-in. */

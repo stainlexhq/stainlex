@@ -301,13 +301,13 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     await importAll();
     // Bob and Dan signed up here by themselves.
     await run(
-      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source', 'The form'), id = 'own1' WHERE id = 'bob'`,
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source', 'The form on https://status.example.com, confirmed by the link in the email'), id = 'own1' WHERE id = 'bob'`,
     );
     await run(
       `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt,
           confirmedAt, consentJson)
         VALUES ('own2', 'page', 'email', 'dan@example.com', '${await hash('dan')}', 'active', 1, 'own2', 1, 1,
-          '{"source":"The form"}')`,
+          '{"source":"The form on https://status.example.com, confirmed by the link in the email"}')`,
     );
     account.unsubscribed = [
       ...[person('ada'), person('bob'), person('dan')],
@@ -460,6 +460,26 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     expect(report?.question).toBeNull();
     const line = report?.lines.find(({ title }) => title.includes('they chose is gone'));
     expect(line).toMatchObject({ count: 3, code: 'Status/ImportIncomplete' });
+  });
+
+  it('says beforehand how many it takes out, however they came', async () => {
+    await reopenWith({ active: [person('ada'), person('cyd')] });
+    await importAll();
+    await run(
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source', 'Our old list') WHERE id = 'cyd'`,
+    );
+    const { account } = world.statuspage;
+    account.active = [];
+    account.unsubscribed = [person('ada'), person('cyd'), person('stranger')];
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+    expect(await listSubscribers()).toHaveLength(2);
+    const line = report?.lines.find(({ subject }) => subject === ImportSubject.peopleWhoLeft);
+    expect(line).toMatchObject({ count: 3, outcome: ImportOutcome.carried });
+    expect(line?.text).toContain('2 of them get status updates here, and are taken out.');
+
+    expect(await world.subscribers.write(importId)).toMatchObject({ takenOutCount: 2 });
+    expect(await listSubscribers()).toEqual([]);
   });
 
   it('counts an address that nothing can be sent to', async () => {

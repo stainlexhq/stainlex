@@ -16,6 +16,8 @@ export interface IImportedSubscribers {
   choiceGoneCount: number;
   /** Those with an address that no email can reach. */
   unusableCount: number;
+  /** Those who are here because an import brought them, and are taken out since they left Statuspage. */
+  takenOutCount: number;
   /**
    * Those who get email from now on, and may have been added without being asked: whom the question of the preview is about. Whoever
    * is here already is not among them.

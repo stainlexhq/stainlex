@@ -108,7 +108,7 @@ Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and w
 
 Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the
 date of the list, or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them;
-whoever signed up here themselves stays. The question of the preview is only about people who are not here yet. **The import sends nothing:** who is to be
+so too when a list with proof had (decided 2026-12-31), whichever import was first; only whoever confirmed here themselves stays, by their proof. The question of the preview is only about people who are not here yet. **The import sends nothing:** who is to be
 asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits behind
 thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the
 import, so it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date

@@ -2,6 +2,7 @@ import {
   hashSubscriberAddress,
   type IStatusStatement,
   type IStatusStore,
+  type ISubscriber,
   SubscriberChannel,
   SubscriberState,
   SuppressionReason,
@@ -9,13 +10,10 @@ import {
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
-import {
-  importConsentWords,
-  statuspageSourceStart,
-} from '../constants/import-consent-words.constant.js';
 import { subscribersAtOnce } from '../constants/import-rules.constant.js';
+import { ownSourceMarks } from '../constants/subscriber-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import type { IArrivalRun } from '../interfaces/i-arriving-subscriber.js';
+import type { IArrivalPage, IArrivalRun } from '../interfaces/i-arriving-subscriber.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { toSeenHash } from './seen-hash.function.js';
@@ -26,17 +24,36 @@ const allChannelsSql = Object.values(SubscriberChannel)
   .map((channel) => `'${channel}'`)
   .join(', ');
 
-/**
- * The subscriber on the page `?1`, by the channel `?2` and the hash `?3`, who left at Statuspage as `?4` and is here only by an
- * import: from there, or by a list that has no proof, so that they were to be asked. Whoever signed up here themselves stays.
- */
-const broughtLeaverSql = `SELECT id FROM subscriber WHERE pageId = ?1 AND channel = ?2 AND addressHash = ?3 AND (id = ?4
-    OR substr(consentJson ->> 'source', 1, ${String(statuspageSourceStart.length)}) = '${statuspageSourceStart}'
-    OR (state = '${SubscriberState.unconfirmed}' AND consentJson ->> 'source' = '${importConsentWords.listSource}'))`;
+/** SQL for the proof of a subscriber. */
+const sourceSql = "COALESCE(consentJson ->> 'source', '')";
+
+/** @returns SQL for whether the proof begins with a text of ours. */
+function toStartSql(start: string): string {
+  return `substr(${sourceSql}, 1, ${String(start.length)}) = '${start}'`;
+}
+
+const { changedStart, confirmedEnd, formStart } = ownSourceMarks;
 
 /**
- * Keeps out whoever left at Statuspage (F50, design part 3 §13): of each only the keyed hash of the address is kept. Whoever came
- * here by an earlier import and left there since, through the link in an old email, is taken out, with any mail that waits for them.
+ * SQL for whether somebody is here only because others brought them: the import from Statuspage or any list, with a proof or without.
+ * Whoever confirmed or chose here themselves is here on their own, and so is whoever typed the form and has yet to confirm.
+ */
+const isBroughtSql = `NOT (${toStartSql(changedStart)}
+    OR substr(${sourceSql}, -${String(confirmedEnd.length)}) = '${confirmedEnd}'
+    OR (state = '${SubscriberState.unconfirmed}' AND ${toStartSql(formStart)}))`;
+
+/** The subscriber on the page `?1`, by the channel `?2` and the hash `?3`, whom others brought. */
+const broughtLeaverSql = `SELECT id FROM subscriber WHERE pageId = ?1 AND channel = ?2 AND addressHash = ?3 AND ${isBroughtSql}`;
+
+/** Somebody who left there and has not come back, by what the database has of them here. */
+interface ILeaver {
+  channel: SubscriberChannel;
+  addressHash: string;
+}
+
+/**
+ * Keeps out whoever left at Statuspage (F50, design part 3 §13): of each only the keyed hash of the address is kept. Whoever was
+ * brought here by any import is taken out, with the mail that waits for them, unless they confirmed here themselves.
  */
 export class ImportLeaverService {
   /**
@@ -67,49 +84,57 @@ export class ImportLeaverService {
   }
 
   /**
-   * Keeps the hashes of everybody who left there, once the people who come over are written. Whoever came back there is among those
-   * under a new id, and has not left.
+   * Goes through everybody who left there, once the people who come over are taken: keeps their hashes, and takes out those whom others
+   * brought here, whichever import that was. Whoever came back there is among the coming under a new id, and has not left.
    *
    * @param importId - the import.
-   * @param run - the pass that wrote the people.
-   * @param beforeWrite - is called before each piece, and throws when the import may not go on.
+   * @param run - the pass that took the people.
+   * @param beforeWrite - is called before each piece, and throws when the import may not go on; `null` to only count.
+   * @returns how many are taken out, or would be.
    */
   async keepOut(
     importId: string,
-    run: IArrivalRun,
-    beforeWrite: () => Promise<void>,
-  ): Promise<void> {
+    { page, seenHashes }: IArrivalRun,
+    beforeWrite: (() => Promise<void>) | null,
+  ): Promise<number> {
+    if (page === null) return 0;
     const kind = ImportItemKind.unsubscribed;
+    const takenOutIds = new Set<string>();
     let batch = await this.staging.list(importId, kind, '', subscribersAtOnce);
     while (batch.length > 0) {
-      const statements = await Promise.all(batch.map((leaver) => this.toStatements(run, leaver)));
-      await beforeWrite();
-      await this.store.outsideWrites.write(statements.flat());
-      batch = await this.staging.list(
-        importId,
-        kind,
-        batch.at(-1)?.externalId ?? '',
-        subscribersAtOnce,
-      );
+      const found = await Promise.all(batch.map((item) => readLeaver(page, item)));
+      const leavers = found
+        .filter((leaver) => leaver !== null)
+        .filter(({ addressHash, channel }) => !seenHashes.has(toSeenHash(channel, addressHash)));
+      for (const { id } of await this.listBrought(page.id, leavers)) takenOutIds.add(id);
+      if (beforeWrite !== null) {
+        await beforeWrite();
+        const statements = leavers.flatMap((leaver) => this.toStatements(page.id, leaver));
+        await this.store.outsideWrites.write(statements);
+      }
+      const lastId = batch.at(-1)?.externalId ?? '';
+      batch = await this.staging.list(importId, kind, lastId, subscribersAtOnce);
     }
+    return takenOutIds.size;
   }
 
-  /** @returns the statements for one person; none when Statuspage does not say where they were told. */
-  private async toStatements(
-    { page, seenHashes }: IArrivalRun,
-    { document, externalId }: IImportItem<ImportItemKind.unsubscribed>,
-  ): Promise<IStatusStatement[]> {
-    const channel = findStatuspageChannel(document);
-    const address = channel === null ? null : readStatuspageAddress(document, channel);
-    if (address === null || channel === null || page === null) return [];
-    const addressHash = await hashSubscriberAddress(page.suppressionKey, address);
-    if (seenHashes.has(toSeenHash(channel, addressHash))) return [];
-    const { id: pageId } = page;
+  /** @returns those of some leavers whom others brought here. */
+  private listBrought(
+    pageId: string,
+    leavers: readonly ILeaver[],
+  ): Promise<Array<Pick<ISubscriber, 'id'>>> {
+    return this.store.reader.readAll<Pick<ISubscriber, 'id'>>({
+      sql: `SELECT subscriber.id FROM json_each(?2) AS leaver JOIN subscriber ON subscriber.pageId = ?1
+    AND subscriber.channel = leaver.value ->> 'channel' AND subscriber.addressHash = leaver.value ->> 'addressHash'
+  WHERE ${isBroughtSql}`,
+      values: [pageId, JSON.stringify(leavers)],
+    });
+  }
+
+  /** @returns the statements for one leaver. They look once more: somebody may have confirmed here a moment ago. */
+  private toStatements(pageId: string, { addressHash, channel }: ILeaver): IStatusStatement[] {
     return [
-      ...toSubscriberDeletion({
-        sql: broughtLeaverSql,
-        values: [pageId, channel, addressHash, externalId],
-      }),
+      ...toSubscriberDeletion({ sql: broughtLeaverSql, values: [pageId, channel, addressHash] }),
       {
         // Mail goes to nobody whose hash is there, so whoever is subscribed here on their own must not get one.
         sql: `INSERT INTO suppression (addressHash, at, reason) SELECT ?1, ?2, '${SuppressionReason.left}'
@@ -120,4 +145,15 @@ export class ImportLeaverService {
       },
     ];
   }
+}
+
+/** @returns somebody who left; `null` when Statuspage does not say where they were told. */
+async function readLeaver(
+  { suppressionKey }: IArrivalPage,
+  { document }: IImportItem<ImportItemKind.unsubscribed>,
+): Promise<ILeaver | null> {
+  const channel = findStatuspageChannel(document);
+  const address = channel === null ? null : readStatuspageAddress(document, channel);
+  if (channel === null || address === null) return null;
+  return { channel, addressHash: await hashSubscriberAddress(suppressionKey, address) };
 }

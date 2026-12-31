@@ -56,6 +56,14 @@ function describeDay(day: string | null): string {
   return day === null ? '' : formatDay(Date.parse(day), 'UTC');
 }
 
+/** @returns what is said of those who left there and are here by an import; nothing for nobody. */
+function describeTakenOut(count: number): string {
+  if (count === 0) return '';
+  return count === 1
+    ? ' 1 of them gets status updates here, and is taken out.'
+    : ` ${countThings(count, 'of them get', 'of them get')} status updates here, and are taken out.`;
+}
+
 /** What comes over (F50, the move from Statuspage, "What is carried"). */
 export const importCarriedRules: readonly IImportReportRule[] = [
   {
@@ -136,6 +144,7 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     subject: ImportSubject.peopleWhoLeft,
     count: countPeopleWhoLeft,
     title: (count) => countThings(count, 'person who left', 'people who left'),
-    text: () => 'Only a code made from each address is kept, so that nobody writes to them again.',
+    text: ({ arrivals }) =>
+      `Only a code made from each address is kept, so that nobody writes to them again.${describeTakenOut(arrivals.takenOutCount)}`,
   },
 ];
