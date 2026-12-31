@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -142,6 +142,13 @@ describe(
       return join(folder, readdirSync(folder).toSorted().at(-1) ?? '');
     }
 
+    /** Gets the newest backup out of the store, as an owner does. The store keeps only the newest one of each hour. */
+    function takeNewestBackup(name: string): string {
+      const path = join(stage.page.hostFolder, name);
+      copyFileSync(findNewestBackup(), path);
+      return path;
+    }
+
     function readBodyText(): Promise<string> {
       return browser.evaluate('document.body.innerText');
     }
@@ -247,7 +254,7 @@ describe(
     it('leaves by one POST of a mail program, with no cookie and no redirect', async () => {
       await stage.waitForQueue();
       await stage.run('backup');
-      backupPath = findNewestBackup();
+      backupPath = takeNewestBackup('before-the-leaving.sqlite');
       const mails = stage.provider.readMails();
       const { headers } = mails.findLast(({ to }) => to === people.ben) ?? { headers: new Map() };
       const leaveUrl = String(headers.get('list-unsubscribe')).slice(1, -1);
@@ -290,7 +297,7 @@ describe(
       );
       stage.page.writeRows('UPDATE notice SET createdAt = createdAt - 7200000');
       await stage.run('backup');
-      plannedBackupPath = findNewestBackup();
+      plannedBackupPath = takeNewestBackup('before-the-reminder.sqlite');
       const remindFrom = stage.provider.takenCount;
       await stage.serve();
       await stage.waitForMail(people.cleo, 'Reminder', remindFrom);
@@ -305,6 +312,7 @@ describe(
 
     it('sends no reminder twice after a restore', async () => {
       const taken = stage.provider.takenCount;
+      const newestBackup = findNewestBackup();
       await stage.page.killServer();
       await stage.run('restore', plannedBackupPath);
       await stage.serve();
@@ -320,6 +328,8 @@ describe(
       // It was due less than 15 minutes ago, and the clock works once a minute.
       await pause(70_000);
       expect(listReaders(stage.provider.readMails(taken))).toEqual([]);
+      // The restored server has cleared away no backup.
+      expect(existsSync(newestBackup)).toBe(true);
     });
 
     it('waits while the provider refuses, says so, and loses nobody', async () => {
