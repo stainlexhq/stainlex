@@ -7,8 +7,10 @@ import { FakeClock } from '@stainlex/monitor/test-support';
 import { type IStatusDatabase, SchemaStepService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { IJsonObject } from '../../../../packages/status-server/src/interfaces/i-json-value.js';
+import { NodeGuardedFetchService } from '../../../../packages/status-runners/src/services/node-guarded-fetch.service.js';
+import { FakeGuardedFetch } from '../../../../packages/status-server/src/test-support/fake-guarded-fetch.spec-support.js';
 import {
+  createPublicPageRule,
   type IInstatusAccount,
   instatusOrigin,
   instatusRecordedMs,
@@ -20,6 +22,9 @@ import { ExitCode } from '../enums/exit-code.enum.js';
 import { CliProgramService } from './cli-program.service.js';
 import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.js';
 import { ExitCodeService } from './exit-code.service.js';
+
+/** Where the readers of the old page find it. */
+const publicHost = 'status.example.com';
 
 const { fetch: realFetch } = globalThis;
 
@@ -61,22 +66,11 @@ function read<TRow>(sql: string): Promise<TRow[]> {
   return use((database) => database.readAll<TRow>({ sql, values: [] }));
 }
 
-/**
- * @returns the recorded account without what the command fetches from other hosts: its pictures, and the public page of an incident with
- *   a postmortem. No call may leave this machine.
- */
+/** @returns the recorded account at a domain that nobody has, so that even a call past the fake would reach nobody. */
 function readLocalAccount(): IInstatusAccount {
   const account = readInstatusAccount();
-  return {
-    ...account,
-    pages: account.pages.map((page) => ({ ...page, logoUrl: '', faviconUrl: '' })),
-    incidents: account.incidents.map((incident) => ({
-      ...incident,
-      updates: ((incident.updates ?? []) as readonly IJsonObject[]).filter(
-        ({ status }) => status !== 'POSTMORTEM',
-      ),
-    })),
-  };
+  const pages = account.pages.map((page) => ({ ...page, customDomain: publicHost }));
+  return { ...account, pages };
 }
 
 beforeEach(async () => {
@@ -90,6 +84,11 @@ beforeEach(async () => {
   await writeFile(join(folder, 'status.sqlite'), '');
   await use((database) => new SchemaStepService(database, clock).applyPendingSteps());
   instatus = await InstatusStandIn.start(readLocalAccount(), () => clock.now().getTime());
+  const publicPage = new FakeGuardedFetch();
+  publicPage.rules.set(publicHost, createPublicPageRule(instatus.account));
+  vi.spyOn(NodeGuardedFetchService.prototype, 'fetch').mockImplementation((request) =>
+    publicPage.fetch(request),
+  );
   // Waiting from one question to the next takes no time here.
   instatus.onRequest = (): void => clock.advance(3_100);
   vi.stubEnv('INSTATUS_API_KEY', instatusStandInKey);
@@ -100,6 +99,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   await instatus.close();

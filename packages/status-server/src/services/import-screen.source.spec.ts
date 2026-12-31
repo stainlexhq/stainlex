@@ -86,7 +86,7 @@ describe('the service that a page is imported from (F50, task 1910)', () => {
       'components, uptime, incidents, maintenances, templates and confirmed subscribers',
       'Drafts of postmortems, general notices, translations and your own CSS and HTML stay at Instatus.',
       'People who follow in Slack or Discord must subscribe again',
-      'Incidents that your page does not show stay there too.',
+      'Incidents and components that your page does not show stay there too.',
       'Instatus does not say who has left',
       'Instatus does not say who was',
     ];

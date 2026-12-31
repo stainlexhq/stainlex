@@ -47,7 +47,7 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
       facts: [
         'Drafts of postmortems, general notices, translations and your own CSS and HTML stay at Instatus.',
         'People who follow in Slack or Discord must subscribe again on your page here.',
-        'Incidents that your page does not show stay there too. The report has their number.',
+        'Incidents and components that your page does not show stay there too. The report says how many.',
         'Instatus does not say who has left, so nobody can tell. Add no older list of subscribers here: some of them may have left since.',
         'Before anything comes over you are asked one thing: keep everybody who is confirmed there, or ask them first. A team can also add people there without asking them, and Instatus does not say who was.',
       ],

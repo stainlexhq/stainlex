@@ -56,7 +56,7 @@ It does what the screen **Import** of your admin does, and prints the same repor
 - **`--dry-run` changes nothing on your page.** It reads the account and says what comes over, what waits for a later release, and what stays at Instatus.
 - **Nobody is sent anything,** unless you choose to ask your subscribers first.
 - **Everybody who is confirmed there may never have been asked.** A team can add people at Instatus without asking them, and Instatus does not say who was. So nothing is imported until you say what to do with them: `--old-subscribers keep` leaves them as they are, and `--old-subscribers ask` sends each one email to confirm, and nothing else before they say yes.
-- **Incidents that your page does not show stay at Instatus.** The report has their number, and no name.
+- **What your page does not show stays at Instatus.** The report names such components, and has only the number of such incidents. To find out, the command also reads your public page, without the key.
 - **Run it again on the day you switch.** It brings over what is new and what has changed there, and the report says what that was. What you changed here stays, and the report names it.
 - **A page that only some people may read is not imported.** Here everybody could read it.
 - **When the key opens several pages** it lists them, and you name one with `--page`.
