@@ -1,10 +1,4 @@
-import {
-  ChangeActorKind,
-  type ILease,
-  ImportedRowKind,
-  SubscriberChannel,
-  SubscriberState,
-} from '@stainlex/status';
+import { ChangeActorKind, type ILease, SubscriberChannel, SubscriberState } from '@stainlex/status';
 
 import { importRules, subscribersAtOnce } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
@@ -19,8 +13,10 @@ import type {
   IImportedSubscribers,
   IImportSubscriberParts,
 } from '../interfaces/i-imported-subscribers.js';
+import type { IPersonIdentity } from '../interfaces/i-person-identity.js';
 import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 import type { ImportLeaverService } from './import-leaver.service.js';
+import type { InstatusIdentityService } from './instatus-identity.service.js';
 import type { ImportMissingService } from './import-missing.service.js';
 import { readImportSource } from './import-source.function.js';
 import { findStatuspageChannel, readStatuspageAddress } from './statuspage-person.function.js';
@@ -53,7 +49,7 @@ interface IComingPerson {
 /** Where somebody is told, and of what. */
 type ComingPlace = Pick<
   IArrivingSubscriber,
-  'address' | 'channel' | 'componentIds' | 'isWholePage' | 'state'
+  'address' | 'channel' | 'componentIds' | 'id' | 'isWholePage' | 'state'
 >;
 
 /** One way through the lists. */
@@ -112,11 +108,13 @@ export class ImportSubscriberService {
    * @param parts - what it works with.
    * @param leavers - keeps out whoever has left there.
    * @param missing - does so for a service that does not say who has left.
+   * @param identities - knows who somebody of Instatus is here.
    */
   constructor(
     private readonly parts: IImportSubscriberParts,
     private readonly leavers: ImportLeaverService,
     private readonly missing: Pick<ImportMissingService, 'takeOut'>,
+    private readonly identities: InstatusIdentityService,
   ) {}
 
   /**
@@ -232,13 +230,13 @@ export class ImportSubscriberService {
   /** @returns those of a batch who can come over. Of a channel without an address the report says so by itself. */
   private async readBatch(pass: IComingPass, batch: readonly ComingItem[]): Promise<IComingBatch> {
     const ids = batch.map(({ externalId }) => externalId);
-    const [goneIds, keptIds] = await Promise.all([
+    const [goneIds, identities] = await Promise.all([
       this.leavers.findGone(pass.importId, ids),
-      this.findKept(pass, ids),
+      this.findIdentities(pass, batch),
     ]);
     const found = batch
       .filter(({ externalId }) => !goneIds.has(externalId))
-      .map((item) => this.readItem(item, pass, keptIds.has(item.externalId)));
+      .map((item) => this.readItem(item, pass, identities.get(item.externalId)));
     return {
       coming: found.filter((one) => one !== null && one !== 'unusable'),
       unusableCount: found.filter((one) => one === 'unusable').length,
@@ -246,27 +244,26 @@ export class ImportSubscriberService {
   }
 
   /**
-   * Finds whom an earlier import from Instatus brought as active: the team has kept them. The question is not about them again, and
-   * without its answer they are neither asked, nor cut off from what they chose there since.
+   * Finds out who the people of a batch are here. Whom an earlier import from Instatus brought as active are not in the question again,
+   * and without its answer they are neither asked, nor cut off from what they chose there since.
    */
-  private async findKept(
-    { source }: IComingPass,
-    ids: readonly string[],
-  ): Promise<ReadonlySet<string>> {
-    if (source !== ImportSource.instatus) return new Set();
-    const rows = await this.parts.store.reader.readAll<Pick<IImportItem, 'externalId'>>({
-      sql: `SELECT externalId FROM importedRow
-  WHERE kind = '${ImportedRowKind.subscriber}' AND externalId IN (SELECT value FROM json_each(?1))`,
-      values: [JSON.stringify(ids)],
-    });
-    return new Set(rows.map(({ externalId }) => externalId));
+  private async findIdentities(
+    { run: { page }, source }: IComingPass,
+    batch: readonly ComingItem[],
+  ): Promise<ReadonlyMap<string, IPersonIdentity>> {
+    // Before the set-up nobody is here, and people are only counted.
+    if (source !== ImportSource.instatus || page === null) return new Map();
+    return this.identities.resolve(
+      page,
+      batch.map(({ document }) => document),
+    );
   }
 
   /** @returns somebody of the lists; `null` for one of whom the service does not say where they are told. */
   private readItem(
     { document, kind }: ComingItem,
     pass: IComingPass,
-    isKeptBefore: boolean,
+    identity: IPersonIdentity = { id: document.id, isKeptBefore: false },
   ): IComingPerson | 'unusable' | null {
     const channel = findStatuspageChannel(document);
     if (channel === null) return null;
@@ -277,15 +274,14 @@ export class ImportSubscriberService {
       kind !== ImportItemKind.quarantinedSubscriber &&
       channel === SubscriberChannel.email &&
       mayBeUnasked(pass.source, createdAt);
-    const isKept = isKeptBefore || pass.choice === OldSubscriberChoice.keep;
-    const state = resolveState(channel, kind, isOld && !isKept);
-    const place = { address, channel, state, ...readScope(document, pass) };
+    const state = resolveState(channel, kind, isOld && !isKept(identity, pass));
+    const place = { id: identity.id, address, channel, state, ...readScope(document, pass) };
     return { isOld, person: this.toPerson(document, place, isOld, pass) };
   }
 
-  /** @returns somebody as they are here, under their id there. Whoever is asked first starts anew, and has seven days from then. */
+  /** @returns somebody as they are here. Whoever is asked first starts anew, and has seven days from then. */
   private toPerson(
-    { created_at, id, quarantined_at }: StagedSubscriber,
+    { created_at, quarantined_at }: StagedSubscriber,
     place: ComingPlace,
     isDoubtful: boolean,
     { source, sourcePageId }: IComingPass,
@@ -301,7 +297,7 @@ export class ImportSubscriberService {
     const isAsked = place.state === SubscriberState.unconfirmed;
     const isSetAside = place.state === SubscriberState.quarantined;
     return {
-      ...{ id, ...place, isDoubtful },
+      ...{ ...place, isDoubtful },
       createdAt: isAsked ? nowMs : createdAt,
       confirmedAt: isAsked ? null : createdAt,
       // The question takes the place of the words, and leaves which import it was.
@@ -331,6 +327,14 @@ function readScope(
     .filter((id) => !namedGroupIds.has(id))
     .filter((id) => !isGroupUnclear || parts.get(id)?.isGroup === false);
   return { componentIds, isWholePage };
+}
+
+/** @returns whether the team keeps somebody who may have been added without being asked: by its answer, or since an import before. */
+function isKept(
+  { isKeptBefore }: IPersonIdentity,
+  { choice }: Pick<IComingPass, 'choice'>,
+): boolean {
+  return isKeptBefore || choice === OldSubscriberChoice.keep;
 }
 
 /** @returns the parts by their ids. What a part is at its service goes before what it is here. */

@@ -2,6 +2,7 @@ import { hashSubscriberAddress, type IStatusStore, type ISubscriber } from '@sta
 import type { IClock } from '@stainlex/writer-kit';
 
 import { subscribersAtOnce } from '../constants/import-rules.constant.js';
+import { instatusApi } from '../constants/instatus-api.constant.js';
 import { instatusPeople } from '../constants/instatus-people.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
@@ -19,7 +20,7 @@ import { findStatuspageChannel, readStatuspageAddress } from './statuspage-perso
 const { activeSubscriber, list: listKind, recountedSubscriber } = ImportItemKind;
 
 /** SQL for whether an import from Instatus brought somebody, who has neither confirmed nor chosen here since. */
-const isBroughtSql = `COALESCE(consentJson ->> 'importSource', '') = '${instatusPeople.source}'
+const isBroughtSql = `COALESCE(consentJson ->> 'importSource', '') = '${instatusApi.source}'
     AND COALESCE(consentJson ->> 'isOwn', 0) = 0`;
 
 /** The subscriber on the page `?1`, by the channel `?2` and the hash `?3`, whom an import of the page `?4` there brought. */
@@ -45,10 +46,19 @@ interface IBroughtPeople {
 interface IMissingPeople {
   page: IArrivalPage | null;
   sourcePageId: string;
-  /** Who is in neither reading of the list. */
+  /** Whose address is in neither reading of the list. */
   people: readonly ILookedAtRow[];
   broughtCount: number;
   otherPageCount: number;
+  /** Whether both readings had the same people. */
+  isSame: boolean;
+}
+
+/** Who is in the list. */
+interface IPresentPeople {
+  /** The hashes of the addresses in either reading, each with its channel. */
+  hashes: ReadonlySet<string>;
+  isSame: boolean;
 }
 
 const nobody: IMissingOutcome = { takenOutCount: 0, doubt: null };
@@ -59,7 +69,7 @@ const nobody: IMissingOutcome = { takenOutCount: 0, doubt: null };
  *
  * @remarks
  * What it does cannot be undone, so **any doubt takes nobody out, and is told**: a list that was refused, empty, not read to its end,
- * or read once only; a page that is another one; and more missing people than can be believed. Whoever confirmed or chose here, came
+ * or read once only; somebody who stands in it twice, or two readings with other people; a page that is another one; and more missing people than can be believed. Whoever confirmed or chose here, came
  * by a file or from Statuspage is never looked for.
  */
 export class ImportMissingService {
@@ -128,22 +138,27 @@ export class ImportMissingService {
   /** @returns why nobody may be taken out; `null` when nothing speaks against it. */
   private async findDoubt(
     importId: string,
-    { broughtCount, people }: IMissingPeople,
+    { broughtCount, isSame, people }: IMissingPeople,
   ): Promise<IMissingDoubt | null> {
-    const toDoubt = (reason: MissingDoubt, missingCount = 0): IMissingDoubt => {
-      return { reason, broughtCount, missingCount };
-    };
-    if (broughtCount === 0) return toDoubt(MissingDoubt.otherPage);
+    const missingCount = people.length;
+    const reason =
+      broughtCount === 0
+        ? MissingDoubt.otherPage
+        : ((await this.findReadingDoubt(importId, missingCount > 0, isSame)) ??
+          findCountDoubt(broughtCount, missingCount));
+    return reason === null ? null : { reason, broughtCount, missingCount };
+  }
+
+  /** @returns what is wrong with the readings; `null` for nothing. Once is enough when nobody is missing. */
+  private async findReadingDoubt(
+    importId: string,
+    isAnyMissing: boolean,
+    isSame: boolean,
+  ): Promise<MissingDoubt | null> {
     const first = await this.findListDoubt(importId, activeSubscriber);
-    if (first !== null) return toDoubt(first);
-    if (people.length === 0) return null;
-    const second = await this.findListDoubt(importId, recountedSubscriber);
-    if (second !== null) return toDoubt(second, people.length);
-    const mostBelieved = Math.max(
-      instatusPeople.believedAlways,
-      broughtCount * instatusPeople.believedShare,
-    );
-    return people.length > mostBelieved ? toDoubt(MissingDoubt.tooMany, people.length) : null;
+    if (!isAnyMissing) return first === MissingDoubt.unsteady ? null : first;
+    const doubt = first ?? (await this.findListDoubt(importId, recountedSubscriber));
+    return doubt ?? (isSame ? null : MissingDoubt.unsteady);
   }
 
   /** @returns what is wrong with one reading of the list; `null` for nothing. */
@@ -157,7 +172,8 @@ export class ImportMissingService {
     ]);
     if (progress?.document.isRefused === true) return MissingDoubt.refused;
     if (progress?.state !== ImportItemState.read) return MissingDoubt.unfinished;
-    return rows.length === 0 ? MissingDoubt.empty : null;
+    if (rows.length === 0) return MissingDoubt.empty;
+    return progress.document.isUnsteady === true ? MissingDoubt.unsteady : null;
   }
 
   /** Compares who came by earlier imports with the list. Without anybody the list is not even looked at. */
@@ -167,16 +183,15 @@ export class ImportMissingService {
       sql: 'SELECT id, suppressionKey FROM page ORDER BY id LIMIT 1',
       values: [],
     });
-    const none = { page, sourcePageId: '', people: [], broughtCount: 0, otherPageCount: 0 };
-    if (page === null || sourcePageId === null) return none;
+    const none = { page, sourcePageId: '', people: [], broughtCount: 0 };
+    if (page === null || sourcePageId === null) return { ...none, otherPageCount: 0, isSame: true };
     const { otherPageCount, people } = await this.readBrought(page.id, sourcePageId);
-    if (people.length === 0) return { ...none, sourcePageId, otherPageCount };
-    const present = await this.readPresent(importId, page.suppressionKey);
+    if (people.length === 0) return { ...none, sourcePageId, otherPageCount, isSame: true };
+    const { hashes, isSame } = await this.readPresent(importId, page.suppressionKey);
     return {
-      ...{ page, sourcePageId, otherPageCount, broughtCount: people.length },
+      ...{ page, sourcePageId, otherPageCount, broughtCount: people.length, isSame },
       people: people.filter(
-        ({ addressHash, channel, id }) =>
-          !present.has(id) && !present.has(toSeenHash(channel, addressHash)),
+        ({ addressHash, channel }) => !hashes.has(toSeenHash(channel, addressHash)),
       ),
     };
   }
@@ -185,7 +200,7 @@ export class ImportMissingService {
   private async findInstatusPage(importId: string): Promise<string | null> {
     const [start] = await this.staging.list(importId, ImportItemKind.import, '', 1);
     const isInstatus =
-      start !== undefined && readImportSource(start.document) === instatusPeople.source;
+      start !== undefined && readImportSource(start.document) === instatusApi.source;
     return isInstatus ? start.externalId : null;
   }
 
@@ -212,23 +227,36 @@ export class ImportMissingService {
     }
   }
 
-  /** @returns everybody who is in the list, in either reading: the ids there, and the hashes of the addresses. */
-  private async readPresent(
-    importId: string,
-    suppressionKey: string,
-  ): Promise<ReadonlySet<string>> {
-    const present = new Set<string>();
+  /**
+   * Reads who is in the list. The address counts and not the id there, which stays when somebody's address is changed or removed.
+   */
+  private async readPresent(importId: string, suppressionKey: string): Promise<IPresentPeople> {
+    const hashes = new Set<string>();
+    const readings: Array<ReadonlySet<string>> = [];
     for (const kind of [activeSubscriber, recountedSubscriber] as const) {
+      const ids = new Set<string>();
       for await (const batch of this.staging.readBatches(importId, kind, subscribersAtOnce)) {
-        const hashes = await Promise.all(
+        const found = await Promise.all(
           batch.map(({ document }) => hashPerson(document, suppressionKey)),
         );
-        const names = [...batch.map(({ externalId }) => externalId), ...hashes.flat()];
-        names.forEach((name) => present.add(name));
+        found.flat().forEach((hash) => hashes.add(hash));
+        batch.forEach(({ externalId }) => ids.add(externalId));
       }
+      readings.push(ids);
     }
-    return present;
+    const [first = hashes, second = hashes] = readings;
+    return {
+      hashes,
+      isSame: first.size === second.size && [...first].every((id) => second.has(id)),
+    };
   }
+}
+
+/** @returns whether more are missing than can be believed; `null` when not. */
+function findCountDoubt(broughtCount: number, missingCount: number): MissingDoubt | null {
+  const { believedAlways, believedShare } = instatusPeople;
+  const mostBelieved = Math.max(believedAlways, broughtCount * believedShare);
+  return missingCount > mostBelieved ? MissingDoubt.tooMany : null;
 }
 
 /** @returns the hash of somebody of the list, with their channel; none for one without an address. */

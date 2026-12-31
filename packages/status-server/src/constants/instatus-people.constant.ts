@@ -1,15 +1,8 @@
-import { ImportSource } from '../enums/import-source.enum.js';
-
 /** How the people of an Instatus page are read, and when somebody counts as gone (F50, the import from Instatus §5). */
 export const instatusPeople = {
-  source: ImportSource.instatus,
-  /** The most rows it gives at once. */
-  pageSize: 100,
-  /** What it says to a key whose role may not read them (raw 20 §1). */
-  refusalCode: 'role_not_allowed',
   /** More missing people than this share of those who came from there cannot be believed: the list is broken, and not everybody left. */
-  believedShare: 0.5,
-  /** So few are believed whatever their share is: on a small page one or two are half of it. */
+  believedShare: 0.25,
+  /** So few are believed whatever their share is: on a small page one or two are a large part of it. */
   believedAlways: 3,
   /** How many subscribers are looked through at once. */
   lookedAtOnce: 500,

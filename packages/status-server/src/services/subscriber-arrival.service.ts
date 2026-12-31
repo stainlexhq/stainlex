@@ -176,7 +176,7 @@ export class SubscriberArrivalService {
     );
     const asked = people.map(({ channel }, place) => ({ channel, addressHash: hashes[place] }));
     const rows = await this.store.reader.readAll<IKnownArrivalRow>({
-      sql: `SELECT subscriber.id, subscriber.state, isWholePage, ${isOwnSql} AS isOwn,
+      sql: `SELECT subscriber.id, subscriber.state, isWholePage, ${isOwnSql} AS isOwn, subscriber.consentJson ->> 'importSource' AS importSource,
     EXISTS (SELECT 1 FROM suppression WHERE addressHash = wanted.value ->> 'addressHash') AS isLeft
   FROM json_each(?2) AS wanted LEFT JOIN subscriber ON subscriber.pageId = ?1
     AND subscriber.channel = wanted.value ->> 'channel' AND subscriber.addressHash = wanted.value ->> 'addressHash'

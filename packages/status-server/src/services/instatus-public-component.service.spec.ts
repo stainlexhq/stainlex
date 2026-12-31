@@ -128,7 +128,7 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
     const { reader } = world.access.server.store;
     expect(
       await reader.readAll({
-        sql: 'SELECT id, isWholePage FROM subscriber ORDER BY id',
+        sql: "SELECT replace(address, '@example.com', '') AS id, isWholePage FROM subscriber ORDER BY 1",
         values: [],
       }),
     ).toEqual([
@@ -138,7 +138,7 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
     ]);
     expect(
       await reader.readAll({
-        sql: 'SELECT subscriberId, componentId FROM subscriberComponent',
+        sql: "SELECT replace(address, '@example.com', '') AS subscriberId, componentId FROM subscriberComponent JOIN subscriber ON id = subscriberId",
         values: [],
       }),
     ).toEqual([{ subscriberId: 'cm0oneofboth0000000000000', componentId: fogRelay }]);

@@ -202,9 +202,9 @@ describe('an import from Instatus with its people (F50, task 1909)', () => {
   /** @returns each person with their state and what they hear of. */
   async function listPeople(): Promise<string[]> {
     const rows = await world.access.server.store.reader.readAll<{ line: string }>({
-      sql: `SELECT id || ' ' || state || ' ' || CASE isWholePage WHEN 1 THEN 'everything' ELSE COALESCE((
+      sql: `SELECT replace(address, '@example.com', '') || ' ' || state || ' ' || CASE isWholePage WHEN 1 THEN 'everything' ELSE COALESCE((
     SELECT group_concat(name, ', ' ORDER BY name) FROM subscriberComponent JOIN component ON component.id = componentId
-    WHERE subscriberId = subscriber.id), 'nothing') END AS line FROM subscriber ORDER BY id`,
+    WHERE subscriberId = subscriber.id), 'nothing') END AS line FROM subscriber ORDER BY address`,
       values: [],
     });
     return rows.map(({ line }) => line);
@@ -228,8 +228,8 @@ describe('an import from Instatus with its people (F50, task 1909)', () => {
       first.added.find(({ subject }) => subject === ImportSubject.emailSubscribers)?.count,
     ).toBe(4);
     expect(await listPeople()).toEqual([
-      ...['ada active everything', 'bob active North Mooring, South Mooring'],
-      ...['cyd active Fog Relay', 'dan active nothing', 'elisms held everything'],
+      ...['+442079460000 held everything', 'ada active everything'],
+      ...['bob active North Mooring, South Mooring', 'cyd active Fog Relay', 'dan active nothing'],
     ]);
     const asked = world.instatus.paths.filter((path) => !path.startsWith('/v2/pages'));
     expect(asked[0]).toContain('/subscribers?status=confirmed&per_page=1&');
@@ -242,8 +242,8 @@ describe('an import from Instatus with its people (F50, task 1909)', () => {
     expect(second.added).toMatchObject([{ title: '1 person who left', count: 1 }]);
     expect(second.refreshed).toEqual([]);
     expect(await listPeople()).toEqual([
-      ...['ada active everything', 'cyd active Fog Relay'],
-      ...['dan active nothing', 'elisms held everything'],
+      ...['+442079460000 held everything', 'ada active everything'],
+      ...['cyd active Fog Relay', 'dan active nothing'],
     ]);
     const before = await readTables();
     world.access.clock.advance(60_000);

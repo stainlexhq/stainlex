@@ -17,6 +17,10 @@ import { describeImportReport } from './describe-import.function.js';
 
 const { ask, keep } = OldSubscriberChoice;
 
+/** What is said of a list that nobody here can read. */
+const unexpectedText =
+  'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.';
+
 let world: InstatusPeopleWorld;
 
 beforeEach(async () => {
@@ -47,9 +51,9 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
 
     await world.importPeople(keep);
     const rows = await world.listSubscribers();
-    expect(rows.map(({ id, state }) => [id, state])).toEqual([
-      ['ada', 'active'],
-      ['bob', 'active'],
+    expect(rows.map(({ address, state }) => [address, state])).toEqual([
+      ['ada@example.com', 'active'],
+      ['bob@example.com', 'active'],
     ]);
     const proof = JSON.parse(rows[0]?.consentJson ?? '') as Record<string, string | number>;
     expect(proof).toMatchObject({ importSource: 'instatus', importPageId: instatusPageId });
@@ -64,10 +68,14 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
   it('asks each once, and mails nobody by itself', async () => {
     world.people = [person('ada')];
     await world.importPeople(ask);
-    expect(await world.listSubscribers()).toMatchObject([{ id: 'ada', state: 'unconfirmed' }]);
+    expect(await world.listSubscribers()).toMatchObject([
+      { address: 'ada@example.com', state: 'unconfirmed' },
+    ]);
     expect(
-      await world.query("SELECT kind, externalId FROM importedRow WHERE kind <> 'subscriber'"),
-    ).toEqual([{ kind: 'waitingQuestion', externalId: 'ada' }]);
+      await world.query(
+        "SELECT kind, address FROM importedRow JOIN subscriber ON subscriber.id = externalId WHERE kind <> 'subscriber'",
+      ),
+    ).toEqual([{ kind: 'waitingQuestion', address: 'ada@example.com' }]);
     expect(await world.query('SELECT 1 FROM notice')).toEqual([]);
     expect(world.subscribers.mailer.mails).toEqual([]);
 
@@ -104,11 +112,11 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
     const { counts } = await world.importPeople(keep);
     expect(counts).toMatchObject({ added: 1, held: 3 });
     const rows = await world.listSubscribers();
-    expect(rows.map(({ address, id, state }) => [id, state, address])).toEqual([
-      ['ada', 'active', 'ada@example.com'],
-      ['adasms', 'held', '5417543010'],
-      ['bobsms', 'held', '+442079460000'],
-      ['cydwebhook', 'held', hook],
+    expect(rows.map(({ address, state }) => [address, state])).toEqual([
+      ['+442079460000', 'held'],
+      ['5417543010', 'held'],
+      ['ada@example.com', 'active'],
+      [hook, 'held'],
     ]);
     expect(await world.query('SELECT 1 FROM notice')).toEqual([]);
   });
@@ -128,7 +136,7 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
     const rows = await world.listSubscribers();
     expect(rows.map(({ isWholePage }) => isWholePage)).toEqual(Array.from(rows, () => 0));
     const chosen = await world.query<{ line: string }>(
-      "SELECT subscriberId || ' ' || componentId AS line FROM subscriberComponent ORDER BY 1",
+      "SELECT replace(address, '@example.com', ' ') || componentId AS line FROM subscriberComponent JOIN subscriber ON id = subscriberId ORDER BY 1",
     );
     expect(chosen.map(({ line }) => line)).toEqual([
       ...['bob c-one', 'cyd c-two', 'eli c-one', 'fay c-in-1', 'fay c-in-2'],
@@ -144,8 +152,8 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
     // Nobody is new, so nothing is asked.
     expect((await world.importPeople()).counts).toMatchObject({ refreshed: 1, known: 1 });
     expect(await world.listSubscribers()).toMatchObject([
-      { id: 'ada', state: 'active', isWholePage: 0 },
-      { id: 'bob', state: 'active', isWholePage: 1 },
+      { address: 'ada@example.com', state: 'active', isWholePage: 0 },
+      { address: 'bob@example.com', state: 'active', isWholePage: 1 },
     ]);
     const before = await world.readAll();
     world.access.clock.advance(86_400_000);
@@ -195,12 +203,12 @@ describe('the people of Instatus: the key and the answers (F50, task 1909)', () 
   });
 
   /** Expects that the rest goes on without people, and that one sentence says why, with nothing of what came. */
-  async function expectWithoutPeople(): Promise<void> {
+  async function expectWithoutPeople(text = unexpectedText): Promise<void> {
     const { importId, report } = await world.preview();
     expect(findLine(report, ImportSubject.components)).toMatchObject({ count: 4 });
     expect(findLine(report, ImportSubject.refusedSubscribers)).toMatchObject({
       title: 'Your subscribers stay at Instatus',
-      text: 'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.',
+      text,
     });
     expect(findLine(report, ImportSubject.refusedLists)).toBeUndefined();
     expect(report.question).toBeNull();
@@ -275,6 +283,19 @@ describe('the people of Instatus: the key and the answers (F50, task 1909)', () 
     const body = [person('bob')];
     world.answerFirst = (): IPeopleAnswer => ({ status: 200, body });
     await expectWithoutPeople();
+  });
+
+  it('goes on without people when Instatus fails for them again and again', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(keep);
+    world.answerFirst = (): IPeopleAnswer => ({ status: 500, body: { error: 'bob@example.com' } });
+    await expectWithoutPeople(
+      'Instatus failed again and again when it was asked for them, so import again later; what is already here stays.',
+    );
+    world.answerFirst = (path): IPeopleAnswer | null =>
+      path.endsWith('per_page=100&page=1') ? { status: 502, body: {} } : null;
+    expect(await world.importPeople()).toMatchObject({ takenOutCount: 0 });
+    expect(await world.listNames()).toEqual(['ada']);
   });
 
   it('has no address in a report, a log, an address or a line of the change log', async () => {

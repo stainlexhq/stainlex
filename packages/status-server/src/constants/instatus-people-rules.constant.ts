@@ -16,6 +16,8 @@ const doubtTexts: Readonly<Record<MissingDoubt, (doubt: IMissingDoubt) => string
     `Instatus gave an empty list, and ${countThings(broughtCount, 'person', 'people')} here came from it. Nobody is taken out. Look at the subscribers there, then import again.`,
   [MissingDoubt.otherPage]: () =>
     'The people who are here came from another page at Instatus, so nobody can tell from this one who has left. Nobody is taken out.',
+  [MissingDoubt.unsteady]: ({ broughtCount, missingCount }) =>
+    `The list at Instatus changed while it was read, so nobody can tell whether ${formatCount(missingCount)} of the ${formatCount(broughtCount)} people who came from there have left. Nobody is taken out. Import again at a quiet time.`,
   [MissingDoubt.tooMany]: ({ broughtCount, missingCount }) =>
     `${formatCount(missingCount)} of the ${formatCount(broughtCount)} people who came from Instatus are not in its list any more. That is more than can be believed, so nobody is taken out. Look at the subscribers there. Whoever really left can be deleted here under Subscribers.`,
 };
@@ -24,6 +26,8 @@ const doubtTexts: Readonly<Record<MissingDoubt, (doubt: IMissingDoubt) => string
 const gapTexts: Readonly<Record<PeopleGap, string>> = {
   [PeopleGap.refused]:
     'This key may not read them. Make a key with the role Member there and import again; what is already here stays.',
+  [PeopleGap.failing]:
+    'Instatus failed again and again when it was asked for them, so import again later; what is already here stays.',
   [PeopleGap.unexpected]:
     'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.',
 };
@@ -37,9 +41,9 @@ export const instatusPeopleRules: ReadonlyArray<readonly [ImportOutcome, IImport
       count: ({ arrivals }) => arrivals.takenOutCount,
       title: (count) => countThings(count, 'person who left', 'people who left'),
       text: () =>
-        'They came with an earlier import and are not in the list at Instatus any more. They are taken out here, and only a code made from each address is kept, so that nobody writes to them again.',
+        'Their addresses came with an earlier import and are not in the list at Instatus any more. They are taken out here, and only a code made from each address is kept, so that nobody writes to them again.',
       doneText: () =>
-        'They came with an earlier import and are not in the list at Instatus any more. Only a code made from each address is kept, so that nobody writes to them again.',
+        'Their addresses came with an earlier import and are not in the list at Instatus any more. Only a code made from each address is kept, so that nobody writes to them again.',
     },
   ],
   [

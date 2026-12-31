@@ -225,11 +225,12 @@ export class InstatusPeopleWorld implements IHttpRequester {
   }
 
   listSubscribers(): Promise<ISubscriberTestRow[]> {
-    return this.query<ISubscriberTestRow>('SELECT * FROM subscriber ORDER BY id');
+    return this.query<ISubscriberTestRow>('SELECT * FROM subscriber ORDER BY address');
   }
 
+  /** @returns who is here by email, by the name in their address. */
   async listNames(): Promise<string[]> {
-    return (await this.listSubscribers()).map(({ id }) => id);
+    return (await this.listSubscribers()).map(({ address }) => address.replace('@example.com', ''));
   }
 
   /** @returns the hash of somebody's address. */
@@ -239,9 +240,9 @@ export class InstatusPeopleWorld implements IHttpRequester {
   }
 
   /** Makes somebody one who chose here themselves. */
-  makeOwn(id: string): Promise<void> {
+  makeOwn(name: string): Promise<void> {
     return this.write(
-      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true')) WHERE id = '${id}'`,
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true')) WHERE address = '${name}@example.com'`,
     );
   }
 

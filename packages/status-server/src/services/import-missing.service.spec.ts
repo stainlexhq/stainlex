@@ -75,9 +75,12 @@ describe('ImportMissingService (F50, task 1909)', () => {
     await world.importPeople(keep);
     await world.makeOwn('ada');
     await world.subscribers.subscribe('signed@example.com');
-    for (const [id, source] of Object.entries({ bob: 'A list', cyd: 'Imported from Statuspage' })) {
+    for (const [name, source] of Object.entries({
+      bob: 'A list',
+      cyd: 'Imported from Statuspage',
+    })) {
       await world.write(
-        `UPDATE subscriber SET consentJson = json_object('at', 1, 'text', 'x', 'source', '${source}') WHERE id = '${id}'`,
+        `UPDATE subscriber SET consentJson = json_object('at', 1, 'text', 'x', 'source', '${source}') WHERE address = '${name}@example.com'`,
       );
     }
     world.people = [person('eli')];
@@ -146,15 +149,81 @@ describe('ImportMissingService (F50, task 1909)', () => {
     expect(world.paths.filter((path) => path.endsWith(firstPage))).toHaveLength(1);
   });
 
-  it('does not bring somebody who left between the two readings', async () => {
+  it('does not bring somebody who left between the two readings, and takes nobody out then', async () => {
     world.people = [person('ada'), person('bob')];
     await world.importPeople(keep);
     world.people = [person('ada'), person('new')];
     onSecondReading(() => {
       world.people = [person('ada')];
     });
-    expect(await world.importPeople(ask)).toMatchObject({ takenOutCount: 1 });
+    expect(await world.importPeople(ask)).toMatchObject({
+      ...{ takenOutCount: 0, doubt: { reason: MissingDoubt.unsteady, missingCount: 1 } },
+    });
+    expect(await world.listNames()).toEqual(['ada', 'bob']);
+  });
+
+  it('takes nobody out when the order changes while the list is read, and says so', async () => {
+    world.people = listPeople(250);
+    await world.importPeople(keep);
+    const { people } = world;
+    // Ten of the first page and ten of the second change places after the first page, in both readings alike.
+    const swapped = [
+      ...[...people.slice(0, 90), ...people.slice(100, 110)],
+      ...[...people.slice(90, 100), ...people.slice(110)],
+    ];
+    world.answerFirst = (path): null => {
+      world.people = path.endsWith('per_page=100&page=2') ? swapped : people;
+      return null;
+    };
+    const { importId, report } = await world.preview();
+    const line = findLine(report, ImportSubject.keptLeavers);
+    expect(line?.text).toContain('Nobody is taken out');
+    expect(await world.importer.subscribers.write(importId)).toMatchObject({
+      ...{ takenOutCount: 0, doubt: { reason: MissingDoubt.unsteady, missingCount: 10 } },
+    });
+    expect(await world.listNames()).toHaveLength(250);
+    expect(await world.query('SELECT 1 FROM suppression')).toEqual([]);
+  });
+
+  it('takes out an address that was removed there', async () => {
+    world.people = [person('ada'), person('bob')];
+    await world.importPeople(keep);
+    world.people = [person('ada'), person('bob', { email: null })];
+    expect(await world.importPeople()).toMatchObject({ takenOutCount: 1, doubt: null });
     expect(await world.listNames()).toEqual(['ada']);
+    expect(await world.query('SELECT addressHash FROM suppression')).toEqual([
+      { addressHash: await world.hash('bob') },
+    ]);
+  });
+
+  it('takes out an address that was changed there, and asks about the new one as about anybody new', async () => {
+    world.people = ['ada', 'bob', 'own'].map((name) => person(name));
+    await world.importPeople(keep);
+    await world.makeOwn('own');
+    world.people = [
+      person('ada'),
+      person('bob', { email: 'bob.new@example.com' }),
+      person('own', { email: 'own.new@example.com' }),
+    ];
+    const { importId, report } = await world.preview();
+    expect(report.question?.count).toBe(2);
+    expect(findLine(report, ImportSubject.peopleWhoLeft)?.count).toBe(1);
+    expect(findLine(report, ImportSubject.peopleWhoLeftHere)).toBeUndefined();
+
+    await world.importer.choices.save(importId, ask);
+    expect(await world.importer.subscribers.write(importId)).toMatchObject({
+      ...{ takenOutCount: 1, counts: { asked: 2, left: 0 } },
+    });
+    const states = (await world.listSubscribers()).map(({ address, state }) => [address, state]);
+    expect(states).toEqual([
+      ['ada@example.com', 'active'],
+      ['bob.new@example.com', 'unconfirmed'],
+      ['own.new@example.com', 'unconfirmed'],
+      ['own@example.com', 'active'],
+    ]);
+    const before = await world.readAll();
+    await world.importPeople();
+    expect(await world.readAll()).toEqual(before);
   });
 
   it('takes nobody out for an empty or a refused list', async () => {
@@ -215,19 +284,21 @@ describe('ImportMissingService (F50, task 1909)', () => {
   });
 
   it('takes nobody out when more are missing than can be believed, and says so', async () => {
-    world.people = listPeople(10);
+    world.people = listPeople(16);
     await world.importPeople(keep);
-    world.people = listPeople(4);
+    world.people = listPeople(11);
     const { importId, report } = await world.preview();
     const line = findLine(report, ImportSubject.keptLeavers);
     expect(line).toMatchObject({ outcome: ImportOutcome.left, code: 'Status/ImportIncomplete' });
-    expect(line?.text).toContain('6 of the 10 people');
+    expect(line?.text).toContain('5 of the 16 people');
+    expect(line?.text).toContain('nobody is taken out');
     expect(await world.importer.subscribers.write(importId)).toMatchObject({
       ...{ takenOutCount: 0, doubt: { reason: MissingDoubt.tooMany } },
     });
 
-    world.people = listPeople(5);
-    expect(await world.importPeople()).toMatchObject({ takenOutCount: 5, doubt: null });
+    // A quarter is not more than a quarter.
+    world.people = listPeople(12);
+    expect(await world.importPeople()).toMatchObject({ takenOutCount: 4, doubt: null });
   });
 
   it('brings back nobody who left here, also after a restore', async () => {
@@ -261,11 +332,54 @@ describe('ImportMissingService (F50, task 1909)', () => {
   it('brings nobody back who is gone, though no hash is left of them', async () => {
     world.people = [person('ada'), person('bob')];
     await world.importPeople(keep);
-    await world.write("DELETE FROM subscriber WHERE id = 'ada'");
+    await world.write("DELETE FROM subscriber WHERE address = 'ada@example.com'");
     for (const choice of [keep, ask]) {
       expect((await world.importPeople(choice)).counts).toMatchObject({ left: 1, known: 1 });
       expect(await world.listNames()).toEqual(['bob']);
     }
+  });
+});
+
+describe('what people of Instatus chose, run again (F50, task 1909)', () => {
+  /** @returns what is chosen here, as `<person> <component>`. */
+  async function listChosen(): Promise<string[]> {
+    const rows = await world.query<{ line: string }>(
+      "SELECT replace(address, '@example.com', ' ') || componentId AS line FROM subscriberComponent JOIN subscriber ON id = subscriberId ORDER BY 1",
+    );
+    return rows.map(({ line }) => line);
+  }
+
+  it('never widens when the team moves a chosen component out of its group here', async () => {
+    world.people = [person('ada', { all: false, components: ['group1', 'c-in-1'] })];
+    await world.importPeople(keep);
+    expect(await listChosen()).toEqual(['ada c-in-1']);
+    await world.access.server.database.writeBatch([
+      { sql: `UPDATE component SET groupId = NULL WHERE id = 'c-in-1'`, values: [] },
+    ]);
+    expect((await world.importPeople()).counts).toMatchObject({ refreshed: 0, known: 1 });
+    expect(await listChosen()).toEqual(['ada c-in-1']);
+  });
+
+  it('leaves the choice of whoever another service brought', async () => {
+    world.people = [person('ada', { all: false, components: ['c-one'] })];
+    await world.importPeople(keep);
+    await world.write(
+      "UPDATE subscriber SET consentJson = json_remove(consentJson, '$.importSource')",
+    );
+    world.people = [person('ada2', { email: 'ada@example.com' }), person('bob')];
+    expect((await world.importPeople(keep)).counts).toMatchObject({ refreshed: 0, known: 1 });
+    expect(await listChosen()).toEqual(['ada c-one']);
+    expect((await world.listSubscribers())[0]).toMatchObject({ isWholePage: 0 });
+  });
+
+  it('gives whoever left and came back there what they chose then', async () => {
+    world.people = [person('bob')];
+    await world.importPeople(keep);
+    const again = { email: 'bob@example.com', all: false, components: ['c-one'] };
+    world.people = [person('bob2', again)];
+    expect((await world.importPeople()).counts).toMatchObject({ refreshed: 1 });
+    expect(await listChosen()).toEqual(['bob c-one']);
+    expect((await world.listSubscribers())[0]).toMatchObject({ isWholePage: 0, state: 'active' });
   });
 });
 

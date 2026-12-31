@@ -4,4 +4,6 @@ export enum PeopleGap {
   refused = 'refused',
   /** What came is not as this release expects it. Nobody is guessed. */
   unexpected = 'unexpected',
+  /** The service failed again and again when it was asked for them, and for nothing else. */
+  failing = 'failing',
 }

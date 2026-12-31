@@ -13,7 +13,7 @@ export interface IMissingDoubt {
   reason: MissingDoubt;
   /** How many are here by an import from that very page. */
   broughtCount: number;
-  /** How many of them are not in its list; 0 when nobody can tell. */
+  /** How many of them are not in its list, as far as it was read. */
   missingCount: number;
 }
 

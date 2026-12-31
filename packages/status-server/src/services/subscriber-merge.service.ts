@@ -147,8 +147,10 @@ function isCompared({ known, person }: IKnownArrival, outcome: SubscriberArrival
  *   here under the old one.
  */
 function toComparedId({ known, person }: IKnownArrival, notedIds: ReadonlySet<string>): string {
-  const { id, state } = known;
+  const { id, importSource, state } = known;
   if (id === null || state === SubscriberState.unconfirmed) return person.id;
+  // What another service wrote of them is no word of this one.
+  if ((person.consent.importSource ?? null) !== importSource) return person.id;
   return notedIds.has(id) ? id : person.id;
 }
 

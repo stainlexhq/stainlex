@@ -34,6 +34,8 @@ export interface IImportListProgress {
   isRefused: boolean;
   /** Of the people of Instatus: why there is nothing of the list. */
   gap?: PeopleGap;
+  /** Of the same: whether somebody stood in the list twice, so that somebody else may be in none of its pages. */
+  isUnsteady?: boolean;
   /** When the last page was read, in milliseconds since 1970. This and the next three are left out for Statuspage. */
   readAtMs?: number;
   /** How many of its things the public page does not show. Nothing else is kept of them. */

@@ -29,6 +29,7 @@ import { ImportUptimeReaderService } from './services/import-uptime-reader.servi
 import { ImportWriteService } from './services/import-write.service.js';
 import { InstatusAccountService } from './services/instatus-account.service.js';
 import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
+import { InstatusIdentityService } from './services/instatus-identity.service.js';
 import { InstatusPeopleReader } from './services/instatus-people-reader.service.js';
 import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
 import { InstatusPublicComponentService } from './services/instatus-public-component.service.js';
@@ -63,6 +64,7 @@ function createSubscriberImport(
     },
     new ImportLeaverService(store, staging, clock),
     new ImportMissingService(store, staging, clock),
+    new InstatusIdentityService(store.reader),
   );
 }
 

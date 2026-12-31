@@ -306,12 +306,14 @@ Built on the documentation: **no real list of subscribers was seen yet**, so all
 - **One place knows the shape:** `readInstatusSubscriber`. `confirmed`, `approved` and `all` must be there as yes or no, `components` as a list of ids or of objects with an `id`. Anything else, in any row, is taken for no list at all: the rest goes on without people, as after a refusal, and the report says so and what to do (decided 2026-12-31).
   Only whoever is confirmed and approved is staged. Somebody with an address and a telephone number is two subscribers here, one of them held.
 - **Choices.** `all` with a list of components is that list. A chosen group stands for its components only while nothing else that was chosen is gone, since the missing one may have been the one of that group.
-- **Kept once is kept.** Whom an earlier import brought as active is not in the question again, and still follows what they choose at Instatus.
-- **Who is missing** came from this very page there (`importSource` and `importPageId` in `consentJson`), is in neither of two readings, by id and by address, and has neither confirmed nor chosen here. The second reading is made only when somebody is missing;
-  who comes over is then who is in the second. Nobody is taken out, and the report says why, when the list is empty, refused or not read twice to its end, when those who are here came from another page there, or when more than half of them and more than three
-  are missing. That last figure is a choice.
+- **Kept once is kept.** Whom an earlier import brought as active is not in the question again, and still follows what they choose at Instatus, also when they left there and came back under a new id.
+- **Who somebody is here** (`InstatusIdentityService`): the id here is a keyed hash of the id there and the address. So an address that was changed there is somebody new, about whom the question is, and the old one leaves.
+- **Who is missing** came from this very page there (`importSource` and `importPageId` in `consentJson`), has an address that is in neither of two readings, and has neither confirmed nor chosen here. The second reading is made only when somebody is
+  missing; who comes over is then who is in the second.
+- **Nobody is taken out,** and the report says why and how many it is about, when the list is empty, refused or not read twice to its end; when somebody stood in it twice or the two readings had other people, since then the order changed and somebody
+  may be in none of the pages; when those who are here came from another page there; or when more than a quarter of them and more than three are missing (decided 2026-12-31). On a page where people sign up all the time two readings may never be the same.
 - **A leave here always wins** over such a proof, whatever its day: it is only the day of the reading, and an import into a restored copy can come before the server has read who left (`LeaveRecordService`).
-- **A refusal or a list that is not as expected** (`IImportFacts.peopleGap`), at any moment, forgets who was read so far, and the rest goes on. The next reading asks again, since the key may be another one. The report then has no line about people but the one sentence.
+- **A refusal, a list that is not as expected, or an Instatus that fails for them again and again** (`IImportFacts.peopleGap`), at any moment, forgets who was read so far, and the rest goes on. The next reading asks again, since the key may be another one. The report then has no line about people but the one sentence.
 - **Left for 1910:** the other lines that still say "Statuspage", what a first import says about people who left before it, `"subscribers": "refused"` in the JSON, and the progress of the reading.
 
 ## 9. When: in 0.6, or right after?

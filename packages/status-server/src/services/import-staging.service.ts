@@ -282,6 +282,27 @@ export class ImportStagingService {
   }
 
   /**
+   * Counts which of some rows are there already.
+   *
+   * @param importId - the import.
+   * @param kind - what the rows are.
+   * @param externalIds - their ids, a hundred or so.
+   * @returns how many are.
+   */
+  async countKnown(
+    importId: string,
+    kind: ImportItemKind,
+    externalIds: readonly string[],
+  ): Promise<number> {
+    const rows = await this.store.reader.readAll<object>({
+      sql: `SELECT 1 FROM importItem
+  WHERE importId = ?1 AND kind = ?2 AND externalId IN (SELECT value FROM json_each(?3))`,
+      values: [importId, kind, JSON.stringify(externalIds)],
+    });
+    return rows.length;
+  }
+
+  /**
    * Reads the row of the newest import that has it.
    *
    * @param kind - what the row is.
