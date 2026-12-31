@@ -66,7 +66,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Failing tests first.** `it('has every key of the live files, with the same types')`, from the lists in [raw
   15][r15]; `it('shows a cancelled maintenance as completed with a last update')`; `it('gives null for what we do not
   have')`.
-- **Done when.** The unknown `indicator` under maintenance is `none` and marked UNCONFIRMED in the code.
+- **Done when.** The `indicator` under maintenance is `maintenance`, as seen in task 1800 (changed 2026-12-30; it was `none`, UNCONFIRMED).
 - **Risk.** Low.
 - **SP rows.** SP-18, SP-169, SP-170, SP-171, SP-172.
 
