@@ -250,7 +250,7 @@ All read 2026-12-28. Facts already in raw 12, 15 and 16 are cited there.
 | D1 takes the schema as written (partial indexes, `RETURNING`, row-value `IN`) | A spike before release R2 |
 | The R2 store with a custom domain serves `/` only through a rewrite rule | The same spike; `doctor` checks it anyway |
 | Whether each S3-compatible store honours conditional writes | The start-up test, on the user's store |
-| What Statuspage's `indicator` says under maintenance | A recorded page under maintenance; until then `none`, with its text |
+| ~~What Statuspage's `indicator` says under maintenance~~ | Settled 2026-12-30 (task 1800): `maintenance`, a fifth value ([raw 18](../../99-method/raw/18-statuspage-import-answers.md)). Our `/api/v2` says the same since 0.5.1, with the text "Service Under Maintenance"; pages of 0.5.0 say `none` |
 | A one-day uptime request returns that day's figures | M26, against a trial page the user may open |
 | Whether incident notices count as marketing under UK rules. The regulator's page refused our tool | The user's own adviser; the guide says so |
 | Row and page sizes marked as estimates in design §18 | M23's load test |

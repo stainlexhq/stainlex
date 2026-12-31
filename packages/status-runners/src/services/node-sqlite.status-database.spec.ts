@@ -43,6 +43,36 @@ async function fillDatabase(database: NodeSqliteStatusDatabase, rowCount = 200):
   ]);
 }
 
+/** Writes 200 people with an address each, long enough that they fill many pages. */
+async function fillWithAddresses(database: NodeSqliteStatusDatabase): Promise<void> {
+  await database.writeBatch([
+    { sql: 'CREATE TABLE person (id INTEGER PRIMARY KEY, address TEXT NOT NULL)', values: [] },
+    ...Array.from({ length: 200 }, (_, id) => ({
+      sql: 'INSERT INTO person (id, address) VALUES (?1, ?2)',
+      values: [id, `person-${String(id)}@${'x'.repeat(200)}.example.com`],
+    })),
+  ]);
+}
+
+/** Deletes every fifth person, from the given one on, as 0.5.0 did, which left what it deleted readable. */
+async function deleteAsBefore(filePath: string, firstId = 0): Promise<void> {
+  const { DatabaseSync } = await import('node:sqlite');
+  const earlier = new DatabaseSync(filePath);
+  earlier.exec(`PRAGMA secure_delete = OFF; DELETE FROM person WHERE id % 5 = ${String(firstId)}`);
+  earlier.close();
+}
+
+/** @returns whose address stands somewhere in the bytes of a file, by their ids. */
+function findAddresses(bytes: Uint8Array): number[] {
+  const text = Buffer.from(bytes).toString('latin1');
+  return [...new Set([...text.matchAll(/person-(\d+)@/g)].map(([, id]) => Number(id)))];
+}
+
+/** @returns the deleted people, every fifth from the given one on, of whom the address is still there. */
+function findDeleted(bytes: Uint8Array, firstId = 0): number[] {
+  return findAddresses(bytes).filter((id) => id % 5 === firstId);
+}
+
 /** Overwrites ten pages in the middle of a file, its header left as it was. */
 async function damageMiddle(filePath: string): Promise<void> {
   const file = await open(filePath, 'r+');
@@ -96,6 +126,47 @@ describe('NodeSqliteStatusDatabase', () => {
       nodeVersion,
     );
     database.close();
+  });
+
+  it('leaves nothing of what is deleted, in the file or in a backup of it', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
+    await fillWithAddresses(database);
+    await database.writeBatch([{ sql: 'DELETE FROM person WHERE id % 5 = 0', values: [] }]);
+
+    const backup = await database.backUp();
+    expect(findDeleted(backup)).toEqual([]);
+    expect(findAddresses(backup)).toHaveLength(160);
+    closeDatabases();
+    expect(findDeleted(await readFile(filePath))).toEqual([]);
+  });
+
+  it('clears what an earlier release left of deleted rows, once for each file', async () => {
+    const filePath = join(folder, 'status.sqlite');
+    await fillWithAddresses(await openDatabase(filePath));
+    closeDatabases();
+    await deleteAsBefore(filePath);
+    const database = await openDatabase(filePath);
+    expect(findDeleted(await database.backUp())).not.toEqual([]);
+
+    await database.clearDeletedOnce();
+
+    const backup = await database.backUp();
+    expect(findDeleted(backup)).toEqual([]);
+    closeDatabases();
+    expect(findDeleted(await readFile(filePath))).toEqual([]);
+    expect(findAddresses(await readFile(filePath))).toHaveLength(160);
+
+    // The mark is in the file, so neither the next start nor a backup that is brought back writes it anew.
+    const { size, mtimeMs } = await stat(filePath);
+    await (await openDatabase(filePath)).clearDeletedOnce();
+    closeDatabases();
+    expect(await stat(filePath)).toMatchObject({ size, mtimeMs });
+    const copyPath = join(folder, 'copy.sqlite');
+    await writeFile(copyPath, backup);
+    await deleteAsBefore(copyPath, 1);
+    await (await openDatabase(copyPath)).clearDeletedOnce();
+    expect(findDeleted(await readFile(copyPath), 1)).not.toEqual([]);
   });
 
   it('refuses a damaged file with DatabaseUnusable', async () => {

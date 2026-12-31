@@ -229,7 +229,8 @@ describe.each(['a folder', 'an S3 store'] as const)(
       for (const mark of ['Note', 'DraftName', 'DraftText', 'Metadata', 'KeyName', 'Check']) {
         expect(marks).toContain(`MarkedPrivate${mark}`);
       }
-      expect(marks).toContain('MarkedPrivateIdempotencyKey');
+      // The change log has only a hash of it.
+      expect(marks).not.toContain('MarkedPrivateIdempotencyKey');
 
       await expectTakenInOnce([opened]);
     });

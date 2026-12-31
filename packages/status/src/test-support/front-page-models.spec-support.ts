@@ -295,7 +295,7 @@ export function createDowntimeModel(): ISiteModel {
     serial: 58,
     changedAtMs: Date.parse('2027-01-10T22:00Z'),
     days: { firstDay: '2026-10-13', lastDay: '2027-01-10' },
-    overallStatus: OverallStatus.systemUnderMaintenance,
+    overallStatus: OverallStatus.serviceUnderMaintenance,
     components: calm.components.map((component) => ({
       ...component,
       uptime: runsById.get(component.id) ?? component.uptime,

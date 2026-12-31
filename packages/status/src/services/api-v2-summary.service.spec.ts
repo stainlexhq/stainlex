@@ -315,7 +315,9 @@ describe('ApiV2SummaryService (F50, task 1766)', () => {
     [OverallStatus.minorServiceOutage, 'minor'],
     [OverallStatus.partialSystemOutage, 'major'],
     [OverallStatus.majorSystemOutage, 'critical'],
-    [OverallStatus.systemUnderMaintenance, 'none'],
+    [OverallStatus.serviceUnderMaintenance, 'maintenance'],
+    // In a model from before 2026-12-30.
+    [OverallStatus.systemUnderMaintenance, 'maintenance'],
   ])('gives %s the indicator %s', (overallStatus, indicator) => {
     const files = readApiV2Files({ ...createGoodDayModel(), overallStatus });
 

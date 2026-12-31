@@ -13,6 +13,7 @@ import type { IApiRoute } from '../interfaces/i-route.js';
 import { isJsonObject } from './api-body.function.js';
 import { readApiForm } from './api-form-body.function.js';
 import { createApiRefusal, toApiRefusal } from './api-refusal.function.js';
+import { hashWithPageKey } from './hash-with-page-key.function.js';
 import { readPage } from './read-page.function.js';
 
 /** What keeps readers from getting what is saved. */
@@ -20,6 +21,13 @@ interface IPublishingNoteRow {
   behindSince: number | null;
   restoredAt: number | null;
   failingSince: number | null;
+}
+
+/** What a change's id is made from. */
+interface IChangeIdSourceRow {
+  suppressionKey: string;
+  /** Whether the log has the key as it was sent. */
+  isKeptAsSent: 0 | 1;
 }
 
 /** Reads JSON that a stranger sent; `undefined` for what is none. */
@@ -120,7 +128,7 @@ export class ApiFrameService {
       headers: request.headers,
       request: {
         seenRevision: null,
-        change: { id: this.readChangeId(request), pageId: page.id, actor },
+        change: { id: await this.readChangeId(request), pageId: page.id, actor },
       },
     };
   }
@@ -150,9 +158,10 @@ export class ApiFrameService {
 
   /**
    * @returns the id of the change. A repeated one gives the first result through the rule for every write (F50, design part
-   *   1 §4.2), also when both calls come at once.
+   *   1 §4.2), also when both calls come at once. A script may take somebody's address for a key, so the log gets a keyed hash. A
+   *   key that 0.5.0 kept as it was sent stays the id, or a repeat after the upgrade would make its change twice.
    */
-  private readChangeId({ headers }: Request): string {
+  private async readChangeId({ headers }: Request): Promise<string> {
     const key = headers.get('Idempotency-Key');
     if (key === null) {
       return createStatusId(this.random);
@@ -160,6 +169,13 @@ export class ApiFrameService {
     if (!apiRules.idempotencyKeyPattern.test(key)) {
       throw createApiRefusal(400, 'An Idempotency-Key has 1 to 255 characters, all of them ASCII.');
     }
-    return key;
+    const [source] = await this.reader.readAll<IChangeIdSourceRow>({
+      sql: `SELECT suppressionKey, EXISTS (SELECT 1 FROM change WHERE id = ?1) AS isKeptAsSent
+  FROM page ORDER BY id LIMIT 1`,
+      values: [key],
+    });
+    return source?.isKeptAsSent === 1
+      ? key
+      : hashWithPageKey(source?.suppressionKey ?? '', `Idempotency-Key ${key}`);
   }
 }
