@@ -12,6 +12,7 @@ import { listReadParts, listWrittenParts } from './import-parts.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderStatuspageName } from './statuspage-name.function.js';
 
 const { reading, writing } = importScreenWords;
 
@@ -96,7 +97,7 @@ export class ImportProgressContentService {
       hiddenFields: new Map([['action', 'goOn']]),
       ...{ consequence: goOnConsequence, buttonLabel: goOn },
     });
-    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${readAfresh}</a></p>`;
+    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${renderStatuspageName(readAfresh)}</a></p>`;
     return safeHtml`<div class="columns"><div class="stack">${renderParts(listWrittenParts(step, true), states)}</div>
 <div class="stack">${form}${afresh}</div></div>`;
   }

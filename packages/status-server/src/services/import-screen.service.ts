@@ -20,9 +20,10 @@ import { isLackingIncidents } from './import-hold.function.js';
 import { isSessionOpen } from './is-session-open.function.js';
 import { isStatuspageKey } from './is-statuspage-key.function.js';
 import { readPage } from './read-page.function.js';
-import { safeHtml } from './safe-html.function.js';
+import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
+import { renderStatuspageName } from './statuspage-name.function.js';
 
 /**
  * The screen of the import (F50, design appendix §D, screen 11): from the key of Statuspage to the report, on one address. What it shows
@@ -102,11 +103,7 @@ export class ImportScreenService {
     // Somebody else has chosen, or the key is dropped: the screen says how it is.
     if (pages === null) return toScreen();
     const content = starts.renderChoice(pages, member, words.choice.missing);
-    return this.respond(
-      member,
-      { title: words.choice.title, note: words.choice.note, content },
-      422,
-    );
+    return this.respond(member, toChoice(content), 422);
   }
 
   /** Begins to write, once the question has its answer. */
@@ -145,8 +142,7 @@ export class ImportScreenService {
     const { importer, runs, starts } = this.parts;
     const { isBusy, pages } = runs.state;
     if (pages !== null) {
-      const { note, title } = words.choice;
-      return this.guard(member, { title, note, content: starts.renderChoice(pages, member) });
+      return this.guard(member, toChoice(starts.renderChoice(pages, member)));
     }
     const standing = await importer.standings.find();
     // The lease alone can also be that of a list from a file.
@@ -211,7 +207,8 @@ export class ImportScreenService {
 
   private toStart(member: ISignedInMember, error?: string): IImportScreenBody {
     const { note, title } = words.start;
-    return { title, note, content: this.parts.starts.renderStart(member, error) };
+    const content = this.parts.starts.renderStart(member, error);
+    return { title, heading: renderStatuspageName(title), note, content };
   }
 
   /** @returns how far the work is that goes on now, here or in another process. */
@@ -223,7 +220,9 @@ export class ImportScreenService {
     }
     const progress =
       stage === ImportStage.reading ? await importer.standings.readProgress(importId) : null;
-    return { title: words.reading.title, content: progresses.renderReading(progress) };
+    const { title } = words.reading;
+    const content = progresses.renderReading(progress);
+    return { title, heading: renderStatuspageName(title), content };
   }
 
   private async toPreview(
@@ -242,8 +241,10 @@ export class ImportScreenService {
     if (report === null) return this.toStart(member);
     const { zoneId } = resolvePersonZone(request, page?.timeZone ?? 'UTC');
     const time = words.readAt(formatClockBeside(atMs, clock.now().getTime(), zoneId));
+    const title = words.title(report.pageName);
     return {
-      title: words.title(report.pageName),
+      title,
+      heading: renderStatuspageName(title),
       note: safeHtml`${words.note} ${time} <a href="${importAgainPath}">${words.readAgain}</a>`,
       content: previews.renderContent(report, member, choice, error),
     };
@@ -255,7 +256,7 @@ export class ImportScreenService {
     const isLacking = await isLackingIncidents(reader, clock.now().getTime());
     return {
       title,
-      ...(isLacking ? { note: lacking } : {}),
+      ...(isLacking ? { note: renderStatuspageName(lacking) } : {}),
       message: renderMessage({ tone: 'ask', title: stopped, text }),
       content: progresses.renderStopped(step, member),
     };
@@ -293,21 +294,30 @@ export class ImportScreenService {
   /** Answers with the screen: with the menu once there is a page, and before that without. */
   private async respond(
     member: ISignedInMember,
-    { content, message = '', note, title }: IImportScreenBody,
+    { content, heading, message = '', note, title }: IImportScreenBody,
     status = 200,
   ): Promise<Response> {
     const { pages, reader, shell } = this.parts;
+    const drawn = heading === undefined ? {} : { heading };
     const lead = note === undefined ? '' : safeHtml`<p class="muted">${note}</p>`;
     if ((await readPage(reader)) === null) {
       const markup = await shell.renderDoor(title, safeHtml`${lead}${message}${content}`, {
-        ...{ hasScript: true, isWide: true },
+        ...{ ...drawn, hasScript: true, isWide: true },
       });
       return new Response(markup.toString(), {
         status,
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
       });
     }
-    const screen = { title, menuPath: importPath, member, message, actions: null, content };
+    const screen = {
+      title,
+      ...drawn,
+      menuPath: importPath,
+      member,
+      message,
+      actions: null,
+      content,
+    };
     return pages.toResponse(
       await pages.requirePage(),
       lead === '' ? screen : { ...screen, note: safeHtml`${lead}` },
@@ -324,6 +334,12 @@ interface IPageZoneRow {
 /** A line of the status hub. */
 interface ILinkedAddressRow {
   url: string;
+}
+
+/** @returns the question which page of the account it is. */
+function toChoice(content: SafeHtml): IImportScreenBody {
+  const { note, title } = words.choice;
+  return { title, note: renderStatuspageName(note), content };
 }
 
 /** @returns the way back to the screen, so that loading it again sends nothing. */

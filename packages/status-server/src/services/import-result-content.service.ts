@@ -10,11 +10,12 @@ import { renderImportChanges, renderImportProblems } from './import-lines.functi
 import { renderPanel } from './incident-facts.function.js';
 import { linkedPageListPath } from './linked-page-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderStatuspageName } from './statuspage-name.function.js';
 
 const { done: words } = importScreenWords;
 
 /** @returns one thing to do next, with the way to it where there is one here. */
-function renderStep(title: string, text: string, path: string | null): SafeHtml {
+function renderStep(title: SafeHtml | string, text: string, path: string | null): SafeHtml {
   return path === null
     ? safeHtml`<li><div><span class="row-title">${title}</span><p>${text}</p></div></li>
 `
@@ -58,7 +59,7 @@ ${this.renderOthers(otherPages, member)}</div></div>`;
       renderStep(steps.look, steps.lookText, this.publicUrl),
       renderStep(steps.email, steps.emailText, testEmailPath),
       renderStep(steps.team, steps.teamText, '/people'),
-      renderStep(steps.again, steps.againText, importAgainPath),
+      renderStep(renderStatuspageName(steps.again), steps.againText, importAgainPath),
       renderStep(steps.key, steps.keyText, null),
     ];
     return renderPanel(words.next, safeHtml`<ul class="rows">${rows}</ul>`);

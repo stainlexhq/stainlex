@@ -33,6 +33,8 @@ export interface IImportScreenParts {
 /** What the screen shows. */
 export interface IImportScreenBody {
   title: string;
+  /** The heading as it is drawn, when it has more than words. */
+  heading?: SafeHtml;
   /** What stands under the heading. */
   note?: SafeHtml | string;
   /** What happened, or why something did not. */
