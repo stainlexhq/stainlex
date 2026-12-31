@@ -90,8 +90,8 @@ describe('pasting addresses into the status hub (F50, task 1857)', () => {
 
     expect(answer.status).toBe(200);
     expect(readMain(html)).toContain('We found 2 of 2');
-    expect(html).toContain('name="name-0" value="Wallets"');
-    expect(html).toContain('name="name-1" value="Example"');
+    expect(html).toContain('name="name-https://wallets.example.com" value="Wallets"');
+    expect(html).toContain('name="name-https://cards.example.com" value="Example"');
     expect(readMain(html)).toMatch(/wallets\.example\.com Operational .*cards\.example\.com Degr/);
     expect(await world.listPages()).toEqual([]);
   });
@@ -121,7 +121,8 @@ describe('pasting addresses into the status hub (F50, task 1857)', () => {
     expect(nothing.status).toBe(422);
     expect(readMain(await nothing.text())).toContain(words.nothingChosen);
 
-    await world.screens.follow(await world.screens.submit(again, forms.add, { 'link-0': 'on' }));
+    const ticked = { 'link-https://health.example.com': 'on' };
+    await world.screens.follow(await world.screens.submit(again, forms.add, ticked));
     expect((await world.listPages()).at(-1)).toMatchObject({
       ...{ name: 'health.example.com', url: 'https://health.example.com', isRead: false },
     });
@@ -198,7 +199,9 @@ describe('pasting addresses into the status hub (F50, task 1857)', () => {
 
     const later = await (await lookUp(['three.example.com', 'four.example.com'])).text();
     world.guardedFetch.rules.set('three.example.com', () => ({ text: 'no state any more' }));
-    const answer = await world.screens.submit(later, forms.add, { 'name-1': 'Four' });
+    const answer = await world.screens.submit(later, forms.add, {
+      'name-https://four.example.com': 'Four',
+    });
     const text = await answer.text();
 
     expect(answer.status).toBe(422);
@@ -288,27 +291,76 @@ describe('pasting addresses into the status hub (F50, task 1857)', () => {
     expect(await world.listPages()).toHaveLength(1);
   });
 
+  it('keeps each name, group and link with its own address when a line before them is refused', async () => {
+    world.guardedFetch.rules.set('a.example.com', namedPage('Alpha'));
+    world.guardedFetch.rules.set('b.example.com', namedPage('Beta'));
+    world.guardedFetch.rules.set('c.example.com', () => ({ text: '<!doctype html>' }));
+    const pasted = ['localhost', 'a.example.com', 'b.example.com', 'c.example.com'];
+    const html = await (await lookUp(pasted)).text();
+    expect(html).toContain('<b data-mirror="name-https://a.example.com">Alpha</b>');
+    expect(html).toContain('<b data-mirror="name-https://b.example.com">Beta</b>');
+
+    const sent = { 'group-https://b.example.com': 'Second', 'link-https://c.example.com': 'on' };
+    const answer = await world.screens.submit(html, forms.add, sent);
+
+    expect(answer.status).toBe(303);
+    const lines = (await world.listPages()).map(({ groupName, name, url }) => [
+      ...[name, url, groupName],
+    ]);
+    expect(lines).toEqual([
+      ['Alpha', 'https://a.example.com', null],
+      ['Beta', 'https://b.example.com', 'Second'],
+      ['c.example.com', 'https://c.example.com', null],
+    ]);
+  });
+
+  it('keeps each name with its own address on the second press, after somebody else came first', async () => {
+    world.guardedFetch.rules.set('a.example.com', namedPage('Alpha'));
+    world.guardedFetch.rules.set('b.example.com', namedPage('Beta'));
+    world.guardedFetch.rules.set('c.example.com', namedPage('Gamma'));
+    const html = await (await lookUp(['a.example.com', 'b.example.com', 'c.example.com'])).text();
+    await addPages(['a.example.com']);
+    const held = await world.screens.submit(html, forms.add, {
+      'name-https://c.example.com': 'Third',
+    });
+    expect(held.status).toBe(409);
+
+    await world.screens.submit(await held.text(), forms.add, {});
+
+    expect((await world.listPages()).map(({ name, url }) => [name, url])).toEqual([
+      ['Alpha', 'https://a.example.com'],
+      ['Beta', 'https://b.example.com'],
+      ['Third', 'https://c.example.com'],
+    ]);
+  });
+
   it('writes a name of another page as text, and offers the group given last', async () => {
     world.guardedFetch.rules.set('one.example.com', namedPage('<script>alert(1)</script>\u202e'));
     const html = await (await lookUp(['one.example.com'])).text();
     expect(html).not.toContain('<script>alert');
-    await world.screens.submit(html, forms.add, { 'name-0': 'One', 'group-0': 'Take payments' });
+    await world.screens.submit(html, forms.add, {
+      'name-https://one.example.com': 'One',
+      'group-https://one.example.com': 'Take payments',
+    });
 
     const next = await (await lookUp(['two.example.com'])).text();
 
-    expect(next).toContain('name="group-0" value="Take payments"');
+    expect(next).toContain('name="group-https://two.example.com" value="Take payments"');
     expect(next).toContain('<datalist id="groups"><option value="Take payments"></datalist>');
   });
 
   it('shows again what was typed when a name does not fit', async () => {
     const html = await (await lookUp(['one.example.com'])).text();
 
-    const answer = await world.screens.submit(html, forms.add, { 'name-0': '', 'group-0': 'G' });
+    const answer = await world.screens.submit(html, forms.add, {
+      'name-https://one.example.com': '',
+      'group-https://one.example.com': 'G',
+    });
     const again = await answer.text();
 
     expect(answer.status).toBe(422);
     expect(readMain(again)).toContain('Give it a name.');
-    expect(again).toContain('name="group-0" value="G"');
+    expect(again).toContain('name="group-https://one.example.com" value="G"');
     expect(await world.listPages()).toEqual([]);
   });
 });

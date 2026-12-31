@@ -8,6 +8,7 @@ import {
 } from '@stainlex/status';
 
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
+import type { IFoundFieldNames } from '../interfaces/i-found-linked-page.js';
 import type { ILinkedPageScreenView } from '../interfaces/i-linked-page-screen.js';
 import { renderMark } from './incident-preview.function.js';
 import { formatClockBeside } from './incident-time.function.js';
@@ -58,6 +59,17 @@ export function renderGroupSuggestions({ lines }: ILinkedPageScreenView): SafeHt
 /** @returns the host of an address: what a person reads of it. */
 export function toHost(url: string): string {
   return url.replace(/^https:\/\//, '');
+}
+
+/**
+ * Names the fields of one address that was found. They carry the address itself: a refused line has no fields, so a count of
+ * the lines would give the fields of one page to another.
+ *
+ * @param typedUrl - the address, as the form sends it.
+ * @returns the names.
+ */
+export function toFoundFieldNames(typedUrl: string): IFoundFieldNames {
+  return { name: `name-${typedUrl}`, group: `group-${typedUrl}`, link: `link-${typedUrl}` };
 }
 
 /** @returns a state as its mark and its word. */
