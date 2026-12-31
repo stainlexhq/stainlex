@@ -134,7 +134,7 @@ export class TeamAlertService {
     open: ReadonlySet<string>,
   ): Promise<ITeamAlertDelivery[]> {
     const start = toTroubleName(part, '');
-    const names = await this.stoppedParts.listStopped(start);
+    const names = await this.stoppedParts.listNoted(start);
     const overNames: string[] = [];
     const lines: string[] = [];
     for (const name of names.filter((one) => !open.has(one.slice(start.length)))) {

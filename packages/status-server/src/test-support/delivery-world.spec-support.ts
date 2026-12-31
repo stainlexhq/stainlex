@@ -39,16 +39,24 @@ export interface IDeliveryTestRow {
 }
 
 /** The team's one channel, which keeps what it was told. */
-class FakeTeamAlerter implements ITeamAlerter {
+export class FakeTeamAlerter implements ITeamAlerter {
   readonly channel = 'a test';
 
   readonly part = StatusConfigPart.slackAlerts;
 
   readonly alerts: ITeamAlert[] = [];
 
-  tell(alert: ITeamAlert): Promise<ITeamAlertOutcome> {
-    this.alerts.push(alert);
-    return Promise.resolve({ isDelivered: true, reason: null });
+  /** Whether a message gets through. */
+  isReachable = true;
+
+  /** What a message waits for before it arrives. */
+  arrival: Promise<void> = Promise.resolve();
+
+  async tell(alert: ITeamAlert): Promise<ITeamAlertOutcome> {
+    const { isReachable } = this;
+    if (isReachable) this.alerts.push(alert);
+    await this.arrival;
+    return { isDelivered: isReachable, reason: isReachable ? null : 'no way there' };
   }
 }
 
@@ -129,7 +137,7 @@ export class DeliveryWorld {
   }
 
   /**
-   * Writes an update of the incident, with its notice, which waits for nothing.
+   * Writes an update of the incident, with its notice, which waits for nothing. It moves the revision, as every change of content does.
    *
    * @param id - the update, also the text of it.
    * @param state - what it says of the incident.
@@ -140,6 +148,7 @@ export class DeliveryWorld {
       `INSERT INTO incidentUpdate (id, incidentId, state, body, displayAt, createdAt, componentsJson)
         VALUES ('${id}', 'outage', '${state}', 'This is ${id}.', ${now}, ${now}, '[]')`,
       `UPDATE incident SET state = '${state}' WHERE id = 'outage'`,
+      `UPDATE page SET revision = revision + 1`,
       `INSERT INTO notice (id, pageId, subjectKind, subjectId, kind, occasion, isByPerson, detailJson, createdAt)
         VALUES ('${id}', 'page', 'incident', 'outage', 'update', '${id}', 1, '{"revision":0,"componentIds":[]}', ${now})`,
     );

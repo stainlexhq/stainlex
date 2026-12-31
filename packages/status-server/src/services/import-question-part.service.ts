@@ -14,6 +14,7 @@ import { questionsAtOnce } from '../constants/import-question-rules.constant.js'
 import { ServerJob } from '../enums/server-job.enum.js';
 import type { IImportQuestionParts } from '../interfaces/i-import-question-parts.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
+import { writeQuestionNotes } from './question-notes.function.js';
 import { readPage } from './read-page.function.js';
 
 const { expired, sending, waiting } = DeliveryState;
@@ -37,6 +38,8 @@ const isAskableSql = `subscriber.state = '${SubscriberState.unconfirmed}'
 /** Somebody who is to be asked. */
 interface IUnaskedRow {
   subscriberId: string;
+  /** The keyed hash of their address. */
+  writtenHash: string;
 }
 
 /**
@@ -51,6 +54,8 @@ interface IUnaskedRow {
  * - **Whoever has left is not asked,** also when that came after the import: the statement that queues the mail looks again.
  * - **Whoever was asked is never asked again,** by no later import: `importedRow` keeps the hash. A mail that expired before the
  *   provider took it has asked nobody. A person who signed up by the form meanwhile has such a mail already.
+ * - **The private store hears of it first,** so that a restore of a backup from before the question asks nobody a second time. While it
+ *   takes no note, nobody is asked.
  */
 export class ImportQuestionPartService implements ITickPart {
   readonly leaseName = LeaseName.importQuestions;
@@ -60,15 +65,23 @@ export class ImportQuestionPartService implements ITickPart {
   /** @param parts - what it works with. */
   constructor(private readonly parts: IImportQuestionParts) {}
 
-  /** Notes who has been asked, and asks the next ones. */
+  /**
+   * Notes who has been asked, and asks the next ones.
+   *
+   * @throws {QuestionRecordFailedException} when the private store does not take the notes.
+   */
   async run(): Promise<void> {
-    const { pauses, sendSwitch, store } = this.parts;
+    const { files, pauses, sendSwitch, store } = this.parts;
     const page = await readPage(store.reader);
     if (page === null) return;
     await store.outsideWrites.write(this.toSettled());
     if (!(await sendSwitch.isOn()) || (await pauses.isPaused())) return;
     const people = await this.listUnasked(page.id);
     if (people.length === 0) return;
+    if (files !== null) {
+      const hashes = people.map(({ writtenHash }) => writtenHash);
+      await writeQuestionNotes(files, page.id, hashes);
+    }
     await store.outsideWrites.write(
       people.flatMap(({ subscriberId }) => this.toQuestion(page.id, subscriberId)),
     );
@@ -99,7 +112,7 @@ export class ImportQuestionPartService implements ITickPart {
   private listUnasked(pageId: string): Promise<IUnaskedRow[]> {
     const isUnderWaySql = toMailSql(`IN ('${waiting}', '${sending}')`);
     return this.parts.store.reader.readAll<IUnaskedRow>({
-      sql: `SELECT externalId AS subscriberId FROM importedRow JOIN subscriber ON subscriber.id = externalId,
+      sql: `SELECT externalId AS subscriberId, writtenHash FROM importedRow JOIN subscriber ON subscriber.id = externalId,
     (SELECT ?1 AS pageId) AS notice
   WHERE importedRow.kind = '${waitingQuestion}' AND ${isAskableSql} AND ${isPageSendingSql} AND NOT ${isUnderWaySql}
   ORDER BY at, externalId

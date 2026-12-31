@@ -43,6 +43,7 @@ import { SendSwitchService } from './services/send-switch.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
+import { WatchedPublishTarget } from './services/watched.publish-target.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
@@ -79,13 +80,14 @@ function createRetention(
 
 /** @returns what asks the people of imported lists to confirm; none while no mail can go out. */
 function createImportQuestions(
-  { store, subscriberMail = null }: ITickLoopOptions,
+  { backups, store, subscriberMail = null }: ITickLoopOptions,
   { clock, random }: Pick<IStatusServerModuleParts, 'clock' | 'random'>,
 ): readonly ImportQuestionPartService[] {
   if (subscriberMail === null) return [];
   const sendSwitch = new SendSwitchService(store.reader, subscriberMail);
   const pauses = new MailPauseService(store.reader, clock);
-  return [new ImportQuestionPartService({ store, sendSwitch, pauses, clock, random })];
+  const files = backups?.files ?? null;
+  return [new ImportQuestionPartService({ store, files, sendSwitch, pauses, clock, random })];
 }
 
 /** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */
@@ -162,9 +164,10 @@ export function createTickLoop(
     store,
     {
       catchUp: options.restoreCatchUp,
-      createPass: (pageId): PublishPassService =>
+      createPass: (pageId, noteAnswer): PublishPassService =>
         statusModule.createPublishPass({
-          ...{ store, target, isEmergencyFile },
+          ...{ store, isEmergencyFile },
+          target: new WatchedPublishTarget(target, noteAnswer),
           settings: { pageId, publicUrl, signUp: findSignUp(options), generator },
         }),
     },

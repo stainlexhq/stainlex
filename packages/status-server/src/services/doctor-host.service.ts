@@ -102,7 +102,7 @@ export class DoctorHostService implements IDoctorPart {
         values: [],
       }),
       reader.readAll<IFailedPartRow>({
-        sql: 'SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 ORDER BY stoppedAt, part',
+        sql: 'SELECT part, stoppedAt FROM stoppedPart WHERE backAt IS NULL AND part <> ?1 ORDER BY stoppedAt, part',
         values: [StatusConfigPart.publishing],
       }),
     ]);

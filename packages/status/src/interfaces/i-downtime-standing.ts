@@ -14,6 +14,8 @@ export interface IDowntimeStanding {
   reminders: ITeamReminders;
   /** The same as the database has it; `null` for nothing. */
   remindersJson: string | null;
+  /** When the page was last restored from a backup since the planned start; `null` when it was not. */
+  restoredAt: number | null;
 }
 
 /** The step that a downtime asks for now. */

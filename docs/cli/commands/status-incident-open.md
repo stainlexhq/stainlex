@@ -86,7 +86,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--dry-run` shows what readers would see, and writes nothing.
 - `--drill` goes with `--without-admin` only. It also lists the files that would be written. It leaves one file in the store, `drill.json`, with only the time and the version of stainlex. So it shows that your key may write, and it fails when the key may not. No page shows that file.
 - A store that does not answer is reported after about ten seconds. A slow connection has all the time it needs.
-- `--tell none` emails nobody, and `--tell everyone` is the usual. This version of stainlex sends no mail to subscribers yet, and keeps what you say.
+- `--tell none` emails nobody, and `--tell everyone` is the usual. Nobody is emailed until a [test email](../guides/status-page-email.md) has passed.
 - `--backfill` records a past incident through the admin: it began at `--started-at`, is resolved, and has no length. It does not go with `--state` or `--without-admin`.
 - The title is enough. Without `--message` readers get the usual sentence of the state, such as "We are looking into this."
 - `--component` takes the name in any case, such as `payments-api` for "Payments API", or its id. Of the status the beginning is enough, such as `major`. A name that is not on the page is refused, with the near ones.

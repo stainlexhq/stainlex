@@ -174,7 +174,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Risk.** The provider's daily limit. Ask for it weeks before.
 
 ### Task 1813: the second security review (S, a person)
-- **Goal.** Gate G4: sign-up, the queue, the import and the hub's reads of other hosts, signed by a person.
+- **Goal.** *(Since 2026-12-31 after the release, D271.)* Gate G4: sign-up, the queue, the import and the hub's reads of other hosts, signed by a person.
 - **Files.** Create `wiki/07-implementation/phase-4/core-security-evidence-v1.md`.
 - **Depends on.** 1799, 1808, 1809, 1859.
 - **Build.** The last paragraph of [part 3 §15][d3]; the table of [hub, H8](f50-status-page-design-hub-v1.md); D260.
@@ -186,7 +186,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Goal.** Release Core.
 - **Files.** Create `wiki/07-implementation/phase-4/core-proof-v1.md`; change `wiki/02-spec/f50-status-page.md` (dated
   note).
-- **Depends on.** 1780, 1812, 1813.
+- **Depends on.** 1780, 1812. Not 1813, which follows the release (D271).
 - **Build.** Acceptance 24 to 40 of [F50][f50], and 1 to 23 again.
 - **Failing tests first.** None new.
 - **Done when.** The full gate is green, `lastReleaseBefore` of schema step 2 names the last release of Preview (1785 wrote

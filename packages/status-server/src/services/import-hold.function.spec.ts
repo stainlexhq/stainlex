@@ -35,6 +35,9 @@ beforeEach(async () => {
 
 afterEach(() => world.close());
 
+/** What the part tells of its progress is of no use here. */
+const noteProgress = (): void => undefined;
+
 /** Notes that the import is at a step. */
 async function note(importId: string, step: ImportStep, state: ImportItemState): Promise<void> {
   const report = await world.previews.createReport(importId);
@@ -55,12 +58,12 @@ describe('isPublishingHeld (F50, task 1808)', () => {
     await note(importId, ImportStep.incidents, ImportItemState.waiting);
 
     expect(await publishing.findUnpublishedRevision()).toBeNull();
-    await publishing.run();
+    await publishing.run(noteProgress);
     expect(passCount).toBe(0);
 
     await note(importId, ImportStep.templates, ImportItemState.read);
     expect(await publishing.findUnpublishedRevision()).not.toBeNull();
-    await publishing.run();
+    await publishing.run(noteProgress);
     expect(passCount).toBe(1);
   });
 
@@ -69,7 +72,7 @@ describe('isPublishingHeld (F50, task 1808)', () => {
     await note(importId, ImportStep.components, ImportItemState.waiting);
 
     world.access.clock.advance(11 * minuteMs);
-    await publishing.run();
+    await publishing.run(noteProgress);
 
     expect(passCount).toBe(1);
   });

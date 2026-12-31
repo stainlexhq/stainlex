@@ -65,6 +65,7 @@ export class StatusRestoreCommandService {
       ...(keptPath === null ? [] : [`The database that was there is kept as ${keptPath}.`]),
       'Start the server and sign in: Home says what to look at. Until an owner has done so, the clock and email stay off.',
       'Planned downtime that was published after the backup comes back from the public page with its emails switched off; Home names it.',
+      'Outages since the backup come back from the public page too, so that uptime stays what readers saw; Home names each component of which that was not possible.',
     ];
     this.diagnosticsReporterService.writeOut(`${lines.join('\n')}\n`);
   }

@@ -9,12 +9,21 @@ const MS_PER_SECOND = 1_000;
 const MS_PER_DAY = 86_400_000;
 
 /**
+ * How often the length of a status that goes on is counted anew. Each new figure is a new edition of the whole page. A quarter of an
+ * hour is a hundredth of a per cent of 90 days, the smallest step a reader can see.
+ */
+const lastingStepMs = 900_000;
+
+/**
  * Works out what each day of a component was like (F50, design part 2 §8.4).
  *
  * @remarks
  * Pure: the days are cut once by `LocalTimeService` and shared by every component of a page. A day is known or it is
  * not, as in Statuspage, whose start date and stored totals are whole days too (raw 15 §2.3). So a day that any span
  * touches counts in full. Otherwise a short incident filled in on a day without other spans would make that day 0%.
+ *
+ * **A status that goes on is counted up to the last full quarter of an hour,** the same one for every component and every
+ * writer. Its day has its colour at once, and as soon as it has ended it counts to the millisecond.
  */
 export class UptimeDayService {
   /**
@@ -75,9 +84,15 @@ export class UptimeDayService {
   ): ReadonlyMap<ComponentStatus, number> {
     const shownMs = new Map<ComponentStatus, number>();
     for (const span of spans) {
-      const endedAt = Math.min(span.endedAt ?? day.endsAt, day.endsAt);
-      const overlapMs = endedAt - Math.max(span.startedAt, day.startsAt);
-      if (overlapMs > 0) shownMs.set(span.status, (shownMs.get(span.status) ?? 0) + overlapMs);
+      const startedAt = Math.max(span.startedAt, day.startsAt);
+      const overlapMs = Math.min(span.endedAt ?? day.endsAt, day.endsAt) - startedAt;
+      if (overlapMs <= 0) continue;
+      // Never nothing: a figure of 100% says that there was no outage. Midnight is a full quarter in every zone.
+      const countedMs =
+        span.endedAt === null
+          ? Math.max(day.endsAt - (day.endsAt % lastingStepMs) - startedAt, 1)
+          : overlapMs;
+      shownMs.set(span.status, (shownMs.get(span.status) ?? 0) + countedMs);
     }
     return shownMs;
   }

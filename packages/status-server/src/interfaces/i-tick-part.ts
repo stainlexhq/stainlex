@@ -15,10 +15,11 @@ export interface ITickPart {
   /**
    * Does the job once.
    *
+   * @param noteProgress - to be called with each step by a job that can take minutes. One that says nothing for two minutes hangs.
    * @returns once it is done, or there was nothing to do; rejects when it failed. The lease saves work and proves
    *   nothing, so the job must also be right when it runs twice.
    */
-  run(): Promise<void>;
+  run(noteProgress: () => void): Promise<void>;
   /**
    * Keeps for the admin's screens that a run failed.
    *

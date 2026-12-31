@@ -223,6 +223,65 @@ describe('TickService (F50, task 1748)', () => {
     await expect(next.runPart(working)).resolves.toBe(TickPartOutcome.done);
   });
 
+  it('calls a part that goes on for longer than two minutes no failure, and ends the tick meanwhile', async () => {
+    let finish: () => void = () => undefined;
+    const slow: ITickPart = {
+      ...createPart(LeaseName.publish, StatusConfigPart.publishing),
+      run: async (noteProgress): Promise<void> => {
+        const progress = setInterval(noteProgress, 60_000);
+        await new Promise<void>((resolve) => (finish = resolve));
+        clearInterval(progress);
+        ranParts.push(LeaseName.publish);
+      },
+    };
+    const tick = await buildTick([slow, createPart(LeaseName.mail, StatusConfigPart.email)]);
+    let isFinished = false;
+    const ticked = tick.runTick(signal).then(() => (isFinished = true));
+    await until(() => ranParts.includes(LeaseName.mail));
+    for (let minute = 1; minute <= 5; minute += 1) {
+      access.clock.advance(60_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await nextTurn();
+    }
+
+    // Else the server would count as dead while its first publishing is under way.
+    await until(() => isFinished);
+    await ticked;
+    expect(logLines).toEqual([]);
+    expect(httpRequester.count(heartbeatUrl)).toBe(1);
+    const other = createPart(LeaseName.publish, StatusConfigPart.publishing);
+    await expect((await buildTick([])).runPart(other)).resolves.toBe(TickPartOutcome.heldElsewhere);
+    expect(ranParts).not.toContain(LeaseName.publish);
+
+    finish();
+    await tick.waitUntilIdle();
+    expect(ranParts).toContain(LeaseName.publish);
+    expect(logLines).toEqual([]);
+  });
+
+  it('fails a part two minutes after the last sign that it goes on', async () => {
+    const stuck: ITickPart = {
+      ...createPart(LeaseName.publish, StatusConfigPart.publishing),
+      run: (noteProgress) => {
+        setTimeout(noteProgress, 100_000);
+        return new Promise(() => undefined);
+      },
+    };
+    const tick = await buildTick([]);
+    let outcome: TickPartOutcome | null = null;
+    const running = tick.runPart(stuck).then((ended) => (outcome = ended));
+    await until(() => vi.getTimerCount() === 3);
+    await vi.advanceTimersByTimeAsync(219_000);
+    await nextTurn();
+    expect(outcome).toBeNull();
+    expect(logLines).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    await running;
+
+    expect(outcome).toBe(TickPartOutcome.failed);
+    expect(logLines[0]).toContain('tickPartTimedOut: the part publishing failed.');
+  });
+
   it('keeps the lease of a part that takes longer than a lease lasts', async () => {
     let finish: () => void = () => undefined;
     const long = createPart(

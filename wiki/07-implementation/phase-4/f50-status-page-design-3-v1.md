@@ -192,7 +192,7 @@ is complete, and unsubscribe links from last year still work after a move.
 
 *(Changed 2026-12-30, D270: this review follows the first release and no longer holds it back.)* **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
-A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
+A second, shorter review of sign-up, the queue and the import follows Core (D271; it was to come before); R4's custom
 JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team
@@ -200,7 +200,8 @@ JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, n
 ### 16.1 Every day: nothing
 
 One tick a minute does it all: publish, read the monitor, time steps, queue, backup, clean-up. `/healthz` is true only
-if a tick finished in the last three minutes. `heartbeatUrl` is called after each good tick, so an outside service
+if a tick finished in the last three minutes. A part fails when it gives no sign for two minutes that it goes on; a publishing pass gives one
+with each answer of the store, and a tick does not wait longer than 130 seconds for it. `heartbeatUrl` is called after each good tick, so an outside service
 notices silence; the same idea as the monitor's. `status init` also writes a monitor check for the page's own address:
 **watch the page too.**
 
@@ -235,10 +236,9 @@ whether a test email has passed. A missing record is an Error and does not hold 
   not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
-  none of this. Downtime that the backup does not have comes back with its emails off, since the page does not say which were on, and
-  Home names it (2026-12-31).
+  none of this. Downtime that the backup does not have comes back with its emails off, and Home names it (2026-12-31). **What components showed comes back too**, as claims by hand for all that no public event explains, since spans are worked out from claims again; imported days come back as days. Home names a component of which this is not possible: its uptime is not on the page and it was changed since, or an incident that the backup has open was ended and deleted. What the page showed more than 90 days ago, and of a component archived since, is lost.
 - **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
-  those notices and marks their deliveries `dropped`.
+  those notices and marks their deliveries `dropped`. How [each other kind](m25-proof-v1.md) is held, so that nobody gets it twice: §6 there.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
   content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The
   admin then publishes nothing, leaves the page as it is, and says on every screen that nothing saved now is published,
@@ -296,7 +296,7 @@ ten minutes.
 
 | Question | Sum | Answer |
 |---|---|---|
-| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 8 at a time: a few seconds at worst |
+| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 32 at a time: a few seconds at worst |
 | Writes when nothing happens | 1 `live.json` and 1 list a minute; a list has 1,000 files a page, so 3 at 2,500 files | 86,400 a month, or 172,800; the R2 store's free part is 1 million (raw 12 G9) |
 | From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; an open page within a minute of the CDN having it |
 | Sign-ups in a rush | 500 confirmations an hour at most (§10.1), none of which touches the page's revision | Incident posts are not slowed |
@@ -309,6 +309,7 @@ ten minutes.
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |
 
+*(2026-12-31: [the load proof](f50-load-proof-v1.md) has a measured figure for each row but the readers and D1, and what does not hold.)*
 Rows marked "budget" are limits that a test holds, not measurements. Row sizes are estimates until M23 measures them.
 
 **What gives way first?** Email. Not our queue but the provider's rate and daily limit. §10.2 is built around that.

@@ -168,7 +168,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
   },
   importedRow: { columns: ['kind', 'externalId', 'at'], leftOut: ['writtenHash'] },
   lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
-  stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
+  stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt', 'backAt'], leftOut: [] },
   session: {
     ...nothing,
     leftOut: ['tokenHash', 'memberId', 'method', 'createdAt', 'freshAt', 'expiresAt', 'formToken'],

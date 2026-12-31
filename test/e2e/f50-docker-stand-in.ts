@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -9,13 +9,15 @@ import { describeEnvironment, type IProcessPlace, TestProcess } from './f50-cli-
 
 const image = 'ghcr.io/stainlexhq/stainlex-status';
 
-/** The start of a line that runs a command beside the server. */
-const inStatus = 'compose exec status stainlex status ';
+/** A line that runs a command beside the server, with the variables that the terminal passes on by name. */
+const inStatusPattern = /^compose exec (?:-e \w+ )*status stainlex status /u;
 
 /** What was typed after `docker`, and where. */
 interface IDockerLine {
   args: string[];
   folder: string;
+  /** The values of the variables that it names with `-e`. */
+  variables: Record<string, string>;
 }
 
 /** What the terminal shows for it. */
@@ -40,15 +42,21 @@ interface IStandInServer {
  * is for `docker/status/smoke-test.sh`, which the release runs.
  *
  * @remarks
- * It knows the lines of the quickstart and no other, so that a new one fails until somebody has decided what it is here. The
+ * It knows the lines of the quickstarts and no other, so that a new one fails until somebody has decided what it is here. The
  * program that is typed only passes its line on: a server that it started itself would keep the terminal open on Windows.
  */
 export class DockerStandIn {
   private readonly servers = new Map<string, IStandInServer>();
   private readonly listener: Server;
 
-  /** @param answers - the variables that answer the questions of `init`, since nobody can type into a test's terminal. */
-  private constructor(private readonly answers: Readonly<Record<string, string>>) {
+  /**
+   * @param answers - the variables that answer the questions of `init`, since nobody can type into a test's terminal.
+   * @param network - the variables that lead every container to the stand-in for another host.
+   */
+  private constructor(
+    private readonly answers: Readonly<Record<string, string>>,
+    private readonly network: Readonly<Record<string, string>>,
+  ) {
     this.listener = createServer((request, response) => {
       readLine(request)
         .then((line) => this.run(line))
@@ -58,9 +66,12 @@ export class DockerStandIn {
     });
   }
 
-  /** Opens one. */
-  static async open(answers: Readonly<Record<string, string>>): Promise<DockerStandIn> {
-    const standIn = new DockerStandIn(answers);
+  /** Opens one. Its parameters are those of the constructor. */
+  static async open(
+    answers: Readonly<Record<string, string>>,
+    network: Readonly<Record<string, string>> = {},
+  ): Promise<DockerStandIn> {
+    const standIn = new DockerStandIn(answers, network);
     await new Promise<void>((resolve) => {
       standIn.listener.listen(0, '127.0.0.1', resolve);
     });
@@ -73,7 +84,10 @@ export class DockerStandIn {
     const script = join(programs, 'docker.mjs');
     await writeFile(
       script,
-      `const body = JSON.stringify({ args: process.argv.slice(2), folder: process.cwd() });
+      `const args = process.argv.slice(2);
+const names = args.filter((_word, place) => args[place - 1] === '-e');
+const variables = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+const body = JSON.stringify({ args, folder: process.cwd(), variables });
 const answer = await (await fetch('http://127.0.0.1:${String(port)}/', { method: 'POST', body })).json();
 process.stdout.write(answer.stdout);
 process.stderr.write(answer.stderr);
@@ -102,25 +116,54 @@ process.exitCode = answer.exitCode ?? 1;
     });
   }
 
-  private async run({ args, folder }: IDockerLine): Promise<IDockerAnswer> {
+  private async run({ args, folder, variables }: IDockerLine): Promise<IDockerAnswer> {
     const line = args.join(' ');
     if (args[0] === 'run') {
       const place = { folder, environment: this.answers };
       return TestProcess.startStatus(readImageCommand(args.slice(1)), place).ended;
     }
     if (line === 'compose up -d --wait') return this.startServer(folder);
+    if (line === 'compose up -d --force-recreate') {
+      await this.servers.get(folder)?.process.kill();
+      return this.startServer(folder);
+    }
     if (line === 'compose down --volumes') return this.removeServer(folder);
-    if (line.startsWith(inStatus)) {
+    const start = inStatusPattern.exec(line)?.[0];
+    if (start !== undefined) {
       this.findAdmin(folder);
-      const command = args.slice(inStatus.trim().split(' ').length);
-      const place = await readContainer(folder);
+      const command = args
+        .slice(start.trim().split(' ').length)
+        .map((word) => toOwnPath(folder, word));
+      const { environment } = await this.describeContainer(folder);
+      const place = { folder, environment: { ...environment, ...variables } };
       return TestProcess.startStatus([...command, ...stateOf(folder)], place).ended;
     }
-    throw new Error(`This line of docker is not known here: ${line}`);
+    return this.handleFile(args, folder);
+  }
+
+  /** Copies a file into the container, or deletes one there. @throws Error for any other line. */
+  private async handleFile(args: readonly string[], folder: string): Promise<IDockerAnswer> {
+    const line = args.join(' ');
+    const [, from, to] = /^compose cp (\S+) status:(\/tmp\/\S+)$/u.exec(line) ?? [];
+    const gone = /^compose exec status rm (\/tmp\/\S+)$/u.exec(line)?.[1];
+    if (from !== undefined && to !== undefined) {
+      await mkdir(join(volumeOf(folder), 'tmp'), { recursive: true });
+      await copyFile(join(folder, from), toOwnPath(folder, to));
+      return done;
+    }
+    if (gone === undefined) throw new Error(`This line of docker is not known here: ${line}`);
+    await rm(toOwnPath(folder, gone));
+    return done;
+  }
+
+  /** @returns where a command of the service `status` runs, and what it knows. */
+  private async describeContainer(folder: string): Promise<IProcessPlace> {
+    const { environment } = await readContainer(folder);
+    return { folder, environment: { ...environment, ...this.network } };
   }
 
   private async startServer(folder: string): Promise<IDockerAnswer> {
-    const place = await readContainer(folder);
+    const place = await this.describeContainer(folder);
     await mkdir(volumeOf(folder), { recursive: true });
     const serve = ['serve', ...stateOf(folder), '--admin-port', '0', '--format', 'json'];
     const process = TestProcess.startStatus(serve, place);
@@ -140,6 +183,11 @@ process.exitCode = answer.exitCode ?? 1;
 /** @returns the folder that is the volume `status-state`. */
 export function volumeOf(folder: string): string {
   return join(folder, 'status-state');
+}
+
+/** @returns a word as it is, but for a file in `/tmp` of the container: that is in the folder of the volume here. */
+function toOwnPath(folder: string, word: string): string {
+  return word.startsWith('/tmp/') ? join(volumeOf(folder), word) : word;
 }
 
 function stateOf(folder: string): string[] {

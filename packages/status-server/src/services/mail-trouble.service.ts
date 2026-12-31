@@ -8,6 +8,7 @@ import {
 import { expiredReasons } from '../constants/delivery-rules.constant.js';
 import { teamAlertWords } from '../constants/team-alert-words.constant.js';
 import type { IPartTrouble } from '../interfaces/i-part-trouble.js';
+import { partSubjectSeparator } from './server-part-name.function.js';
 import type { TeamAlertService } from './team-alert.service.js';
 
 /** Why the queue waits. */
@@ -54,13 +55,26 @@ export class MailTroubleService {
   ) {}
 
   /**
-   * Tells what the team does not know yet. Call it after each run.
+   * Tells what the team does not know yet. Call it after each run, and each minute while {@link hasNoted}: no run may follow.
    *
    * @param pageId - the page.
    */
   async tellTeam(pageId: string): Promise<void> {
     const [paused, lost] = await Promise.all([this.listPaused(), this.listLost(pageId)]);
     await this.alerts.tellTroubles(StatusConfigPart.email, [...paused, ...lost], []);
+  }
+
+  /**
+   * Looks whether something is noted that may be over, or that the team has still to hear.
+   *
+   * @returns whether {@link tellTeam} would have anything to look at. It costs one small read.
+   */
+  async hasNoted(): Promise<boolean> {
+    const rows = await this.reader.readAll<object>({
+      sql: 'SELECT 1 FROM stoppedPart WHERE substr(part, 1, length(?1)) = ?1 LIMIT 1',
+      values: [`${StatusConfigPart.email}${partSubjectSeparator}`],
+    });
+    return rows.length > 0;
   }
 
   /** @returns that nothing goes out, in the provider's words. */

@@ -12,6 +12,7 @@ const pages = [
     .filter((name) => /^status-page-.*\.md$/u.test(name))
     .map((name) => `${guideFolder}/${name}`),
   'docs/cli/quickstarts/status-page.md',
+  'docs/cli/quickstarts/migrate-from-statuspage.md',
   'docs/agents/status.md',
 ];
 

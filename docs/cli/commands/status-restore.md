@@ -57,6 +57,8 @@ A backup is up to an hour old, or as old as the last change. Drafts, people, API
 
 **Nobody who left your emails comes back.** Each leaving is noted at once in the store of `backupTo`, as a hash. The server reads these notes when it starts, and no email goes to subscribers before that. So `backupTo` must name the store that the backup is from. Without it nobody can know who left, and Home says so.
 
+**Nobody gets the same email twice.** The backup does not know what the lost server sent after it, so the server leaves out what may have gone out: emails that waited in the backup, the reminder of planned downtime whose hour before came before the restore, and the email about a start or an end that was due before it. The page shows them all the same. If the lost server was off by then, nobody has had that email: post an update if people need to know. People of an imported list are asked to confirm once: the store of `backupTo` has a note of each who was asked, as a hash. Without that store, whoever was still to be asked is not asked any more.
+
 **Until an owner has looked, the clock and email stay off:** planned downtime neither starts nor ends by itself, because it may have been cancelled since. Home says so, and has the button that lets them go on.
 
 ## Examples

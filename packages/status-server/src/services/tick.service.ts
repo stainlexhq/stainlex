@@ -8,6 +8,7 @@ import type { IEndedPart } from '../interfaces/i-ended-part.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { ITickServices } from '../interfaces/i-tick-services.js';
 import { describeFailure } from './describe-failure.function.js';
+import { whileGoingOn } from './while-going-on.function.js';
 import { withinTime } from './within-time.function.js';
 
 /**
@@ -60,15 +61,36 @@ export class TickService {
   /** Starts every part, one that goes by another as soon as the work of that is over, however it ended. */
   private startParts(): Array<Promise<TickPartOutcome>> {
     const free = this.parts.filter(({ runsAfter }) => runsAfter === undefined);
-    const outcomes = free.map((part) => this.runPart(part));
+    const outcomes = free.map((part) => this.runInTick(part));
     const later = this.parts.filter(({ runsAfter }) => runsAfter !== undefined);
     return [
       ...outcomes,
       ...later.map(async (part) => {
         if (part.runsAfter !== undefined) await this.waitForWork(part.runsAfter);
-        return this.work.has(part.leaseName) ? this.runAgain(part) : this.runPart(part);
+        return this.work.has(part.leaseName) ? this.runAgain(part) : this.runInTick(part);
       }),
     ];
+  }
+
+  /**
+   * Runs a part, and waits for its work only so long: the first publishing of a large page can go on for many minutes, and the
+   * server is well meanwhile. The rest gets to its end alone.
+   */
+  private async runInTick(part: ITickPart): Promise<TickPartOutcome> {
+    const run = this.runPart(part);
+    this.leaveBehind(run);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isLong = new Promise<TickPartOutcome>((resolve) => {
+      timer = setTimeout(() => {
+        // Without work under way, what takes so long is a message about how it ended.
+        if (this.work.has(part.leaseName)) resolve(TickPartOutcome.heldElsewhere);
+      }, tickTimes.longPartMs);
+    });
+    try {
+      return await Promise.race([run, isLong]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /**
@@ -155,7 +177,11 @@ export class TickService {
     }
     const renewal = setInterval(() => void this.renew(lease), tickTimes.leaseRenewalMs);
     try {
-      await withinTime(part.run(), tickTimes.partTimeoutMs, () => new TickPartTimedOutException());
+      await whileGoingOn(
+        (noteProgress) => part.run(noteProgress),
+        tickTimes.partTimeoutMs,
+        () => new TickPartTimedOutException(),
+      );
     } catch (error) {
       // A part that nobody waits for may still be at work, so its lease is left to run out.
       if (!(error instanceof TickPartTimedOutException)) {

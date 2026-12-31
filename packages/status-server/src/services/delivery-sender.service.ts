@@ -8,6 +8,7 @@ import {
 } from '@stainlex/status';
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
+import { tickTimes } from '../constants/tick-times.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
@@ -59,6 +60,9 @@ export class DeliverySenderService implements ITickPart {
 
   private isStopping = false;
 
+  /** When it last looked what the team should know; `null` before it was asked for the first time. */
+  private lookedAtMs: number | null = null;
+
   /** The messages on their way, by notice and person: at most `mailRules.connectionCount`, over all runs. */
   private readonly onTheirWay = new Map<string, Promise<void>>();
 
@@ -81,6 +85,7 @@ export class DeliverySenderService implements ITickPart {
     await noticeRelease.releaseDue(page.id);
     if (await sweeps.hasWork(page.id)) return true;
     if (await outcomes.hasExpired(page.id, heldUpTo)) return true;
+    if (await this.hasNews()) return true;
     return (await this.maySend()) && leases.hasWork(page.id, heldUpTo);
   }
 
@@ -109,6 +114,7 @@ export class DeliverySenderService implements ITickPart {
     // Only when its time is over does a run leave messages to the next one.
     if (run.isHalted || this.isStopping) await this.waitForAll();
     run.isOver = true;
+    this.lookedAtMs = clock.now().getTime();
     await troubles.tellTeam(page.id);
     const failure = this.failures.shift();
     if (failure !== undefined) throw failure;
@@ -278,6 +284,17 @@ export class DeliverySenderService implements ITickPart {
     this.parts.reportFailure(
       logLine`An email to the subscriber ${subscriberId} was not sent yet: ${reason ?? ''}`,
     );
+  }
+
+  /**
+   * @returns whether the team may have something to hear, once a minute as for the parts of the tick: after the last message no run
+   *   follows by itself.
+   */
+  private async hasNews(): Promise<boolean> {
+    const { clock, troubles } = this.parts;
+    const nowMs = clock.now().getTime();
+    this.lookedAtMs ??= nowMs;
+    return nowMs - this.lookedAtMs >= tickTimes.intervalMs && troubles.hasNoted();
   }
 
   /** @returns whether anything may go out now: the queue is not paused, and a test email has passed. */

@@ -2,12 +2,14 @@ import type { IRestoreCatchUpParts } from './interfaces/i-restore-catch-up-parts
 import type { IStatusModuleParts } from './interfaces/i-status-module-parts.js';
 import { ComponentHistoryService } from './services/component-history.service.js';
 import { ComponentStatusService } from './services/component-status.service.js';
+import { EmergencyStandingService } from './services/emergency-standing.service.js';
 import { IncidentImpactService } from './services/incident-impact.service.js';
 import { IncidentRecordService } from './services/incident-record.service.js';
 import { PageSettingsService } from './services/page-settings.service.js';
 import { PublishManifestService } from './services/publish-manifest.service.js';
 import { RestoreCatchUpService } from './services/restore-catch-up.service.js';
 import { RestoreFindingService } from './services/restore-finding.service.js';
+import { TakeBackRecordService } from './services/take-back-record.service.js';
 import { TakeBackService } from './services/take-back.service.js';
 
 /**
@@ -22,13 +24,23 @@ export function createRestoreCatchUp(
   { clock, random }: IStatusModuleParts,
 ): RestoreCatchUpService {
   const { store, target } = catchUp;
+  const impacts = new IncidentImpactService();
   const statuses = new ComponentStatusService(random);
   const history = new ComponentHistoryService(random);
-  const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
+  const records = new IncidentRecordService(impacts, history, statuses);
   const pageSettings = new PageSettingsService(store, statuses, random);
+  const componentRecords = new TakeBackRecordService(
+    new EmergencyStandingService(impacts),
+    history,
+    statuses,
+  );
   const services = {
     manifests: new PublishManifestService(target, clock),
-    takeBacks: new TakeBackService(store, { records, statuses, pageSettings }, random),
+    takeBacks: new TakeBackService(
+      store,
+      { records, statuses, pageSettings, componentRecords },
+      random,
+    ),
     findings: new RestoreFindingService(store.reader),
   };
   return new RestoreCatchUpService(catchUp, services, clock);
