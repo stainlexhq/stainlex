@@ -118,10 +118,15 @@ describe('stainlex status restore (F50, task 1769)', () => {
       await exportTables('backup.sqlite'),
       await exportTables('status.sqlite'),
     ];
+    // The lost server may have told people of them, so Home does not ask again.
+    const decidedEntries = (original.emergencyEntry ?? []).map((entry) =>
+      entry.state === 'takenIn' ? { ...entry, isTellingDecided: 1 } : entry,
+    );
+    const expected: typeof original = { ...original, emergencyEntry: decidedEntries };
     const isKept = (table: string): boolean => !changedTables.includes(table);
     expect(Object.keys(original).filter(isKept).length).toBeGreaterThan(10);
     for (const table of Object.keys(original).filter(isKept)) {
-      expect(restored[table], table).toEqual(original[table]);
+      expect(restored[table], table).toEqual(expected[table]);
     }
     expect(restored.change).toHaveLength((original.change?.length ?? 0) + 1);
     expect(restored.publication).toMatchObject([
