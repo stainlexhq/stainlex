@@ -229,7 +229,8 @@ describe.each(['a folder', 'an S3 store'] as const)(
       for (const mark of ['Note', 'DraftName', 'DraftText', 'Metadata', 'KeyName', 'Check']) {
         expect(marks).toContain(`MarkedPrivate${mark}`);
       }
-      expect(marks).toContain('MarkedPrivateIdempotencyKey');
+      // Of a caller's own key only a code is kept.
+      expect(marks).not.toContain('MarkedPrivateIdempotencyKey');
 
       await expectTakenInOnce([opened]);
     });
