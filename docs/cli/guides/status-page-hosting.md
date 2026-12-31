@@ -11,7 +11,7 @@ A status page has two parts. The **page** is a set of plain files in a store, wh
 
 This guide covers where to put both, how to make the store, and what to connect. If you have not seen the page yet, start with the [quickstart](../quickstarts/status-page.md).
 
-**What was run for real.** The commands of stainlex and Docker on this page were run on 2026-12-29, the ones for an `s3://` store against a stand-in for S3 on the same machine. Nothing was made at Cloudflare, Amazon or Google: those steps follow their documentation, read on the same day.
+**What was run for real.** The commands of stainlex and Docker on this page were run on 2026-12-29, the ones for an `s3://` store against a stand-in for S3 on the same machine. The steps for Cloudflare R2 were done for real on 2026-12-30, on a server with 1 GB of memory. Nothing was made at Amazon or in Google Cloud Storage: those steps follow their documentation, read on 2026-12-29.
 
 ## The one rule
 

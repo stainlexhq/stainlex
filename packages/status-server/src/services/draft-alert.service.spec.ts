@@ -146,6 +146,19 @@ describe('drafts from the monitor (F50, task 1764)', () => {
     expect(world.takeMessages()).toHaveLength(4);
   });
 
+  it.each([
+    ['fails for three minutes and works for three', 'fffppp', 20],
+    ['fails once every three minutes', 'fpp', 40],
+  ])('makes one draft from two hours in which a check %s', async (_name, beat, count) => {
+    const recording = recordRuns(`${'p'.repeat(10)}${beat.repeat(count)}`);
+
+    await world.play(recording, 5, 129);
+
+    expect(await readOnly()).toMatchObject({ state: draft, startedAt: at(10) });
+    // At once, and after 10, 30 and 60 minutes.
+    expect(world.takeMessages()).toHaveLength(4);
+  });
+
   it('opens a draft five minutes after maintenance that did not help', async () => {
     await planDowntime(5, 35);
     await world.play(recordedFeeds.outlastsMaintenance, 1, 39);

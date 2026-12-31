@@ -80,7 +80,7 @@ The [security evidence](preview-security-evidence-v1.md) has the borders drawn (
 for in every published file and log line; and most protections were switched off once to see the test fail.
 
 **They cannot** show an attack that nobody thought of. They do not cover: timing; real providers, which were recorded or made up; a real proxy, CDN and
-store, until the [outage drill](preview-drill-v1.md) is held; the content policy in Firefox and Safari; many addresses at once; the code of the packages
+store, which only the [outage drill](preview-drill-v1.md) of 2026-12-30 used, and without an attack; the content policy in Firefox and Safari; many addresses at once; the code of the packages
 that we bring (`openid-client`, `nodemailer`, `micromark`, `parse5`, `@csstools/css-tokenizer`); the container image.
 
 ## 6. What we are least sure of

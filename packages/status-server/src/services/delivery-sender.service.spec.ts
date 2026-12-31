@@ -173,7 +173,7 @@ describe('DeliverySenderService (F50, task 1790)', () => {
     await world.addUpdate('first');
     const sender = world.buildSender();
     world.provider.answer = (): IStatusMailOutcome => {
-      sender.stop();
+      void sender.stop();
       return accepted;
     };
     await sender.run();

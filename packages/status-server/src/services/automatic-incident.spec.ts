@@ -125,6 +125,17 @@ describe('a component on automatic (F50, task 1765)', () => {
     expect(messages[0]).toContain('Resolved by itself: Problem with Payments API');
   });
 
+  it('makes one incident from two hours in which a check fails and works every three minutes', async () => {
+    await setAutomatic();
+
+    await world.play(recordRuns(`${'p'.repeat(10)}${'fffppp'.repeat(20)}`), 5, 129);
+
+    const { state, startedAt, updates } = await readOnly();
+    expect([state, startedAt]).toEqual([investigating, at(10)]);
+    expect(updates).toHaveLength(1);
+    expect(world.takeMessages()).toHaveLength(1);
+  });
+
   it('changes nothing after a person has added an update', async () => {
     await setAutomatic();
     await world.play(recordedFeeds.outage, 5, 14);
