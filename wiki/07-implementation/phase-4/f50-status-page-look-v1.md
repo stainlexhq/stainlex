@@ -217,8 +217,8 @@ grid. No icon font, no emoji, no pictures of people or things. Beside a word an 
 appear.
 
 The logos `icon-feed` (RSS, and Atom too, as every reader shows it) and `icon-json` are the exception to the line set (added
-2026-12-29): the marks of Simple Icons 16.40.0 (CC0-1.0), unchanged, filled with `currentcolor`, 13 px in the same 16 by 16
-grid. "Atom" in Simple Icons is a text editor and is not used.
+2026-12-29): the marks of Simple Icons 16.40.0 (CC0-1.0), unchanged, in `currentcolor`, 13 px in the same grid; its "Atom" is a text
+editor and is not used. Statuspage's own tile, in its colours, is before its name in the import only (`status-server/logos/NOTICE`).
 
 **Uptime bars.** 90 days, the newest on the right, in whole pixels so that every bar is equal.
 

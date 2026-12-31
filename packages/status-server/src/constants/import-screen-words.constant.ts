@@ -113,7 +113,7 @@ const done = {
       'Do it on the day you switch: once the test email has passed, subscribers get what you publish here. Until then they get nothing.',
     team: 'Let your team in',
     teamText: 'Statuspage does not say who they are.',
-    again: 'Import again on the day you switch',
+    again: 'Import from Statuspage again on the day you switch',
     againText: 'It adds what is new, and keeps what you changed here.',
     key: 'Delete the API key at Statuspage',
     keyText: 'Once you have imported for the last time.',
