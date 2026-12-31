@@ -6,6 +6,7 @@ import {
   createOtherPage,
   importForms,
   ImportScreens,
+  statuspageStartPath,
 } from '../test-support/import-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import {
@@ -40,7 +41,7 @@ describe('the mark of Statuspage (F50, task 1808)', () => {
     const otherPages = [createOtherPage('Second')];
     screens = await ImportScreens.start({ ...readRecordedAccount(), otherPages });
     expect(listMarked(await screens.readHtml('/set-up'))).toEqual(['it from [mark]Statuspage']);
-    const start = await screens.readHtml();
+    const start = await screens.readHtml(statuspageStartPath);
     expect(listMarked(start)).toEqual(['Import from [mark]Statuspage']);
     expect(start).toContain('<title>Import from Statuspage |');
 

@@ -233,6 +233,17 @@ describe('stainlex status import statuspage (F50, task 1808)', () => {
     expect(wrong.stderr + wrong.stdout).not.toContain('mistypedKey');
   }, 60_000);
 
+  it('sends no key of Instatus to Statuspage', async () => {
+    vi.stubEnv('STATUSPAGE_API_KEY', 'inst_sk_invented');
+    const [exitCode, { stderr }] = await runImport();
+    expect(exitCode).toBe(ExitCode.usage);
+    expect(stderr).toContain(
+      'STATUSPAGE_API_KEY holds a key of Instatus, so it was not sent to Statuspage.',
+    );
+    expect(stderr).not.toContain('inst_sk_invented');
+    expect(statuspage.paths).toEqual([]);
+  }, 60_000);
+
   it('goes on where it was stopped', async () => {
     let isStopped = false;
     const advance = statuspage.onRequest;

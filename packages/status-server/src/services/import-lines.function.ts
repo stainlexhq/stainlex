@@ -1,11 +1,14 @@
 import { joinWords } from '../constants/import-report-words.constant.js';
 import { importRules } from '../constants/import-rules.constant.js';
 import { importScreenWords as words } from '../constants/import-screen-words.constant.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportLineGroups, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IImportResult } from '../interfaces/i-import-run.js';
 import type { IGroupedProblem, IImportProblem } from '../interfaces/i-import-writing.js';
 import { renderIcon } from './admin-icon.function.js';
+import { readImportSource } from './import-source.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -64,16 +67,18 @@ function renderFold(title: string, lines: readonly IImportReportLine[]): SafeHtm
  *
  * @param lines - the lines.
  * @param carriedTitle - the heading of what comes, or came, over.
+ * @param source - the service it is from.
  * @returns a panel for each group that has any.
  */
 export function renderImportLines(
   lines: readonly IImportReportLine[],
   carriedTitle: string,
+  source: ImportSource,
 ): SafeHtml {
   const { carried, left, never, waiting } = groupImportLines(lines);
   return safeHtml`${renderLinePanel(carriedTitle, carried)}
 ${renderLinePanel(words.waiting, waiting)}
-${renderLinePanel(words.left, left)}
+${renderLinePanel(importSourceWords[source].left, left)}
 ${renderFold(words.never, never)}`;
 }
 
@@ -85,12 +90,13 @@ ${renderFold(words.never, never)}`;
  */
 export function renderImportChanges(result: IImportResult): SafeHtml {
   const { added, isFirst, lines, refreshed } = result;
-  if (isFirst) return renderImportLines([...added, ...lines], words.done.carried);
+  const source = readImportSource(result);
+  if (isFirst) return renderImportLines([...added, ...lines], words.done.carried, source);
   const { carried: _none, ...others } = groupImportLines(lines);
   return safeHtml`${renderLinePanel(words.done.added, added)}
 ${renderLinePanel(words.done.refreshed, refreshed)}
 <p>${describeRest(result)}</p>
-${renderFold(words.done.remaining, Object.values(others).flat())}`;
+${renderFold(importSourceWords[source].done.remaining, Object.values(others).flat())}`;
 }
 
 /** @returns the one line about what a later import found as it was. */

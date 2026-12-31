@@ -6,6 +6,7 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderMessage } from './admin-message.function.js';
 import { renderImportLines } from './import-lines.function.js';
+import { readImportSource } from './import-source.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /**
@@ -32,7 +33,7 @@ export class ImportPreviewContentService {
     error?: string,
   ): SafeHtml {
     const { lines, obstacle } = report;
-    const lists = safeHtml`<div class="stack">${renderImportLines(lines, words.carried)}</div>`;
+    const lists = safeHtml`<div class="stack">${renderImportLines(lines, words.carried, readImportSource(report))}</div>`;
     // The reason comes first: on a phone the form is below all the lists.
     return obstacle === null
       ? safeHtml`<div class="columns">${lists}

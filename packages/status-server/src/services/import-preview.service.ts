@@ -1,6 +1,6 @@
 import { importReportRules } from '../constants/import-report-rules.constant.js';
 import {
-  importObstacleWords,
+  describePrivatePage,
   importQuestionWords,
 } from '../constants/import-report-words.constant.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
@@ -44,7 +44,7 @@ function toPresentLine(
   const number = count ?? 0;
   return {
     ...{ subject: rule.subject, outcome, code: codes[outcome], release: rule.release ?? null },
-    ...{ count, title: rule.title(number), ...toTexts(rule, facts, number), names },
+    ...{ count, title: rule.title(number, facts), ...toTexts(rule, facts, number), names },
     unnamedCount: names.length === 0 ? 0 : number - names.length,
   };
 }
@@ -59,7 +59,7 @@ function toLine(
   if (count !== 0) return toPresentLine(outcome, rule, facts, count);
   return {
     ...{ subject: rule.subject, outcome, code: null, release: rule.release ?? null, count },
-    ...{ title: rule.title(0), text: '', doneText: '', names: [], unnamedCount: 0 },
+    ...{ title: rule.title(0, facts), text: '', doneText: '', names: [], unnamedCount: 0 },
   };
 }
 
@@ -71,16 +71,16 @@ function toQuestion(facts: IImportFacts): IImportQuestion | null {
 }
 
 /** @returns why the account cannot be imported: what only some people may read would be there for everybody. */
-function toObstacle({ page }: IImportFacts): IImportObstacle | null {
-  return isPrivatePage(page) ? importObstacleWords.privatePage : null;
+function toObstacle({ page, source }: IImportFacts): IImportObstacle | null {
+  return isPrivatePage(page) ? describePrivatePage(source) : null;
 }
 
 /**
  * Says what an import will do before it does anything (F50, design part 3 §13): what comes over, what waits for a later release and
- * what stays at Statuspage, each with the reason, and the one question it may have.
+ * what stays at the old service, each with the reason, and the one question it may have.
  *
  * @remarks
- * It only reads. The screen and the command show the same report. It holds names that somebody typed at Statuspage, and nobody's
+ * It only reads. The screen and the command show the same report. It holds names that somebody typed there, and nobody's
  * address.
  */
 export class ImportPreviewService {

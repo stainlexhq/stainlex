@@ -20,6 +20,12 @@ import {
 /** The day after the trial page was recorded, so that its days are over. */
 const startMs = Date.parse('2026-12-31T09:00:00Z');
 
+/** The form for the key of Statuspage, as the first choice and the set-up page lead to it. */
+export const statuspageStartPath = '/import?from=statuspage';
+
+/** The same of Instatus. */
+export const instatusStartPath = '/import?from=instatus';
+
 /** What stands in a form of the screen that no other has. */
 export const importForms = {
   read: 'name="action" value="read"',
@@ -188,7 +194,7 @@ export class ImportScreens {
   }
 
   /** Gives the key, and waits until the reading has ended or asks something. */
-  async readAccount(apiKey = standInKey, path?: string): Promise<Response> {
+  async readAccount(apiKey = standInKey, path = statuspageStartPath): Promise<Response> {
     const answer = await this.post(importForms.read, { apiKey }, path);
     await vi.waitFor(async () => assertAtRest(await this.readHtml()), {
       timeout: 60_000,

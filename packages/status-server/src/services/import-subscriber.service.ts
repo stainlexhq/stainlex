@@ -12,6 +12,7 @@ import type {
   IImportSubscriberParts,
 } from '../interfaces/i-imported-subscribers.js';
 import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
+import { findImportSource } from './find-import-source.function.js';
 import type { ImportLeaverService } from './import-leaver.service.js';
 import { findStatuspageChannel, readStatuspageAddress } from './statuspage-person.function.js';
 import { countArriving, toSubscriberImportLine } from './subscriber-import-line.function.js';
@@ -106,7 +107,8 @@ export class ImportSubscriberService {
       const planning = await this.openPass(importId, null);
       const planned = await this.takeAll(planning);
       if (planned.oldCount > 0 && planning.choice === null) {
-        throw new ImportQuestionOpenException(planned.oldCount);
+        const source = await findImportSource(this.parts.staging, importId);
+        throw new ImportQuestionOpenException(source, planned.oldCount);
       }
       const { page } = planning.run;
       // Before the set-up there is nobody to bring people to.

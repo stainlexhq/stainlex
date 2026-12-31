@@ -1,6 +1,7 @@
 import { importPath } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
-import { isLackingIncidents } from './import-hold.function.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
+import { findLackingImport } from './import-hold.function.js';
 import { ComponentStatus, pageWords, stateByStatus, StatusConfigPart } from '@stainlex/status';
 
 import { homeWords } from '../constants/home-words.constant.js';
@@ -77,8 +78,10 @@ export class HomeTroubleService {
 
   /** @returns the line about an import that was stopped before the incidents were here. Only an owner can go on with it. */
   private async listStoppedImport({ member, nowMs }: IHomeView): Promise<SafeHtml[]> {
-    if (!(await isLackingIncidents(this.parts.reader, nowMs))) return [];
-    const { goOn, lacking, stoppedTitle } = importScreenWords.writing;
+    const source = await findLackingImport(this.parts.reader, nowMs);
+    if (source === null) return [];
+    const { goOn, stoppedTitle } = importScreenWords.writing;
+    const { lacking } = importSourceWords[source].stopped;
     const isOwner = member.role === MemberRole.owner;
     const title = safeHtml`<span class="row-title">${stoppedTitle}</span>`;
     const button = safeHtml`<a class="button button-secondary button-small" href="${importPath}">${goOn}</a>`;

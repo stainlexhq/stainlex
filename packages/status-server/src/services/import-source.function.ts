@@ -12,6 +12,16 @@ export function readImportSource({ source }: IImportSourceNote): ImportSource {
 }
 
 /**
+ * Finds a service by the word that a form or an address has for it.
+ *
+ * @param text - the word; `null` when there is none.
+ * @returns the service; `undefined` for no word, and for one that names none.
+ */
+export function findNamedSource(text: string | null): ImportSource | undefined {
+  return Object.values(ImportSource).find((source) => source === text);
+}
+
+/**
  * Notes which service an import is from.
  *
  * @param source - the service.

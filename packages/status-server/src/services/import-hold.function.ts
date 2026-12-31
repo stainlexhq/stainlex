@@ -3,6 +3,14 @@ import { ChangeActorKind, ChangeTargetKind, type IStatusReader, LeaseName } from
 import { importRules } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
+import { readImportSource } from './import-source.function.js';
+
+/** Which service the note of an import names. */
+interface ISourceRow {
+  /** `null` for Statuspage. */
+  source: ImportSource | null;
+}
 
 /** SQL for the note of an import whose incidents are not on the page yet. */
 const unfinishedSql = `note.kind = '${ImportItemKind.writing}' AND note.state = '${ImportItemState.waiting}'`;
@@ -47,13 +55,16 @@ export async function isPublishingHeld(reader: IStatusReader, nowMs: number): Pr
  *
  * @param reader - as in {@link isPublishingHeld}.
  * @param nowMs - now.
- * @returns whether somebody should be told.
+ * @returns the service it is from, so that somebody can be told; `null` when the page lacks nothing.
  */
-export async function isLackingIncidents(reader: IStatusReader, nowMs: number): Promise<boolean> {
-  const rows = await reader.readAll({
-    sql: `SELECT 1 FROM importItem AS note WHERE ${unfinishedSql}
+export async function findLackingImport(
+  reader: IStatusReader,
+  nowMs: number,
+): Promise<ImportSource | null> {
+  const [row] = await reader.readAll<ISourceRow>({
+    sql: `SELECT note.documentJson ->> '$.report.source' AS source FROM importItem AS note WHERE ${unfinishedSql}
   AND NOT ${isAtWorkSql} LIMIT 1`,
     values: [nowMs],
   });
-  return rows.length > 0;
+  return row === undefined ? null : readImportSource({ source: row.source ?? undefined });
 }

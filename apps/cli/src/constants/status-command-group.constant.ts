@@ -158,6 +158,13 @@ export const statusCommandGroup: ICliCommandGroup = {
         'it needs a key that opens a whole Statuspage account, and brings its people over. Run it on the host',
       optionEffects: readOptions('--page', '--dry-run', '--old-subscribers', '--state'),
     },
+    {
+      path: 'status import instatus',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'it needs a key that opens your Instatus page, and brings its people over. Run it on the host',
+      optionEffects: readOptions('--page', '--dry-run', '--old-subscribers', '--state'),
+    },
     describeGroup('status subscribers'),
     {
       path: 'status subscribers export',

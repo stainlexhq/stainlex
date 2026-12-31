@@ -11,6 +11,7 @@ import { ImportResultContentService } from './services/import-result-content.ser
 import { ImportRunService } from './services/import-run.service.js';
 import { ImportScreenService } from './services/import-screen.service.js';
 import { ImportStartContentService } from './services/import-start-content.service.js';
+import { ImportStartScreenService } from './services/import-start-screen.service.js';
 import { createStatusImport } from './status-import.module.js';
 
 /** What the screen of the import takes from the other screens. */
@@ -47,7 +48,7 @@ export async function createImportRoutes(
   await runs.goOnAfterStart();
   return new ImportScreenService({
     ...{ importer, runs, reader, clock, pages, shell },
-    starts: new ImportStartContentService(forms),
+    starts: new ImportStartScreenService(new ImportStartContentService(forms)),
     progresses: new ImportProgressContentService(forms),
     previews: new ImportPreviewContentService(forms),
     results: new ImportResultContentService(forms, publicUrl),

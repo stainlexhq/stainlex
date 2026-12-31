@@ -1,7 +1,7 @@
 ---
 title: stainlex status export
 description: "Print everything as JSON, without secrets."
-order: 39
+order: 40
 group: Status
 ---
 

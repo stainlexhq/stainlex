@@ -29,9 +29,9 @@ export function createStatusImportTools(
   return {
     ...{ previews, readings, writer },
     describeProgress: async (): Promise<string | null> => {
-      const { importId, stage } = await standings.find();
+      const { importId, source, stage } = await standings.find();
       return stage === ImportStage.reading
-        ? describeImportProgress(await standings.readProgress(importId))
+        ? describeImportProgress(await standings.readProgress(importId), source)
         : null;
     },
     describeReport: describeImportReport,

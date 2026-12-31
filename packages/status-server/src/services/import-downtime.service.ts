@@ -2,6 +2,7 @@ import { ComponentStatus, type IImportedDowntime, IncidentState } from '@stainle
 
 import { importProblemWords } from '../constants/import-problem-words.constant.js';
 import { importRules } from '../constants/import-rules.constant.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type {
   IImportEventParts,
@@ -9,6 +10,7 @@ import type {
   IImportTarget,
 } from '../interfaces/i-import-writing.js';
 import type { IStagedIncident } from '../interfaces/i-staged-documents.js';
+import { findImportSource } from './find-import-source.function.js';
 import { toImportRequest } from './import-request.function.js';
 import { rebuildImportedSpans } from './import-spans.function.js';
 import {
@@ -54,6 +56,8 @@ export class ImportDowntimeService {
     pageId,
   }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { eventImports, random, staging } = this.parts;
+    const { postmortemOfDowntime } =
+      importSourceWords[await findImportSource(staging, importId)].problems;
     const problems: IImportProblem[] = [];
     const { incident: kind } = ImportItemKind;
     for await (const batch of staging.readBatches(
@@ -72,7 +76,7 @@ export class ImportDowntimeService {
         ...toKeptProblems(kept, downtimes, importProblemWords.keptDowntime),
         ...maintenances
           .filter(({ postmortem_published_at }) => postmortem_published_at !== null)
-          .map(({ name }) => ({ name, text: importProblemWords.postmortemOfDowntime })),
+          .map(({ name }) => ({ name, text: postmortemOfDowntime })),
       );
     }
     await rebuildImportedSpans(this.parts, pageId, beforeBatch);

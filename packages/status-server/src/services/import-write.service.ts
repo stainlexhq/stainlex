@@ -9,6 +9,7 @@ import { ImportNotReadException } from '../exceptions/import-not-read.exception.
 import { ImportQuestionOpenException } from '../exceptions/import-question-open.exception.js';
 import { ImportRefusedException } from '../exceptions/import-refused.exception.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
+import type { IImportItem } from '../interfaces/i-import-item.js';
 import type {
   IImportResult,
   IImportWriteParts,
@@ -95,11 +96,11 @@ export class ImportWriteService {
   private async prepare(importId: string): Promise<WritingStart> {
     const { staging } = this.parts;
     const [start] = await staging.list(importId, ImportItemKind.import, '', 1);
-    if (start === undefined) throw new ImportNotReadException();
+    if (start === undefined) throw new ImportNotReadException(null);
     const sourcePageId = start.externalId;
     const begun = await staging.find(importId, ImportItemKind.writing, sourcePageId);
     if (begun === null) {
-      const note = await this.createNote(importId, sourcePageId);
+      const note = await this.createNote(importId, start);
       return { sourcePageId, hasIncidents: false, note };
     }
     const note = { ...toStoppedFacts(begun.document), report: begun.document.report };
@@ -110,13 +111,17 @@ export class ImportWriteService {
    * Notes what the preview says and what was here before the first row, since afterwards nobody could tell. After a stop everything can
    * be read afresh: then what was here, and when it began and stopped, is what the stopped import has noted.
    */
-  private async createNote(importId: string, sourcePageId: string): Promise<IWritingRun['note']> {
+  private async createNote(
+    importId: string,
+    { document, externalId: sourcePageId }: IImportItem<ImportItemKind.import>,
+  ): Promise<IWritingRun['note']> {
     const { changes, choices, clock, previews, staging } = this.parts;
     const report = await previews.createReport(importId);
-    if (report === null) throw new ImportNotReadException();
+    const source = readImportSource(document);
+    if (report === null) throw new ImportNotReadException(source);
     if (report.obstacle !== null) throw new ImportRefusedException(report.obstacle);
     if (report.question !== null && (await choices.find(importId)) === null) {
-      throw new ImportQuestionOpenException(report.question.count);
+      throw new ImportQuestionOpenException(source, report.question.count);
     }
     const stopped = await staging.findNewest(ImportItemKind.writing, sourcePageId);
     if (stopped !== null) return { ...toStoppedFacts(stopped.document), report };

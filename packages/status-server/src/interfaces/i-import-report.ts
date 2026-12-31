@@ -68,7 +68,7 @@ export interface IImportReportRule {
   release?: LaterRelease;
   /** How many there are; left out for what cannot be counted, which every report has. */
   count?: (facts: IImportFacts) => number;
-  title: (count: number) => string;
+  title: (count: number, facts: IImportFacts) => string;
   text: (facts: IImportFacts, count: number) => string;
   /** What is said once the import is done; left out where `text` says it too. */
   doneText?: (facts: IImportFacts, count: number) => string;

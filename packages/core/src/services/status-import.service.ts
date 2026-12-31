@@ -1,6 +1,6 @@
 import {
+  findImportKeyFault,
   ImportSource,
-  isStatuspageKey,
   type IStatusImportTools,
   OldSubscriberChoice,
 } from '@stainlex/status-server';
@@ -38,7 +38,8 @@ export class StatusImportService {
   async import(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome> {
     const source = ImportSource[request.source];
     const apiKey = this.parts.readKey(source)?.trim() ?? '';
-    if (!isStatuspageKey(apiKey)) throw new ImportKeyRefusedException(source, apiKey !== '');
+    const fault = findImportKeyFault(source, apiKey);
+    if (fault !== null) throw new ImportKeyRefusedException(source, fault);
     const { databasePath, directory, storeAddress } = request;
     const { guardedFetch, httpRequester, openDatabase, pageStoreService } = this.parts;
     const publishTarget = pageStoreService.open(storeAddress, directory, () => undefined);

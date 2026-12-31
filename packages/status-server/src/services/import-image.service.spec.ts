@@ -13,6 +13,7 @@ import {
   testOnlyHttpsPrivateKey,
 } from '../../../status-runners/src/services/test-only-https.spec-support.js';
 import { InMemoryPublishTarget } from '../../../status/src/test-support/in-memory-publish-target.spec-support.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IGuardedAnswer } from '../interfaces/i-guarded-answer.js';
 import type { IGuardedRequest } from '../interfaces/i-guarded-request.js';
 import type { IImageReading } from '../interfaces/i-image-slot.js';
@@ -87,7 +88,7 @@ function answer(path: string, body: Uint8Array | string, type = 'image/png'): vo
 }
 
 function fetchLogo(address: string): Promise<IImageReading> {
-  return images.fetchImage(address, logoSlot);
+  return images.fetchImage(address, logoSlot, ImportSource.statuspage);
 }
 
 beforeEach(async () => {

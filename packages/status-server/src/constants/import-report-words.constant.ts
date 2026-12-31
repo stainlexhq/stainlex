@@ -1,7 +1,9 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportObstacle } from '../interfaces/i-import-report.js';
 import { formatCount } from '../browser/format-count.js';
+import { importSourceNames } from './import-source-names.constant.js';
 
 /** @returns a number with its word, such as `1 template` or `1,200 templates`. */
 export function countThings(count: number, one: string, many = `${one}s`): string {
@@ -15,13 +17,14 @@ export function joinWords(words: readonly string[]): string {
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 }
 
-/** Why an account cannot be imported. */
-export const importObstacleWords: Readonly<Record<'privatePage', IImportObstacle>> = {
-  privatePage: {
-    title: 'This page is private at Statuspage, so it cannot be imported yet.',
-    text: 'Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at Statuspage first, then read the account again.',
-  },
-};
+/** @returns why a page that only some people may read at its service cannot be imported. */
+export function describePrivatePage(source: ImportSource): IImportObstacle {
+  const name = importSourceNames[source];
+  return {
+    title: `This page is private at ${name}, so it cannot be imported yet.`,
+    text: `Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at ${name} first, then read the account again.`,
+  };
+}
 
 /** The one question of the import. */
 export const importQuestionWords = {

@@ -1,16 +1,19 @@
 import { importAgainPath } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
 import { linkedPageReading } from '../constants/linked-page-reading.constant.js';
 import { testEmailPath } from '../constants/test-email-path.constant.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { IAccountPage, IImportResult } from '../interfaces/i-import-run.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import { renderImportChanges, renderImportProblems } from './import-lines.function.js';
+import { renderSourceName } from './import-source-name.function.js';
+import { readImportSource } from './import-source.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { linkedPageListPath } from './linked-page-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
-import { renderStatuspageName } from './statuspage-name.function.js';
 
 const { done: words } = importScreenWords;
 
@@ -49,18 +52,19 @@ export class ImportResultContentService {
   ): SafeHtml {
     return safeHtml`<div class="columns"><div class="stack">${renderImportProblems(result.problems)}
 ${renderImportChanges(result)}</div>
-<div class="stack">${this.renderNext()}
+<div class="stack">${this.renderNext(readImportSource(result))}
 ${this.renderOthers(otherPages, member)}</div></div>`;
   }
 
-  private renderNext(): SafeHtml {
+  private renderNext(source: ImportSource): SafeHtml {
     const { nextSteps: steps } = words;
+    const { again, key, team } = importSourceWords[source].done;
     const rows = [
       renderStep(steps.look, steps.lookText, this.publicUrl),
       renderStep(steps.email, steps.emailText, testEmailPath),
-      renderStep(steps.team, steps.teamText, '/people'),
-      renderStep(renderStatuspageName(steps.again), steps.againText, importAgainPath),
-      renderStep(steps.key, steps.keyText, null),
+      renderStep(steps.team, team, '/people'),
+      renderStep(renderSourceName(source, again), steps.againText, importAgainPath),
+      renderStep(key, steps.keyText, null),
     ];
     return renderPanel(words.next, safeHtml`<ul class="rows">${rows}</ul>`);
   }

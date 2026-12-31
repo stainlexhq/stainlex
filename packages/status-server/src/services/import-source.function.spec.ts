@@ -9,7 +9,11 @@ import type { IImportSourceReader } from '../ports/import-source-reader.port.js'
 import { describeImportReport, describeImportResult } from './describe-import.function.js';
 import { ImportReaderService } from './import-reader.service.js';
 import { ImportStandingService } from './import-standing.service.js';
-import { importForms, ImportScreens } from '../test-support/import-screens.spec-support.js';
+import {
+  importForms,
+  ImportScreens,
+  statuspageStartPath,
+} from '../test-support/import-screens.spec-support.js';
 import { createPeople, ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   type IStandInAccount,
@@ -81,7 +85,7 @@ describe('an import knows its service (F50, task 1906)', () => {
 
     const screens = await ImportScreens.start(readAccountWithQuestion());
     closing.push(() => screens.close());
-    expect(maskScreen(await screens.readHtml())).toMatchSnapshot('start');
+    expect(maskScreen(await screens.readHtml(statuspageStartPath))).toMatchSnapshot('start');
     expect(maskScreen(await screens.readHtml('/set-up'))).toMatchSnapshot('set-up');
     await screens.readAccount('wrongKey');
     expect(await screens.readText()).toMatchSnapshot('refused key');

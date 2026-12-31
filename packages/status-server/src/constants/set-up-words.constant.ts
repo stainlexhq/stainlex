@@ -1,9 +1,26 @@
+import { ImportSource } from '../enums/import-source.enum.js';
+
+/** The offer to import a page that is somewhere else. */
+interface ISetUpOffer {
+  lead: string;
+  link: string;
+}
+
 /** Every fixed word of the set-up screen and of the one after it (F50, design part 1 §0.1; look guide §9). */
 export const setUpWords = {
   title: 'Set up your status page',
   lead: 'Two answers, and it is live. Everything else has a good default, and you can change all of it later.',
-  importLead: 'Is your page at Atlassian Statuspage?',
-  importLink: 'Import it from Statuspage',
+  /** What is offered for each service that a page can be imported from. */
+  imports: {
+    [ImportSource.statuspage]: {
+      lead: 'Is your page at Atlassian Statuspage?',
+      link: 'Import it from Statuspage',
+    },
+    [ImportSource.instatus]: {
+      lead: 'Is your page at Instatus?',
+      link: 'Import it from Instatus',
+    },
+  } satisfies Record<ImportSource, ISetUpOffer>,
   name: 'Name of the page',
   nameHint: 'Your company or product, such as Larkmoor.',
   components: 'Components',

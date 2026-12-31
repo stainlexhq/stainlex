@@ -4,6 +4,7 @@ import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { countLostPeople } from '../services/import-facts.function.js';
 import { countThings, importListNames } from './import-report-words.constant.js';
+import { importSourceNames } from './import-source-names.constant.js';
 
 /** The colours that have no place here, in Statuspage's order. */
 const otherColours = [
@@ -24,7 +25,7 @@ export const importLeftRules: readonly IImportReportRule[] = [
   {
     subject: ImportSubject.refusedLists,
     count: ({ refusedLists }) => refusedLists.length,
-    title: () => 'What Statuspage refused to give',
+    title: (_count, { source }) => `What ${importSourceNames[source]} refused to give`,
     text: () => 'Your key or your plan there does not allow it.',
     names: ({ refusedLists }) => refusedLists.map((kind) => importListNames.get(kind) ?? kind),
   },
@@ -48,7 +49,8 @@ export const importLeftRules: readonly IImportReportRule[] = [
     count: ({ drafts }) => drafts.count,
     title: (count) =>
       countThings(count, 'postmortem nobody published', 'postmortems nobody published'),
-    text: () => 'Drafts stay behind. Copy the text from Statuspage if you still want it.',
+    text: ({ source }) =>
+      `Drafts stay behind. Copy the text from ${importSourceNames[source]} if you still want it.`,
     names: ({ drafts }) => drafts.names,
   },
   {
@@ -56,8 +58,8 @@ export const importLeftRules: readonly IImportReportRule[] = [
     count: ({ emptyEvents }) => emptyEvents.count,
     title: (count) =>
       countThings(count, 'incident without an update', 'incidents without an update'),
-    text: () =>
-      'Here the updates say how an incident stands, so one without any stays behind. Write an update at Statuspage if you want it.',
+    text: ({ source }) =>
+      `Here the updates say how an incident stands, so one without any stays behind. Write an update at ${importSourceNames[source]} if you want it.`,
     names: ({ emptyEvents }) => emptyEvents.names,
   },
   {
@@ -92,8 +94,8 @@ export const importLeftRules: readonly IImportReportRule[] = [
     subject: ImportSubject.goneChoices,
     count: ({ arrivals }) => arrivals.choiceGoneCount,
     title: (count) => `${countThings(count, 'subscriber')}: what they chose is gone`,
-    text: () =>
-      'Statuspage names no component for them that is still there. They get nothing until they choose anew on your page.',
+    text: ({ source }) =>
+      `${importSourceNames[source]} names no component for them that is still there. They get nothing until they choose anew on your page.`,
   },
   {
     subject: ImportSubject.unusableAddresses,

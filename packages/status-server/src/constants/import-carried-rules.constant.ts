@@ -6,8 +6,9 @@ import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { formatDay } from '../services/format-day.function.js';
 import { countPeopleWhoLeft } from '../services/import-facts.function.js';
 import { countThings, joinWords } from './import-report-words.constant.js';
+import { importSourceNames } from './import-source-names.constant.js';
 
-/** @returns whether somebody has filled in a text at Statuspage. */
+/** @returns whether somebody has filled in a text there. */
 function isFilled(text: string | null): boolean {
   return text !== null && text.trim() !== '';
 }
@@ -141,7 +142,7 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     subject: ImportSubject.postmortems,
     count: ({ events }) => events.postmortemCount,
     title: (count) => countThings(count, 'postmortem'),
-    text: () => 'Shown with the incident, as at Statuspage.',
+    text: ({ source }) => `Shown with the incident, as at ${importSourceNames[source]}.`,
   },
   {
     subject: ImportSubject.templates,
@@ -161,7 +162,8 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     count: ({ arrivals }) => arrivals.counts[SubscriberArrival.refreshed],
     title: (count) =>
       countThings(count, 'subscriber who came before', 'subscribers who came before'),
-    text: () => 'They chose something else at Statuspage since, and nothing here.',
+    text: ({ source }) =>
+      `They chose something else at ${importSourceNames[source]} since, and nothing here.`,
   },
   {
     subject: ImportSubject.refusedAddresses,

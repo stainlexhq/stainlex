@@ -33,6 +33,9 @@ export class ImportRunService {
 
   private isReading = false;
 
+  /** The service of the last reading here. */
+  private source: ImportSource | null = null;
+
   private pages: readonly IAccountPage[] | null = null;
 
   private failure: string | null = null;
@@ -48,8 +51,8 @@ export class ImportRunService {
 
   /** What the database does not know of the work here. */
   get state(): IImportRunState {
-    const { failure, isBusy, isReading, pages } = this;
-    return { failure, isBusy, isReading, pages };
+    const { failure, isBusy, isReading, pages, source } = this;
+    return { failure, isBusy, isReading, pages, source };
   }
 
   /**
@@ -63,6 +66,7 @@ export class ImportRunService {
     this.start(async () => {
       this.isStillSignedIn = isStillSignedIn;
       this.isReading = true;
+      this.source = source;
       const { importer, stopSignal: signal } = this.parts;
       await importer.readings.read({
         ...{ source, apiKey, signal, pageId: null, finishedKeptMs: 0 },

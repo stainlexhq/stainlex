@@ -134,6 +134,7 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status restore`](commands/status-restore.md) | Put a backup in the place of the database. |
 | [`stainlex status import`](commands/status-import.md) | Import a status page from another product. |
 | [`stainlex status import statuspage`](commands/status-import-statuspage.md) | Import your page from Atlassian Statuspage. |
+| [`stainlex status import instatus`](commands/status-import-instatus.md) | Import your page from Instatus. |
 | [`stainlex status subscribers`](commands/status-subscribers.md) | Export or import the subscribers, or delete one. |
 | [`stainlex status subscribers export`](commands/status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
 | [`stainlex status subscribers import`](commands/status-subscribers-import.md) | Import subscribers from a CSV file. |
