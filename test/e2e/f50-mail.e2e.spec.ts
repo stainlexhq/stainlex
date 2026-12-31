@@ -33,7 +33,7 @@ const crowdSize = 10_000;
  * How many of them get their email in a second. Acceptance 24 of F50 says 10, which takes 17 minutes: `pnpm benchmark:status` runs
  * it like that. A pull request takes 50, a rate that the design names too.
  */
-const crowdPerSecond = environment.MODE === 'hour' ? 10 : 50;
+const crowdPerSecond = environment.F50_PACE === 'long' ? 10 : 50;
 
 /** How long the longest test may take: every email, the claims of the killed sender that have to run out, and a slow machine. */
 const crowdTimeoutMs = (crowdSize / crowdPerSecond) * 2_000 + 900_000;

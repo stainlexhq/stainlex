@@ -27,6 +27,7 @@
     "reference:pack": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/reference/pack-reference-sources.ts",
     "benchmark:fetch": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/fetch-benchmark-spec.ts",
     "benchmark": "pnpm build && node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON test/benchmark/run-benchmark.ts",
+    "benchmark:status": "pnpm build && node --env-file=test/benchmark/status-page-pace.env node_modules/vitest/vitest.mjs run --project e2e f50-load f50-mail",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "seed:python": "node tools/seed-python-wheelhouse.mjs",
