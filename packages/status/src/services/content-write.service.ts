@@ -133,10 +133,11 @@ export class ContentWriteService {
    */
   private async writePlan(
     change: IChange,
-    { statements, conditions = [], replacedTexts }: IContentWritePlan,
+    { statements, conditions = [], replacedTexts, writtenTexts }: IContentWritePlan,
     moment: Pick<IChangeRecord, 'atMs' | 'revision'>,
   ): Promise<IChangeRecord> {
-    const record = this.changeLog.toRecord(change, { ...moment, replacedTexts });
+    const told = { ...change, writtenTexts: writtenTexts ?? change.writtenTexts };
+    const record = this.changeLog.toRecord(told, { ...moment, replacedTexts });
     statements.forEach(assertLeavesLogAlone);
     // The change's id may be a text of whoever sent it, such as an `Idempotency-Key`, so what is published has another name.
     const mark = createStatusId(this.parts.random);

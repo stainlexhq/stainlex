@@ -129,6 +129,20 @@ function changeAtStatuspage({ incidents, ...account }: IStandInAccount): void {
   });
 }
 
+/** Does something just before a batch of components is written, after the import has looked. */
+function interfereOnce(action: string, interfere: () => Promise<unknown>): void {
+  const { contentWrites } = world.access.server.store;
+  const write = contentWrites.write.bind(contentWrites);
+  let isDone = false;
+  vi.spyOn(contentWrites, 'write').mockImplementation(async (one) => {
+    if (one.change.action === action && !isDone) {
+      isDone = true;
+      await interfere();
+    }
+    return write(one);
+  });
+}
+
 describe('importing again (F50, task 1807)', () => {
   it('changes nothing on a third run', async () => {
     world.statuspage.account.page.hidden_from_search = true;
@@ -495,5 +509,268 @@ describe('importing again (F50, task 1807)', () => {
       const { componentClaim: _claims, ...rows } = whole;
       expect(await readTables(contents, random), String(place)).toEqual(rows);
     }
+  });
+});
+
+describe('importing again what was changed here (F50, task 1807)', () => {
+  it('keeps a description typed here, also once Statuspage has one', async () => {
+    const { account } = world.statuspage;
+    const [group] = account.groups;
+    if (group === undefined) throw new Error('The account has no group.');
+    const model = findComponent(account, 'component001');
+    Object.assign(model, { description: null });
+    Object.assign(group, { description: null });
+    await world.importAll();
+    const { components, componentGroups } = world.contents;
+    const description = 'Typed here';
+    await components.change(ask('component'), model.id, { description });
+    await componentGroups.change(ask('group'), group.id, { description });
+    const names = [group.name, model.name];
+
+    // Statuspage has none, which clears nothing and is no other text either.
+    expect(listKept(await world.importAll()).map(([name]) => name)).toEqual(names);
+    Object.assign(model, { description: 'Written there' });
+    Object.assign(group, { description: 'Written there' });
+    expect(listKept(await world.importAll()).map(([name]) => name)).toEqual(names);
+
+    const present = (await components.list(account.page.id)).find(({ id }) => id === model.id);
+    expect(present?.description).toBe(description);
+    expect((await componentGroups.list(account.page.id))[0]?.description).toBe(description);
+  });
+
+  it('refreshes a component whose description Statuspage has emptied, and keeps the text', async () => {
+    const { account } = world.statuspage;
+    const model = findComponent(account, 'component001');
+    Object.assign(model, { description: 'From there' });
+    await world.importAll();
+    Object.assign(model, { description: null, name: 'Renamed there' });
+
+    expect(listKept(await world.importAll())).toEqual([]);
+    Object.assign(model, { name: 'Renamed again' });
+    expect(listKept(await world.importAll())).toEqual([]);
+
+    const present = await world.contents.components.list(account.page.id);
+    expect(present.find(({ id }) => id === model.id)).toMatchObject({
+      ...{ name: 'Renamed again', description: 'From there' },
+    });
+  });
+
+  it('follows Statuspage again once both sides have agreed', async () => {
+    await world.importAll();
+    const { components } = world.contents;
+    const model = findComponent(world.statuspage.account, 'component001');
+    await components.change(ask('same'), model.id, { name: 'The same on both' });
+    Object.assign(model, { name: 'The same on both' });
+    const { length: logged } = (await readTables(['change'])).change ?? [];
+
+    // Only a note is due, which is no change of the page.
+    expect(listKept(await world.importAll())).toEqual([]);
+    expect((await readTables(['change'])).change).toHaveLength(logged);
+    Object.assign(model, { name: 'Later there' });
+    expect(listKept(await world.importAll())).toEqual([]);
+
+    const present = await components.list(world.statuspage.account.page.id);
+    expect(present.find(({ id }) => id === model.id)?.name).toBe('Later there');
+  });
+
+  it('keeps an edit that comes between the look and the write, and logs only what it writes', async () => {
+    await world.importAll();
+    const { account } = world.statuspage;
+    const { components } = world.contents;
+    for (const id of ['component001', 'component003']) {
+      Object.assign(findComponent(account, id), { name: `${id} there` });
+    }
+    interfereOnce('importComponents', () =>
+      components.change(ask('meanwhile'), 'component001', { name: 'Meanwhile' }),
+    );
+
+    const kept = listKept(await world.importAll());
+
+    expect(kept.map(([name]) => name)).toEqual(['component001 there']);
+    const present = await components.list(account.page.id);
+    expect(present.find(({ id }) => id === 'component001')?.name).toBe('Meanwhile');
+    expect(present.find(({ id }) => id === 'component003')?.name).toBe('component003 there');
+    const lines = (await readTables(['change'])).change?.filter((line) => line.includes(' there'));
+    expect(lines).toHaveLength(1);
+    expect(lines?.[0]).not.toContain('component001 there');
+  });
+
+  it('writes nothing when an edit leaves nothing to write', async () => {
+    await world.importAll();
+    const { account } = world.statuspage;
+    const { components } = world.contents;
+    Object.assign(findComponent(account, 'component001'), { name: 'Renamed there' });
+    interfereOnce('importComponents', () =>
+      components.change(ask('meanwhile'), 'component001', { name: 'Meanwhile' }),
+    );
+    const { length: logged = 0 } = (await readTables(['change'])).change ?? [];
+
+    expect(listKept(await world.importAll())).toHaveLength(1);
+
+    // The line of the edit, and no other.
+    expect((await readTables(['change'])).change).toHaveLength(logged + 1);
+  });
+
+  it('gives a new page the name of Statuspage also after a stop right after it was made', async () => {
+    const { contentWrites } = world.access.server.store;
+    const write = contentWrites.write.bind(contentWrites);
+    const stopping = vi.spyOn(contentWrites, 'write').mockImplementation(async (one) => {
+      await write(one);
+      throw new Error('stopped');
+    });
+    await expect(world.importAll()).rejects.toThrow('stopped');
+    stopping.mockRestore();
+    const { page } = world.statuspage.account;
+    await world.staging.discard(await world.staging.open(page.id));
+    Object.assign(page, { name: 'Renamed there', time_zone: 'London' });
+
+    expect(listKept(await world.importAll())).toEqual([]);
+
+    expect(await world.contents.pageSettings.read(page.id)).toMatchObject({
+      ...{ name: 'Renamed there', timeZone: 'Europe/London' },
+    });
+  });
+
+  describe('an outage recorded here', () => {
+    beforeEach(async () => {
+      const account = readRecordedAccount();
+      account.incidents = [];
+      await openWith(account);
+      await world.importAll();
+      world.access.clock.advance(hourMs);
+    });
+
+    /** Sets the status of a component by hand. */
+    async function setStatus(ownStatus: ComponentStatus): Promise<void> {
+      await world.contents.components.change(ask(`set ${ownStatus}`), 'component001', {
+        ownStatus,
+      });
+    }
+
+    /** @returns the days that an import has stored of the component since the first one. */
+    async function listStoredDays(): Promise<string[]> {
+      const rows = await getReader().readAll<{ day: string }>({
+        sql: "SELECT day FROM componentDay WHERE componentId = 'component001' AND day >= '2026-12-31' ORDER BY day",
+        values: [],
+      });
+      return rows.map(({ day }) => day);
+    }
+
+    /** Puts the component down here for an hour on the day of the first import. */
+    async function goDownForAnHour(): Promise<void> {
+      await setStatus(ComponentStatus.majorOutage);
+      world.access.clock.advance(hourMs);
+      await setStatus(ComponentStatus.operational);
+    }
+
+    it('counts though the same run writes another status', async () => {
+      await goDownForAnHour();
+      world.access.clock.advance(dayMs);
+      Object.assign(findComponent(world.statuspage.account, 'component001'), {
+        ...{ status: 'degraded_performance', updated_at: '2027-01-01T08:00:00Z' },
+      });
+
+      expect(listKept(await world.importAll())).toHaveLength(1);
+
+      expect(await listStoredDays()).toEqual([]);
+      const { components } = world.contents;
+      const present = await components.list(world.statuspage.account.page.id);
+      expect(present.find(({ id }) => id === 'component001')?.ownStatus).toBe(
+        ComponentStatus.degradedPerformance,
+      );
+    });
+
+    it('counts on every later run', async () => {
+      await goDownForAnHour();
+      world.access.clock.advance(dayMs);
+      await world.importAll();
+      Object.assign(findComponent(world.statuspage.account, 'component001'), {
+        ...{ status: 'degraded_performance', updated_at: '2027-01-01T08:00:00Z' },
+      });
+      await world.importAll();
+      world.access.clock.advance(dayMs);
+
+      expect(listKept(await world.importAll())).toHaveLength(1);
+
+      expect(await listStoredDays()).toEqual(['2027-01-01']);
+    });
+
+    it('counts though both sides show the same status by now', async () => {
+      await setStatus(ComponentStatus.majorOutage);
+      Object.assign(findComponent(world.statuspage.account, 'component001'), {
+        ...{ status: 'major_outage', updated_at: '2026-12-31T23:59:00Z' },
+      });
+      await world.importAll();
+      world.access.clock.advance(dayMs);
+
+      expect(listKept(await world.importAll())).toHaveLength(1);
+
+      expect(await listStoredDays()).toEqual([]);
+    });
+
+    it('counts on each of its days, and only there', async () => {
+      await setStatus(ComponentStatus.majorOutage);
+      world.access.clock.advance(2 * dayMs);
+      await setStatus(ComponentStatus.operational);
+      world.access.clock.advance(2 * dayMs);
+
+      const kept = listKept(await world.importAll());
+
+      expect(kept).toHaveLength(1);
+      expect(kept[0]?.[1]).toContain('2026-12-31, 2027-01-01, 2027-01-02');
+      expect(await listStoredDays()).toEqual(['2027-01-03']);
+    });
+
+    it('counts when an incident of this page says it', async () => {
+      const { incidents } = world.contents;
+      const down = [{ id: 'component001', status: ComponentStatus.majorOutage }];
+      await incidents.open(ask('open'), {
+        ...{ id: 'ownincident1', name: 'Ours', state: IncidentState.investigating },
+        ...{ message: 'Down.', components: down },
+      });
+      world.access.clock.advance(hourMs);
+      const up = [{ id: 'component001', status: ComponentStatus.operational }];
+      await incidents.update(ask('end'), 'ownincident1', {
+        ...{ state: IncidentState.resolved, message: 'Up.', components: up },
+      });
+      world.access.clock.advance(dayMs);
+
+      expect(listKept(await world.importAll())).toHaveLength(1);
+
+      expect(await listStoredDays()).toEqual([]);
+    });
+  });
+
+  it('counts an imported incident that was made worse here by what was said here', async () => {
+    const event = {
+      ...{ id: 'incident0001', name: 'Slow', status: 'investigating' },
+      said: [
+        [
+          'investigating',
+          '2026-12-31T07:00:00Z',
+          ['component001', 'operational', 'degraded_performance'],
+        ],
+      ] as const,
+    };
+    await openWith(readAccountWith({ component001: 'degraded_performance' }, [event]));
+    await world.importAll();
+    const { clock } = world.access;
+    const { incidents } = world.contents;
+    clock.advance(hourMs);
+    const say = async (state: IncidentState, status: ComponentStatus): Promise<void> => {
+      await incidents.update(ask(`say ${status}`), 'incident0001', {
+        ...{ state, message: 'Said here.', components: [{ id: 'component001', status }] },
+      });
+    };
+    await say(IncidentState.identified, ComponentStatus.majorOutage);
+    clock.advance(hourMs);
+    await say(IncidentState.resolved, ComponentStatus.operational);
+    clock.advance(dayMs);
+
+    const kept = listKept(await world.importAll());
+
+    expect(kept.some(([, text]) => text?.includes('2026-12-31') === true)).toBe(true);
+    const { uptime } = await world.findPublicComponent('component001');
+    expect(uptime?.uptimePercent).toBeLessThan(100);
   });
 });

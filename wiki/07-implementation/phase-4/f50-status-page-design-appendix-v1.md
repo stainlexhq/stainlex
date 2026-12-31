@@ -72,7 +72,8 @@ CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
 CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
   componentId TEXT NOT NULL REFERENCES component(id),
   claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
-  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER,
+  isImported INTEGER NOT NULL DEFAULT 0  -- claimed by an import itself; what was recorded here is not (step 4)
 );
 CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL;
 CREATE INDEX claimByTime ON componentClaim (componentId, startedAt);

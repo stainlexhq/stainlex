@@ -119,11 +119,13 @@ SELECT json_extract(value, '$.componentId'), ?1, json_extract(value, '$.status')
    *
    * @param reader - the content write's reader.
    * @param change - the component, the status and the moment.
+   * @param isImported - whether an import says so, and nobody here.
    * @returns the statements, and whether nobody has set it since, so that the status is the component's own now.
    */
   async planHandStatus(
     reader: IStatusReader,
     { componentId, startedAt: atMs, status }: Omit<IComponentClaim, 'endedAt'>,
+    isImported = false,
   ): Promise<IHandStatusPlan> {
     const ofHand = `componentId = ?1 AND claimedBy = '${claimedByHand}'`;
     const claims = await reader.readAll<Pick<IComponentClaim, 'startedAt'>>({
@@ -146,9 +148,9 @@ SELECT json_extract(value, '$.componentId'), ?1, json_extract(value, '$.status')
           values: [componentId, startMs],
         },
         {
-          sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
-  VALUES (?1, '${claimedByHand}', ?2, ?3, ?4)`,
-          values: [componentId, status, startMs, nextMs],
+          sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt, isImported)
+  VALUES (?1, '${claimedByHand}', ?2, ?3, ?4, ?5)`,
+          values: [componentId, status, startMs, nextMs, Number(isImported)],
         },
         ...(await this.planSpans(reader, [{ componentId, startMs }])),
       ],

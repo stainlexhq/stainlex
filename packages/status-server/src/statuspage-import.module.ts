@@ -40,7 +40,7 @@ export function createStatuspageImport(
   const uptimeReader = new ImportUptimeReaderService(staging, clock);
   const teamImages = new TeamImageService(parts.publishTarget);
   const uploads = new ImageUploadService(teamImages, parts.reportFailure);
-  const { componentImports, eventImports, pageImports, pageSettings } = contents;
+  const { componentImports, eventImports, pageImports } = contents;
   const componentParts = { staging, componentImports, random };
   const texts = new HtmlToMarkdownService();
   const eventParts = { staging, eventImports, texts, random };
@@ -52,7 +52,7 @@ export function createStatuspageImport(
     previews: new ImportPreviewService(new ImportFactsService(reader, staging)),
     choices: new ImportChoiceService(staging),
     pages: new ImportPageService({
-      ...{ reader, staging, pageImports, pageSettings, secretSource, random },
+      ...{ reader, staging, pageImports, secretSource, random },
       images: new ImportImageService(parts.guardedFetch, uploads),
     }),
     components: new ImportComponentService(reader, componentParts),

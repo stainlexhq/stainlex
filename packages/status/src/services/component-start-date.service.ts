@@ -1,4 +1,4 @@
-import { claimedByHand, downtimeStatuses } from '../constants/component-statuses.constant.js';
+import { claimedByHand, downtimeStatusesSql } from '../constants/component-statuses.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
@@ -11,8 +11,6 @@ import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { LocalTimeService } from './local-time.service.js';
 import { assertMomentsInRange } from './moment-range.function.js';
-
-const downtimeStatusesSql = downtimeStatuses.map((status) => `'${status}'`).join(', ');
 
 /**
  * Lets a component count from a day before it was put on the page (F50, SP-24; design part 2 §8.4).

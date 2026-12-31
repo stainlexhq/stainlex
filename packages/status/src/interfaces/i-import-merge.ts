@@ -11,13 +11,18 @@ export interface IImportStanding {
   /** What this import brings. */
   incoming: string;
   /** Whether what is here is only what everybody has who has set nothing. */
-  isUnset?: boolean;
+  isUnset?: boolean | undefined;
 }
 
 /** One row that an import brings, with the content that the rule compares. */
 export interface IImportCandidate extends Omit<IImportStanding, 'written'> {
   /** Its id in the old page. */
   id: string;
+  /**
+   * What the row is to be when nobody has touched it here, where that is more than what comes: an empty text of the old page
+   * clears none. A text typed here is never taken for one that came.
+   */
+  filled?: string;
 }
 
 /** What an import does with some rows of one kind. */
@@ -45,7 +50,7 @@ export interface IImportPlan {
   statements: readonly IStatusStatement[];
   /** As in {@link IImportSorting}. */
   notes: readonly IStatusStatement[];
-  /** What the change log says was written. */
+  /** What the change log says was written, as the plan that is written has it. */
   writtenTexts: readonly IChangeText[];
   /** As in `IContentWritePlan`. */
   replacedTexts?: readonly IChangeText[];

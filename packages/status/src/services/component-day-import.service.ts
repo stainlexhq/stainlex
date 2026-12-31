@@ -1,8 +1,7 @@
-import { claimedByHand, downtimeStatuses } from '../constants/component-statuses.constant.js';
+import { downtimeStatusesSql } from '../constants/component-statuses.constant.js';
 import { importActions } from '../constants/import-actions.constant.js';
 import { ImportDecision } from '../enums/import-decision.enum.js';
 import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
-import { IncidentOrigin } from '../enums/incident-origin.enum.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
@@ -13,8 +12,6 @@ import { resolveImportDecision } from './import-decision.function.js';
 import type { ImportMergeService } from './import-merge.service.js';
 import type { LocalTimeService } from './local-time.service.js';
 import { readPageTimeZone } from './read-page-time-zone.function.js';
-
-const downtimeStatusesSql = downtimeStatuses.map((status) => `'${status}'`).join(', ');
 
 /** A day that an import brings, with what is stored of it here. */
 interface IPresentDayRow extends IImportedComponentDay {
@@ -92,7 +89,10 @@ export class ComponentDayImportService {
     };
   }
 
-  /** @returns when something was down that was recorded here: set by hand after the import wrote the status, or said by an own incident. */
+  /**
+   * @returns when something was down by what was recorded here: whatever no import claimed itself. An imported incident that was
+   *   changed here since counts too, with all it says.
+   */
   private async readOwnOutages(
     reader: IStatusReader,
     days: readonly IImportedComponentDay[],
@@ -102,9 +102,9 @@ export class ComponentDayImportService {
       sql: `SELECT componentId, startedAt, endedAt FROM componentClaim
   WHERE componentId IN (SELECT value FROM json_each(?1)) AND status IN (${downtimeStatusesSql})
     AND (endedAt IS NULL OR endedAt > startedAt)
-    AND CASE claimedBy WHEN '${claimedByHand}' THEN startedAt > (SELECT at FROM importedRow
-        WHERE kind = '${ImportedRowKind.componentStatus}' AND externalId = componentId)
-      ELSE EXISTS (SELECT 1 FROM incident WHERE id = claimedBy AND origin <> '${IncidentOrigin.import}') END`,
+    AND (isImported = 0 OR EXISTS (SELECT 1 FROM incident JOIN importedRow
+      ON importedRow.kind = '${ImportedRowKind.incident}' AND externalId = incident.id
+      WHERE incident.id = claimedBy AND updatedAt > importedRow.at))`,
       values: [JSON.stringify([...new Set(days.map(({ componentId }) => componentId))])],
     });
     return rows.map(({ componentId, endedAt, startedAt }) => ({

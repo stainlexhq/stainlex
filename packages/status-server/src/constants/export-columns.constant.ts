@@ -63,7 +63,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     leftOut: [],
   },
   componentClaim: {
-    columns: ['componentId', 'startedAt', 'endedAt', 'claimedBy', 'status'],
+    columns: ['componentId', 'startedAt', 'endedAt', 'claimedBy', 'status', 'isImported'],
     leftOut: [],
   },
   componentDay: {

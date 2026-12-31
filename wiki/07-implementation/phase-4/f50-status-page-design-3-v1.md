@@ -136,7 +136,9 @@ switches, its place, and its status, so one that was renamed here still shows an
 postmortem; a template. A new status starts when Statuspage set it, and what was recorded before stays. **A downtime that began or ended here
 at its time counts as changed here:** it stays, and is named. What was set on the page here before the first import stays too. A past day has
 no note, since only an import stores one; a day on which something was down here by the record made here, by hand or by an incident of this page,
-keeps that record and is named. What was deleted here stays away without a word.
+keeps that record and is named. What was deleted here stays away without a word. An import marks what it claims
+itself (`componentClaim.isImported`): every other claim was recorded here, whenever that was. An imported incident counts as recorded here once
+it was changed after its note. A description typed here stays when Statuspage has none, and when it has one later.
 
 ## 14. Integrations in later releases
 

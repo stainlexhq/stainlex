@@ -1,5 +1,7 @@
 import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
+import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
+import type { INewPage } from '../interfaces/i-new-page.js';
 import type { IKeptRow } from '../interfaces/i-import-merge.js';
 import type { PageFields } from '../interfaces/i-page-fields.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
@@ -27,6 +29,20 @@ export class PageImportService {
     private readonly merges: ImportMergeService,
     private readonly pageSettings: PageSettingsService,
   ) {}
+
+  /**
+   * Makes the page. Its name and its zone are noted in the same write, so that after a stop they are still known to have come over.
+   *
+   * @param request - for whom. Its `pageId` is the id the page gets.
+   * @param page - what it is made from.
+   * @returns the change as logged.
+   * @throws {ChangeRefusedException} as `PageSettingsService.create`.
+   */
+  async create(request: IContentRequest, page: INewPage): Promise<IChangeRecord> {
+    const { name, timeZone } = page;
+    const notes = await this.merges.toFirstNotes(ImportedRowKind.page, toTexts({ name, timeZone }));
+    return this.pageSettings.create(request, page, notes);
+  }
 
   /**
    * Writes settings of the page that is there.

@@ -3,6 +3,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { ImportDecision } from '../enums/import-decision.enum.js';
 import type { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
+import { NothingDueException } from '../exceptions/nothing-due.exception.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
 import type {
@@ -11,6 +12,7 @@ import type {
   IImportSorting,
   IKeptRow,
 } from '../interfaces/i-import-merge.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import { resolveImportDecision } from './import-decision.function.js';
 import type { ImportedRowService } from './imported-row.service.js';
@@ -52,12 +54,15 @@ export class ImportMergeService {
     const ids = candidates.map(({ id }) => id);
     const writtenHashes = await this.importedRows.readHashes(reader, kind, ids);
     const decided = await Promise.all(
-      candidates.map(async ({ id, incoming, present, ...standing }) => {
-        const incomingHash = await this.importedRows.hash(incoming);
+      candidates.map(async ({ filled, id, incoming, isUnset, present }) => {
         const presentHash = present === null ? null : await this.importedRows.hash(present);
-        const hashes = { incoming: incomingHash, present: presentHash };
         const written = writtenHashes.get(id);
-        const decision = resolveImportDecision({ ...standing, ...hashes, written });
+        const isUntouched = presentHash !== null && presentHash === written;
+        const incomingHash = await this.importedRows.hash(
+          isUntouched ? (filled ?? incoming) : incoming,
+        );
+        const hashes = { incoming: incomingHash, present: presentHash };
+        const decision = resolveImportDecision({ isUnset, ...hashes, written });
         return { id, decision, incomingHash };
       }),
     );
@@ -69,6 +74,23 @@ export class ImportMergeService {
       keptIds: decided.filter(({ decision }) => decision === keep).map(({ id }) => id),
       notes: this.importedRows.toNotes(kind, notedHashes, atMs),
     };
+  }
+
+  /**
+   * Notes rows that a caller writes itself, because they were never here before.
+   *
+   * @param kind - what the rows are.
+   * @param contents - the content of each, by its id.
+   * @returns the statements for the batch that writes them.
+   */
+  async toFirstNotes(
+    kind: ImportedRowKind,
+    contents: ReadonlyMap<string, string>,
+  ): Promise<IStatusStatement[]> {
+    const hashes = await Promise.all(
+      [...contents].map(async ([id, text]) => [id, await this.importedRows.hash(text)] as const),
+    );
+    return this.importedRows.toNotes(kind, new Map(hashes), this.clock.now().getTime());
   }
 
   /**
@@ -92,7 +114,7 @@ export class ImportMergeService {
       if (latest.notes.length > 0) await outsideWrites.write(latest.notes);
       return latest.kept;
     }
-    await contentWrites.write({
+    const writing = contentWrites.write({
       seenRevision,
       change: {
         ...{ ...change, action, target: { kind: ChangeTargetKind.page, id: change.pageId } },
@@ -100,9 +122,14 @@ export class ImportMergeService {
       },
       plan: async (context) => {
         latest = await plan(context);
-        const { notes, replacedTexts = [], statements } = latest;
-        return { statements: [...statements, ...notes], replacedTexts };
+        const { notes, replacedTexts = [], statements, writtenTexts } = latest;
+        // Somebody came first, and an empty change would move the page's revision for nothing.
+        if (statements.length === 0) throw new NothingDueException();
+        return { statements: [...statements, ...notes], replacedTexts, writtenTexts };
       },
+    });
+    await writing.catch((error: unknown) => {
+      if (!(error instanceof NothingDueException)) throw error;
     });
     return latest.kept;
   }

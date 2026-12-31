@@ -28,12 +28,7 @@ export interface IStatuspageImportParts {
   /** What writes the page. */
   contents: Pick<
     IStatusContentServices,
-    | 'componentDayImports'
-    | 'componentImports'
-    | 'eventImports'
-    | 'pageImports'
-    | 'pageSettings'
-    | 'templateImports'
+    'componentDayImports' | 'componentImports' | 'eventImports' | 'pageImports' | 'templateImports'
   >;
   /** For the key that hides the subscribers' addresses, when the import makes the page. */
   secretSource: ISecretSource;

@@ -6,7 +6,8 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
  * @remarks
  * One text for SQLite and D1, as the steps before it, which it only adds to. Once a release has shipped it, it never changes.
  *
- * `importItem` holds other people's addresses for a while; `importedRow` never does.
+ * `importItem` holds other people's addresses for a while; `importedRow` never does. `componentClaim.isImported` is in the
+ * appendix with its table.
  */
 export const schemaStep4: ISchemaStep = {
   version: 4,
@@ -17,6 +18,8 @@ export const schemaStep4: ISchemaStep = {
   importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,
   readAt INTEGER NOT NULL, PRIMARY KEY (importId, kind, externalId)
 )`,
+    // Set by an import on what it claims itself, so that what was recorded here is known from it.
+    `ALTER TABLE componentClaim ADD COLUMN isImported INTEGER NOT NULL DEFAULT 0`,
     `CREATE TABLE importedRow (               -- what an import wrote, to tell an edit made here from an old import; no addresses
   kind TEXT NOT NULL, externalId TEXT NOT NULL, writtenHash TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (kind, externalId)
 )`,

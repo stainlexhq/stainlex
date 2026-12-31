@@ -72,10 +72,10 @@ export function readPresentComponents(
   });
 }
 
-/** @returns a group as the database is to have it. An empty text of the old page clears none that is here. */
+/** @returns a group as the database is to have it. With the present one, an empty text of the old page clears none that is here. */
 export function toGroupRow(
   { createdAtMs, description, id, name, position, updatedAtMs }: ImportedGroup,
-  present: IGroupImportRow | undefined,
+  present?: IGroupImportRow,
 ): IGroupImportRow {
   const written = description?.trim() ?? '';
   return {
@@ -84,11 +84,11 @@ export function toGroupRow(
   };
 }
 
-/** @returns a component as the database is to have it. Without its group it stands by itself. */
+/** @returns a component as {@link toGroupRow} a group. Without its group it stands by itself. */
 export function toComponentRow(
   component: IImportedComponent,
-  present: IComponentImportRow | undefined,
   groupIds: ReadonlySet<string>,
+  present?: IComponentImportRow,
 ): IComponentImportRow {
   const { groupId, isShownOnlyWhenDegraded, isUptimeShown, ownStatus, startDate } = component;
   return {

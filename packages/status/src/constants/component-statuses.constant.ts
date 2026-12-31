@@ -21,6 +21,9 @@ export const downtimeStatuses: readonly ComponentStatus[] = [
   ComponentStatus.partialOutage,
 ];
 
+/** The same as a list in SQL. */
+export const downtimeStatusesSql = downtimeStatuses.map((status) => `'${status}'`).join(', ');
+
 /** SQL that turns the column `status` into a number, 0 for the worst. */
 export const statusBadnessSql = `CASE status ${componentStatusesFromWorst
   .map((status, place) => `WHEN '${status}' THEN ${String(place)}`)

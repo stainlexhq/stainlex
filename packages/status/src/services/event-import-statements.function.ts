@@ -79,8 +79,8 @@ export function toClaimStatements(records: readonly IImportedEventRecord[]): ISt
       values: [JSON.stringify(records.map(({ event }) => event.id))],
     },
     ...toJsonLists(claims).map((listJson) => ({
-      sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
-  SELECT value ->> 'componentId', value ->> 'claimedBy', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt'
+      sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt, isImported)
+  SELECT value ->> 'componentId', value ->> 'claimedBy', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt', 1
   FROM json_each(?1) ORDER BY key`,
       values: [listJson],
     })),

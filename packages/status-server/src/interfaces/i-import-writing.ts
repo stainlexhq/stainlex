@@ -4,7 +4,6 @@ import type {
   EventImportService,
   IStatusReader,
   PageImportService,
-  PageSettingsService,
   TemplateImportService,
 } from '@stainlex/status';
 import type { IRandom } from '@stainlex/writer-kit';
@@ -73,9 +72,7 @@ export interface IImportTemplateParts extends Pick<
 export interface IImportPageParts {
   reader: IStatusReader;
   staging: ImportStagingService;
-  /** Makes the page. */
-  pageSettings: PageSettingsService;
-  /** Writes what an import brings of its settings. */
+  /** Makes the page, and writes what an import brings of its settings. */
   pageImports: PageImportService;
   images: ImportImageService;
   secretSource: ISecretSource;

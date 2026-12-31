@@ -59,11 +59,16 @@ export class PageSettingsService {
    *
    * @param request - who asks. Its `pageId` is the id the page gets: a request that is sent again must bring the same one.
    * @param page - what it is made from.
+   * @param notes - what an import notes of it, in the same write.
    * @returns the change as logged; for a request that was sent again, the record of the first one.
    * @throws {ChangeRefusedException} when there is a page already, a name is empty or too long, or the time zone is not
    *   known.
    */
-  create(request: IContentRequest, page: INewPage): Promise<IChangeRecord> {
+  create(
+    request: IContentRequest,
+    page: INewPage,
+    notes: readonly IStatusStatement[] = [],
+  ): Promise<IChangeRecord> {
     const { name, timeZone, componentNames } = page;
     const { pageId } = request.change;
     return this.store.contentWrites.write({
@@ -87,6 +92,7 @@ export class PageSettingsService {
             },
             this.toComponentsInsert(pageId, componentNames, atMs),
             ...this.statuses.toSpanStatements(pageId, atMs),
+            ...notes,
           ],
           replacedTexts: [],
         };

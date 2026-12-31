@@ -69,7 +69,7 @@ export class ImportPageService {
 
   /** Makes the page, without components: they come next. @returns its id. */
   private async createPage(request: IContentRequest, page: IStatuspagePage): Promise<string> {
-    await this.parts.pageSettings.create(request, {
+    await this.parts.pageImports.create(request, {
       name: page.name,
       timeZone: resolveImportZone(page.time_zone) ?? usualZone,
       componentNames: [],

@@ -47,11 +47,17 @@ interface ISortedPart<TRow> {
   sorting: IImportSorting;
 }
 
-/** A component as it comes, as it is to be, and as it is here. */
-interface IComponentPair {
+/** A row as the old page has it, as it is to be, and as it is here. */
+interface IRowPair<TRow> {
+  brought: TRow;
+  /** Where the old page has no text, that of here. */
+  row: TRow;
+  present: TRow | undefined;
+}
+
+/** A component with its row. */
+interface IComponentPair extends IRowPair<IComponentImportRow> {
   component: IImportedComponent;
-  row: IComponentImportRow;
-  present: IComponentImportRow | undefined;
 }
 
 /** The components whose record changes. */
@@ -95,8 +101,12 @@ export class ComponentImportService {
     return this.merges.write(request, importActions.groups, async (context) => {
       const ids = groups.map(({ id }) => id);
       const presents = await readPresentGroups(context.reader, ids);
-      const rows = groups.map((group) => toGroupRow(group, presents.get(group.id)));
-      const sorted = await this.sortParts(context, groupParts, rows, presents);
+      const pairs = groups.map((group) => {
+        const present = presents.get(group.id);
+        return { present, brought: toGroupRow(group), row: toGroupRow(group, present) };
+      });
+      const rows = pairs.map(({ row }) => row);
+      const sorted = await this.sortParts(context, groupParts, pairs);
       return {
         ...describeParts('groups', rows, sorted),
         statements: [
@@ -133,11 +143,12 @@ export class ComponentImportService {
       ]);
       const pairs = components.map((component) => {
         const present = presents.get(component.id);
-        return { component, present, row: toComponentRow(component, present, groupIds) };
+        const brought = toComponentRow(component, groupIds);
+        return { component, present, brought, row: toComponentRow(component, groupIds, present) };
       });
       const rows = pairs.map(({ row }) => row);
       const parts = [...componentParts, componentStatusPart];
-      const sorted = await this.sortParts(context, parts, rows, presents);
+      const sorted = await this.sortParts(context, parts, pairs);
       const added = listAdded(rows, presents, sorted);
       const inserts = toComponentsInsert(pageId, added);
       const updates = sorted.flatMap(({ part, sorting }) =>
@@ -166,19 +177,16 @@ export class ComponentImportService {
   private async sortParts<TRow extends IGroupImportRow>(
     context: IContentWriteContext,
     parts: ReadonlyArray<IImportPart<TRow>>,
-    rows: readonly TRow[],
-    presents: ReadonlyMap<string, TRow>,
+    pairs: ReadonlyArray<IRowPair<TRow>>,
   ): Promise<Array<ISortedPart<TRow>>> {
     return Promise.all(
       parts.map(async (part) => {
-        const candidates = rows.map((row) => {
-          const present = presents.get(row.id);
-          return {
-            id: row.id,
-            present: present === undefined ? null : toPartText(present, part),
-            incoming: toPartText(row, part),
-          };
-        });
+        const candidates = pairs.map(({ brought, present, row }) => ({
+          id: row.id,
+          present: present === undefined ? null : toPartText(present, part),
+          incoming: toPartText(brought, part),
+          filled: toPartText(row, part),
+        }));
         return { part, sorting: await this.merges.sort(context, part.kind, candidates) };
       }),
     );
@@ -200,9 +208,11 @@ export class ComponentImportService {
     const changes = await Promise.all(
       refreshed.map(({ component: { id, ownStatus, ownStatusSinceMs } }) =>
         // What was recorded before stays: only from then on it is another one.
-        history.planHandStatus(reader, {
-          ...{ componentId: id, status: ownStatus, startedAt: Math.min(ownStatusSinceMs, atMs) },
-        }),
+        history.planHandStatus(
+          reader,
+          { componentId: id, status: ownStatus, startedAt: Math.min(ownStatusSinceMs, atMs) },
+          true,
+        ),
       ),
     );
     return [
@@ -214,6 +224,7 @@ export class ComponentImportService {
         : [toEarlierStarts(earlierStarts), ...(await history.planSpans(reader, earlierStarts))]),
       ...changes.flatMap(({ statements }) => statements),
       ...statuses.toSpanStatements(pageId, atMs),
+      ...toImportedMark(refreshed.map(({ row }) => row.id)),
     ];
   }
 
@@ -294,11 +305,23 @@ async function readGroupIds(reader: IStatusReader, pageId: string): Promise<Read
   return new Set(rows.map(({ id }) => id));
 }
 
+/** @returns the statement that marks the present status of components as the import's, also when somebody set another one after it began. */
+function toImportedMark(componentIds: readonly string[]): IStatusStatement[] {
+  if (componentIds.length === 0) return [];
+  return [
+    {
+      sql: `UPDATE componentClaim SET isImported = 1
+  WHERE claimedBy = '${claimedByHand}' AND endedAt IS NULL AND componentId IN (SELECT value FROM json_each(?1))`,
+      values: [JSON.stringify(componentIds)],
+    },
+  ];
+}
+
 /** @returns the statement that records what new components had by themselves. */
 function toClaimsInsert(claims: readonly IComponentClaim[]): IStatusStatement {
   return {
-    sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
-  SELECT value ->> 'componentId', '${claimedByHand}', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt'
+    sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt, isImported)
+  SELECT value ->> 'componentId', '${claimedByHand}', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt', 1
   FROM json_each(?1)`,
     values: [JSON.stringify(claims)],
   };
