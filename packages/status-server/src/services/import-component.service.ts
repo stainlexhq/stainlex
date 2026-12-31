@@ -5,13 +5,19 @@ import {
   type IStatusReader,
 } from '@stainlex/status';
 
+import { componentTextLimits } from '../constants/component-text-limits.constant.js';
+import { importProblemWords } from '../constants/import-problem-words.constant.js';
 import { importRules } from '../constants/import-rules.constant.js';
 import {
   openIncidentStatesSql,
   runningMaintenanceStatesSql,
 } from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import type { IImportComponentParts, IImportTarget } from '../interfaces/i-import-writing.js';
+import type {
+  IImportComponentParts,
+  IImportProblem,
+  IImportTarget,
+} from '../interfaces/i-import-writing.js';
 import type {
   IStatuspageComponent,
   IStatuspageComponentGroup,
@@ -48,25 +54,37 @@ export class ImportComponentService {
    * Writes them, the groups first.
    *
    * @param target - the import, and the page here.
+   * @returns the descriptions that are too long for the forms here and stay behind.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<void> {
+  async write(target: IImportTarget): Promise<IImportProblem[]> {
+    const problems = await this.writeGroups(target);
+    const { importId, pageId } = target;
     const { componentImports, random, staging } = this.parts;
-    const { batchSize } = importRules;
-    const groups = staging.readBatches(importId, ImportItemKind.componentGroup, batchSize);
-    for await (const batch of groups) {
-      const rows = batch.map(({ document }) => toImportedPart(document));
-      await componentImports.writeGroups(toImportRequest(random, pageId), rows);
-    }
     const namedIds = await this.readNamedIds(importId);
-    const components = staging.readBatches(importId, ImportItemKind.component, batchSize);
-    for await (const batch of components) {
+    const kind = ImportItemKind.component;
+    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
       // Statuspage lists each group among the components too.
-      const rows = batch
-        .filter(({ document }) => !document.group)
-        .map(({ document }) => toImportedComponent(document, namedIds));
-      if (rows.length === 0) continue;
+      const documents = batch.map(({ document }) => document).filter(({ group }) => !group);
+      if (documents.length === 0) continue;
+      problems.push(...findLongDescriptions(documents));
+      const rows = documents.map((document) => toImportedComponent(document, namedIds));
       await componentImports.writeComponents(toImportRequest(random, pageId), rows);
     }
+    return problems;
+  }
+
+  /** Writes the groups. @returns the descriptions that stay behind. */
+  private async writeGroups({ importId, pageId }: IImportTarget): Promise<IImportProblem[]> {
+    const { componentImports, random, staging } = this.parts;
+    const problems: IImportProblem[] = [];
+    const kind = ImportItemKind.componentGroup;
+    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
+      const documents = batch.map(({ document }) => document);
+      problems.push(...findLongDescriptions(documents));
+      const rows = documents.map(toImportedPart);
+      await componentImports.writeGroups(toImportRequest(random, pageId), rows);
+    }
+    return problems;
   }
 
   /** @returns the components whose status an open incident or a running maintenance has set. */
@@ -83,11 +101,30 @@ export class ImportComponentService {
   }
 }
 
+/** @returns whether the forms here would refuse a description at every save. */
+function isTooLong(description: string | null): boolean {
+  return (description?.length ?? 0) > componentTextLimits.description;
+}
+
+/** @returns what is said of the descriptions that stay behind. */
+function findLongDescriptions(
+  parts: ReadonlyArray<Pick<IStatuspageComponent, 'name' | 'description'>>,
+): IImportProblem[] {
+  const most = componentTextLimits.description;
+  return parts
+    .filter(({ description }) => isTooLong(description))
+    .map(({ description, name }) => ({
+      name,
+      text: importProblemWords.descriptionTooLong(description?.length ?? 0, most),
+    }));
+}
+
 /** @returns what a group and a component both have. */
 function toImportedPart(part: IStatuspageComponent | IStatuspageComponentGroup): ImportedGroup {
   const { created_at, description, id, name, position, updated_at } = part;
   return {
-    ...{ id, name, description, position },
+    ...{ id, name, position },
+    description: isTooLong(description) ? null : description,
     ...{ createdAtMs: Date.parse(created_at), updatedAtMs: Date.parse(updated_at) },
   };
 }

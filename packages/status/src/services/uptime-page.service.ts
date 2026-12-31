@@ -19,8 +19,7 @@ const words = pageWords.uptimeByMonth;
  * Draws `uptime`: each part's uptime by month (F50, SP-22).
  *
  * @remarks
- * It covers the whole days of the model. Today is left out: the model does not say how much of it has passed, and the same
- * model must give the same page.
+ * It covers the days of the model that are over. Today is left out: a month says what was, and trouble may still come today.
  */
 export class UptimePageService {
   /**

@@ -130,7 +130,10 @@ export class SiteModelMapperService {
         endedAtMs,
       })),
       importedDays: (importedDays.get(componentId) ?? []).map(
-        ({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds }),
+        ({ day, dayCount = 1, majorSeconds, partialSeconds }) => ({
+          ...{ day, majorSeconds, partialSeconds },
+          ...(dayCount === 1 ? {} : { dayCount }),
+        }),
       ),
     };
   }

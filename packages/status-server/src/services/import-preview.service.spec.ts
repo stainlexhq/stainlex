@@ -308,4 +308,38 @@ describe('ImportPreviewService (F50, task 1802)', () => {
     expect(await world.previews.createReport(importId)).toBeNull();
     expect(await world.previews.createReport('nobody')).toBeNull();
   });
+
+  it('names an outage that was set by hand and ended on the day of the import', async () => {
+    const account = readRecordedAccount();
+    const today = '2026-12-31';
+    const incident = account.incidents.find(({ id }) => id === 'incident0002');
+    if (incident === undefined) throw new Error('The account lost its incident.');
+    const change = (one: (typeof account.components)[number]): typeof one =>
+      ['component001', 'component003', 'component004', 'component005'].includes(one.id)
+        ? { ...one, updated_at: `${today}T08:00:00Z` }
+        : one;
+    account.components = account.components.map(change).map((one) =>
+      // This one is still down, and that comes over.
+      one.id === 'component005' ? { ...one, status: 'major_outage' } : one,
+    );
+    for (const id of ['component001', 'component004', 'component005']) {
+      account.downtime.set(`${id}/${today}`, 1_800);
+    }
+    // The outage of this one belongs to an incident, which comes over.
+    account.incidents = [
+      { ...incident, resolved_at: `${today}T08:00:00Z` },
+      ...account.incidents.filter(({ id }) => id !== incident.id),
+    ];
+
+    const report = await preview(account);
+
+    expect(findLine(report, ImportSubject.lostOutages)).toMatchObject({
+      ...{ outcome: ImportOutcome.left, count: 1, names: ['API (example), 31 Dec 2026'] },
+      title: 'An outage of 1 component',
+      text: 'Somebody set it by hand on the day of the import, and it was over before. Statuspage does not say when it was, so the uptime here is a little higher.',
+    });
+    // Of the others nobody has changed anything today, so nothing more was asked.
+    const asked = world.statuspage.paths.filter((path) => path.includes(`start=${today}`));
+    expect(asked).toHaveLength(4);
+  });
 });

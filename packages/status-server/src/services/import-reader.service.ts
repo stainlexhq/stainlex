@@ -147,10 +147,12 @@ export class ImportReaderService {
 
   /** Reads the downtime of the components, range after range. */
   private async readUptimes(run: IImportRun): Promise<void> {
-    for (;;) {
-      const item = await this.staging.findWaiting(run.importId, ImportItemKind.uptime);
-      if (item === null) return;
-      await this.uptimes.readRange(run, item);
+    for (const kind of [ImportItemKind.uptime, ImportItemKind.dayUnderWay] as const) {
+      let item = await this.staging.findWaiting(run.importId, kind);
+      while (item !== null) {
+        await this.uptimes.readRange(run, item);
+        item = await this.staging.findWaiting(run.importId, kind);
+      }
     }
   }
 }
