@@ -1,4 +1,3 @@
-import { clockTimes } from '../constants/clock-times.constant.js';
 import { countedDeliveriesSql } from '../constants/counted-deliveries.constant.js';
 import { isFromBeforeEndSql } from '../constants/ended-incident.constant.js';
 import { newsOrderSql } from '../constants/news-order.constant.js';
@@ -53,8 +52,7 @@ const isOvertakenSql = `((notice.subjectKind = 'incident' AND notice.kind IN ('u
         AND (newerUpdate.displayAt, newerUpdate.rowid) > (${newsOrderSql.join(', ')})
         AND (newer.fannedOutAt IS NOT NULL OR json_extract(newer.detailJson, '$.toldComponentIds') IS NOT NULL))
     OR ${isFromBeforeEndSql}))
-  OR (notice.kind = 'reminder' AND (${toReminderPastSql('?2')}
-    OR ?2 - CAST(notice.occasion AS INTEGER) > ${String(clockTimes.missedAfterMs)})))`;
+  OR (notice.kind = 'reminder' AND ${toReminderPastSql('?2')}))`;
 
 /** SQL for whether somebody is still to get the notice. */
 const isOpenSql =
@@ -78,6 +76,22 @@ export class NoticeAudienceService {
       sql: `SELECT COUNT(*) AS count FROM subscriber
   WHERE pageId = ?1 AND ${isReachableSql} AND state = 'active' AND ${toConcernedSql('?2')}`,
       values: [pageId, JSON.stringify(componentIds)],
+    };
+  }
+
+  /**
+   * Makes the statement that counts whom a notice about an update goes to: by the very conditions of {@link toFanOut}, so that one
+   * that goes out once more counts only those whom it was not for before.
+   *
+   * @param noticeId - the notice.
+   * @returns the statement, whose one row has `count`.
+   */
+  toNoticeCount(noticeId: string): IStatusStatement {
+    return {
+      sql: `SELECT COUNT(*) AS count FROM subscriber
+  WHERE pageId = (SELECT pageId FROM notice WHERE id = ?1) AND ${isReachableSql} AND state = 'active'
+    AND ${audienceSql[NoticeSubjectKind.incident]}`,
+      values: [noticeId],
     };
   }
 

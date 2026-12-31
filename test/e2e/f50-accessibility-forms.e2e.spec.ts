@@ -1,11 +1,14 @@
 import { mkdtempSync, rmSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { createStatusModule } from '../../packages/status/src/status.module.js';
 import { AccessCheck, windows } from './access-check.ts';
 import { isCi } from './docs-site-e2e-support.ts';
+import { servePublicFiles } from './f50-security-stage.ts';
 import { findBrowser, HeadlessBrowser } from './headless-browser.ts';
 import { openFilledAdmin } from './status-access-tour.ts';
 import type { AdminVisitor, FieldValues } from './status-access-visitor.ts';
@@ -113,6 +116,65 @@ describe('everyone can fill in the forms of the admin (F50, task 1776)', options
     });
 
     expect(await browser.evaluate('document.activeElement.innerText')).toContain('Scheduled.');
+  });
+
+  it('schedules downtime on a phone with the keyboard alone, and it is on the page', async () => {
+    /** Goes on with the Tab key until an element has the focus. */
+    const tabTo = async (selector: string): Promise<void> => {
+      const isThere = `document.activeElement.matches(${JSON.stringify(selector)})`;
+      for (let presses = 0; presses < 60; presses += 1) {
+        if (await browser.evaluate<boolean>(isThere)) return;
+        await check.press('Tab');
+      }
+      throw new Error(`the Tab key never came to ${selector}`);
+    };
+    const type = async (name: string, text: string): Promise<void> => {
+      await tabTo(`[name="${name}"]`);
+      await browser.send('Input.insertText', { text });
+    };
+    await visitor.open('/downtime/new');
+    expect(await browser.evaluate('innerWidth')).toBe(390);
+
+    await type('name', 'New database disks');
+    await tabTo('[name="part"]');
+    await check.press('Space');
+    const component = await browser.evaluate<string>(
+      "document.activeElement.closest('label').innerText.trim()",
+    );
+    await type('startDate', '14 Jan 2027');
+    await type('startTime', '22:00');
+    await tabTo('form[data-downtime] .form-send .button');
+    await check.press('Enter');
+    await browser.waitFor("document.querySelector('.message')?.innerText.includes('Scheduled.')");
+
+    // The pass of the next minute takes it along.
+    const { access } = stage.screens;
+    const { clock, parts, publishTarget: target, server } = access;
+    clock.advance(60_000);
+    const publicServer = await servePublicFiles(target);
+    try {
+      const { port } = publicServer.address() as AddressInfo;
+      const publicUrl = `http://127.0.0.1:${String(port)}/`;
+      const settings = { pageId: 'page', publicUrl, generator: 'test' };
+      await createStatusModule(parts)
+        .createPublishPass({ store: server.store, target, isEmergencyFile: null, settings })
+        .publish();
+      await browser.goTo(publicUrl);
+      const shown = await browser.evaluate<string>('document.body.innerText');
+      expect(shown).toContain('New database disks');
+      expect(shown).toContain('Thursday 14 January, 22:00 to 23:00');
+      const eventUrl = await browser.evaluate<string>(
+        "[...document.links].find(({ innerText }) => innerText.includes('New database disks')).href",
+      );
+      await browser.goTo(eventUrl);
+      expect(await browser.evaluate('document.body.innerText')).toContain(
+        `planned work on ${component}`,
+      );
+    } finally {
+      await browser.goTo('about:blank');
+      publicServer.close();
+      publicServer.closeAllConnections();
+    }
   });
 
   it('says once what was understood of a date, and not again while other fields change', async () => {

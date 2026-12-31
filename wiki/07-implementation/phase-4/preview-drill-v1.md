@@ -1,7 +1,7 @@
 ---
 title: The outage drill for Preview (v1)
 version: 1
-status: written 2026-12-30, not yet held
+status: held 2026-12-30 in a short version, passed; not signed
 milestone: M24
 ---
 
@@ -14,6 +14,10 @@ real machines.
 
 Two of you hold it: **you**, a person who need not know the product, and **an agent**, which types the long commands. You
 need **about 1 hour 40 minutes on the day**, 22 of them breaks. The accounts of §1 take you **about an hour**, on a day before.
+
+**Held on 2026-12-30, 15:41 to 16:33 IST, in a short version: every step passed.** The user signed in with GitHub, and published from the alert on the phone.
+An agent typed everything else, so nobody who does not know the product wrote under pressure.
+[The record](preview-drill-record-v1.md) says what was real and what surprised us. The times in the boxes are from the clock of the laptop.
 
 - [1. What you get ready](#1-what-you-get-ready)
 - [2. What the agent does alone, the day before](#2-what-the-agent-does-alone-the-day-before)
@@ -160,7 +164,7 @@ link; go on with that, since you need the phone signed in. If you came in as a v
 
 | Time | Result |
 |---|---|
-| | |
+| Before 15:41 | **Passed.** The user came in with GitHub as an owner, and was recognised by the address that GitHub had verified. Nobody from outside the organisation tried |
 
 ### Step 2. The product fails
 
@@ -182,7 +186,7 @@ with **Report a problem**.
 
 | From "now" to the mail | From "Publish" to the page | Result |
 |---|---|---|
-| | | |
+| Shop stopped 15:41:55, draft made about 2 min 7 s later, mail seen on the phone at 15:44 | Published 15:44:48, on the page by 15:45:02: at most 14 s | **Passed.** 3 min 7 s from the failure to the readers. The open page changed by itself |
 
 ### Step 3. The server is off
 
@@ -199,7 +203,7 @@ answers. Then stop: the rest needs the page.
 
 | Server off at | "May be out of date" at | Page answered all the time? |
 |---|---|---|
-| | | |
+| Switched off from 15:50; the admin was gone at 15:51:09 | 16:00:20 | **Passed.** Yes: 122 of 122 requests by 16:02, on the front page and the history. Other links were not counted |
 
 ### Step 4. Two people write at the same moment
 
@@ -225,7 +229,7 @@ s3://drill-page` and notes it as a fault.
 
 | Both pressed at | Both on the page at | Result |
 |---|---|---|
-| | | |
+| 16:02:32, both by an agent, from two folders of one laptop with the same key | 16:03:04 | **Passed.** The commands took 7 and 10 s |
 
 ### Step 5. A downtime is called off
 
@@ -248,7 +252,7 @@ stainlex status downtime cancel --without-admin --store s3://drill-page
 
 | Cancelled at | It would have begun at | Result |
 |---|---|---|
-| | | |
+| 16:03:20, on the page by 16:03:45 | 16:13 | **Passed.** The server stayed off until 16:15 |
 
 ### Step 6. The server is back
 
@@ -267,7 +271,7 @@ touches anything.
 
 | Server on at | Admin answers at | Each once? | Downtime not begun? |
 |---|---|---|---|
-| | | | |
+| 16:15:04 | 16:16:04, after 60 s; nobody typed anything | **Passed.** Yes, both | **Passed.** It did not begin. The line "Updated by hand" was gone. The API said "This maintenance was cancelled." twice: see [the record](preview-drill-record-v1.md#2-what-surprised-us) |
 
 ### Step 7. GitHub is gone
 
@@ -287,7 +291,7 @@ The agent then lets GitHub through again with `docker compose up -d --wait`.
 
 | From "Sign out" to being in again | Result |
 |---|---|
-| | |
+| Not measured: the user did not sign out. The link was ready 22 s after it was asked for; GitHub was blocked at 16:19:44 | **Passed, by an agent.** The admin said "The sign-in provider does not answer", to a return from GitHub that was made up. The link signed in as the same owner, and a second use was refused |
 
 ### Step 8. The key of the store is gone
 
@@ -313,7 +317,7 @@ work, the agent compares the length: the secret has 64 characters, and is not th
 
 | Key rolled at | Mail at | New key in at | Update on the page at | Result |
 |---|---|---|---|---|
-| | | | | |
+| 16:21:47, **a wrong key and not a revocation** | By 16:23. The admin noticed within 5 s | 16:28:28 | 16:28:51, after 23 s | **Passed.** Home said "Not published yet" and since when, readers kept the last good page, and the mail "Working again" came |
 
 ### Step 9. The server is lost
 
@@ -336,13 +340,17 @@ that message is what a stranger would have.
 
 | Began at | Signed in at | "Go on" at | Page unchanged? | Result |
 |---|---|---|---|---|
-| | | | | |
+| 16:29:24 | Before 16:30:59 | 16:30:59, after 95 s, by an agent | The text of the page, its history and all 8 incidents and downtimes was the same before and after, but for the time of the last change: see [the record](preview-drill-record-v1.md#2-what-surprised-us) | **Passed.** The backup was of 15:31. What came after it is in the admin again, each once |
 
 ### Step 10. End
 
 **You:** resolve every incident that is open, in the admin on the phone. Then read [§5](#5-sign) and sign, or do not.
 
 **What must happen:** the page says "All systems operational" again, within 2 minutes.
+
+| All resolved at | "All systems operational" at | Result |
+|---|---|---|
+| 16:32:16, by an agent | 16:33:00, after 44 s | **Passed.** The doctor: 16 checks, no error, 2 notes |
 
 **The agent** runs the doctor a last time, and adds the lines of `drill.log` below §5. While the server is there, it is also a good moment for the walk with a phone in
 the [accessibility proof](f50-accessibility-proof-v1.md): a phone needs an address with `https`.
@@ -351,47 +359,41 @@ the [accessibility proof](f50-accessibility-proof-v1.md): a phone needs an addre
 
 **The same day, in this order.** A server that is only switched off goes on costing money, [until it is destroyed](https://docs.digitalocean.com/products/droplets/details/pricing/).
 
-- [ ] The agent has copied `drill.log`, the output of `docker compose logs` and the results out of the server
-- [ ] DigitalOcean: **Destroy** the Droplet, not "Turn off". Delete its backups or snapshots, if you made any, and the SSH key
-- [ ] A static address at Google Cloud: release it, since it costs money also without a server
-- [ ] Cloudflare, DNS: delete `drill-admin`
-- [ ] Cloudflare, R2: delete the three tokens. In `drill-page` remove the custom domain. Empty and delete the three buckets
-- [ ] Cloudflare, the domain: delete the rules `drill root` and `drill cache`. Switch Always Online on again, if it was on
-- [ ] GitHub: delete the OAuth app `Drill` of the organisation
-- [ ] Google: delete the app password `drill`
+- [x] The agent has copied `drill.log`, the output of `docker compose logs` and the results out of the server
+- [x] DigitalOcean, or as on 2026-12-30 Google Cloud: **Destroy** the Droplet, not "Turn off". Delete its backups or snapshots, if you made any, and the SSH key
+- [x] A static address at Google Cloud: release it, since it costs money also without a server
+- [x] Cloudflare, DNS: delete `drill-admin`
+- [x] Cloudflare, R2: delete the three tokens. In `drill-page` remove the custom domain. Empty and delete the three buckets
+- [x] Cloudflare, the domain: delete the rules `drill root` and `drill cache`. Switch Always Online on again, if it was on (it was off)
+- [x] GitHub: delete the OAuth app `Drill` of the organisation
+- [x] Google: delete the app password `drill`
 - [ ] Laptop: delete `drill.env`, the folder with the backup and the folder `cli`
 - [ ] After a week, look at the bills of DigitalOcean and Cloudflare. Both must show nothing new
 
 ## 5. Sign
 
-Only the person who held the drill fills this in. An empty table means that nobody has.
+Only the person who held the drill fills this in. **Nobody has signed yet.** The user approved the remaining steps in the chat with the agents.
 
 | | |
 |---|---|
 | Name | |
-| Date | |
-| Commit (`git rev-parse HEAD`) | |
-| Store and CDN | |
-| Server and its place | |
+| Date of the signature | |
+| Commit (`git rev-parse HEAD`) | Filled in by an agent: `5d5cc1886` |
+| Store and CDN | Filled in by an agent: Cloudflare R2 with its own domain |
+| Server and its place | Filled in by an agent: Google Cloud e2-micro, us-central1 |
 | Steps that were not right, by number | |
 | I would trust this page in a real outage (yes or no) | |
 
 **Task 1778 is done when** every step has a time and a result, and each surprise has a task or a line in the
 [runbook](../../../docs/cli/guides/status-page-outage.md):
 
-| Surprise | Step | Task, or line in the runbook |
-|---|---|---|
-| | | |
+The surprises of 2026-12-30, and the lines of `drill.log`, are on [the record](preview-drill-record-v1.md#2-what-surprised-us).
 
 ## 6. What this drill does not show
 
+- **On 2026-12-30 also:** a person who does not know the product, a key that is really revoked, and GitHub itself while it is down.
 - **Amazon S3 and Google Cloud Storage.** For S3 with CloudFront the two scripts and steps 1 to 4 would have to be done again.
 - **D1, and the size of its statements.** The status page runs on Cloudflare's database only from release R2 on (tasks 1845 to 1850), so it is no part of this
   release. What is not known about the monitor's own history in D1 is in the [M22 proof, §3](m22-proof-v1.md).
 - **A second, truly other server.** Step 9 uses the same machine with nothing left on it, which saves half an hour of waiting for a name.
 - **Mail to readers.** It comes with Core, and gate G5 holds the drill again.
-
-**What was tried before, on 2026-12-30, on one machine** with a store in memory, in the order of this script: the draft came 2 minutes 39 seconds after the
-shop was stopped; "may be out of date" after 10 minutes 0 seconds; a command without the admin took 3 to 12 seconds, and two at the same moment were both
-published. The files of the preparation, §2, were tried in real containers, but for the monitor's image, the mail and the sign-in. **No step was tried at Cloudflare,
-DigitalOcean, Google or GitHub:** the names of their menus come from their documentation, and may differ.

@@ -53,6 +53,22 @@ describe('the reminder before downtime (F50, task 1796)', () => {
     expect(mail?.text).toContain('We are doing planned work.');
   });
 
+  it('goes to nobody when the mail waited until it is more than 15 minutes late', async () => {
+    for (const [minutes, count] of [
+      [15, 2],
+      [16, 0],
+    ] as const) {
+      await world.close();
+      world = await DeliveryWorld.open(2);
+      await remind();
+      await world.release();
+      world.access.clock.advance(minutes * minuteMs);
+      await world.buildSender().run();
+      expect(world.provider.mails, String(minutes)).toHaveLength(count);
+    }
+    expect((await world.readStates()).every((line) => line.endsWith(': dropped'))).toBe(true);
+  });
+
   it('goes to nobody once the downtime has begun, was cancelled or was moved', async () => {
     const changes = [
       "UPDATE incident SET state = 'in_progress' WHERE kind = 'maintenance'",

@@ -12,6 +12,7 @@ import {
   signUpOptions,
   submitWithout,
 } from '../test-support/telling-screens.spec-support.js';
+import { passMailTest } from '../test-support/subscriber-world.spec-support.js';
 import { SendSwitchService } from './send-switch.service.js';
 import { TellChoiceService } from './tell-choice.service.js';
 
@@ -124,6 +125,26 @@ describe('telling people of an incident (F50, task 1796)', () => {
       expect(sent.status).toBe(303);
       const incident = await untested.read(sent.headers.get('Location') ?? '');
       expect(incident.updates.map(({ isTellingWanted }) => isTellingWanted)).toEqual([false]);
+    } finally {
+      await untested.close();
+    }
+  });
+
+  it('tells nobody when the form was opened before a test email passed, since it offered no choice', async () => {
+    const untested = await openTellingScreens(false);
+    try {
+      await addPeople(untested, 'whole', 5);
+      const html = await untested.open('/incidents/new');
+      expect(readMain(html)).toContain('Nobody is told yet');
+      const { email } = signUpOptions;
+      if (email === undefined) throw new Error('no email');
+      await passMailTest(untested.access.server.store, email);
+
+      const sent = await untested.submit(html, reportMarker, report);
+
+      expect(readMain(await untested.follow(sent))).toContain('Nobody is told.');
+      await release(untested);
+      expect(await countRecipients(untested)).toBe(0);
     } finally {
       await untested.close();
     }

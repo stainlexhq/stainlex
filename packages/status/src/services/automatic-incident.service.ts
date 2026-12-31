@@ -53,7 +53,7 @@ export class AutomaticIncidentService {
         .filter((incident) => this.isPublishable(facts, incident))
         .map((incident) => this.planPublishing(facts, incident)),
       ...facts.incidents.flatMap((incident) => this.planResolving(facts, incident) ?? []),
-      ...[...returns].map(([incident, components]) => planReturn(incident, components)),
+      ...[...returns].map(([incident, components]) => planReturn(facts, incident, components)),
       ...groupByStart(others).map((group) => this.planOpening(facts, group)),
     ];
   }
@@ -194,18 +194,22 @@ function findReturning(
   );
 }
 
+/** @returns the step that opens an incident again: for whoever heard of it, unless a component of it may not tell any more. */
 function planReturn(
-  { id, isTellingWanted }: IDraftIncident,
+  facts: IDraftFacts,
+  incident: IDraftIncident,
   components: readonly IDraftComponent[],
 ): IDraftChange {
   const names = joinNames(components.map(({ name }) => name));
   return {
-    incidentId: id,
+    incidentId: incident.id,
     componentIds: components.map(({ componentId }) => componentId),
     fields: {
       ...{ state: investigating, components: components.map(toFailingStatus) },
       message: draftWords.returned(names),
-      isTellingWanted,
+      isTellingWanted:
+        incident.isTellingWanted &&
+        listComponents(facts, incident).every(({ isAutomaticTold }) => isAutomaticTold),
     },
   };
 }

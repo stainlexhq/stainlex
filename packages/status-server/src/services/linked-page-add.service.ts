@@ -10,7 +10,7 @@ import type {
 } from '../interfaces/i-linked-page-screen.js';
 import { renderMessage } from './admin-message.function.js';
 import { checkComponentTexts } from './check-component-texts.function.js';
-import { linkedPageListPath } from './linked-page-facts.function.js';
+import { linkedPageListPath, toFoundFieldNames } from './linked-page-facts.function.js';
 import type { LinkedPageFoundContentService } from './linked-page-found-content.service.js';
 import type { LinkedPageViewService } from './linked-page-view.service.js';
 import { readText } from './sent-form.function.js';
@@ -165,12 +165,15 @@ function readSentRows(form: FormData): readonly ISentRow[] {
   if (addresses.length === 0 || addresses.length > linkedPageReading.lookedUpAtMost) {
     throw new RequestRefusedException(400);
   }
-  return addresses.map((typedUrl, place) => ({
-    typedUrl,
-    name: form.has(`name-${String(place)}`) ? readText(form, `name-${String(place)}`) : null,
-    groupName: readText(form, `group-${String(place)}`),
-    isLinkOnly: form.has(`link-${String(place)}`),
-  }));
+  return addresses.map((typedUrl) => {
+    const { group, link, name } = toFoundFieldNames(typedUrl);
+    return {
+      typedUrl,
+      name: form.has(name) ? readText(form, name) : null,
+      groupName: readText(form, group),
+      isLinkOnly: form.has(link),
+    };
+  });
 }
 
 /** @returns an address of the form with what was found just now, and what does not fit. */
