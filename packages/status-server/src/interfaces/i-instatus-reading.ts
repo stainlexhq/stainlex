@@ -14,6 +14,14 @@ export interface IInstatusThing {
   toItem: () => IImportItem | null;
 }
 
+/** What the public page shows, by its ids. */
+export interface IInstatusPublicThings {
+  /** Components and groups. */
+  componentIds: ReadonlySet<string>;
+  /** The updates that are postmortems. */
+  postmortemIds: ReadonlySet<string>;
+}
+
 /** What became of the rows of one answer. */
 export interface IInstatusTaking {
   items: readonly IImportItem[];

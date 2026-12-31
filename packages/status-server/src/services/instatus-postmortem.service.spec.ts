@@ -27,7 +27,7 @@ afterEach(() => world.close());
 
 /** @returns what is staged of the incident with the postmortem, after a reading while its page answers like this. */
 async function readWith(rule: HostRule): Promise<string | null | undefined> {
-  world.images.rules.set(pageHost, rule);
+  world.answerIncidentPage = rule;
   const { importId } = await world.read();
   const incidents = await world.listDocuments(importId, ImportItemKind.incident);
   return incidents.find(({ id }) => id === incidentId)?.postmortem_body;
@@ -39,6 +39,58 @@ function createPage(markup: string): HostAnswer {
     text: `<!doctype html><html><head><title>Checkout is slow</title></head><body><p>The checkout is quick again.</p>${markup}</body></html>`,
   };
 }
+
+/** What an import could write of what was read. */
+const tables = [
+  ...['page', 'change', 'componentGroup', 'component', 'componentClaim', 'componentStatusSpan'],
+  ...['componentDay', 'incident', 'incidentUpdate', 'incidentComponent', 'template', 'importedRow'],
+];
+
+/** @returns every row of the page, its change log and what the imports noted. */
+async function readTables(): Promise<Array<[string, string[]]>> {
+  return Promise.all(
+    tables.map(async (table): Promise<[string, string[]]> => {
+      const { reader } = world.access.server.store;
+      const rows = await reader.readAll<object>({ sql: `SELECT * FROM "${table}"`, values: [] });
+      return [table, rows.map((row) => JSON.stringify(row)).toSorted()];
+    }),
+  );
+}
+
+/** @returns the text of the postmortem that readers get here. */
+async function readShown(): Promise<string | undefined> {
+  const { events } = await world.readPublicModel();
+  return events.find(({ id }) => id === incidentId)?.postmortem?.text;
+}
+
+/** @returns the pages of incidents that were asked for. */
+function listAskedIncidents(): string[] {
+  return world.images.requests
+    .map(({ address }) => address)
+    .filter((address) => !address.endsWith('.json'));
+}
+
+/** Changes the incident with the postmortem at Instatus. */
+function changeIncident(change: (incident: IJsonObject) => IJsonObject): void {
+  const { account } = world.instatus;
+  account.incidents = account.incidents.map((one) => (one.id === incidentId ? change(one) : one));
+}
+
+/** Writes over the postmortem here, as a person does. */
+async function writeHere(text: string | null): Promise<void> {
+  await world.access.server.database.writeBatch([
+    {
+      sql: 'UPDATE incident SET postmortemText = ?2, postmortemPublishedAt = ?3 WHERE id = ?1',
+      values: [incidentId, text, text === null ? null : 1],
+    },
+  ]);
+}
+
+const notShown: ReadonlyArray<[string, HostRule]> = [
+  ['answers 500', (): HostAnswer => ({ status: 500 })],
+  ['answers 404', (): HostAnswer => ({ status: 404 })],
+  ['does not show it', (): HostAnswer => createPage('')],
+];
 
 describe('InstatusPostmortemService (F50, task 1908)', () => {
   it.each<[string, HostRule]>([
@@ -120,16 +172,14 @@ describe('InstatusPostmortemService (F50, task 1908)', () => {
     world = await InstatusWorld.open(account);
     const { clock } = world.access;
     const times: number[] = [];
-    world.images.rules.set(pageHost, () => {
+    world.answerIncidentPage = (): HostAnswer => {
       times.push(clock.now().getTime());
       return createPage(`<p>${postmortemText}</p>`);
-    });
+    };
 
     await world.read();
 
-    expect(world.images.requests.map(({ address }) => address)).toEqual([
-      `https://${pageHost}/${incidentId}`,
-    ]);
+    expect(listAskedIncidents()).toEqual([`https://${pageHost}/${incidentId}`]);
     expect(JSON.stringify(world.images.requests)).not.toContain(instatusStandInKey);
     const all = [...world.requestTimes, ...times].toSorted((a, b) => a - b);
     const gaps = all.slice(1).map((time, place) => time - (all[place] ?? 0));
@@ -149,16 +199,75 @@ describe('InstatusPostmortemService (F50, task 1908)', () => {
     await world.close();
     world = await InstatusWorld.open(account);
     const stop = new AbortController();
-    world.images.rules.set(pageHost, (path) => {
+    world.answerIncidentPage = (path): HostAnswer => {
       if (path === `/${ids[1] ?? ''}`) stop.abort();
       return createPage(`<p>${postmortemText}</p>`);
-    });
+    };
 
     expect((await world.read(stop.signal)).isComplete).toBe(false);
     expect((await world.read()).isComplete).toBe(true);
 
-    expect(world.images.requests.map(({ address }) => address)).toEqual(
-      ids.map((id) => `https://${pageHost}/${id}`),
-    );
+    expect(listAskedIncidents()).toEqual(ids.map((id) => `https://${pageHost}/${id}`));
   });
+
+  it.each(notShown)('changes nothing here when the public page %s later', async (_name, rule) => {
+    await world.importAll();
+    expect(await readShown()).toBe(postmortemText);
+    const before = await readTables();
+    world.access.clock.advance(60_000);
+    world.answerIncidentPage = rule;
+
+    const { left } = await world.readFacts((await world.read()).importId);
+    const { added, refreshed } = await world.importAll();
+
+    expect({ added, refreshed }).toEqual({ added: [], refreshed: [] });
+    expect(await readTables()).toEqual(before);
+    expect(left.unprovenPostmortems).toEqual({ count: 1, names: ['Checkout is slow'] });
+    expect(left.keptPostmortems).toEqual({ count: 1, names: ['Checkout is slow'] });
+  });
+
+  it('keeps it also when something else of the incident has changed', async () => {
+    await world.importAll();
+    changeIncident((incident) => ({ ...incident, name: 'Checkout was slow' }));
+    world.answerIncidentPage = (): HostAnswer => ({ status: 500 });
+
+    await world.importAll();
+
+    const { events } = await world.readPublicModel();
+    expect(events.find(({ id }) => id === incidentId)?.name).toBe('Checkout was slow');
+    expect(await readShown()).toBe(postmortemText);
+  });
+
+  it('takes it away once Instatus itself has none any more', async () => {
+    await world.importAll();
+    changeIncident((incident) => ({
+      ...incident,
+      updates: ((incident.updates ?? []) as readonly IJsonObject[]).filter(
+        ({ status }) => status !== 'POSTMORTEM',
+      ),
+    }));
+
+    await world.importAll();
+
+    expect(await readShown()).toBeUndefined();
+  });
+
+  it.each([
+    ['another text', 'Written here.'],
+    ['none', null],
+  ])(
+    'leaves %s that somebody made of it here, then and when the page shows it again',
+    async (_name, text) => {
+      await world.importAll();
+      await writeHere(text);
+
+      world.answerIncidentPage = (): HostAnswer => ({ status: 500 });
+      await world.importAll();
+      expect(await readShown()).toBe(text ?? undefined);
+
+      world.answerIncidentPage = (): HostAnswer => createPage(`<p>${postmortemText}</p>`);
+      await world.importAll();
+      expect(await readShown()).toBe(text ?? undefined);
+    },
+  );
 });

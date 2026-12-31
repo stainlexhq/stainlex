@@ -11,6 +11,7 @@ import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IImportReport, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IImportedSubscribers } from '../interfaces/i-imported-subscribers.js';
+import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { ISourceApi } from '../interfaces/i-source-api.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import type { IStatusImport } from '../interfaces/i-status-import.js';
@@ -50,7 +51,7 @@ export interface IInstatusPersonRow {
   confirmed: boolean;
   approved: boolean;
   all: boolean;
-  components: ReadonlyArray<string | object>;
+  components: ReadonlyArray<string | IJsonObject>;
 }
 
 /** One answer in place of the list. */

@@ -16,7 +16,7 @@ import { ImportReadingService } from '../services/import-reading.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createImportSources, createStatusImport } from '../status-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
-import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
+import { FakeGuardedFetch, type HostRule } from './fake-guarded-fetch.spec-support.js';
 import {
   type IInstatusAccount,
   InstatusStandIn,
@@ -41,6 +41,9 @@ export class InstatusWorld {
   /** The import as the module builds it. */
   readonly importer: IStatusImport;
 
+  /** What the public list of components answers instead; `null` for the account. */
+  answerPublicList: HostRule | null = null;
+
   private constructor(
     readonly access: AdminAccess,
     readonly instatus: InstatusStandIn,
@@ -56,11 +59,8 @@ export class InstatusWorld {
       },
     });
     this.images.rules.set('larkmoor.instatus.com', (path) => {
-      const incident = instatus.account.incidents.find(({ id }) => path === `/${id as string}`);
-      const updates = (incident?.updates ?? []) as readonly IJsonObject[];
-      return {
-        text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
-      };
+      if (path === '/components.json') return (this.answerPublicList ?? this.listComponents)(path);
+      return this.answerIncidentPage(path);
     });
     instatus.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
@@ -76,6 +76,15 @@ export class InstatusWorld {
     const instatus = await InstatusStandIn.start(account, () => clock.now().getTime());
     return new InstatusWorld(access, instatus);
   }
+
+  /** What the public page of an incident answers: everything that was written, unless a spec says otherwise. */
+  answerIncidentPage: HostRule = (path) => {
+    const incident = this.instatus.account.incidents.find(({ id }) => path === `/${id as string}`);
+    const updates = (incident?.updates ?? []) as readonly IJsonObject[];
+    return {
+      text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
+    };
+  };
 
   /** What the stand-in does when a request comes, beside noting the time. */
   onRequest: (path: string) => void = (): void => undefined;
@@ -114,6 +123,17 @@ export class InstatusWorld {
     });
     return reading ?? { importId: '', isComplete: false };
   }
+
+  /** Lists the components as the public page does: those of a group beside it. */
+  private readonly listComponents: HostRule = () => {
+    const { components, unlistedIds } = this.instatus.account;
+    const all = components.flatMap((one) => [
+      one,
+      ...((one.children ?? []) as readonly IJsonObject[]),
+    ]);
+    const shown = all.filter(({ id }) => typeof id === 'string' && !unlistedIds.includes(id));
+    return { text: JSON.stringify({ components: shown.map(({ id, name }) => ({ id, name })) }) };
+  };
 
   /**
    * Reads the account as it is now, and writes it.

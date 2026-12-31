@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
-import type { JsonValue } from '../interfaces/i-json-value.js';
+import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
 import {
   findLine,
   instatusPageId,
@@ -25,7 +25,10 @@ beforeEach(async () => {
 afterEach(() => world.close());
 
 /** @returns somebody who chose something. */
-function chooser(name: string, components: ReadonlyArray<string | object>): IInstatusPersonRow {
+function chooser(
+  name: string,
+  components: ReadonlyArray<string | IJsonObject>,
+): IInstatusPersonRow {
   return person(name, { all: false, components });
 }
 
@@ -202,7 +205,7 @@ describe('the people of Instatus: the key and the answers (F50, task 1909)', () 
     expect(findLine(report, ImportSubject.refusedLists)).toBeUndefined();
     expect(report.question).toBeNull();
     const said = `${JSON.stringify(report)}${describeImportReport(report)}`;
-    expect(said).not.toMatch(/0 [^"]*(?:subscriber|people|address)/);
+    expect(said).not.toMatch(/\b0 [^"]*(?:subscriber|people|address)/);
     const kept = JSON.stringify(await world.query('SELECT * FROM importItem'));
     expect(`${said}${kept}${world.subscribers.logLines.join()}`).not.toMatch(/bob|sentinel/);
     expect(await world.importer.subscribers.write(importId)).toMatchObject({

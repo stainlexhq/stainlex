@@ -12,6 +12,8 @@ export enum SourceProblem {
   noAnswer = 'noAnswer',
   /** The role of the key may not read something that the page needs. */
   roleRefused = 'roleRefused',
+  /** The public page did not say what it shows. */
+  publicPageUnread = 'publicPageUnread',
   /** Something it gave is not as this release knows it. */
   formUnknown = 'formUnknown',
   /** It answered something that this release cannot read. */

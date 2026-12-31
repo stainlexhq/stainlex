@@ -89,7 +89,7 @@ export class ImportIncidentService {
     const updates = withStatuses(incident, toImportedUpdates(incident, state, texts), explainedIds);
     const parts = toImportedParts(incident);
     return {
-      ...{ ...parts, updates },
+      ...{ ...parts, updates, isPostmortemUnproven: incident.is_postmortem_unproven ?? false },
       // `started_at` is when it was typed in. The trouble cannot have begun after the first word about it.
       startedAt: Math.min(parts.createdAt, updates[0]?.displayAt ?? Infinity),
       // Without a time it is a draft that nobody has published.

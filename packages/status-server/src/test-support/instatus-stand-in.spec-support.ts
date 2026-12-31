@@ -50,6 +50,8 @@ export interface IInstatusAccount {
   metrics: IJsonObject[] | null;
   /** The same of who is confirmed. **Their form is that of the reference: nobody has seen a real one** (raw 19 §9). */
   people: IJsonObject[] | null;
+  /** The components that the public page does not show, though nothing in the answers says so. */
+  unlistedIds: string[];
 }
 
 /** @returns the account of the recorded trial page. */
@@ -64,6 +66,7 @@ export function readInstatusAccount(): IInstatusAccount {
     notices: readInstatusFixture('general-notices'),
     metrics: null,
     people: null,
+    unlistedIds: [],
   };
 }
 

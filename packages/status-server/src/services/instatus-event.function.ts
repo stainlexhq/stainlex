@@ -141,6 +141,8 @@ export function toIncidentItem(
   const written = row.rows('updates');
   const isPostmortem = (update: InstatusRow): boolean =>
     update.text('status') === instatusPostmortem;
+  const postmortems = written.filter(isPostmortem);
+  const publicOnes = postmortems.filter((update) => publicPostmortems.has(update.id()));
   const updates = written
     .filter((update) => !isPostmortem(update))
     .map((update) => ({
@@ -150,9 +152,8 @@ export function toIncidentItem(
   return toEventItem({
     ...toCommonParts(row),
     ...nothingPlanned,
-    ...readPostmortem(
-      written.filter((update) => isPostmortem(update) && publicPostmortems.has(update.id())),
-    ),
+    ...readPostmortem(publicOnes),
+    ...(publicOnes.length < postmortems.length ? { is_postmortem_unproven: true } : {}),
     ...{ status: row.word('status', instatusIncidentStates), created_at: row.time('started') },
     resolved_at: row.timeOrNull('resolved'),
     incident_updates: toIncidentUpdates(sortUpdates(updates)).toReversed(),
