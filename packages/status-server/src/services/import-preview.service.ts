@@ -1,9 +1,11 @@
 import { importReportRules } from '../constants/import-report-rules.constant.js';
+import { instatusReportRules } from '../constants/instatus-report-rules.constant.js';
 import {
   describePrivatePage,
   importQuestionWords,
 } from '../constants/import-report-words.constant.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type {
   IImportObstacle,
@@ -96,9 +98,10 @@ export class ImportPreviewService {
   async createReport(importId: string): Promise<IImportReport | null> {
     const facts = await this.facts.readFacts(importId);
     if (facts === null) return null;
+    const rules = facts.source === ImportSource.instatus ? instatusReportRules : importReportRules;
     return {
       ...{ ...toImportSourceNote(facts.source), importId, pageName: facts.page.name },
-      lines: importReportRules.map(([outcome, rule]) => toLine(outcome, rule, facts)),
+      lines: rules.map(([outcome, rule]) => toLine(outcome, rule, facts)),
       question: toQuestion(facts),
       obstacle: toObstacle(facts),
     };

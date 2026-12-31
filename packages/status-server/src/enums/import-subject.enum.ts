@@ -51,4 +51,13 @@ export enum ImportSubject {
   audience = 'audience',
   logs = 'logs',
   shortLinks = 'shortLinks',
+  /** From here on only for Instatus (task 1910): incidents that its public page does not show. */
+  hiddenEvents = 'hiddenEvents',
+  unknownThings = 'unknownThings',
+  ownPercentages = 'ownPercentages',
+  repeatedMaintenances = 'repeatedMaintenances',
+  notices = 'notices',
+  otherLanguages = 'otherLanguages',
+  unknownLeavers = 'unknownLeavers',
+  integrations = 'integrations',
 }

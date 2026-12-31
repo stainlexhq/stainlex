@@ -108,7 +108,7 @@ export function describeImportResult(result: IImportResult): string {
  * @returns the line, without a line break.
  */
 export function describeImportProgress(progress: IImportProgress, source: ImportSource): string {
-  const part = listReadParts(progress).find(({ state }) => state === 'now');
+  const part = listReadParts(progress, source).find(({ state }) => state === 'now');
   const { finding } = words.reading;
   const { title } = importSourceWords[source].reading;
   if (part === undefined) return `${title}: ${finding}`;

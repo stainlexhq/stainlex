@@ -7,6 +7,7 @@ import { formatDay } from '../services/format-day.function.js';
 import { countPeopleWhoLeft } from '../services/import-facts.function.js';
 import { countThings, joinWords } from './import-report-words.constant.js';
 import { importSourceNames } from './import-source-names.constant.js';
+import { importSourceWords } from './import-source-words.constant.js';
 
 /** @returns whether somebody has filled in a text there. */
 function isFilled(text: string | null): boolean {
@@ -60,7 +61,7 @@ function describeDay(day: string | null): string {
 /** @returns when the oldest incident began, and how many are open. */
 function describeHistory(facts: IImportFacts, open: string): string {
   const some = describeSome(facts.events.openIncidentCount, open);
-  return `With all updates, at the same addresses.${describeOldest(facts)}${some}`;
+  return `${importSourceWords[facts.source].history}${describeOldest(facts)}${some}`;
 }
 
 /** @returns how many maintenances go on or are to come, and who hears of those. */

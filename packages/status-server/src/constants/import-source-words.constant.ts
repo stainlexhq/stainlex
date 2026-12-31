@@ -3,9 +3,10 @@ import type { IImportSourceWords } from '../interfaces/i-import-source-words.js'
 import { importSourceNames } from './import-source-names.constant.js';
 
 /** What each service has its own words for; the other words differ by its name only. */
-type OwnWords = Pick<IImportSourceWords, 'questionOpen' | 'service'> & {
+type OwnWords = Pick<IImportSourceWords, 'history' | 'questionOpen' | 'service'> & {
   start: Pick<IImportSourceWords['start'], 'facts' | 'help' | 'helpUrl' | 'keySteps' | 'note'>;
   slow: string;
+  team: string;
 };
 
 const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
@@ -23,6 +24,8 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
       helpUrl: 'https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/',
       facts: [],
     },
+    history: 'With all updates, at the same addresses.',
+    team: 'Statuspage does not say who they are.',
     slow: 'Statuspage takes about one question each second. Many components or subscribers take a while.',
     questionOpen: (count) =>
       `${String(count)} of the subscribers were added before 29 February 2024, perhaps without being asked.`,
@@ -49,6 +52,8 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
         'Before anything comes over you are asked one thing: keep everybody who is confirmed there, or ask them first. A team can also add people there without asking them, and Instatus does not say who was.',
       ],
     },
+    history: 'With all updates. On a domain of your own their old addresses still lead to them.',
+    team: 'The import does not read who they are.',
     slow: 'Instatus takes about one question in three seconds. Many incidents or subscribers take a while.',
     questionOpen: (count) =>
       `${String(count)} of the subscribers are confirmed at Instatus, perhaps without being asked.`,
@@ -58,9 +63,9 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
 /** @returns every word about a service. */
 function createSourceWords(source: ImportSource): IImportSourceWords {
   const name = importSourceNames[source];
-  const { questionOpen, service, slow, start } = ownWords[source];
+  const { history, questionOpen, service, slow, start, team } = ownWords[source];
   return {
-    ...{ questionOpen, service },
+    ...{ history, questionOpen, service },
     start: { ...start, title: `Import from ${name}`, key: `API key of ${name}` },
     reading: { title: `Reading your page at ${name}`, slow },
     severalPages: `Your ${name} account has several. Choose the one that becomes this status page. You can list the others on it later.`,
@@ -72,7 +77,7 @@ function createSourceWords(source: ImportSource): IImportSourceWords {
     left: `What stays at ${name}`,
     done: {
       remaining: `What waits or stays at ${name}`,
-      team: `${name} does not say who they are.`,
+      team,
       again: `Import from ${name} again on the day you switch`,
       key: `Delete the API key at ${name}`,
     },

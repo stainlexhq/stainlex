@@ -5,6 +5,7 @@ import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { isPrivatePage } from '../services/import-facts.function.js';
 import { countThings } from './import-report-words.constant.js';
+import { importSourceNames } from './import-source-names.constant.js';
 
 /** The footer that Statuspage writes by itself, with the name of the page in the middle (the trial page, raw 18). */
 const usualFooter =
@@ -118,8 +119,8 @@ export const importWaitingRules: ReadonlyArray<
     subject: ImportSubject.automationAddresses,
     release: 'R3',
     title: () => 'Email addresses that change a component',
-    text: () =>
-      'They belong to Statuspage. If a tool of yours writes to one, use the API until then.',
+    text: ({ source }) =>
+      `They belong to ${importSourceNames[source]}. If a tool of yours writes to one, use the API until then.`,
   },
   {
     subject: ImportSubject.followedCompanies,
@@ -140,6 +141,7 @@ export const importWaitingRules: ReadonlyArray<
     subject: ImportSubject.audience,
     release: 'R5',
     title: () => 'Readers and groups of an audience page',
-    text: () => 'If each reader sees other parts of your page, stay with Statuspage until then.',
+    text: ({ source }) =>
+      `If each reader sees other parts of your page, stay with ${importSourceNames[source]} until then.`,
   },
 ];

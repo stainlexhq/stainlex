@@ -71,7 +71,7 @@ export class ImportProgressContentService {
     }
     const leftMs = progress.waitingCount * statuspageApi.intervalMs;
     const timeLeft = leftMs < worthSayingMs ? '' : ` ${reading.timeLeft(formatLength(leftMs))}`;
-    const content = safeHtml`${renderParts(listReadParts(progress), states)}<p class="small muted">${importSourceWords[source].reading.slow}${timeLeft}</p>`;
+    const content = safeHtml`${renderParts(listReadParts(progress, source), states)}<p class="small muted">${importSourceWords[source].reading.slow}${timeLeft}</p>`;
     return renderLive(close, closeText, content);
   }
 

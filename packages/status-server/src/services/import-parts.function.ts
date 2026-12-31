@@ -1,5 +1,6 @@
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import { ImportStep } from '../enums/import-step.enum.js';
 import type { IImportPart, ImportPartState, IImportProgress } from '../interfaces/i-import-run.js';
 
@@ -15,8 +16,8 @@ interface IReadPart {
 
 const { activeSubscriber, quarantinedSubscriber, subscriberCounts, unsubscribed } = ImportItemKind;
 
-/** What is read, in its order; the uptime comes after all of it. */
-const readParts: readonly IReadPart[] = [
+/** What is read of Statuspage, in its order; the uptime comes after all of it. */
+const statuspageParts: readonly IReadPart[] = [
   { name: reading.parts.settings, kinds: [ImportItemKind.page], countedKinds: [] },
   {
     name: reading.parts.components,
@@ -40,18 +41,44 @@ const readParts: readonly IReadPart[] = [
   },
 ];
 
+/** The same of Instatus, whose lists are others. */
+const instatusParts: readonly IReadPart[] = [
+  { name: reading.parts.settings, kinds: [ImportItemKind.page], countedKinds: [] },
+  {
+    name: reading.parts.components,
+    kinds: [ImportItemKind.outage, ImportItemKind.component],
+    countedKinds: [],
+  },
+  {
+    name: reading.parts.incidents,
+    kinds: [ImportItemKind.incident, ImportItemKind.maintenance],
+    // Its maintenances are rows of that kind too.
+    countedKinds: [ImportItemKind.incident],
+  },
+  {
+    name: reading.parts.templates,
+    kinds: [ImportItemKind.template, ImportItemKind.notice, ImportItemKind.metric],
+    countedKinds: [],
+  },
+];
+
+const partsBySource: Readonly<Record<ImportSource, readonly IReadPart[]>> = {
+  [ImportSource.statuspage]: statuspageParts,
+  [ImportSource.instatus]: instatusParts,
+};
+
 /** @returns the state of the part at a place, when the one at another place is under way. */
 function toState(place: number, nowPlace: number): ImportPartState {
   if (place === nowPlace) return 'now';
   return place < nowPlace ? 'done' : 'later';
 }
 
-/** @returns the parts of the reading, in their order, each with how far it is. */
-export function listReadParts({
-  askedCount,
-  lists,
-  waitingCount,
-}: IImportProgress): readonly IImportPart[] {
+/** @returns the parts of the reading of a service, in their order, each with how far it is. */
+export function listReadParts(
+  { askedCount, lists, waitingCount }: IImportProgress,
+  source: ImportSource,
+): readonly IImportPart[] {
+  const readParts = partsBySource[source];
   const openPlace = readParts.findIndex(
     ({ kinds }) => !kinds.every((kind) => lists.get(kind)?.isRead === true),
   );
@@ -64,7 +91,9 @@ export function listReadParts({
     };
   });
   const state = toState(readParts.length, nowPlace);
-  const text = state === 'now' ? reading.uptimeAsked(askedCount, waitingCount) : '';
+  // Instatus is asked nothing more: the uptime is worked out from the outages.
+  const isAsked = source === ImportSource.statuspage;
+  const text = state === 'now' && isAsked ? reading.uptimeAsked(askedCount, waitingCount) : '';
   return [...parts, { name: reading.parts.uptime, state, text }];
 }
 

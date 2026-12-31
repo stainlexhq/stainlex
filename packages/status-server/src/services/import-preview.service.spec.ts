@@ -84,6 +84,13 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
   ['Short links (`stspg.io`)', [ImportSubject.shortLinks]],
 ]);
 
+/** What only the report of an import from Instatus has a line for (`instatus-report.spec.ts`). */
+const ofInstatus: readonly ImportSubject[] = [
+  ...[ImportSubject.hiddenEvents, ImportSubject.unknownThings, ImportSubject.ownPercentages],
+  ...[ImportSubject.repeatedMaintenances, ImportSubject.notices, ImportSubject.otherLanguages],
+  ...[ImportSubject.unknownLeavers, ImportSubject.integrations],
+];
+
 describe('ImportPreviewService (F50, task 1802)', () => {
   it('writes nothing', async () => {
     const { importId } = await world.read();
@@ -117,9 +124,10 @@ describe('ImportPreviewService (F50, task 1802)', () => {
     }
     // Each thing has one line, and each line that says something says what and why.
     const subjects = report.lines.map(({ subject }) => subject);
-    const { componentGroups, ...inPreview } = ImportSubject;
-    expect(subjects).not.toContain(componentGroups);
-    expect([...subjects].sort()).toEqual(Object.values(inPreview).sort());
+    expect(subjects).not.toContain(ImportSubject.componentGroups);
+    const elsewhere: readonly ImportSubject[] = [ImportSubject.componentGroups, ...ofInstatus];
+    const inPreview = Object.values(ImportSubject).filter((one) => !elsewhere.includes(one));
+    expect([...subjects].sort()).toEqual(inPreview.sort());
     for (const { count, subject, text: why, title } of report.lines) {
       expect(title, subject).toMatch(/^[A-Z\d]/);
       if (count !== 0) expect(why, subject).toMatch(/\.$/);

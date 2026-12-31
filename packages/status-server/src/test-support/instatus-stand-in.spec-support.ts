@@ -10,6 +10,7 @@ import {
 } from '@stainlex/monitor';
 
 import type { IJsonObject } from '../interfaces/i-json-value.js';
+import type { HostRule } from './fake-guarded-fetch.spec-support.js';
 import type { IStandInAnswer } from './statuspage-stand-in.spec-support.js';
 
 const fixtureFolder = new URL('../fixtures/instatus-account/', import.meta.url);
@@ -19,6 +20,12 @@ export const instatusOrigin = 'https://api.instatus.com';
 
 /** The key of the stand-in. */
 export const instatusStandInKey = 'inst_sk_sentinelKey0123456789';
+
+/** Where the readers of the recorded page find it. */
+export const instatusPublicHost = 'larkmoor.instatus.com';
+
+/** A minute after the trial page was recorded, so that what was open then still is. */
+export const instatusRecordedMs = Date.parse('2026-12-03T13:05:00Z');
 
 /** Over how long the requests to one address count (raw 20 §2). */
 const limitWindowMs = 300_000;
@@ -61,6 +68,17 @@ export function readInstatusAccount(): IInstatusAccount {
     templates: readInstatusFixture('templates'),
     notices: readInstatusFixture('general-notices'),
     metrics: null,
+  };
+}
+
+/** @returns what the public page of an incident answers: everything that was written about it. */
+export function createPublicPageRule({ incidents }: IInstatusAccount): HostRule {
+  return (path) => {
+    const incident = incidents.find(({ id }) => path === `/${id as string}`);
+    const updates = (incident?.updates ?? []) as readonly IJsonObject[];
+    return {
+      text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
+    };
   };
 }
 

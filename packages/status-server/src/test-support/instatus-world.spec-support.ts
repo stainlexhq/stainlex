@@ -7,7 +7,6 @@ import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IImportResult } from '../interfaces/i-import-run.js';
-import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { IStatusImport } from '../interfaces/i-status-import.js';
 import { ImportFactsService } from '../services/import-facts.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
@@ -17,14 +16,14 @@ import { createImportSources, createStatusImport } from '../status-import.module
 import { AdminAccess } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import {
+  createPublicPageRule,
   type IInstatusAccount,
+  instatusPublicHost,
+  instatusRecordedMs,
   InstatusStandIn,
   instatusStandInKey,
   readInstatusAccount,
 } from './instatus-stand-in.spec-support.js';
-
-/** A minute after the trial page was recorded, so that what was open then still is. */
-const startMs = Date.parse('2026-12-03T13:05:00Z');
 
 /** An importer over one database file and one stand-in for Instatus. Waiting moves the clock and takes no time. */
 export class InstatusWorld {
@@ -54,13 +53,7 @@ export class InstatusWorld {
         throw new Error(line);
       },
     });
-    this.images.rules.set('larkmoor.instatus.com', (path) => {
-      const incident = instatus.account.incidents.find(({ id }) => path === `/${id as string}`);
-      const updates = (incident?.updates ?? []) as readonly IJsonObject[];
-      return {
-        text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
-      };
-    });
+    this.images.rules.set(instatusPublicHost, createPublicPageRule(instatus.account));
     instatus.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
       this.onRequest(path);
@@ -71,7 +64,7 @@ export class InstatusWorld {
   static async open(account: IInstatusAccount = readInstatusAccount()): Promise<InstatusWorld> {
     const access = await AdminAccess.open([]);
     const { clock } = access;
-    clock.advance(startMs - clock.now().getTime());
+    clock.advance(instatusRecordedMs - clock.now().getTime());
     const instatus = await InstatusStandIn.start(account, () => clock.now().getTime());
     return new InstatusWorld(access, instatus);
   }

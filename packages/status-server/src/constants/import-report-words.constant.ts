@@ -40,6 +40,7 @@ export const importListNames: ReadonlyMap<ImportItemKind, string> = new Map([
   [ImportItemKind.incident, 'Incidents and maintenances'],
   [ImportItemKind.template, 'Templates'],
   [ImportItemKind.metric, 'Metrics'],
+  [ImportItemKind.notice, 'General notices'],
   [ImportItemKind.activeSubscriber, 'Subscribers'],
   [ImportItemKind.quarantinedSubscriber, 'Addresses that refuse email'],
   [ImportItemKind.unsubscribed, 'People who left'],
