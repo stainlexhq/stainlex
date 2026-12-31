@@ -70,6 +70,8 @@ describe('the import from Statuspage in a browser (F50, task 1808)', options, ()
     await vi.waitFor(async () => expect(await readPublicPage()).toContain('Larkmoor'), 60_000);
     // The recorded page has open incidents, so ours was never seen without them.
     expect(await readPublicPage()).not.toContain('All systems operational');
+    // The mark of Statuspage is for the import, never for readers.
+    expect(await readPublicPage()).not.toMatch(/statuspage-name|#FFC716/u);
 
     await browser.goTo(`${stage.address}/components`);
     await browser.evaluate(`document.querySelector('a.row-title[href^="/components/"]').click()`);

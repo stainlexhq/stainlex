@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { ImportOutcome } from '../enums/import-outcome.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
 import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
 import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
@@ -31,6 +33,9 @@ async function openWith(account: IStandInAccount): Promise<void> {
   await world.close();
   world = await ImportWorld.open(account);
 }
+
+/** What no file and no address may be called. */
+const unusableIds = ['K3J9X2M1Q8ZP', 'short', 'a'.repeat(60), '../../index.html'];
 
 /** @returns copies of a row, each with an id of its own. */
 function repeat<TRow extends { id: string }>(
@@ -81,6 +86,7 @@ describe('ImportReaderService (F50, task 1801)', () => {
     }
     const [counts] = await world.listAll(importId, ImportItemKind.subscriberCounts);
     expect(counts?.document).toEqual(account.counts);
+    expect(await world.listAll(importId, ImportItemKind.unusableId)).toEqual([]);
     // Those that are not over, each with the switches that the list leaves out.
     const open = await world.listAll(importId, ImportItemKind.openMaintenance);
     expect(open.map(({ document }) => document?.status).sort()).toEqual([
@@ -92,6 +98,59 @@ describe('ImportReaderService (F50, task 1801)', () => {
     // People who never confirmed are counted, not read.
     expect(paths.filter((path) => /state=(all|unconfirmed)/.test(path))).toEqual([]);
   });
+
+  it('leaves behind what has an id that no address can have, names it, and reads on', async () => {
+    const recorded = readRecordedAccount();
+    const withIds = <TRow extends { id: string }>([row]: TRow[], name: string): TRow[] => {
+      if (row === undefined) throw new Error('None.');
+      return unusableIds.map((id) => ({ ...row, id, name: `${name} ${id}` }));
+    };
+    const account: IStandInAccount = {
+      ...recorded,
+      // A whole page of them is not the end of the list.
+      components: [
+        ...Array.from({ length: 25 }, () => withIds(recorded.components, 'Part')).flat(),
+        ...recorded.components,
+      ],
+      groups: [...withIds(recorded.groups, 'Group'), ...recorded.groups],
+      incidents: [...withIds(recorded.incidents, 'Outage'), ...recorded.incidents],
+      templates: [...withIds(recorded.templates, 'Template'), ...recorded.templates],
+      active: [...withIds(recorded.active, 'Person'), ...recorded.active],
+      quarantined: [...withIds(recorded.quarantined, 'Person'), ...recorded.quarantined],
+      // Whoever has left stays out whatever their id is: it names nothing here.
+      unsubscribed: [...withIds(recorded.unsubscribed, 'Person'), ...recorded.unsubscribed],
+    };
+    await openWith(account);
+
+    const { importId, isComplete } = await world.read();
+
+    expect(isComplete).toBe(true);
+    for (const [kind, rows] of [
+      [ImportItemKind.component, recorded.components],
+      [ImportItemKind.componentGroup, recorded.groups],
+      [ImportItemKind.incident, recorded.incidents],
+      [ImportItemKind.template, recorded.templates],
+      [ImportItemKind.activeSubscriber, recorded.active],
+      [ImportItemKind.quarantinedSubscriber, recorded.quarantined],
+      [ImportItemKind.unsubscribed, account.unsubscribed],
+    ] as const) {
+      const read = await world.listAll(importId, kind);
+      expect(read.map(({ externalId }) => externalId).sort(), kind).toEqual(
+        rows.map(({ id }) => id).sort(),
+      );
+    }
+    const report = await world.previews.createReport(importId);
+    const line = report?.lines.find(({ subject }) => subject === ImportSubject.unusableIds);
+    expect(line).toMatchObject({ outcome: ImportOutcome.left, count: 24 });
+    expect([line?.title, ...(line?.names ?? [])].join()).toMatch(/24 things.*(Part|Group|Outage)/);
+    expect(JSON.stringify(line)).not.toContain('@');
+
+    // All the rest comes over, and every key of the page can be written.
+    await world.importAll();
+    const keys = [...(await world.publish()).keys()];
+    for (const id of unusableIds) expect(keys.filter((key) => key.includes(id))).toEqual([]);
+    expect(keys.some((key) => key.startsWith('incidents/'))).toBe(true);
+  }, 60_000);
 
   it('continues where it stopped', async () => {
     await openWith(readAccountWithDowntime());

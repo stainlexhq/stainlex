@@ -1,0 +1,18 @@
+The admin's import from Atlassian Statuspage shows the mark of that product beside its name, inline from
+packages/status-server/src/constants/statuspage-logo.constant.ts, so a page requests nothing for it.
+
+Statuspage, app tile, brand colours
+Source:    https://atlassian.design/assets/40d1aa1f0211/logos/statuspage_app.zip, offered at
+           https://atlassian.design/foundations/logos
+File:      Statuspage/SVG/apps-light_Statuspage_tile_brand_RGB.svg (apps-dark_... is the same file)
+SHA-256:   a1a019806411592795cffdd8470c02e5490bc67a5990d8baeadaac13777fd7d0
+Owner:     Atlassian. Atlassian and Statuspage are trademarks of Atlassian. The licence of stainlex does not cover
+           this mark, and stainlex is neither made nor endorsed by Atlassian.
+Terms:     https://www.atlassian.com/legal/trademark
+
+Retrieved 2026-12-31. The shapes and colours are unchanged; only the size differs.
+
+What the terms ask for, in our words: use the mark only as far as it takes to identify Atlassian's product, take it from
+an official Atlassian site, change nothing but its size, do not combine it with a logo of one's own, and cause no
+confusion about who made what. The logo guidelines (https://atlassian.design/foundations/logos) add: keep the radius of
+the tile, put it in no container, give it no outline or shadow, leave room around it, and pair it with its name.

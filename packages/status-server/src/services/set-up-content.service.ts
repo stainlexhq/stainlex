@@ -6,6 +6,7 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderStatuspageName } from './statuspage-name.function.js';
 import { listTimeZones } from './time-zones.function.js';
 import { toFieldState } from './typed-form.function.js';
 
@@ -48,7 +49,7 @@ export class SetUpContentService {
     const consequence =
       publicUrl === null ? words.publishWillAnywhere : words.publishWill(toPlace(publicUrl));
     return safeHtml`<p class="lead">${words.lead}</p>
-<p class="lead">${words.importLead} <a href="${importPath}">${words.importLink}</a></p>
+<p class="lead">${words.importLead} <a href="${importPath}">${renderStatuspageName(words.importLink)}</a></p>
 <form class="set-up-form" method="post" action="/set-up" autocomplete="off">
 ${forms.renderToken(member)}${forms.renderHiddenFields(new Map([['pageId', pageId]]))}
 ${name}
