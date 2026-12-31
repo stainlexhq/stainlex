@@ -3,14 +3,19 @@ import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
-import type { IKeptRow } from '../interfaces/i-import-merge.js';
+import type { IImportCandidate, IKeptRow } from '../interfaces/i-import-merge.js';
 import type { IImportedDowntime, IImportedIncident } from '../interfaces/i-imported-event.js';
 import type { IImportedEventRecord } from '../interfaces/i-imported-event-record.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
+import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
-import { readPresentEvents, toEventText } from './event-import-content.function.js';
+import {
+  readPresentEvents,
+  readPresentPostmortems,
+  toEventText,
+} from './event-import-content.function.js';
 import { toClaimStatements, toEventStatements } from './event-import-statements.function.js';
 import type { ImportMergeService } from './import-merge.service.js';
 import { toDowntimeRecord, toIncidentRecord } from './imported-event.function.js';
@@ -179,12 +184,12 @@ export class EventImportService {
         reader,
         records.map(({ event }) => event.id),
       );
-      const candidates = records.map((record) => ({
-        ...{ id: record.event.id, incoming: toEventText(record) },
-        present: presents.get(record.event.id) ?? null,
-      }));
+      const filledRecords = await withPresentPostmortems(reader, records);
+      const candidates = records.map((record, place) =>
+        toCandidate(record, filledRecords[place] ?? record, presents.get(record.event.id) ?? null),
+      );
       const { dueIds, keptIds, notes } = await this.merges.sort(context, kind, candidates);
-      const dueRecords = records.filter(({ event }) => dueIds.has(event.id));
+      const dueRecords = filledRecords.filter(({ event }) => dueIds.has(event.id));
       const names = dueRecords.map(({ event }) => event.name);
       return {
         statements: dueRecords.length === 0 ? [] : this.planRecords(pageId, dueRecords, atMs),
@@ -213,6 +218,36 @@ export class EventImportService {
       ...this.components.statuses.toSpanStatements(pageId, atMs),
     ];
   }
+}
+
+/** @returns the incidents, each of whose postmortem nobody could tell whether readers see it with the one that is here, if any. */
+async function withPresentPostmortems(
+  reader: IStatusReader,
+  records: readonly IImportedEventRecord[],
+): Promise<readonly IImportedEventRecord[]> {
+  const ids = records
+    .filter((one) => one.isPostmortemUnproven === true)
+    .map(({ event }) => event.id);
+  const postmortems = await readPresentPostmortems(reader, ids);
+  return records.map((record) => ({
+    ...record,
+    postmortem: postmortems.get(record.event.id) ?? record.postmortem,
+  }));
+}
+
+/**
+ * @returns what the rule compares. An incident with an unproven postmortem that somebody has changed here is never the same as what
+ *   comes: else it would count as written by this import, and the next one that finds the proof would write over it.
+ */
+function toCandidate(
+  record: IImportedEventRecord,
+  filled: IImportedEventRecord,
+  present: string | null,
+): IImportCandidate {
+  const { event, isPostmortemUnproven = false } = record;
+  const [id, incoming] = [event.id, toEventText(record)];
+  if (!isPostmortemUnproven || present === null) return { id, incoming, present };
+  return { id, present, incoming: `${incoming} unproven`, filled: toEventText(filled) };
 }
 
 /** @returns the statement that notes the components of which some incidents or downtimes claim something: their record is to be rebuilt. */

@@ -27,6 +27,8 @@ export interface IImportedIncident extends IImportedEvent {
   startedAt: number;
   /** The postmortem that readers could see; `null` for none. */
   postmortem: ISitePostmortem | null;
+  /** Whether the old page has one of which nobody could tell that readers see it. Then the one that is here stays. */
+  isPostmortemUnproven?: boolean;
 }
 
 /** A planned downtime as an import brings it. */

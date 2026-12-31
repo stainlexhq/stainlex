@@ -68,6 +68,8 @@ export interface IImportLeftFacts {
   unknownThings: INamedThings;
   /** Incidents with a postmortem that was not found on their public page. It may be a draft, so it stays behind. */
   unprovenPostmortems: INamedThings;
+  /** Those of them whose postmortem is here already. It stays as it is. */
+  keptPostmortems: INamedThings;
   /** Announcements that readers see there now. There is no place for them here. */
   notices: INamedThings;
   /** Incidents that say by themselves how much of the time counts as down: here the uptime of their days differs. */

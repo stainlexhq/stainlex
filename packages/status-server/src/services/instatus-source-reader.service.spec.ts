@@ -404,6 +404,7 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
       hiddenEventCount: 2,
       unknownThings: { count: 0, names: [] },
       unprovenPostmortems: { count: 0, names: [] },
+      keptPostmortems: { count: 0, names: [] },
       notices: { count: 1, names: ['The harbour has new hours'] },
       ownPercentages: { count: 1, names: ['Lantern flickers'] },
       repeatedMaintenances: { count: 1, names: ['Changing the lamp'] },

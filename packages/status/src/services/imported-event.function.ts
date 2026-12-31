@@ -36,7 +36,7 @@ export function toIncidentRecord(
   pageComponentIds: ReadonlySet<string>,
   impacts: IncidentImpactService,
 ): IImportedEventRecord {
-  const { postmortem, startedAt } = imported;
+  const { isPostmortemUnproven = false, postmortem, startedAt } = imported;
   const { claims, saidStatuses, ...standing } = resolveIncidentTimeline(
     startedAt,
     toUpdates(imported, pageComponentIds),
@@ -46,7 +46,7 @@ export function toIncidentRecord(
   return {
     kind: EventKind.incident,
     event: { ...event, impactOverride: keepImpact(event, ownImpact) },
-    ...{ claims, postmortem, reminders: toIncidentReminders(event) },
+    ...{ claims, postmortem, isPostmortemUnproven, reminders: toIncidentReminders(event) },
   };
 }
 

@@ -15,6 +15,8 @@ export interface IImportedEventRecord {
   claims: readonly IComponentClaim[];
   /** Its postmortem; `null` for none. */
   postmortem: ISitePostmortem | null;
+  /** As in `IImportedIncident`. */
+  isPostmortemUnproven?: boolean;
   /** What the team counts as told of it; `null` for nothing. */
   reminders: ITeamReminders | null;
 }

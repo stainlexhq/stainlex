@@ -132,6 +132,8 @@ export interface IStagedIncident extends Pick<
   incident_updates: readonly IStagedIncidentUpdate[];
   /** With the status that each has now. */
   components: ReadonlyArray<Pick<IStatuspageComponent, 'id' | 'status'>>;
+  /** Whether it has a postmortem that was not found on its public page. Its text is not here; the one that the page here has stays. */
+  is_postmortem_unproven?: boolean;
   /** Whether it is a maintenance that comes again and again. Only this one comes over. */
   is_repeated?: boolean;
 }

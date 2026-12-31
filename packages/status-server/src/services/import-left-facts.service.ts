@@ -19,6 +19,10 @@ const hasOwnPercentage = `EXISTS (SELECT 1 FROM json_each(documentJson, '$.incid
       json_each(written.value, '$.affected_components') AS said
     WHERE said.value ->> 'own_percentage' IS NOT NULL)`;
 
+/** Whether an incident here has a postmortem, of which nobody could tell now whether readers see it at the old page. */
+const isPostmortemKept = `documentJson ->> 'is_postmortem_unproven' = 1
+    AND EXISTS (SELECT 1 FROM incident WHERE incident.id = externalId AND postmortemText IS NOT NULL)`;
+
 /** @returns everything that has a state nobody here knows, over all lists. */
 function joinUnknownThings(lists: ReadonlyArray<IImportItem<ImportItemKind.list>>): INamedThings {
   const all = lists.map(({ document }) => document.unknownThings ?? { count: 0, names: [] });
@@ -47,16 +51,18 @@ export class ImportLeftFactsService {
     lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
   ): Promise<IImportLeftFacts> {
     const { incident, maintenance, notice, postmortem } = ImportItemKind;
-    const [notices, ownPercentages, repeatedMaintenances, unprovenPostmortems] = await Promise.all([
-      this.readNames(importId, notice, 'TRUE'),
-      this.readNames(importId, incident, hasOwnPercentage),
-      this.readNames(importId, incident, "documentJson ->> 'is_repeated' = 1"),
-      this.readNames(importId, postmortem, "documentJson ->> 'isPublic' = 0"),
-    ]);
+    const [notices, ownPercentages, repeatedMaintenances, unprovenPostmortems, keptPostmortems] =
+      await Promise.all([
+        this.readNames(importId, notice, 'TRUE'),
+        this.readNames(importId, incident, hasOwnPercentage),
+        this.readNames(importId, incident, "documentJson ->> 'is_repeated' = 1"),
+        this.readNames(importId, postmortem, "documentJson ->> 'isPublic' = 0"),
+        this.readNames(importId, incident, isPostmortemKept),
+      ]);
     const eventKinds: readonly string[] = [incident, maintenance];
     return {
       ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
-      unprovenPostmortems,
+      ...{ unprovenPostmortems, keptPostmortems },
       hiddenEventCount: lists
         .filter(({ externalId }) => eventKinds.includes(externalId))
         .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),

@@ -245,7 +245,9 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 - **Waiting.** One request in 3.1 seconds over all addresses. `Retry-After` counts, else `RateLimit-Reset`, for ten minutes at most, and the lease is renewed each minute meanwhile. This holds for Statuspage too.
 - **Postmortems, decided 2026-12-31:** no field that was seen tells a draft, so one comes over only when the public page of its incident (`/<id>`, asked without the key and at the same pace) shows its text to a reader. Text in scripts,
   attributes and comments does not count. By [raw 20 §5][r20] the page shows it to a plain request; if a browser were needed, all would stay behind. `left.unprovenPostmortems` names the incidents of the others, for
-  1910: "1 postmortem that we could not find on your public page". When that page cannot be read on a second run, one that came over before goes too, unless it was changed here.
+  1910: "1 postmortem that we could not find on your public page".
+  **Not proven is not gone** (decided the same day): one that is here already stays as it is, and `left.keptPostmortems` names those, for the same line: "1 of them is here already, and stays as it is."
+  Only when Instatus itself has none any more does the rule of importing again decide.
 - **Still open for 1912:** that a published postmortem is found on its page, and what a draft looks like; hidden components, tables and code from the dashboard, whether a team's own picture can be at `instatus.com`
   (it would stay behind, named), a 429, a repeated maintenance, one that says `INPROGRESS`.
 
