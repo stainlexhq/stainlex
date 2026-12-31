@@ -35,8 +35,7 @@ export class SubscriberPersonService {
    * @returns what we keep, then what can be done with it.
    */
   renderPerson(view: ISubscriberView, person: ISubscriberPersonView): SafeHtml {
-    const acts = view.member.hasRecentSignIn ? this.renderActs(view, person) : '';
-    return safeHtml`<div class="stack">${this.renderDetails(view, person)}${acts}</div>${this.renderDelete(view, person)}`;
+    return safeHtml`<div class="stack">${this.renderDetails(view, person)}${this.renderActs(view, person)}</div>${this.renderDelete(view, person)}`;
   }
 
   private renderDetails({ zone }: ISubscriberView, person: ISubscriberPersonView): SafeHtml {

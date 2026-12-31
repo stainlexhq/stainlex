@@ -10,7 +10,7 @@ import type { SubscriberListService } from '../services/subscriber-list.service.
 import type { SubscriberPersonService } from '../services/subscriber-person.service.js';
 import type { SubscriberRecordService } from '../services/subscriber-record.service.js';
 import type { IAdminPage } from './i-admin-page.js';
-import type { ISubscriberFilter, ISubscriberListPart } from './i-listed-subscriber.js';
+import type { INewestSubscribers, ISubscriberFilter } from './i-listed-subscriber.js';
 import type { IPersonZone } from './i-person-zone.js';
 import type { ISignedInMember } from './i-signed-in-member.js';
 import type { ISubscriberExport } from './i-subscriber-export.js';
@@ -53,11 +53,9 @@ export interface ISubscriberView {
 }
 
 /** A list on the screen. */
-export interface ISubscriberListView extends ISubscriberListPart {
+export interface ISubscriberListView extends INewestSubscribers {
   /** What it is narrowed to: by the address of the screen, or by what was searched for. */
   filter: ISubscriberFilter;
-  /** Which part of the list it is, from 1. */
-  pageNumber: number;
 }
 
 /** One person on the screen. */

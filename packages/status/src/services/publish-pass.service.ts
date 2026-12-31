@@ -148,7 +148,8 @@ export class PublishPassService {
     await notes.noteStart(pageId, model.serial);
     const { lastChangeMark: adminChangeMark } = start.content;
     const maker = { writer: 'admin', generator, adminChangeMark } as const;
-    const manifest = await editions.writeEdition(start, plan, { ...maker, model });
+    const { isTextWithdrawn } = old;
+    const manifest = await editions.writeEdition(start, plan, { ...maker, model, isTextWithdrawn });
     if (manifest !== null) await notes.noteEnd(pageId, revision, adminChangeMark);
     return manifest;
   }

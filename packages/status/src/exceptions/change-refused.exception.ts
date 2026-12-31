@@ -55,6 +55,7 @@ const reasonTexts: Record<ChangeRefusal, string> = {
     'the state is not one this kind of template can have. An incident template starts investigating, identified or monitoring; a downtime template starts scheduled.',
   [ChangeRefusal.postmortemTooEarly]:
     'only a resolved incident takes a postmortem. Resolve the incident first.',
+  [ChangeRefusal.postmortemMissing]: 'this incident has no postmortem.',
 };
 
 /**

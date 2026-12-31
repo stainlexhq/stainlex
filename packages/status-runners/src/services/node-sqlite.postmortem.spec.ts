@@ -179,6 +179,51 @@ describe('PostmortemService (F50, task 1804)', () => {
     expect(await readApiStates()).toEqual(['postmortem', 'postmortem']);
   });
 
+  it('takes a postmortem back from every public file at once, also from the older models', async () => {
+    const { postmortems } = content;
+    const missing = { refusal: ChangeRefusal.postmortemMissing };
+    await expect(postmortems.withdraw(next(), incidentId)).rejects.toMatchObject(missing);
+    await say(IncidentState.resolved);
+    await postmortems.publish(next(), incidentId, text);
+    await publish();
+    // A later edition leaves the model before it in the store for a day, and that one has the text too.
+    await content.incidents.change(next(), incidentId, { name: 'The queue was full' });
+    await publish();
+    const listTraces = async (): Promise<string[]> =>
+      [...(await readFiles(rig.target, () => true)).entries()].flatMap(([key, file]) =>
+        file.includes('A queue filled up') ? [key] : [],
+      );
+    expect((await listTraces()).filter((key) => key.startsWith('site/'))).toHaveLength(2);
+
+    const request = next();
+    const change = await postmortems.withdraw(request, incidentId);
+    expect(change).toMatchObject({
+      ...{ action: 'withdrawPostmortem', replacedTexts: [{ name: 'postmortem', text }] },
+    });
+    await expect(postmortems.withdraw(request, incidentId)).resolves.toEqual(change);
+    await expect(postmortems.withdraw(next(), incidentId)).rejects.toMatchObject(missing);
+    await expect(postmortems.read('larkmoorpage', incidentId)).resolves.toBeNull();
+    await publish();
+    expect(await listTraces()).toEqual([]);
+    expect(await readApiStates()).toEqual(['resolved', 'resolved']);
+
+    // Another one is a new postmortem, with a day of its own.
+    await postmortems.publish(next(), incidentId, 'Again.');
+    await expect(postmortems.read('larkmoorpage', incidentId)).resolves.toEqual({
+      ...{ text: 'Again.', publishedAtMs: rig.clock.nowMs },
+    });
+  });
+
+  it('takes one back while the incident is open again', async () => {
+    await say(IncidentState.resolved);
+    await content.postmortems.publish(next(), incidentId, text);
+    await say(IncidentState.investigating);
+    await content.postmortems.withdraw(next(), incidentId);
+    await say(IncidentState.resolved);
+    await publish();
+    expect((await readModelEvent())?.postmortem).toBeNull();
+  });
+
   it('draws the page of an incident of years ago again', async () => {
     await say(IncidentState.resolved);
     await publish();

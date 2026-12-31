@@ -19,6 +19,12 @@ export interface IClosableStatusDatabase extends IStatusDatabase {
    */
   keepCopyOfSchema(): Promise<string>;
 
+  /**
+   * Writes the file anew without what was deleted from it by a release that left deleted rows readable in the free pages. Call it
+   * while nobody waits for the database.
+   */
+  clearDeleted(): Promise<void>;
+
   /** Closes the file; the database cannot be used after it. */
   close(): void;
 }

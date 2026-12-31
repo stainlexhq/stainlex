@@ -15,6 +15,8 @@ export interface IAdminBackLink {
 export interface IAdminScreen {
   /** The heading, also in the browser's tab. */
   title: string;
+  /** What the tab says in place of the heading, for one that must not stay in the history of the browser, as an email address. */
+  tabTitle?: string;
   /** The name, the logos and the theme of the status page. */
   brand: PageBrand;
   /** Where readers go; `null` when `status.yml` does not say. */

@@ -27,7 +27,7 @@ interface IPostmortemSubject extends Omit<IIncidentRequest, 'form'> {
   present: ISitePostmortem | null;
 }
 
-/** Writes and corrects the postmortem of a resolved incident (F50, design part 2 §7, SP-45). */
+/** Writes, corrects and takes back the postmortem of a resolved incident (F50, design part 2 §7, SP-45). */
 export class PostmortemFormService {
   /** @param tools - what the screens of the incidents work with. */
   constructor(private readonly tools: IIncidentScreenTools) {}
@@ -70,6 +70,30 @@ export class PostmortemFormService {
       return this.showUnsaved(error, request, sent);
     }
     return this.tools.pages.toRedirect(toIncidentPath(incident), 'postmortem');
+  }
+
+  /**
+   * Takes the postmortem off the page; or shows the incident as it is now, with why not.
+   *
+   * @param request - the form and the incident, which may be open again.
+   * @returns the answer.
+   */
+  async withdraw({ form, incident, view: viewBefore }: IIncidentRequest): Promise<Response> {
+    const { changeForms, content, contents, pages, setbacks } = this.tools;
+    const { member, page } = viewBefore;
+    try {
+      const request = changeForms.readRequest(form, page, member);
+      await content.postmortems.withdraw(request, incident.id);
+      return pages.toRedirect(toIncidentPath(incident), 'postmortemWithdrawn');
+    } catch (error) {
+      const setback = await setbacks.describe(error, member, false);
+      const view = await pages.refreshView(viewBefore);
+      const incidentNow = await pages.requireIncident(view, incident.id);
+      return pages.toIncidentResponse(view, incidentNow, {
+        content: safeHtml`${renderSetback(setback)}${await contents.renderIncident(view, incidentNow)}`,
+        status: 409,
+      });
+    }
   }
 
   private async write({ form, incident, view }: IIncidentRequest, text: string): Promise<void> {

@@ -1,6 +1,6 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportObstacle } from '../interfaces/i-import-report.js';
-import { formatCount } from './subscriber-screen-words.constant.js';
+import { formatCount } from '../browser/format-count.js';
 
 /** @returns a number with its word, such as `1 template` or `1,200 templates`. */
 export function countThings(count: number, one: string, many = `${one}s`): string {
