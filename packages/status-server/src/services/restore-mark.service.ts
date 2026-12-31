@@ -44,7 +44,8 @@ export class RestoreMarkService {
    * @remarks
    * Whoever was signed in signs in again, since a session in the backup may have been ended after it. What servers note about
    * themselves is forgotten: the leases, the counts of requests, the parts that did not work and a pause of the mail are of
-   * another time. What waited for subscribers in the backup is ended: the lost server has probably sent it since.
+   * another time. What waited for subscribers in the backup is ended: the lost server has probably sent it since. For the same
+   * reason Home does not ask again whether to tell people of what was written without the admin before the backup.
    *
    * @param pageId - the page in it.
    */
@@ -73,6 +74,7 @@ export class RestoreMarkService {
         values: [pageId, createStatusId(this.random), this.clock.now().getTime()],
       },
       ...toNoticeClosing(this.clock.now().getTime()),
+      { sql: "UPDATE emergencyEntry SET isTellingDecided = 1 WHERE state = 'takenIn'", values: [] },
       ...forgotten.map((table) => ({ sql: `DELETE FROM ${table}`, values: [] })),
     ]);
   }

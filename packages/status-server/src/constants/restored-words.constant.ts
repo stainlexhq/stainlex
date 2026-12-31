@@ -6,7 +6,7 @@ export const restoredWords = {
   look: 'Look at the planned downtime, and at the people and the keys below: somebody who was removed after the backup is back, and so is a key that was ended. Switch off and end first what should be gone.',
   waiting: 'The public page has not been read yet. This panel has the button once it was.',
   leaversUnknown:
-    'There is no backupTo in status.yml, so nobody can tell who left the emails after the backup. They get emails again after your press. If the backup came from a store, name it in status.yml and start the server again first.',
+    'There is no backupTo in status.yml, so nobody can tell who left the emails after the backup. They get emails again after your press. If the backup came from a store, name it in status.yml and start the server again first. Whoever is still to be asked to confirm after an import is not asked any more, since they may have been.',
   leaversTakenOut:
     'Whoever left the emails after the backup is taken out again, as the store of the backups has it. After your press it is read once more, and no email goes out before that.',
   vanished:

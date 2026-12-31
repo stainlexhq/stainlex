@@ -1,6 +1,7 @@
 import type { IClock } from '@stainlex/writer-kit';
 
 import { clockTimes } from '../constants/clock-times.constant.js';
+import { restoreActions } from '../constants/restore-actions.constant.js';
 import { toReminderAfterNewsSql } from '../constants/reminder-after-news.constant.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { ICatchUpGate } from '../ports/catch-up-gate.port.js';
@@ -9,11 +10,14 @@ const { remindBeforeMs, missedAfterMs } = clockTimes;
 
 /**
  * SQL for the downtime of page `?1` of which people are to be reminded at `?2`: its hour before has come, less than 15 minutes ago,
- * and people were told nothing about it in the 60 minutes before that, or since.
+ * and people were told nothing about it in the 60 minutes before that, or since. Nor was the page restored since that hour: then
+ * the lost server has perhaps sent it, and nobody gets it twice.
  */
 const dueSql = `FROM incident WHERE pageId = ?1 AND kind = 'maintenance' AND state = 'scheduled'
     AND scheduledFor > ?2 AND scheduledFor - ${String(remindBeforeMs)} BETWEEN ?2 - ${String(missedAfterMs)} AND ?2
     AND COALESCE(json_extract(stepsJson, '$.telling.isReminding'), 1) = 1
+    AND NOT EXISTS (SELECT 1 FROM change WHERE pageId = incident.pageId AND action = '${restoreActions.restore}'
+      AND at >= scheduledFor - ${String(remindBeforeMs)})
     AND NOT EXISTS (SELECT 1 FROM notice WHERE subjectKind = 'incident' AND subjectId = incident.id
       AND (${toReminderAfterNewsSql('scheduledFor', 'notice.createdAt')}
         OR (notice.kind = 'reminder' AND notice.occasion = CAST(incident.scheduledFor - ${String(remindBeforeMs)} AS TEXT))))`;

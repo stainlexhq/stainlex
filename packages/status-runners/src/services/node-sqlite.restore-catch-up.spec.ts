@@ -635,3 +635,60 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     expect(files.filter((file) => file.includes('Too much was said.'))).toEqual([]);
   });
 });
+
+describe('downtime that the backup has (F50, the proof of M25)', () => {
+  it.each([
+    ['as it was', null, 0],
+    ['with an update since', 'Nothing has changed.', 0],
+    ['moved since', null, 30],
+  ])(
+    'reminds of downtime that the backup has, and tells of its start and end: %s',
+    async (_name, message, movedByMinutes) => {
+      const admin = openAdmin(page.database);
+      const plannedMs = page.clock.nowMs + 180 * minuteMs;
+      const { target: planned } = await admin.content.downtimes.open(next(), {
+        ...{ name: 'Upgrade', message: 'Planned.', componentIds: [payments] },
+        ...{ scheduledFor: plannedMs, scheduledUntil: plannedMs + 60 * minuteMs },
+        isTellingWanted: false,
+      });
+      await admin.publish();
+      const backup = await page.database.backUp();
+      const startMs = plannedMs + movedByMinutes * minuteMs;
+      if (message !== null) {
+        await admin.content.downtimes.update(next(), planned.id, { message });
+      }
+      if (movedByMinutes > 0) {
+        await admin.content.downtimes.change(next(), planned.id, {
+          ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+        });
+      }
+      await admin.publish();
+
+      const database = await restore(backup);
+      const restored = openAdmin(database);
+      await restored.publish();
+      expect((await restored.content.downtimes.read('page', planned.id))?.steps.telling).toEqual({
+        ...{ isReminding: true, isTellingStart: true, isTellingEnd: true },
+      });
+      expect((await readFindings(restored)).silentDowntimes).toEqual([]);
+
+      const statusModule = createStatusModule({ clock: page.clock, random: new CountingRandom(3) });
+      const { downtimeReminders, timeSteps } = statusModule.createClockServices(
+        statusModule.createStore(database),
+        { isCaughtUp: () => Promise.resolve(true) },
+      );
+      const told: string[] = [];
+      for (const minute of [-61, -60, -1, 0, 59, 60]) {
+        page.clock.nowMs = startMs + minute * minuteMs;
+        await timeSteps.takeDueSteps('page');
+        await downtimeReminders.remindDue('page');
+        const rows = await database.readAll<{ kind: string }>({
+          sql: 'SELECT kind FROM notice WHERE subjectId = ?1 AND createdAt = ?2',
+          values: [planned.id, page.clock.nowMs],
+        });
+        told.push(...rows.map(({ kind }) => `${kind} at ${String(minute)}`));
+      }
+      expect(told).toEqual(['reminder at -60', 'update at 0', 'update at 60']);
+    },
+  );
+});

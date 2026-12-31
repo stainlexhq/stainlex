@@ -11,7 +11,13 @@ import { LeaveRecordFailedException } from '../exceptions/leave-record-failed.ex
 import type { ILeaveNote } from '../interfaces/i-leave-note.js';
 import { describeFailure } from './describe-failure.function.js';
 import { toLeaveNote, toLeaveNoteKey, toLeaveNotePrefix } from './leave-note-name.function.js';
+import { writeNoteFile } from './note-file.function.js';
 import { readPage } from './read-page.function.js';
+import {
+  readQuestionNotes,
+  toNoQuestionsLeft,
+  toQuestionsAsked,
+} from './question-notes.function.js';
 
 /** Lets the emails go on after a restore. */
 const mailRelease: IStatusStatement = {
@@ -42,6 +48,9 @@ interface IMailHoldRow {
  * - **A store that has none of the notes the backup knows of is another store,** and reading it counts for nothing.
  * - **Whoever signed up again on purpose stays.** They confirmed after the time in the note. The database puts the two times in
  *   their order even when its clock was set back.
+ * - **After `status restore` it reads at the same time who was asked to confirm after an import,** and nobody is asked twice. An
+ *   ordinary start does not: a server that stopped right after such a note has asked nobody. Without a private store nobody who
+ *   waited in the backup is asked.
  *
  * A note has the keyed hash alone, and no message has even that.
  */
@@ -98,13 +107,21 @@ export class LeaveRecordService {
     const page = await readPage(store.reader);
     if (page === null) return;
     const release = hold !== null && hold.restoredAt === null ? [mailRelease] : [];
+    const nowMs = this.clock.now().getTime();
     if (files === null) {
-      await store.outsideWrites.write(release);
+      const closing = release.length === 0 ? [] : [toNoQuestionsLeft(nowMs)];
+      await store.outsideWrites.write([...closing, ...release]);
       return;
     }
     const notes = await this.readNotes(files, page.id);
     if (hold !== null) await this.assertSameStore(notes, hold);
-    await store.outsideWrites.write([...toTakeOut(notes, this.clock.now().getTime()), ...release]);
+    const askedHashes =
+      hold === null ? [] : await readQuestionNotes(files, page.id).catch(refuseToGoOn);
+    await store.outsideWrites.write([
+      ...toTakeOut(notes, nowMs),
+      ...toQuestionsAsked(askedHashes, nowMs),
+      ...release,
+    ]);
   }
 
   /**
@@ -130,12 +147,7 @@ export class LeaveRecordService {
   }
 
   private async readNotes(files: IBackupStore, pageId: string): Promise<ILeaveNote[]> {
-    const listed = await files.list(toLeaveNotePrefix(pageId)).catch((error: unknown) => {
-      throw new LeaveRecordFailedException(
-        'The store of the backups does not say who left the emails. No email goes to subscribers after a restore until it does.',
-        describeFailure(error),
-      );
-    });
+    const listed = await files.list(toLeaveNotePrefix(pageId)).catch(refuseToGoOn);
     return listed.map(({ key }) => toLeaveNote(pageId, key)).filter((note) => note !== null);
   }
 
@@ -162,15 +174,18 @@ export class LeaveRecordService {
   }
 }
 
+/** Says that the notes cannot be read, and what waits for them. */
+function refuseToGoOn(error: unknown): never {
+  throw new LeaveRecordFailedException(
+    'The store of the backups does not say who left the emails. No email goes to subscribers after a restore until it does.',
+    describeFailure(error),
+  );
+}
+
 /** Writes one note. The store's own message can have the key in it, so the hash is taken out. */
 async function writeNote(files: IBackupStore, pageId: string, note: ILeaveNote): Promise<void> {
-  const pieces = {
-    async *[Symbol.asyncIterator](): AsyncGenerator<Uint8Array> {
-      yield await Promise.resolve(new TextEncoder().encode(leaveRecordRules.text));
-    },
-  };
   try {
-    await files.writePieces(toLeaveNoteKey(pageId, note), pieces, 'text/plain; charset=utf-8');
+    await writeNoteFile(files, toLeaveNoteKey(pageId, note), leaveRecordRules.text);
   } catch (error) {
     throw new LeaveRecordFailedException(
       'The store of the backups did not take the note that somebody left the emails. They get none, and the server tries again every minute.',
