@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.1](https://github.com/stainlexhq/stainlex/compare/v0.5.0...v0.5.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **status-server:** doctor counts a real write without the admin as a rehearsal (F50) ([c15bd9b](https://github.com/stainlexhq/stainlex/commit/c15bd9b8dda4ae0bf3f1db4c1e0e2d799beb3ba5))
+* **status-server:** the change log keeps a hash of an Idempotency-Key, not the key (F50, task 1760) ([8889bfd](https://github.com/stainlexhq/stainlex/commit/8889bfd528ca8b4aa9604e515fdba99116ee6fca))
+* **status:** /api/v2 says maintenance during planned maintenance, as Statuspage does (F50, task 1766) ([48fdae7](https://github.com/stainlexhq/stainlex/commit/48fdae79e9caea4f66580e1bf1a07c47b5b234f8))
+* **status:** keep the time of the last real change over a restore (F50) ([c6c63fb](https://github.com/stainlexhq/stainlex/commit/c6c63fb27a1a90f88d8c54d045da309e4e1489ef))
+* **status:** what is deleted is gone from the database file and from new backups (F50) ([b1b10ae](https://github.com/stainlexhq/stainlex/commit/b1b10aec49e36daf1f33c1473cf9f2329a9d2554))
+
 ## [0.5.0](https://github.com/stainlexhq/stainlex/compare/v0.4.4...v0.5.0) (2026-12-30)
 
 Stainlex now writes a status page that you host yourself. The CLI starts faster, `init` shares models and starts new Go SDKs correctly, and the Python and Go SDKs write more API shapes.
