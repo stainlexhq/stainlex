@@ -157,6 +157,11 @@ export class InstatusStandIn implements IHttpRequester {
   /** Is called when a request has come, before its answer. */
   onRequest: (path: string) => void = () => undefined;
 
+  /** Where it listens. */
+  get localOrigin(): string {
+    return `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}`;
+  }
+
   /** Stops it. */
   close(): Promise<void> {
     this.server.closeAllConnections();
@@ -169,9 +174,7 @@ export class InstatusStandIn implements IHttpRequester {
     const { origin, pathname, search } = new URL(request.url);
     if (origin !== instatusOrigin) throw new Error(`A call to ${origin}.`);
     if (request.method !== 'GET') throw new Error(`A ${request.method} was sent.`);
-    const { port } = this.server.address() as AddressInfo;
-    const url = `http://127.0.0.1:${String(port)}${pathname}${search}`;
-    return this.inner.send({ ...request, url }, signal);
+    return this.inner.send({ ...request, url: `${this.localOrigin}${pathname}${search}` }, signal);
   }
 
   /** Answers from the account, with the headers that count the requests. */
