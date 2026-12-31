@@ -92,7 +92,7 @@ describe('UpgradeService (F50, task 1770)', () => {
     await buildUpgrade(goodStep, parts).upgrade();
     await buildUpgrade(goodStep, parts).upgrade();
 
-    const before = '{"name":"Larkmoor","version":3}';
+    const before = '{"name":"Larkmoor","version":4}';
     expect(calls).toEqual([`copy ${before}`, `clear ${before}`]);
   });
 
