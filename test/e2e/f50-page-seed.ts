@@ -26,6 +26,8 @@ export const plannedDowntimeName = 'Database upgrade';
 
 /** The tables whose rows the page itself brings. Those of people, keys, sessions, sign-ins and the monitor's feed keep their marks. */
 const contentTables = [
+  // What somebody chose names a component of the page that goes.
+  'subscriberComponent',
   ...['signal', 'incidentUpdate', 'incidentComponent', 'incident', 'componentCheck'],
   ...['componentClaim', 'componentDay', 'componentStatusSpan', 'component', 'componentGroup'],
   ...['change', 'publication', 'emergencyEntry', 'lease', 'stoppedPart', 'page'],
