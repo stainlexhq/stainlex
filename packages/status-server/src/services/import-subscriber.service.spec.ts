@@ -624,6 +624,32 @@ describe('ImportSubscriberService, run again (F50, task 1807)', () => {
     ]);
   });
 
+  it('takes no group for all of it when something chosen beside it is not there', async () => {
+    const chosen = { components: ['group0000001', 'goneForGood1', 'component003'] };
+    await reopenWith({ active: [person('eve000000000', chosen)] });
+    await importAll();
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual([
+      { subscriberId: 'eve000000000', componentId: 'component003' },
+    ]);
+  });
+
+  it('nor when that one was moved here before it went there', async () => {
+    const chosen = { components: ['group0000001', 'component004'] };
+    await reopenWith({ active: [person('dan000000000', chosen)] });
+    const only = [{ subscriberId: 'dan000000000', componentId: 'component004' }];
+    await importAll();
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual(only);
+    const { account } = world.statuspage;
+    account.components = account.components.filter(({ id }) => id !== 'component004');
+    await world.access.server.database.writeBatch([
+      { sql: `UPDATE component SET groupId = NULL WHERE id = 'component004'`, values: [] },
+    ]);
+
+    await importAll();
+
+    expect(await read('SELECT * FROM subscriberComponent')).toEqual(only);
+  });
+
   it('gives whoever came back there under a new id what they chose then', async () => {
     await reopenWith({ active: [person('bob000000000')] });
     await importAll();
