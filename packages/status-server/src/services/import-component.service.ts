@@ -25,6 +25,7 @@ import type {
 } from '../interfaces/i-statuspage-component.js';
 import { toImportRequest } from './import-request.function.js';
 import { toKeptProblems } from './kept-problems.function.js';
+import { removeHiddenHtml } from './remove-hidden-html.function.js';
 
 const { underMaintenance } = ComponentStatus;
 
@@ -71,7 +72,9 @@ export class ImportComponentService {
       beforeBatch,
     )) {
       // Statuspage lists each group among the components too.
-      const documents = batch.map(({ document }) => document).filter(({ group }) => !group);
+      const documents = batch
+        .map(({ document }) => withVisibleDescription(document))
+        .filter(({ group }) => !group);
       if (documents.length === 0) continue;
       problems.push(...findLongDescriptions(documents));
       const rows = documents.map((document) => toImportedComponent(document, namedIds));
@@ -96,7 +99,7 @@ export class ImportComponentService {
       importRules.batchSize,
       beforeBatch,
     )) {
-      const documents = batch.map(({ document }) => document);
+      const documents = batch.map(({ document }) => withVisibleDescription(document));
       problems.push(...findLongDescriptions(documents));
       const rows = documents.map(toImportedPart);
       const kept = await componentImports.writeGroups(toImportRequest(random, pageId), rows);
@@ -117,6 +120,14 @@ export class ImportComponentService {
     });
     return new Set(rows.map(({ componentId }) => componentId));
   }
+}
+
+/** @returns a group or a component, with what readers see of its description. */
+function withVisibleDescription<TPart extends Pick<IStatuspageComponent, 'description'>>(
+  part: TPart,
+): TPart {
+  const { description } = part;
+  return description === null ? part : { ...part, description: removeHiddenHtml(description) };
 }
 
 /** @returns whether the forms here would refuse a description at every save. */

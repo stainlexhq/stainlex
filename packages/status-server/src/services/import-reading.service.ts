@@ -8,6 +8,7 @@ import { ImportRefusedException } from '../exceptions/import-refused.exception.j
 import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IAccountPage, IAccountReadingRequest } from '../interfaces/i-import-run.js';
+import { isUsableId } from './import-id.function.js';
 import type { ImportReaderService } from './import-reader.service.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { readPage } from './read-page.function.js';
@@ -33,7 +34,7 @@ export class ImportReadingService {
    *
    * @param request - the key, and which page.
    * @returns the import; `null` when nobody said which page it is, or after a stop before that.
-   * @throws {ImportRefusedException} when only some people may read the page.
+   * @throws {ImportRefusedException} when only some people may read the page, or its id can be none here.
    * @throws {ImportUnderWayException} when another import runs.
    * @throws {StatuspageUnreadableException} when Statuspage cannot be read, or has no such page.
    */
@@ -44,6 +45,7 @@ export class ImportReadingService {
     const page = await this.findPage(pages, request);
     if (page === null) return null;
     if (page.isPrivate) throw new ImportRefusedException(importObstacleWords.privatePage);
+    if (!isUsableId(page.id)) throw new ImportRefusedException(importObstacleWords.unusableId);
     const reading = await this.pageReader.read({
       ...{ pageId: page.id, apiKey, signal, finishedKeptMs },
     });
@@ -80,7 +82,9 @@ export class ImportReadingService {
     if (first === undefined) {
       throw new StatuspageUnreadableException(StatuspageProblem.accountEmpty, '/pages', 200);
     }
-    return others.length === 0 ? first : choosePage(pages);
+    // One that cannot be imported is not offered.
+    const usable = pages.filter(({ id }) => isUsableId(id));
+    return others.length === 0 || usable.length === 0 ? first : choosePage(usable);
   }
 
   private async keepOthers(importId: string, pages: readonly IAccountPage[]): Promise<void> {

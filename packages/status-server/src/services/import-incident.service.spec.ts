@@ -382,7 +382,7 @@ describe('ImportIncidentService (F50, task 1805)', () => {
     const [model] = findEvent(account, 'outage000000').incident_updates;
     if (component === undefined || model === undefined) throw new Error('Something is missing.');
     findEvent(account, 'silent000000').components.push(component);
-    written.push({ ...model, id: 'text', status: 'postmortem' });
+    written.push({ ...model, id: 'text00000000', status: 'postmortem' });
 
     const importId = await bring(account);
 
