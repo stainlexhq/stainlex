@@ -44,13 +44,19 @@ const filters: readonly IOpenApiParameter[] = [
 const listParameters: readonly IOpenApiParameter[] = [
   {
     ...{ name: 'q', in: 'query', schema: { type: 'string' } },
-    description: 'Only those with this text in their address or number.',
+    description:
+      'Only those with this text in their address or number. It is part of the URL, which proxies and servers on the way keep in their logs, so do not send a whole email address in it.',
   },
   ...filters,
   {
     ...{ name: 'page', in: 'query' },
     description: 'Which part of the list, from 0. The other lists count from 1, as at Statuspage.',
     schema: { type: 'integer', minimum: 0, default: 0 },
+  },
+  {
+    ...{ name: 'after', in: 'query', schema: { type: 'string' } },
+    description:
+      'For reading everybody: the `id` of the last subscriber you have, and empty for the first part. The list is then by `id`, and `page` and the sorting do not count. With `page`, you miss somebody whenever others leave meanwhile.',
   },
   {
     ...{ name: 'limit', in: 'query' },

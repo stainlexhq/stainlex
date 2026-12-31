@@ -841,6 +841,29 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
 
+### Take a postmortem back
+
+`DELETE /v1/pages/{page_id}/incidents/{incident_id}/postmortem` · Needs a write key
+
+Takes it off the page and out of the feeds. The incident stays, and the change log keeps the text. A postmortem is written in the admin.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/postmortem' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/postmortem' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `incident_id` (string, in the path): The id of the incident or the downtime.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `204`: It is gone. The answer has no body.
+
 ### Give downtime another end
 
 `POST /v1/pages/{page_id}/incidents/{incident_id}/extend` · Needs a write key
@@ -1042,10 +1065,11 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers
 
 **Parameters**
 
-- `q` (string, after the ?): Only those with this text in their address or number.
+- `q` (string, after the ?): Only those with this text in their address or number. It is part of the URL, which proxies and servers on the way keep in their logs, so do not send a whole email address in it.
 - `type` (string, after the ?): Only those who are told in this way.
 - `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
 - `page` (integer, after the ?): Which part of the list, from 0. The other lists count from 1, as at Statuspage.
+- `after` (string, after the ?): For reading everybody: the `id` of the last subscriber you have, and empty for the first part. The list is then by `id`, and `page` and the sorting do not count. With `page`, you miss somebody whenever others leave meanwhile.
 - `limit` (integer, after the ?): How many entries at once, 100 at most.
 - `sort_field` (string, after the ?): By what to sort. `primary` is the address, and so is `relevance`.
 - `sort_direction` (string, after the ?): Up or down.

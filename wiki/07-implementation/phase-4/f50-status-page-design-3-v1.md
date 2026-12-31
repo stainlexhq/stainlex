@@ -205,8 +205,10 @@ whether a test email has passed. A missing record is an Error and does not hold 
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also
   written at once to `backupTo` as a keyed hash, and a restore applies those first.
   *As built (task 1809, 2026-12-30):* the note is the key `leaves/<page id>/<hash>-<time>-<reason>`, kept for ever; the store's
-  outage delays it and never the leaving. Every start of a server reads the notes once; after `status restore` no email goes until
-  they are read. Whoever confirmed again after the time in a note stays. Without `backupTo` nobody can know, and Home says so.
+  outage delays it and never the leaving. Every start of a server reads the notes once; after `status restore` they are read
+  every minute until an owner has pressed, and once more after it, and no email goes before that. A store that has none of the notes
+  the backup knows of holds the email and warns. Whoever confirmed again after the time in a note stays. Without `backupTo` nobody can know, Home says so, and
+  the press alone lets the email go.
 - A nightly CI job restores a backup on an empty host.
 
 ### 16.3 Upgrades
@@ -215,6 +217,9 @@ whether a test email has passed. A missing record is an Error and does not hold 
 failed step rolls back, and the server says which version to go back to; the page is not touched. Schema steps only add
 within a release line. The page keeps its last look until the new version's first pass, so a bad template shows in
 `doctor`'s preview first.
+
+What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file of an earlier release is
+written anew once (`VACUUM`), after its copy and before the steps, while the server does not listen yet: 4 seconds for 200 MB.
 
 ### 16.4 How long things are kept
 

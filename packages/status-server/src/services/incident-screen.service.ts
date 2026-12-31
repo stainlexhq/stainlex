@@ -30,6 +30,9 @@ import { readText } from './sent-form.function.js';
 
 /** The screen of one incident or draft (F50, design appendix §D, screen 3). */
 export class IncidentScreenService {
+  /** What each button does, by the word it sends. */
+  private readonly actions: ReadonlyMap<string, (request: IIncidentRequest) => Promise<Response>>;
+
   /**
    * @param tools - what the screens of the incidents work with.
    * @param formServices - answer its forms.
@@ -37,7 +40,19 @@ export class IncidentScreenService {
   constructor(
     private readonly tools: IIncidentScreenTools,
     private readonly formServices: IIncidentFormServices,
-  ) {}
+  ) {
+    const { corrections, drafts, postmortems, updates } = formServices;
+    this.actions = new Map([
+      ['update', (request): Promise<Response> => updates.post(request)],
+      ['publish', (request): Promise<Response> => drafts.publish(request)],
+      ['publishText', (request): Promise<Response> => drafts.publishText(request)],
+      ['dismiss', (request): Promise<Response> => drafts.dismiss(request)],
+      ['correct', (request): Promise<Response> => corrections.save(request)],
+      ['publishPostmortem', (request): Promise<Response> => postmortems.publish(request)],
+      ['withdrawPostmortem', (request): Promise<Response> => postmortems.withdraw(request)],
+      ['delete', (request): Promise<Response> => this.delete(request)],
+    ]);
+  }
 
   /** @returns the lines for the route table. Deleting checks the age of the sign-in itself, because the rest does not. */
   buildRoutes(): readonly Route[] {
@@ -122,24 +137,9 @@ export class IncidentScreenService {
 
   /** Does what the pressed button says. */
   private changeIncident(request: IIncidentRequest): Promise<Response> {
-    switch (readText(request.form, 'action')) {
-      case 'update':
-        return this.formServices.updates.post(request);
-      case 'publish':
-        return this.formServices.drafts.publish(request);
-      case 'publishText':
-        return this.formServices.drafts.publishText(request);
-      case 'dismiss':
-        return this.formServices.drafts.dismiss(request);
-      case 'correct':
-        return this.formServices.corrections.save(request);
-      case 'publishPostmortem':
-        return this.formServices.postmortems.publish(request);
-      case 'delete':
-        return this.delete(request);
-      default:
-        throw new RequestRefusedException(400);
-    }
+    const act = this.actions.get(readText(request.form, 'action'));
+    if (act === undefined) throw new RequestRefusedException(400);
+    return act(request);
   }
 
   /**

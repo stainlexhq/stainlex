@@ -83,6 +83,32 @@ describe('the postmortem on the screen of an incident (F50, task 1804)', () => {
     expect(shown).toContain('No payment was lost.');
   });
 
+  it('is taken back after a question, also while the incident is open again', async () => {
+    const withdrawing = 'name="action" value="withdrawPostmortem"';
+    const path = await openResolved();
+    expect(await screens.open(path)).not.toContain(withdrawing);
+    for (const state of [IncidentState.resolved, IncidentState.identified]) {
+      await screens.submit(await screens.open(`${path}?edit=postmortem`), form, { message });
+      if (state !== IncidentState.resolved) await say(path, state);
+      expect(await screens.open(path, 'viewer')).not.toContain(withdrawing);
+      const html = await screens.open(path);
+      const ofAnother = await screens.open(path);
+      expect(readWords(html)).toContain('Take the postmortem back?');
+
+      const shown = await screens.follow(await screens.submit(html, withdrawing, {}));
+      const words = readWords(shown);
+      expect(words).toContain('Taken back. It leaves the page in about a minute.');
+      expect(words).toContain('The editor took the postmortem back.');
+      expect(shown).not.toContain('No payment');
+      expect(await readText(path)).toBeUndefined();
+      const late = await screens.submit(ofAnother, withdrawing, {});
+      expect(late.status).toBe(409);
+    }
+    const log = await screens.open('/log');
+    expect(readWords(log)).toContain('took back the postmortem of Some card payments are failing');
+    expect(readWords(log)).toContain('No payment');
+  });
+
   it('shows it to a viewer without a way to change it', async () => {
     const path = await openResolved();
     const html = await screens.open(`${path}?edit=postmortem`);

@@ -7,8 +7,10 @@ import {
   type ITestAnswer,
   type ITestCall,
 } from '../test-support/api-calls.spec-support.js';
+import { signUpRates } from '../constants/sign-up-rates.constant.js';
 import { DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
 import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
+import { RateLimitService } from './rate-limit.service.js';
 
 /** `Subscriber` of the REST API reference (version 1.0.0, retrieved 2026-12-30), with the types of an email subscriber. */
 const documentedSubscriber = {
@@ -234,6 +236,80 @@ describe('the API for subscribers (F50, task 1795)', () => {
     const present = await create({ email: ada });
     expect(present.status).toBe(422);
     expect(JSON.stringify(present.body)).toContain(first.body.id);
+  });
+
+  it('refuses an Idempotency-Key that was used for somebody else or something else', async () => {
+    const headers = { 'Idempotency-Key': 'import 7' };
+    expect((await create({ email: ada }, headers)).status).toBe(201);
+    const webhooksId = (await api.screens.find('Webhooks')).id;
+
+    for (const other of [
+      { email: 'bob@example.com' },
+      { email: ada, component_ids: [webhooksId] },
+    ]) {
+      const refused = await create(other, headers);
+      expect(refused.status).toBe(422);
+      expect(JSON.stringify(refused.body)).not.toContain(ada);
+    }
+    expect(await read('SELECT address FROM subscriber')).toEqual([{ address: ada }]);
+  });
+
+  it('keeps no address that a script takes for its Idempotency-Key', async () => {
+    const headers = { 'Idempotency-Key': ada };
+    const { body: made } = await create({ email: ada }, headers);
+    const [{ addressHash } = { addressHash: '' }] = await read<{ addressHash: string }>(
+      'SELECT addressHash FROM subscriber',
+    );
+    await call({ method: 'DELETE', path: `/subscribers/${made.id}`, headers });
+
+    const log = JSON.stringify(await read('SELECT * FROM change'));
+    expect(log).not.toContain('@');
+    expect(log).not.toContain(addressHash);
+  });
+
+  it('asks 500 people an hour at most, tells the team once, and leaves the form on the page open', async () => {
+    const { access } = api.screens;
+    const rateLimits = new RateLimitService(access.server.store, access.clock);
+    for (let count = 1; count < signUpRates.invites.maxRequests; count += 1) {
+      await rateLimits.isWithinRate(signUpRates.invites, ['invitePage']);
+    }
+    expect((await create({ email: ada })).status).toBe(201);
+
+    for (const email of ['bob@example.com', 'cy@example.com']) {
+      const refused = await create({ email });
+      expect([refused.status, refused.headers.get('Retry-After')]).toEqual([429, '3600']);
+      expect(JSON.stringify(refused.body)).toContain('500 people within an hour');
+    }
+    await expect.poll(() => api.alerts).toHaveLength(1);
+    expect(api.alerts[0]?.title).toBe('Adding subscribers by the API is paused');
+    expect(JSON.stringify(api.alerts)).not.toContain('@');
+    expect(await read('SELECT 1 FROM subscriber')).toHaveLength(1);
+
+    const port = await SubscriberWorld.openBeside(access);
+    await port.signUp('bob@example.com');
+    expect(await read('SELECT 1 FROM subscriber')).toHaveLength(2);
+  });
+
+  it('gives everybody who stays once, when others leave while a script reads the list', async () => {
+    await addPeople(
+      ...['dan', 'ada', 'cy', 'bob', 'eve', 'fay'].map(
+        (name) => `email ${name}@example.com active`,
+      ),
+    );
+    const seen: string[] = [];
+    let after = '';
+    for (;;) {
+      const { body } = await call<IApiSubscriber[]>({
+        path: `/subscribers?limit=2&after=${after}`,
+      });
+      if (body.length === 0) break;
+      seen.push(...body.map(({ id }) => id));
+      after = body.at(-1)?.id ?? '';
+      // The last one seen goes too, and it is not missed.
+      await write(`DELETE FROM subscriber WHERE id IN ('person0', '${after}')`);
+    }
+
+    expect(seen).toEqual(['person0', 'person1', 'person2', 'person3', 'person4', 'person5']);
   });
 
   it('refuses what is no email subscriber, and everybody while no mail goes out', async () => {

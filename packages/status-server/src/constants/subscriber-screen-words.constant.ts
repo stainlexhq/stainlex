@@ -68,7 +68,13 @@ export const subscriberScreenWords = {
     consequence: 'It has every address. Keep the file safe, and delete it when you are done.',
     button: 'Download',
   },
+  /** For an owner whose sign-in is older than an hour. */
+  signInAgain: {
+    text: 'You signed in more than an hour ago. Sign in again to see who they are.',
+    button: 'Sign in again',
+  },
   person: {
+    tabTitle: 'Subscriber',
     details: 'What we keep',
     access: 'What you can do',
     state: 'State',

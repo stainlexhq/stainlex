@@ -198,7 +198,12 @@ async function publishAsAdmin(
   const ownSerials = new Set<number>();
   const { serial } = await editions.claimNumber(start, ownSerials);
   const published = { ...model, serial };
-  const plan = await plans.drawPlan(published, { files: [], keptFiles: {}, isChanged: false });
+  const plan = await plans.drawPlan(published, {
+    files: [],
+    keptFiles: {},
+    isChanged: false,
+    isTextWithdrawn: false,
+  });
   const edition = {
     writer: 'admin',
     generator: '9.9.9',

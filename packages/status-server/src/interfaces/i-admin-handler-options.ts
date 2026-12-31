@@ -10,6 +10,7 @@ import type {
 import type { CustomFetch } from 'openid-client';
 
 import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
+import type { TeamAlertService } from '../services/team-alert.service.js';
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IDoctorSources } from './i-doctor-options.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
@@ -44,6 +45,8 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   offParts?: readonly StatusConfigPart[];
   /** Whether the team is told on any channel when something stops, for the checklist on Home; not, when left out. */
   hasTeamAlerts?: boolean;
+  /** Tells the team when the API adds too many subscribers; nobody is told, when left out. */
+  alerts?: Pick<TeamAlertService, 'tell'>;
   /** Whether `backupTo` names a store, for the checklist on Home; not, when left out. */
   hasBackups?: boolean;
   /** Finds what a restored page lacks, for Home; without it Home only says that the page was restored. */

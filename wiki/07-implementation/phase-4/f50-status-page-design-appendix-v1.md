@@ -363,6 +363,7 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 |---|---|---|---|
 | Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE P/components/{id}`, `GET, POST P/component-groups`, `GET, PATCH, PUT, DELETE P/component-groups/{id}` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, PUT, DELETE P/incidents/{id}`, `PATCH, PUT P/incidents/{id}/incident_updates/{id}`; lists: `GET P/incidents/unresolved`, `GET P/incidents/scheduled`, `GET P/incidents/upcoming`, `GET P/incidents/active_maintenance` | read, write | Preview |
+| Taking a postmortem back | `DELETE P/incidents/{id}/postmortem` | write | Core |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
 | + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
 | + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
@@ -375,7 +376,8 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
-their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call, or for another
+person, answers 422. `change.id` is a keyed hash of the key, since a script may take an address for one.
 
 As built, for incidents, downtime, drafts and the previews: [appendix 3 §D](f50-status-page-design-appendix-3-v1.md).
 

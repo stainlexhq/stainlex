@@ -42,7 +42,7 @@ export class AdminShellService {
    */
   renderScreen(screen: IAdminScreen): SafeHtml {
     return this.renderDocument(
-      screen.title,
+      screen.tabTitle ?? screen.title,
       screen.brand,
       safeHtml`<a class="skip-link" href="#main">Skip to content</a>
 <div class="admin">

@@ -98,6 +98,15 @@ export class ApiDocumentCalls {
     return added?.target.id ?? '';
   }
 
+  /** Ends an incident and writes about it afterwards. */
+  private async writePostmortem(incidentId: string): Promise<void> {
+    const { screens } = this.api;
+    const { incidents, postmortems } = screens.content;
+    const end = { state: IncidentState.resolved, message: 'It is over.' };
+    await incidents.update(screens.asMember('owner'), incidentId, end);
+    await postmortems.publish(screens.asMember('owner'), incidentId, 'It was the disk.');
+  }
+
   private async makeThings(operationId: string): Promise<ReadonlyMap<string, string>> {
     const { screens } = this.api;
     const { target } = await screens.content.components.create(screens.asMember('owner'), {
@@ -115,6 +124,7 @@ export class ApiDocumentCalls {
         components,
       },
     });
+    if (operationId === 'deletePostmortem') await this.writePostmortem(incident.target.id);
     const downtime = await screens.content.downtimes.open(screens.asMember('owner'), {
       ...{ name: 'Upgrade', message: 'Planned work.', componentIds: [target.id] },
       ...{ scheduledFor: Date.parse('2030-01-13T22:00:00Z') },

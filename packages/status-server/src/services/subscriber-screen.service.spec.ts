@@ -32,6 +32,12 @@ function dump(): Promise<string> {
   return dumpDatabase(screens.world.access.server.database);
 }
 
+/** @returns where a button that is a link leads. */
+function findLink(html: string, label: string): string {
+  const link = new RegExp(`href="([^"]*)">${label}</a>`).exec(html)?.[1] ?? '';
+  return link.replaceAll('&amp;', '&');
+}
+
 /** Types into the search, and opens where it leads. */
 async function find(browser: ScreenBrowser, text: string): Promise<string> {
   const answer = await browser.submit(path, { action: 'find', text });
@@ -110,6 +116,31 @@ describe('the subscribers screen (F50, task 1794)', () => {
     expect(JSON.stringify(lines)).not.toContain('@');
     const log = readMain(await browser.open('/log'));
     expect(log).toContain('The owner downloaded the list of all subscribers (2)');
+  });
+
+  it('shows an old session counts only, with one way to sign in again', async () => {
+    await screens.world.subscribe(ada);
+    const personId = await findId(ada);
+    const browser = await screens.openAs(owner);
+    screens.world.access.clock.advance(sessionRules.recentSignInMs + 1);
+
+    for (const query of ['', '?channel=email&state=active', `?person=${personId}`]) {
+      const html = await browser.open(`${path}${query}`);
+      const main = html.slice(html.indexOf('<main'));
+      expect(readMain(html)).toMatch(/Active 1 /);
+      expect(main).not.toContain(ada);
+      expect(main).not.toContain('state=active"');
+      const links = [...main.matchAll(/href="(\/sign-in[^"]*)"/g)].map(([, link]) => link);
+      const back = new URLSearchParams({ returnTo: `${path}${query}` });
+      expect(links).toEqual([`/sign-in?${back.toString()}`]);
+    }
+  });
+
+  it('keeps the address of a person out of the history of the browser', async () => {
+    await screens.world.subscribe(ada);
+    const browser = await screens.openAs(owner, `?person=${await findId(ada)}`);
+    expect(/<title>(.*)<\/title>/.exec(browser.html)?.[1]).toBe('Subscriber | Acme admin');
+    expect(browser.html).toContain(`<h1>${ada}</h1>`);
   });
 
   it('writes a cell that starts with = as text in the CSV', async () => {
@@ -249,9 +280,21 @@ describe('the subscribers screen (F50, task 1794)', () => {
     expect(first).toContain('1 to 25 of 60');
     expect(first).toContain('p60@example.com');
     expect(first).not.toContain('p35@example.com');
-    expect(browser.html).toContain(`href="${path}?page=2"`);
-    expect(readMain(await browser.open(`${path}?page=3`))).toContain('51 to 60 of 60');
-    expect(browser.html).not.toContain('page=4');
+    // Somebody of the first part, and the last one shown, leave while it is read.
+    await screens.world.write("DELETE FROM subscriber WHERE id IN ('p50', 'p36')");
+    const second = readMain(await browser.open(findLink(browser.html, 'Older')));
+    expect(second).toContain('24 to 48 of 58');
+    expect(second).toContain('p35@example.com');
+    expect(second).toContain('p11@example.com');
+    expect(readMain(await browser.open(findLink(browser.html, 'Older')))).toContain(
+      '49 to 58 of 58',
+    );
+    expect(browser.html).not.toContain('>Older<');
+    expect(readMain(await browser.open(findLink(browser.html, 'Newer')))).toBe(second);
+    expect(readMain(await browser.open(findLink(browser.html, 'Newer')))).toContain(
+      '1 to 23 of 58',
+    );
+    expect(browser.html).not.toContain('>Newer<');
 
     const found = readMain(await find(browser, 'P1'));
     expect(found).toContain('p19@example.com');

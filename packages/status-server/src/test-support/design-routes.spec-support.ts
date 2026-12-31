@@ -14,6 +14,7 @@ const builtLaterScreens: readonly string[] = [
   'The test email',
   'Subscribers, the queue',
   'Subscribers',
+  'Taking a postmortem back',
   'Templates',
   'Telling people of updates made without the admin',
   'Status hub: the list, pasting addresses, the order, the title',

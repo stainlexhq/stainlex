@@ -23,6 +23,11 @@ interface ILogLine {
   deed: string;
 }
 
+/** What some actions always did, whatever the state of the incident. */
+const plainDeeds: ReadonlyMap<string, string> = new Map([
+  ['withdrawPostmortem', words.postmortemWithdrawn],
+]);
+
 /** Tells what was done to an incident, by whom and when: what only the team sees (F50, design part 1 §4.2). */
 export class IncidentLogService {
   /**
@@ -66,7 +71,10 @@ ${lines.map(({ change, deed }) => {
     return changes.map((change) => {
       const before = state;
       state = readWritten(change, 'state') ?? state;
-      return { change, deed: this.describeDeed(change, before, state) };
+      return {
+        change,
+        deed: plainDeeds.get(change.action) ?? this.describeDeed(change, before, state),
+      };
     });
   }
 
