@@ -1,4 +1,4 @@
-import { ChangeActorKind } from '@stainlex/status';
+import { ChangeActorKind, StatusMailVerdict } from '@stainlex/status';
 import { dumpDatabase } from '@stainlex/status/test-support/private-strings';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -337,6 +337,36 @@ describe('the subscribers screen (F50, task 1794)', () => {
     await pause(nowMs - 1);
     expect(readMain(await browser.open(path))).toContain('We are trying again now');
   });
+
+  it.each([1, 2, 3])(
+    'never says that mail goes out while the provider refuses that of %i subscribers',
+    async (peopleCount) => {
+      const { world } = screens;
+      for (const name of ['ada', 'bob', 'cyd'].slice(0, peopleCount)) {
+        await world.signUp(`${name}@example.com`);
+      }
+      world.mailer.outcome = { verdict: StatusMailVerdict.pause, reason: '535 5.7.8 no login' };
+      const browser = await screens.openAs(viewer);
+      const sender = world.createMailPart();
+      // Every message has failed before from the second try on.
+      for (const waitMinutes of [0, 1, 2, 5, 10]) {
+        world.access.clock.advance(waitMinutes * 60_000);
+        await sender.run();
+        const shown = readMain(await browser.open(path));
+        expect(shown).toContain('No status updates go out by email at the moment.');
+        expect(shown).toContain('It says: 535 5.7.8 no login.');
+        expect(shown).toContain('Status updates wait for your email provider.');
+        expect(shown).not.toContain('Status updates go out by email.');
+      }
+
+      world.mailer.outcome = { verdict: StatusMailVerdict.accepted, reason: null };
+      world.access.clock.advance(10 * 60_000);
+      await sender.run();
+      const shown = readMain(await browser.open(path));
+      expect(shown).toContain('Status updates go out by email.');
+      expect(shown).not.toContain('at the moment');
+    },
+  );
 
   it('counts what waits, and leads an owner to the test email', async () => {
     await screens.world.signUp(ada);

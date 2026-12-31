@@ -89,8 +89,9 @@ Letters as in the proof of the first release: **E** `test/e2e/`, **S** `packages
    without `teamAlerts`, or with alerts that go through the same mail provider. The row of `stoppedPart` stayed until a message had got through or its claim had run out,
    for every part. Now `backAt` says that a part works again, whatever the team has heard, and the sender is asked each minute as a part of
    the tick is (`stopped-part.service.spec.ts`).
-2. **With very few subscribers the screen of the subscribers says that emails go out while none does.** When the first retry fails and every
-   message has failed before, `mailPause.isForAll` becomes 0, and the screen takes that for no pause. Home says it right.
+2. **With very few subscribers the screen of the subscribers said that emails go out while none did.** When a retry fails and every
+   message has failed before, `mailPause.isForAll` becomes 0, and the screen took that for no pause. Now it goes by the row, as Home does
+   (`never says that mail goes out while the provider refuses that of … subscribers` in `subscriber-screen.service.spec.ts`).
 
 ## 6. Where it runs
 
