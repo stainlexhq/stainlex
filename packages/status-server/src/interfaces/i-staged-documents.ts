@@ -61,6 +61,8 @@ export interface IStagedPage extends NeededPageFields, Partial<ReportedPageField
   allow_email_subscribers: boolean | null;
   /** The same of feeds. */
   allow_rss_atom_feeds: boolean | null;
+  /** Where readers find it at its service; `null` when that is no address. Left out where nothing is asked for there. */
+  address?: string | null;
   /** Left out by a service of which the report says it for every page. */
   notes?: IStagedPageNotes;
 }
@@ -143,6 +145,16 @@ export interface IStagedOutage {
   startedAt: string;
   /** `null` while it goes on. */
   endedAt: string | null;
+}
+
+/** What is known of a postmortem that a service gave. */
+export interface IStagedPostmortem {
+  /** The name of its incident. */
+  name: string;
+  /** When it was changed last: another one is looked at anew. */
+  updatedAt: string;
+  /** Whether the public page shows it. Else it stays behind. */
+  isPublic: boolean;
 }
 
 /** An announcement, of which only the name is told. */

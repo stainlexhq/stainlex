@@ -46,15 +46,17 @@ export class ImportLeftFactsService {
     source: ImportSource,
     lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
   ): Promise<IImportLeftFacts> {
-    const { incident, maintenance, notice } = ImportItemKind;
-    const [notices, ownPercentages, repeatedMaintenances] = await Promise.all([
+    const { incident, maintenance, notice, postmortem } = ImportItemKind;
+    const [notices, ownPercentages, repeatedMaintenances, unprovenPostmortems] = await Promise.all([
       this.readNames(importId, notice, 'TRUE'),
       this.readNames(importId, incident, hasOwnPercentage),
       this.readNames(importId, incident, "documentJson ->> 'is_repeated' = 1"),
+      this.readNames(importId, postmortem, "documentJson ->> 'isPublic' = 0"),
     ]);
     const eventKinds: readonly string[] = [incident, maintenance];
     return {
       ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
+      unprovenPostmortems,
       hiddenEventCount: lists
         .filter(({ externalId }) => eventKinds.includes(externalId))
         .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),

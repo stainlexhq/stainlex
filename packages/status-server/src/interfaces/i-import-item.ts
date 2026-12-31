@@ -9,6 +9,7 @@ import type {
   IStagedNotice,
   IStagedOutage,
   IStagedPage,
+  IStagedPostmortem,
   IStagedTemplate,
   StagedComponent,
   StagedComponentGroup,
@@ -69,6 +70,7 @@ export interface IImportDocuments {
   [ImportItemKind.openMaintenance]: IStagedIncident | null;
   [ImportItemKind.maintenance]: IStagedIncident;
   [ImportItemKind.outage]: IStagedOutage;
+  [ImportItemKind.postmortem]: IStagedPostmortem;
   [ImportItemKind.template]: IStagedTemplate;
   [ImportItemKind.metric]: StagedMetric;
   [ImportItemKind.notice]: IStagedNotice;

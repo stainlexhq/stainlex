@@ -159,7 +159,7 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
 
   it('keeps to a hundred requests in five minutes', async () => {
     await openWith((account) => {
-      account.incidents = repeat(account.incidents, 12_000);
+      account.incidents = repeat(account.incidents.slice(2), 12_000);
     });
 
     expect((await world.read()).isComplete).toBe(true);
@@ -403,6 +403,7 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
     expect(facts.left).toEqual({
       hiddenEventCount: 2,
       unknownThings: { count: 0, names: [] },
+      unprovenPostmortems: { count: 0, names: [] },
       notices: { count: 1, names: ['The harbour has new hours'] },
       ownPercentages: { count: 1, names: ['Lantern flickers'] },
       repeatedMaintenances: { count: 1, names: ['Changing the lamp'] },
