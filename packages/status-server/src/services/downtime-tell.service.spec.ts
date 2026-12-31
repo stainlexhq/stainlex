@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { describeDowntimeTold } from '../browser/tell-text.js';
-import type { IDowntimeTellPlan } from '../interfaces/i-downtime-telling.js';
+import { countPeople, describeDowntimeTold, findDowntimeNews } from '../browser/tell-text.js';
+import type { IDowntimeSpread, IDowntimeTellPlan } from '../interfaces/i-downtime-telling.js';
+import type { ITellAudience } from '../interfaces/i-tell-audience.js';
 import {
   changeMarker,
   findComponentId,
@@ -88,6 +89,11 @@ describe('the sentence about planned downtime (F50, task 1796)', () => {
     expect(describeAhead(120, { ...edited, hasNews: true })).toContain('1 hour before');
     expect(describeAhead(110, { ...edited, newsMs: -10 * minuteMs })).toContain('1 hour before');
     expect(describeAhead(110, { ...edited, newsMs: -9 * minuteMs })).not.toContain('1 hour before');
+    const joining = { ...edited, isJoining: true, hasNews: true, laterCount: 413 };
+    expect(describeAhead(120, joining)).toBe(
+      '412 people will be told now. 413 people will be told 1 hour before, at the start and at the end.',
+    );
+    expect(describeAhead(90, joining)).not.toContain('1 hour before');
     const nothing = { isReminding: false, isTellingStart: false, isTellingEnd: false };
     expect(describeAhead(120, { isTelling: false, telling: nothing })).toBe('Nobody will be told.');
   });
@@ -204,6 +210,73 @@ describe('telling people of planned downtime (F50, task 1796)', () => {
     expect(readMain(held)).toContain('413 people will be told of a new message');
     const sent = await screens.submit(held, changeMarker, { name: 'Upgrade' });
     expect(readMain(await screens.follow(sent))).toContain('413 people are being told.');
+  });
+
+  it('says in the form, of a component that joins without a new message, whom the press tells', async () => {
+    await addPeople(screens, 'hooks', 1, 'Webhooks');
+    const hooks = await findComponentId(screens, 'Webhooks');
+    const later = '1 hour before, at the start and at the end.';
+    /** Adds the component; the form comes back for want of a title, and is then sent. */
+    const join = async (address: string): Promise<readonly [string, string]> => {
+      const { path, form } = fillForm(
+        await screens.open(`${address}?edit=details`),
+        changeMarker,
+        {},
+      );
+      form.append('part', hooks);
+      form.set('name', '');
+      const held = await (await screens.send(path, form)).text();
+      const sent = await screens.submit(held, changeMarker, { name: 'Upgrade' });
+      return [readMain(held), readMain(await screens.follow(sent))];
+    };
+
+    // People have had the message: only who was not told yet gets it.
+    const told = await planDowntime(screens);
+    await release(screens);
+    screens.wait(1);
+    const [toldForm, toldAnswer] = await join(told);
+    expect(toldForm).toContain(`1 person will be told now. 413 people will be told ${later}`);
+    expect(toldForm).not.toContain('of a new message,');
+    expect(toldAnswer).toContain('1 person is being told.');
+
+    // The message still waits, and goes to everybody at once.
+    const [waitingForm, waitingAnswer] = await join(await planDowntime(screens));
+    expect(waitingForm).toContain(`413 people will be told now, ${later}`);
+    expect(waitingAnswer).toContain('413 people are being told.');
+
+    // Nobody was to hear of it so far, so nobody does now.
+    const silent = await planDowntime(screens, { isTellingWanted: false });
+    const [silentForm, silentAnswer] = await join(silent);
+    expect(silentForm).toContain(` 413 people will be told ${later}`);
+    expect(silentForm).not.toContain('told now');
+    expect(silentAnswer).not.toContain('being told');
+  });
+
+  it('gives the script what it needs to count, for a component that joins, whom the server counts', async () => {
+    await addPeople(screens, 'hooks', 3, 'Webhooks');
+    await addPeople(screens, 'both', 5, 'Payments API', 'Webhooks');
+    const [api, hooks] = [
+      await findComponentId(screens, 'Payments API'),
+      await findComponentId(screens, 'Webhooks'),
+    ];
+    const readData = (html: string, name: string): string =>
+      (new RegExp(`data-${name}="([^"]*)"`).exec(html)?.[1] ?? 'null').replaceAll('&quot;', '"');
+    const count = async (address: string): Promise<number | null> => {
+      const html = await screens.open(`${address}?edit=details`);
+      const audience = JSON.parse(readData(html, 'audience')) as ITellAudience;
+      const spread = JSON.parse(readData(html, 'spread')) as IDowntimeSpread | null;
+      const news = findDowntimeNews(
+        { message: '', componentIds: [api, hooks] },
+        { message: '', componentIds: [api] },
+        spread,
+      );
+      return countPeople(audience, news.componentIds, news.toldComponentIds);
+    };
+    const told = await planDowntime(screens);
+    expect(await count(told)).toBe(420);
+    await release(screens);
+    expect(await count(told)).toBe(3);
+    expect(await count(await planDowntime(screens, { isTellingWanted: false }))).toBe(0);
   });
 
   it('says on each button of one press whom it tells, and tells them', async () => {

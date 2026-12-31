@@ -12,7 +12,7 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
 export const schemaStep4: ISchemaStep = {
   version: 4,
   // The number Preview gets, as steps 2 and 3: none of them has been shipped by a release yet.
-  lastReleaseBefore: '0.5.0',
+  lastReleaseBefore: '0.5.1',
   statements: [
     `CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
   importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,

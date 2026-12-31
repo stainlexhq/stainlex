@@ -1,5 +1,6 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { INamedThings } from './i-import-report.js';
+import type { IImportedSubscribers } from './i-imported-subscribers.js';
 import type { IStatuspagePage } from './i-statuspage-page.js';
 
 /** What the components of an account are like. */
@@ -43,8 +44,6 @@ export interface IImportPeopleRow {
   /** The channel, as Statuspage names it. */
   mode: string;
   count: number;
-  /** Those who came before everybody was asked. */
-  oldCount: number;
   /** Those with an address that a machine can be called at. */
   endpointCount: number;
 }
@@ -71,6 +70,8 @@ export interface IImportFacts {
   templates: IImportTemplateFacts;
   metrics: INamedThings;
   people: readonly IImportPeopleRow[];
+  /** What would become of those who are still subscribed there. */
+  arrivals: IImportedSubscribers;
   /** People who never confirmed. */
   unconfirmedCount: number;
   /** How many more people Statuspage counts than its lists had. */

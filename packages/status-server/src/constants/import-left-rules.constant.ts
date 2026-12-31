@@ -1,4 +1,5 @@
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { countLostPeople } from '../services/import-facts.function.js';
@@ -55,6 +56,41 @@ export const importLeftRules: readonly IImportReportRule[] = [
     count: countLostPeople,
     title: (count) => `${countThings(count, 'subscriber')} in Slack or Teams`,
     text: () => 'Statuspage does not give their address, so they must subscribe again.',
+  },
+  {
+    subject: ImportSubject.peopleWhoLeftHere,
+    count: ({ arrivals }) => arrivals.counts[SubscriberArrival.left],
+    title: (count) => countThings(count, 'person who left here', 'people who left here'),
+    text: () =>
+      'They ended their status updates on this page, or your team deleted them. No import brings them back.',
+  },
+  {
+    subject: ImportSubject.peopleAskedBefore,
+    count: ({ arrivals }) => arrivals.counts[SubscriberArrival.askedBefore],
+    title: (count) =>
+      countThings(count, 'person who was asked before', 'people who were asked before'),
+    text: () => 'They have not said yes, and nobody is asked twice. They can sign up on your page.',
+  },
+  {
+    subject: ImportSubject.knownSubscribers,
+    count: ({ arrivals: { counts } }) =>
+      counts[SubscriberArrival.known] + counts[SubscriberArrival.repeated],
+    title: (count) =>
+      countThings(count, 'subscriber who is here already', 'subscribers who are here already'),
+    text: () => 'They stay as they are here, with what they chose here.',
+  },
+  {
+    subject: ImportSubject.goneChoices,
+    count: ({ arrivals }) => arrivals.choiceGoneCount,
+    title: (count) => `${countThings(count, 'subscriber')}: what they chose is gone`,
+    text: () =>
+      'Statuspage names no component for them that is still there. They get nothing until they choose anew on your page.',
+  },
+  {
+    subject: ImportSubject.unusableAddresses,
+    count: ({ arrivals }) => arrivals.unusableCount,
+    title: (count) => `${countThings(count, 'address', 'addresses')} that cannot be used`,
+    text: () => 'No email can go to them as they are written there.',
   },
   {
     subject: ImportSubject.unconfirmedSubscribers,

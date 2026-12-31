@@ -24,6 +24,13 @@ export enum ImportedRowKind {
   incident = 'incident',
   /** A template. */
   template = 'template',
-  /** What somebody is subscribed to. Its hash is made without the address. */
+  /** What somebody is subscribed to; `externalId` is their id at Statuspage. Its hash is made without the address. */
   subscriber = 'subscriber',
+  /**
+   * Somebody who is still to be asked whether they want status updates. `externalId` is the subscriber, `writtenHash` the keyed
+   * hash of the address, which `status export` leaves out.
+   */
+  waitingQuestion = 'waitingQuestion',
+  /** The same once they were asked. It stays when the subscriber goes, so that no later import asks a second time. */
+  askedQuestion = 'askedQuestion',
 }

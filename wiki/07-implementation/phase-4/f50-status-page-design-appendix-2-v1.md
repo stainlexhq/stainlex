@@ -244,12 +244,12 @@ As built (task 1794, 2026-12-30): every role opens `/subscribers`, and only an o
 body of a form and never in an address; one person's screen is at `?person=<id>`. Everything an owner does there needs a fresh sign-in, the search
 too. The team's changes have rows in the change log: `delete` and `putBack` of a `subscriber`, by the id alone. A deletion by the team leaves the hash with the
 reason `deleted`. The CSV file begins with the columns of an import (`email`, `components`, `confirmed_at`, `consent_source`), then has
-`consent_text`, `state`, `channel`, `other_address` and `signed_up_at`. `components` is empty for the whole page, else names with `; ` between
+`consent_text`, `state`, `channel`, `other_address`, `signed_up_at` and `whole_page` (`yes` or `no`). `components` is empty for the whole page, else names with `; ` between
 them, and a cell that begins with `=`, `+`, `-`, `@`, a tab or a line break has an apostrophe before it.
 
 As built (task 1795, 2026-12-30): the API's calls for subscribers have the shapes of the [reference](https://developer.statuspage.io/) (version 1.0.0,
 retrieved 2026-12-30) and take an `admin` key alone. `page` counts from 0 here, and the active ones come when a call does not say, as there. + `state` is in each answer. An
-empty `components` means the whole page. `skip_confirmation_notification` signs nobody up: the person is always asked. A call that adds somebody answers 422 for
+empty `components` means the whole page when `whole_page` is `true`. `skip_confirmation_notification` signs nobody up: the person is always asked. A call that adds somebody answers 422 for
 an address that is subscribed or that has a hash in `suppression`, and while the test email has not passed; it answers 429 when the address was
 asked a short while ago. It does not count for the 500 sign-ups an hour, or a script could close the form on the page. The proof says where the person was
 asked for: the form, or the API. `PATCH` leaves the proof as it is.
@@ -306,7 +306,7 @@ All read 2026-12-28. Facts already in raw 12, 15 and 16 are cited there.
 | D1 takes the schema as written (partial indexes, `RETURNING`, row-value `IN`) | A spike before release R2 |
 | The R2 store with a custom domain serves `/` only through a rewrite rule | The same spike; `doctor` checks it anyway |
 | Whether each S3-compatible store honours conditional writes | The start-up test, on the user's store |
-| ~~What Statuspage's `indicator` says under maintenance~~ | Settled 2026-12-30 (task 1800): `maintenance`, a fifth value ([raw 18](../../99-method/raw/18-statuspage-import-answers.md)). Our `/api/v2` says the same, with the text "Service Under Maintenance", and the hub reads it; pages of ours from before that day say `none` |
+| ~~What Statuspage's `indicator` says under maintenance~~ | Settled 2026-12-30 (task 1800): `maintenance`, a fifth value ([raw 18](../../99-method/raw/18-statuspage-import-answers.md)). Our `/api/v2` says the same since 0.5.1, with the text "Service Under Maintenance", and the hub reads it; pages of 0.5.0 say `none` |
 | ~~A one-day uptime request returns that day's figures~~ | Settled 2026-12-30 (task 1800): it does, to the second (raw 18 §1) |
 | Whether incident notices count as marketing under UK rules. The regulator's page refused our tool | The user's own adviser; the guide says so |
 | Row and page sizes marked as estimates in design §18 | M23's load test |

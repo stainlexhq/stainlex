@@ -271,8 +271,10 @@ const subscriberDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChang
 
 function describeSubscriber(change: IChangeRecord): IChangeDeed {
   const { action } = change;
-  if (action === subscriberActions.export) {
-    return words.exportedSubscribers(formatCount(Number(readWritten(change, 'count'))));
+  const readCount = (field: string): string => formatCount(Number(readWritten(change, field)));
+  if (action === subscriberActions.export) return words.exportedSubscribers(readCount('count'));
+  if (action === subscriberActions.import) {
+    return words.importedSubscribers(readCount('count'), readCount('askedCount'));
   }
   return subscriberDeeds.get(action) ?? words.savedAsItWas;
 }

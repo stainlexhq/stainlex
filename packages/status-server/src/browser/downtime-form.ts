@@ -15,7 +15,7 @@ import {
 
 import { tellWords } from './tell-words.js';
 import { readAudience, showSentence } from './tell-people.js';
-import type { IDowntimeNews } from '../interfaces/i-downtime-telling.js';
+import type { IDowntimeNews, IDowntimeSpread } from '../interfaces/i-downtime-telling.js';
 import { countPeople, describeDowntimeTold, findDowntimeNews } from './tell-text.js';
 import { toWillName } from './will-name.js';
 
@@ -204,13 +204,20 @@ function showBeside(form: HTMLFormElement, window: IReadWindow | null): void {
 function readNews(form: HTMLFormElement, componentIds: readonly string[]): IDowntimeNews {
   const readMessage = (name: string): string => readField(form, name).replaceAll('\r\n', '\n');
   const seenIds = readField(form, 'seen-parts').split(' ');
+  const { spread } = form.dataset;
   const isNewsTold = form.dataset.new === undefined && readField(form, 'isTelling') !== '';
   return findDowntimeNews(
     { message: readMessage('message'), componentIds },
     isNewsTold
       ? { message: readMessage('seen-message'), componentIds: seenIds.filter((id) => id !== '') }
       : null,
+    spread === undefined ? null : (JSON.parse(spread) as IDowntimeSpread),
   );
+}
+
+/** @returns the sentence where people cannot be counted here. */
+function describeUncounted({ isJoining }: IDowntimeNews): string {
+  return isJoining ? tellWords.uncountedJoining : tellWords.uncounted;
 }
 
 /** Says who is told and when, under the form and beside it. */
@@ -223,7 +230,7 @@ function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
     .filter(({ checked }) => checked)
     .map(({ value }) => value);
   const news = readNews(form, ids);
-  const count = countPeople(audience, news.componentIds);
+  const count = countPeople(audience, news.componentIds, news.toldComponentIds);
   const { news: newsText } = form.dataset;
   const isOn = (name: string): boolean => readField(form, name) !== '';
   const told = describeDowntimeTold(
@@ -234,6 +241,7 @@ function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
       isNew: form.dataset.new !== undefined,
       isTelling: isOn('isTelling'),
       hasNews: news.hasNews,
+      isJoining: news.isJoining,
       newsMs: newsText === undefined ? null : Number(newsText),
       laterCount: countPeople(audience, ids) ?? 0,
       telling: {
@@ -244,7 +252,7 @@ function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
     },
     ids.length > 0,
   );
-  showSentence(form, count === null ? tellWords.uncounted : told.sentence);
+  showSentence(form, count === null ? describeUncounted(news) : told.sentence);
   for (const name of ['now', 'before', 'start', 'end'] as const) {
     setText(document, `[data-told="${name}"]`, told[name]);
     show(document, `[data-told-row="${name}"]`, told[name] !== '');

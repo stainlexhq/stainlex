@@ -5,6 +5,7 @@ import {
   CryptoRandom,
   type IFoundSubscriber,
   type ISubscriberHostTools,
+  type ISubscriberListImport,
 } from '@stainlex/core';
 import { ChangeActorKind, createStatusId } from '@stainlex/status';
 import type { Command } from 'commander';
@@ -17,20 +18,24 @@ import type { ICommandRun } from '../interfaces/i-command-run.js';
 import type {
   IStatusSubscribersDeleteCommandOptions,
   IStatusSubscribersExportCommandOptions,
+  IStatusSubscribersImportCommandOptions,
 } from '../interfaces/i-status-subscribers-command-options.js';
 import type {
   IStatusSubscribersDeleteJsonReport,
   IStatusSubscribersExportJsonReport,
+  IStatusSubscribersImportJsonReport,
 } from '../interfaces/i-status-subscribers-json-report.js';
+import { describeSubscriberImport } from './describe-subscriber-import.function.js';
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { readOwnerWords, readSubscriberFile } from './read-subscriber-file.function.js';
 import { runStatusAction } from './run-status-action.function.js';
 
 /** Who acts, for the change log: whoever can run a command on the server. */
 const hostActor = { kind: ChangeActorKind.host, id: null };
 
 /**
- * Adds `stainlex status subscribers` to the `status` group (F50, design appendix §C): whoever gets status updates, as a file, and
- * the way to delete one of them.
+ * Adds `stainlex status subscribers` to the `status` group (F50, design appendix §C): whoever gets status updates, as a file, the
+ * import of such a file, and the way to delete one of them.
  *
  * @remarks
  * It works on the database file, also beside a running server, and reads no `status.yml`.
@@ -48,11 +53,12 @@ export class StatusSubscribersCommandService {
   register(status: Command, commandRun: ICommandRun): void {
     const subscribers = status
       .command('subscribers')
-      .summary('Export the subscribers, or delete one.')
+      .summary('Export or import the subscribers, or delete one.')
       .description(
-        'Export everybody who gets status updates about you, or delete one of them. Run it on the host.',
+        'Export everybody who gets status updates about you, import a list, or delete one of them. Run it on the host.',
       );
     this.registerExport(subscribers, commandRun);
+    this.registerImport(subscribers, commandRun);
     this.registerDelete(subscribers, commandRun);
   }
 
@@ -74,6 +80,39 @@ export class StatusSubscribersCommandService {
           this.reporter.writeOut(text);
         });
       });
+  }
+
+  private registerImport(subscribers: Command, commandRun: ICommandRun): void {
+    subscribers
+      .command('import')
+      .summary('Import subscribers from a CSV file.')
+      .description(
+        'Import subscribers from a CSV file with the columns email, components, confirmed_at and consent_source. Whoever has no proof that they agreed is asked once by email. Whoever left never comes back.',
+      )
+      .argument(
+        '<file>',
+        "the CSV file: from this command's export, a spreadsheet or another program",
+      )
+      .option('--dry-run', 'say what would become of each row, and import nobody')
+      .option('--owner <email>', 'the owner who stands for the rows without a proof')
+      .option('--consent <words>', 'how these people agreed, in the words of that owner')
+      .option('--confirmed-at <day>', 'the day by which all of them had, such as 2024-05-01')
+      .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
+      .action(
+        async (file: string, options: IStatusSubscribersImportCommandOptions, command: Command) => {
+          await runStatusAction(command, commandRun, this.reporter, async () => {
+            const ownerWords = readOwnerWords(options);
+            const { dryRun: isDryRun = false, state } = options;
+            const bytes = await readSubscriberFile(resolve(commandRun.startDirectory, file));
+            const report = await this.use(state, commandRun, ({ imports }) =>
+              imports.import(hostActor, { bytes, ownerWords, isDryRun }),
+            );
+            this.reporter.writeOut(
+              isJson(command) ? toImportReport(report) : describeSubscriberImport(report, isDryRun),
+            );
+          });
+        },
+      );
   }
 
   private registerDelete(subscribers: Command, commandRun: ICommandRun): void {
@@ -155,6 +194,15 @@ function toExportReport(
   const report: IStatusSubscribersExportJsonReport = {
     schemaVersion: cliResultSchemaVersion,
     ...subscribers,
+  };
+  return `${JSON.stringify(report, null, 2)}\n`;
+}
+
+/** @returns the JSON document of an import. */
+function toImportReport(imported: ISubscriberListImport): string {
+  const report: IStatusSubscribersImportJsonReport = {
+    schemaVersion: cliResultSchemaVersion,
+    ...imported,
   };
   return `${JSON.stringify(report, null, 2)}\n`;
 }

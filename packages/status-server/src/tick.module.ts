@@ -12,8 +12,10 @@ import { createBackupService } from './backup.module.js';
 import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
+import type { ITickPart } from './interfaces/i-tick-part.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { ConflictTroubleService } from './services/conflict-trouble.service.js';
 import { DeliveryHoldService } from './services/delivery-hold.service.js';
 import { DeliveryLeaseService } from './services/delivery-lease.service.js';
 import { DeliveryMailService } from './services/delivery-mail.service.js';
@@ -27,6 +29,7 @@ import { FeedReaderService } from './services/feed-reader.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
+import { ImportQuestionPartService } from './services/import-question-part.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
 import { LeaveRecordService } from './services/leave-record.service.js';
 import { LinkedPagePartService } from './services/linked-page-part.service.js';
@@ -66,6 +69,25 @@ function createDeliverySender(
   });
 }
 
+/** @returns what deletes old rows. */
+function createRetention(
+  { store }: ITickLoopOptions,
+  { clock }: Pick<IStatusServerModuleParts, 'clock'>,
+): RetentionPartService {
+  return new RetentionPartService(store.reader, new RetentionService(store, clock), clock);
+}
+
+/** @returns what asks the people of imported lists to confirm; none while no mail can go out. */
+function createImportQuestions(
+  { store, subscriberMail = null }: ITickLoopOptions,
+  { clock, random }: Pick<IStatusServerModuleParts, 'clock' | 'random'>,
+): readonly ImportQuestionPartService[] {
+  if (subscriberMail === null) return [];
+  const sendSwitch = new SendSwitchService(store.reader, subscriberMail);
+  const pauses = new MailPauseService(store.reader, clock);
+  return [new ImportQuestionPartService({ store, sendSwitch, pauses, clock, random })];
+}
+
 /** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */
 function findSignUp({ subscriberMail = null }: ITickLoopOptions): ISignUpSettings | undefined {
   return subscriberMail === null
@@ -85,19 +107,31 @@ function createHeartbeat({
     : new HeartbeatService(heartbeatUrl, httpRequester, alerts, reportFailure);
 }
 
-/** @returns what reads the listed status pages, for the tick, and what tells the team of those that give no state. */
-function createLinkedPageParts(
-  { adminUrl, alerts, guardedFetch, reportFailure, store }: ITickLoopOptions,
+/** @returns what reads the listed status pages, for the tick. */
+function createLinkedPagePart(
+  { guardedFetch, store }: ITickLoopOptions,
   { clock, statusModule }: IStatusServerModuleParts,
-): readonly [LinkedPagePartService, LinkedPageTroubleService] {
+): LinkedPagePartService {
   const { linkedPages } = statusModule.createContentServices(store);
   const pageReader = new LinkedPageReaderService(guardedFetch, clock);
+  return new LinkedPagePartService(store, linkedPages, pageReader, clock);
+}
+
+/**
+ * @returns what does nothing but tell the team: of listed status pages that give no state, and of changes made without the admin
+ *   that did not fit.
+ */
+function createMessengers(
+  { adminUrl, alerts, reportFailure, store }: ITickLoopOptions,
+  { clock, statusModule }: IStatusServerModuleParts,
+): ITickPart[] {
+  const { emergencyConflicts, linkedPages } = statusModule.createContentServices(store);
   return [
-    new LinkedPagePartService(store, linkedPages, pageReader, clock),
     new LinkedPageTroubleService({
       ...{ store, linkedPages, alerts, clock, reportFailure },
       adminUrl: adminUrl ?? null,
     }),
+    new ConflictTroubleService(emergencyConflicts, alerts),
   ];
 }
 
@@ -135,7 +169,6 @@ export function createTickLoop(
         }),
     },
     { clock, random },
-    { alerts, conflicts: statusModule.createContentServices(store).emergencyConflicts },
   );
   const feeds = new FeedPartService({
     reader: store.reader,
@@ -152,13 +185,12 @@ export function createTickLoop(
     backups: options.backups === null ? null : createBackupService(options.backups, clock),
     leaves: new LeaveRecordService(store, options.backups?.files ?? null, clock),
   });
-  const retention = new RetentionPartService(
-    store.reader,
-    new RetentionService(store, clock),
-    clock,
-  );
-  const [linkedPages, linkedPageTroubles] = createLinkedPageParts(options, parts);
-  const tickParts = [linkedPages, publishing, feeds, time, backups, retention];
+  const retention = createRetention(options, parts);
+  const linkedPages = createLinkedPagePart(options, parts);
+  const tickParts = [
+    ...[linkedPages, publishing, feeds, time, backups, retention],
+    ...createImportQuestions(options, parts),
+  ];
   const ticks = new TickService(tickParts, {
     leases: store.leases,
     alerts,
@@ -167,5 +199,5 @@ export function createTickLoop(
     reportFailure,
   });
   const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
-  return new TickLoopService(ticks, publishing, deliveries, linkedPageTroubles);
+  return new TickLoopService(ticks, publishing, deliveries, createMessengers(options, parts));
 }

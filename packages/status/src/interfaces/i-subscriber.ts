@@ -9,6 +9,11 @@ export interface ISubscriberConsent {
   text: string;
   /** Where: the page's form, or the import they came with. */
   source: string;
+  /**
+   * Whether the person said it here themselves, by the link in an email. Only `SubscriptionService.confirm` and
+   * `SubscriberRecordService.change` write it. An import never does, whatever its file says, and nothing goes by the words instead.
+   */
+  isOwn?: true;
 }
 
 /**

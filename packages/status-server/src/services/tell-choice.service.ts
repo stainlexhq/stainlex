@@ -6,6 +6,7 @@ import {
 } from '@stainlex/status';
 
 import { tellWords } from '../browser/tell-words.js';
+import type { IDowntimeSpread } from '../interfaces/i-downtime-telling.js';
 import type { IAudienceGroup, ITellAudience } from '../interfaces/i-tell-audience.js';
 import type { ITellOffer } from '../interfaces/i-tell-offer.js';
 import type { SendSwitchService } from './send-switch.service.js';
@@ -27,6 +28,13 @@ interface INoticeRow {
 /** The page's revision that a change made. */
 interface IRevisionRow {
   revision: number | null;
+}
+
+/** What `NoticeAudienceService.toSpread` finds. */
+interface ISpreadRow {
+  isWaiting: 0 | 1;
+  componentIdsJson: string;
+  toldComponentIdsJson: string | null;
 }
 
 /** The one row that counts people. */
@@ -59,12 +67,39 @@ export class TellChoiceService {
    *
    * @param pageId - the page.
    * @param componentIds - the components it is about. Whoever has the whole page is always told.
+   * @param toldComponentIds - of which people were told already, and are not told again; `null` leaves nobody out.
    * @returns how it stands; `null` when nobody can sign up, so that no screen speaks of it.
    */
-  async findOffer(pageId: string, componentIds: readonly string[]): Promise<ITellOffer | null> {
+  async findOffer(
+    pageId: string,
+    componentIds: readonly string[],
+    toldComponentIds: readonly string[] | null = null,
+  ): Promise<ITellOffer | null> {
     if (this.sendSwitch === null) return null;
     if (!(await this.sendSwitch.isOn())) return { count: null };
-    return { count: await this.count(this.audiences.toCount(pageId, componentIds)) };
+    return {
+      count: await this.count(this.audiences.toCount(pageId, componentIds, toldComponentIds)),
+    };
+  }
+
+  /**
+   * Finds what a component that joins a downtime does when there is no new message.
+   *
+   * @param downtimeId - the downtime.
+   * @returns it; `null` when nobody was to hear of the downtime so far, so that nobody hears of the component, and when nobody
+   *   can sign up.
+   */
+  async findSpread(downtimeId: string): Promise<IDowntimeSpread | null> {
+    if (this.sendSwitch === null) return null;
+    const [row] = await this.reader.readAll<ISpreadRow>(this.audiences.toSpread(downtimeId));
+    if (row === undefined) return null;
+    const { componentIdsJson, isWaiting, toldComponentIdsJson } = row;
+    return {
+      isWaiting: isWaiting === 1,
+      componentIds: JSON.parse(componentIdsJson) as string[],
+      toldComponentIds:
+        toldComponentIdsJson === null ? null : (JSON.parse(toldComponentIdsJson) as string[]),
+    };
   }
 
   /**

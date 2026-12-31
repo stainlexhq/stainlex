@@ -6,6 +6,10 @@ export enum ServerJob {
   linkedPages = 'linkedPages',
   /** Telling the team of listed status pages that give no state. */
   linkedPageTrouble = 'linkedPageTrouble',
+  /** Telling the team of changes made without the admin that did not fit. */
+  conflictTrouble = 'conflictTrouble',
   /** Deleting old rows. */
   retention = 'retention',
+  /** Asking the people of an imported list whether they want status updates. */
+  importQuestions = 'importQuestions',
 }

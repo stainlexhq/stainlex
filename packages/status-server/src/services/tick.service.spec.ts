@@ -102,7 +102,6 @@ describe('TickService (F50, task 1748)', () => {
       store,
       { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
       access.parts,
-      { conflicts: { list: vi.fn() }, alerts: { tellTroubles: vi.fn() } },
     );
     await (await buildTick([publishing])).runTick(signal);
 

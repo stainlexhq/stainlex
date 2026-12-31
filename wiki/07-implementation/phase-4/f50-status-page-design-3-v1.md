@@ -138,7 +138,24 @@ at its time counts as changed here:** it stays, and is named. What was set on th
 no note, since only an import stores one; a day on which something was down here by the record made here, by hand or by an incident of this page,
 keeps that record and is named. What was deleted here stays away without a word. An import marks what it claims
 itself (`componentClaim.isImported`): every other claim was recorded here, whenever that was. An imported incident counts as recorded here once
-it was changed after its note. A description typed here stays when Statuspage has none, and when it has one later.
+it was changed after its note. A description typed here stays when Statuspage has none, and when it has one later. **People go by the same rule** when they come from
+Statuspage: whoever chose something else there since, and nothing here, gets that; whoever confirmed or chose here stays as they are; whoever is
+gone stays away, with a hash or without. A list from a file only adds, since its rows have no lasting id.
+
+Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the
+date of the list, or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them;
+so too when a list with proof had (decided 2026-12-31), whichever import was first; only whoever confirmed here themselves stays. `isOwn` in
+`consentJson` says that: a confirmation or a changed choice here writes it, an import never does, and no wording of a file counts. The question of the preview is only about people who are not here yet. **The import sends nothing:** who is to be
+asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits behind
+thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the
+import, so it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date
+that means two days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by
+`--owner`, `--consent` and `--confirmed-at` together: a date too, since a restore compares it with the leaves.
+
+Since the review (2026-12-31): the mail that asks looks for the hash once more, and a leaver at Statuspage takes a waiting question along. Nobody's
+choice widens: the export has `whole_page`, the API too, and whoever has nothing left of a choice hears of nothing and is named in the report. Whoever
+came back at Statuspage under a new id has not left. Every import holds the lease `import` and looks at the database only under it;
+`ImportSubscriberService.write` takes the lease of a caller who holds it. The preview counts with the answer that was given.
 
 ## 14. Integrations in later releases
 
@@ -252,8 +269,10 @@ failed step rolls back, and the server says which version to go back to; the pag
 within a release line. The page keeps its last look until the new version's first pass, so a bad template shows in
 `doctor`'s preview first.
 
-What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file of an earlier release is
-written anew once (`VACUUM`), after its copy and before the steps, while the server does not listen yet: 4 seconds for 200 MB.
+What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file that is not marked
+is written anew once (`VACUUM`), after its copy and before the steps, while the server does not listen yet: 3.5 seconds for
+210 MB. `user_version` 1 marks it, as 0.5.1 did. Without room for that the server
+starts all the same, and says so in the log.
 
 ### 16.4 How long things are kept
 

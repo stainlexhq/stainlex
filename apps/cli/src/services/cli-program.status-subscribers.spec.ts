@@ -9,7 +9,7 @@ import {
   type IStainlexCore,
 } from '@stainlex/core';
 import { FakeClock } from '@stainlex/monitor/test-support';
-import { type IStatusDatabase, SchemaStepService } from '@stainlex/status';
+import { hashSubscriberAddress, type IStatusDatabase, SchemaStepService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
@@ -88,10 +88,10 @@ describe('stainlex status subscribers (F50, task 1794)', () => {
     const [exitCode, { stderr, stdout }] = await run('export');
     expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
     expect(stdout.split('\n')).toEqual([
-      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at',
-      'ada@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,active,email,,1970-01-01T00:00:01.000Z',
-      "'=1+1@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,quarantined,email,,1970-01-01T00:00:01.000Z",
-      ",,1970-01-01T00:00:02.000Z,The form,Send me updates.,held,sms,'+442079460000,1970-01-01T00:00:01.000Z",
+      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at,whole_page',
+      'ada@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,active,email,,1970-01-01T00:00:01.000Z,yes',
+      "'=1+1@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,quarantined,email,,1970-01-01T00:00:01.000Z,yes",
+      ",,1970-01-01T00:00:02.000Z,The form,Send me updates.,held,sms,'+442079460000,1970-01-01T00:00:01.000Z,yes",
       '',
     ]);
 
@@ -149,5 +149,73 @@ describe('stainlex status subscribers (F50, task 1794)', () => {
     expect(exitCode).toBe(ExitCode.usage);
     expect(stderr).toContain('No subscriber has this address or id. Nothing was written.');
     expect(await read('SELECT 1 FROM suppression')).toEqual([]);
+  });
+
+  it('says what a list would do, imports it, and prints no address', async () => {
+    const lines = [
+      ...[
+        'email;components;confirmed_at;consent_source;phone',
+        'eve@example.com;;2025-05-01;Our form;1',
+      ],
+      ...['fay@example.com;;;;2', 'Ada@example.com;;2025-05-01;Our form;3', 'gil;;;;4'],
+    ];
+    await writeFile(join(folder, 'list.csv'), `${lines.join('\r\n')}\r\n`);
+    const adaHash = await hashSubscriberAddress('k', 'ada@example.com');
+    await use((database) =>
+      database.writeBatch([
+        { sql: "UPDATE subscriber SET addressHash = ?1 WHERE id = 'p1'", values: [adaHash] },
+      ]),
+    );
+    const [, planned] = await run('import', 'list.csv', '--dry-run');
+    expect(planned.stdout.split('\n')).toEqual([
+      'Would come over:',
+      '  1 gets status updates from now on.',
+      '  1 is asked once by email, since nothing shows that they agreed. They get nothing else before they say yes.',
+      'Would stay behind:',
+      '  1 is here already, and stays as they are.',
+      '  1 row cannot be taken as it is:',
+      '    line 5: Its email address is not written like one.',
+      'These columns are not read: phone.',
+      'Nothing was changed. Run it again without --dry-run to import them.',
+      '',
+    ]);
+    expect(await read('SELECT 1 FROM subscriber')).toHaveLength(3);
+
+    const [exitCode, { stderr, stdout }] = await run('import', 'list.csv', '--format', 'json');
+    expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
+    expect(JSON.parse(stdout)).toMatchObject({
+      ...{ schemaVersion: cliResultSchemaVersion, isRecorded: true, problemCount: 1 },
+      counts: { added: 1, asked: 1, known: 1 },
+      problems: [{ line: 5 }],
+    });
+    expect(planned.stdout + stdout).not.toContain('@');
+    expect(await read('SELECT address, state FROM subscriber ORDER BY address')).toMatchObject([
+      ...[{}, {}, { state: 'active' }],
+      ...[
+        { address: 'eve@example.com', state: 'active' },
+        { address: 'fay@example.com', state: 'unconfirmed' },
+      ],
+    ]);
+  });
+
+  it('imports nobody without the whole word of an owner, or without the file', async () => {
+    await writeFile(join(folder, 'list.csv'), 'email\neve@example.com\n');
+    const refusals = [
+      [['import', 'list.csv', '--consent', 'Staff list'], 'belong together'],
+      [['import', 'none.csv'], 'There is no file'],
+      [
+        [
+          ...['import', 'list.csv', '--consent', 'Staff list', '--owner', 'ann@example.com'],
+          ...['--confirmed-at', '2025-05-01'],
+        ],
+        'No owner of the page',
+      ],
+    ] as const;
+    for (const [args, sentence] of refusals) {
+      const [exitCode, { stderr }] = await run(...args);
+      expect(exitCode).toBe(ExitCode.usage);
+      expect(stderr).toContain(sentence);
+    }
+    expect(await read('SELECT 1 FROM subscriber')).toHaveLength(3);
   });
 });

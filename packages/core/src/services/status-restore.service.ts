@@ -128,9 +128,8 @@ export class StatusRestoreService {
 
 /** Brings the copy to the schema of this release, without what an earlier one left readable of deleted rows. */
 async function upgrade(database: IClosableStatusDatabase, clock: IClock): Promise<void> {
-  const schemaSteps = new SchemaStepService(database, clock);
-  if (await schemaSteps.isUpgradePending()) await database.clearDeleted();
-  await schemaSteps.applyPendingSteps();
+  await database.clearDeletedOnce();
+  await new SchemaStepService(database, clock).applyPendingSteps();
 }
 
 /** Refuses a backup whose tables and indexes do not agree; opening it has found any page that is broken. */

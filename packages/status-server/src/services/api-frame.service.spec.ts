@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ApiCalls, type ITestAnswer } from '../test-support/api-calls.spec-support.js';
@@ -147,6 +149,46 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect(answers.map(({ status }) => status)).toEqual([201, 201, 201]);
     expect(new Set(answers.map(({ body }) => body.id)).size).toBe(1);
     expect(await countNamed('Search')).toBe(1);
+  });
+
+  it('keeps nothing of an Idempotency-Key that can be read, as a script may take an address for one', async () => {
+    expect((await api.call(toMake('Search', 'ada@example.com'))).status).toBe(201);
+
+    const { reader } = api.screens.access.server.store;
+    const log = await reader.readAll({ sql: 'SELECT * FROM change', values: [] });
+    expect(JSON.stringify(log)).not.toContain('ada@example.com');
+  });
+
+  it('knows an Idempotency-Key again that 0.5.0 kept as it was sent', async () => {
+    const first = await api.call(toMake('Search', 'deploy 41'));
+    await api.screens.access.server.database.writeBatch([
+      {
+        sql: 'UPDATE change SET id = ?1 WHERE targetId = ?2',
+        values: ['deploy 41', String(first.body.id)],
+      },
+    ]);
+
+    const again = await api.call(toMake('Search', 'deploy 41'));
+
+    expect(again.body).toEqual(first.body);
+    expect(await countNamed('Search')).toBe(1);
+  });
+
+  it('gives an Idempotency-Key the id that 0.5.1 gives it', async () => {
+    const { store } = api.screens.access.server;
+    const page = await store.reader.readAll<{ suppressionKey: string }>({
+      sql: 'SELECT suppressionKey FROM page',
+      values: [],
+    });
+    await api.call(toMake('Search', 'deploy 41'));
+
+    // Written out here, since a database of 0.5.1 has ids that were made this way.
+    const id = createHmac('sha256', page[0]?.suppressionKey ?? '')
+      .update('Idempotency-Key deploy 41')
+      .digest('hex');
+    expect(
+      await store.reader.readAll({ sql: 'SELECT action FROM change WHERE id = ?1', values: [id] }),
+    ).toEqual([{ action: 'create' }]);
   });
 
   it('repeats a deletion with what it did the first time', async () => {

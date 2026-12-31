@@ -76,6 +76,7 @@ export class SubscriptionService {
       at: nowMs,
       text: subscription.consentText,
       source: subscriberWords.confirmedSource(subscription.askedSource),
+      isOwn: true,
     };
     const [confirmedCount] = await this.store.outsideWrites.write([
       {

@@ -3,6 +3,7 @@ import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.j
 import type { INoticeCause, INoticeSpread } from '../interfaces/i-notice-cause.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import { keptCountsSql } from '../constants/kept-counts.constant.js';
+import { newestToldUpdateSql } from '../constants/newest-told-update.constant.js';
 import { toNoticeReopening } from './notice-reopening.function.js';
 
 /**
@@ -100,9 +101,7 @@ export class NoticeService {
   SELECT newest.id, incident.pageId, 'incident', incident.id, 'update', newest.id, ?2,
     json_object('revision', ${revisionSql}, 'componentIds', json((SELECT json_group_array(id) FROM (${componentIdsSql}))),
       'toldComponentIds', json(?4)), ?3
-  FROM incident JOIN incidentUpdate AS newest ON newest.id = (SELECT id FROM incidentUpdate WHERE incidentId = incident.id
-    AND isPublic = 1 AND (isTellingWanted = 1 OR EXISTS (SELECT 1 FROM notice WHERE notice.id = incidentUpdate.id))
-    ORDER BY displayAt DESC, incidentUpdate.rowid DESC LIMIT 1)
+  FROM incident JOIN incidentUpdate AS newest ON newest.id = ${newestToldUpdateSql}
   WHERE incident.id = ?1
   ON CONFLICT (id) DO UPDATE SET ${keptCountsSql},
     detailJson = CASE WHEN notice.fannedOutAt IS NULL

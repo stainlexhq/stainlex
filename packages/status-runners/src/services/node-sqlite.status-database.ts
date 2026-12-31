@@ -21,6 +21,9 @@ const minimumNodeVersion = '24.15.0';
 /** How long a statement waits for another process's write, such as a host command's, before the file counts as locked. */
 const busyTimeoutMs = 5_000;
 
+/** The `user_version` of a file that holds nothing of what 0.5.0 deleted; SQLite itself makes no use of the number, and 0 is a new file's. */
+const clearedFileVersion = 1;
+
 /**
  * The status database in one SQLite file, through Node's own `node:sqlite` (F50, design part 1 §4.1).
  *
@@ -168,12 +171,13 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
    * @inheritdoc
    *
    * @remarks
-   * Nothing else in this process runs meanwhile. A file of 200 MB took 4 seconds (2026-12-30), beside the 12 of the copy that is
-   * kept before it.
+   * Nothing else in this process runs meanwhile: 3.5 seconds for a file of 210 MB (2026-12-31).
    */
-  clearDeleted(): Promise<void> {
+  clearDeletedOnce(): Promise<void> {
     return this.attempt(() => {
-      this.connection.exec('VACUUM');
+      const { user_version: version } = this.connection.prepare('PRAGMA user_version').get() ?? {};
+      if (version === clearedFileVersion) return;
+      this.connection.exec(`VACUUM; PRAGMA user_version = ${String(clearedFileVersion)}`);
       // Until then the main file still has the old pages.
       this.connection.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
     });

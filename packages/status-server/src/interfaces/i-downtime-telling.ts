@@ -14,9 +14,14 @@ export interface IDowntimeTellPlan {
   readonly isTelling: boolean;
   /** Whether the form has something that people can be told of at once: a new message, or a component that joins. */
   readonly hasNews: boolean;
+  /** Whether a component joins and there is no new message; without it, none does. */
+  readonly isJoining?: boolean;
   /** When people were last told of the downtime, in milliseconds since 1970; `null` when they never were. */
   readonly newsMs: number | null;
-  /** How many people are told later, when they are not as many as now: whoever follows a component that leaves is told of that alone. */
+  /**
+   * How many people are told later, when they are not as many as now: whoever follows a component that leaves is told of that
+   * alone, and of one that joins only who did not know of the downtime.
+   */
   readonly laterCount?: number;
   /** What they are told later. */
   readonly telling: IDowntimeTelling;
@@ -30,12 +35,26 @@ export interface IDowntimeNewsParts {
   readonly componentIds: readonly string[];
 }
 
+/** What a component that joins a downtime does without a new message: people are told of its newest update, each once. */
+export interface IDowntimeSpread {
+  /** Whether that update has gone to nobody yet: then it goes to everybody at once. */
+  readonly isWaiting: boolean;
+  /** The ids of the components that the update is for so far. */
+  readonly componentIds: readonly string[];
+  /** The ids of the components whose followers had it, so that they do not get it again; `null` when nobody had. */
+  readonly toldComponentIds: readonly string[] | null;
+}
+
 /** What saving the form of a downtime has to tell, and for whom. */
 export interface IDowntimeNews {
-  /** Whether there is a new message, or a component that joins. */
+  /** Whether people hear at once of a new message, or of a component that joins. */
   readonly hasNews: boolean;
+  /** Whether a component joins and there is no new message. */
+  readonly isJoining: boolean;
   /** The ids of the components whose followers hear of it. */
   readonly componentIds: readonly string[];
+  /** The ids of the components whose followers do not, because they had it already; `null` when nobody had. */
+  readonly toldComponentIds: readonly string[] | null;
 }
 
 /** What the screen says of telling people of planned downtime. An empty text stands for nothing to say. */

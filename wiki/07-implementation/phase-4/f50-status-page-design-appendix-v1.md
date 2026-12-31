@@ -196,6 +196,8 @@ CREATE TABLE stoppedPart (               -- a part that does not work, so that t
 );
 ```
 
+`importedRow` also has `waitingQuestion` and `askedQuestion` (task 1806): the id of a subscriber who is to be asked or was, with the hash of the address in `writtenHash`.
+
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
 Statuspage's: an incident's name has 255 characters, an update 25,000.
 
@@ -211,7 +213,7 @@ and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part ke
 component would have shown without that incident, and the spans hold only the worst status of each moment.
 `incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
 Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2026-12-30 (task 1785): without it, each leave
-reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
+reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`, with `isOwn: true` when the person said it here themselves.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`. The
@@ -378,7 +380,7 @@ Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idem
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
 their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call, or for another
-person, answers 422. `change.id` is a keyed hash of the key, since a script may take an address for one.
+person, answers 422. Since 0.5.1 `change.id` is a keyed hash of the key, since a script may take an address for one; a key that 0.5.0 kept as it was sent is still known.
 
 As built, for incidents, downtime, drafts and the previews: [appendix 3 §D](f50-status-page-design-appendix-3-v1.md).
 

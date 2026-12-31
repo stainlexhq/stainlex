@@ -14,7 +14,8 @@ const {
 describe('OverallStatusService (F50, task 1724)', () => {
   const service = new OverallStatusService();
 
-  // The rows of raw 15 §2.2 in their order, with the text under maintenance that was seen (raw 18 §2). Each also holds what a later row looks for, so the order decides.
+  // The rows of raw 15 §2.2 in their order, with the text under maintenance that was seen (raw 18 §2).
+  // Each also holds what a later row looks for, so the order decides.
   it('gives the overall status in the documented order', () => {
     const rows: Array<[ComponentStatus[], string]> = [
       [[works, works], 'All Systems Operational'],

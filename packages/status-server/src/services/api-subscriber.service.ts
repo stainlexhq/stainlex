@@ -176,7 +176,8 @@ export class ApiSubscriberService {
 
 /** @returns a subscriber in the shape of the API. */
 function toApiSubscriber(subscriber: IListedSubscriber): IApiSubscriber {
-  const { address, channel, componentIds, createdAt, id, quarantinedAt, state } = subscriber;
+  const { address, channel, componentIds, createdAt, id, isWholePage, quarantinedAt, state } =
+    subscriber;
   const addressFor = (wanted: SubscriberChannel): string | null =>
     channel === wanted ? address : null;
   const phoneNumber = addressFor(SubscriberChannel.sms);
@@ -190,7 +191,7 @@ function toApiSubscriber(subscriber: IListedSubscriber): IApiSubscriber {
     ...{ obfuscated_channel_name: null, workspace_name: null },
     quarantined_at: quarantinedAt === null ? null : toApiTime(quarantinedAt),
     purge_at: purgeAt === null ? null : toApiTime(purgeAt),
-    ...{ components: componentIds, page_access_user_id: null },
+    ...{ components: componentIds, whole_page: isWholePage, page_access_user_id: null },
     ...{ created_at: toApiTime(createdAt), state },
   };
 }

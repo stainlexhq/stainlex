@@ -14,10 +14,10 @@ import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
 import type { IStatuspageImport } from '../interfaces/i-statuspage-import.js';
 import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
 import { ImportChoiceService } from '../services/import-choice.service.js';
-import { ImportFactsService } from '../services/import-facts.service.js';
-import { ImportPreviewService } from '../services/import-preview.service.js';
+import type { ImportPreviewService } from '../services/import-preview.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
 import { ImportStagingService } from '../services/import-staging.service.js';
+import type { ImportSubscriberService } from '../services/import-subscriber.service.js';
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatuspageImport } from '../statuspage-import.module.js';
@@ -41,7 +41,10 @@ export function createPeople(
   const { created_at = '2025-05-01T10:00:00Z', mode = 'email' } = fields;
   return Array.from({ length: count }, (_value, place) => ({
     ...{ id: `${mode}${created_at}${String(place)}`, mode, created_at },
-    ...{ skip_confirmation_notification: false, email: `sentinel${String(place)}@example.com` },
+    ...{
+      skip_confirmation_notification: false,
+      email: `sentinel${created_at.replace(/\D/g, '')}n${String(place)}@example.com`,
+    },
     ...{ quarantined_at: null, purge_at: null },
     ...fields,
   }));
@@ -61,6 +64,9 @@ export class ImportWorld {
   /** Keeps the answer to its question. */
   readonly choices: ImportChoiceService;
 
+  /** Brings the subscribers over. */
+  readonly subscribers: ImportSubscriberService;
+
   /** Answers for the images of the page. */
   readonly images = new FakeGuardedFetch();
 
@@ -76,8 +82,6 @@ export class ImportWorld {
   ) {
     const { clock, server } = access;
     this.staging = new ImportStagingService(server.store, clock, new CountingRandom());
-    const facts = new ImportFactsService(server.store.reader, this.staging);
-    this.previews = new ImportPreviewService(facts);
     this.choices = new ImportChoiceService(this.staging);
     this.contents = createStatusModule(access.parts).createContentServices(server.store);
     this.importer = createStatuspageImport(server.store, {
@@ -88,6 +92,8 @@ export class ImportWorld {
         throw new Error(line);
       },
     });
+    this.subscribers = this.importer.subscribers;
+    this.previews = this.importer.previews;
     statuspage.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
       this.onRequest(path);
@@ -153,6 +159,7 @@ export class ImportWorld {
       ...(await this.importer.uptimes.write(target)),
       ...(await this.bringEventsOver(importId)),
     ];
+    await this.subscribers.write(importId);
     await this.staging.discard(importId);
     return all;
   }

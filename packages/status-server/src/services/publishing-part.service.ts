@@ -1,6 +1,5 @@
 import {
   createStatusId,
-  type EmergencyConflictService,
   type IStatusModuleParts,
   type IStatusStore,
   LeaseName,
@@ -9,18 +8,9 @@ import {
   StatusConfigPart,
 } from '@stainlex/status';
 
-import { conflictWords } from '../constants/conflict-words.constant.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { IUnpublishedRevisionRow } from '../interfaces/i-unpublished-revision-row.js';
-import { describeConflict } from './conflict-title.function.js';
 import { readPage } from './read-page.function.js';
-import type { TeamAlertService } from './team-alert.service.js';
-
-/** What finds the changes that did not fit, and tells the team. */
-interface IPublishingTeamParts {
-  conflicts: Pick<EmergencyConflictService, 'list'>;
-  alerts: Pick<TeamAlertService, 'tellTroubles'>;
-}
 
 /** What the part publishes with. */
 interface IPublishers {
@@ -45,13 +35,11 @@ export class PublishingPartService implements ITickPart {
    * @param store - the store of the open database.
    * @param publishers - make the publisher of a page, once its id is known, and what comes before its pass.
    * @param parts - the clock, and the randomness for the publisher's id, when a page fails before its first pass began.
-   * @param team - finds the changes that did not fit, and tells the team of each once.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly publishers: IPublishers,
     private readonly parts: IStatusModuleParts,
-    private readonly team: IPublishingTeamParts,
   ) {}
 
   /** Runs one pass, and notes that publishing works. Before the set-up there is no page, and nothing to do. */
@@ -61,11 +49,7 @@ export class PublishingPartService implements ITickPart {
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
     if (!(await this.publishers.catchUp.prepare(page.id))) return;
     this.pass ??= this.publishers.createPass(page.id);
-    try {
-      await this.pass.publish();
-    } finally {
-      await this.tellConflicts();
-    }
+    await this.pass.publish();
     await this.store.outsideWrites.write([
       {
         sql: `UPDATE publication SET failingSince = NULL, lastError = NULL
@@ -73,20 +57,6 @@ export class PublishingPartService implements ITickPart {
         values: [page.id],
       },
     ]);
-  }
-
-  /**
-   * Tells the team of changes made without the admin that wait for a person (F50, design part 1 §5.4), and that they are
-   * settled. It goes by the database, so a change that was found by a pass that failed later is told of too.
-   */
-  private async tellConflicts(): Promise<void> {
-    const conflicts = await this.team.conflicts.list();
-    const troubles = conflicts.map((conflict) => ({
-      code: 'Status/EmergencyConflict',
-      subject: `${describeConflict(conflict)} (${conflict.id})`,
-      reason: conflictWords.reason(conflict.reason),
-    }));
-    await this.team.alerts.tellTroubles(this.configPart, troubles, []);
   }
 
   /** Notes since when publishing fails, and why it did the last time. {@inheritDoc ITickPart.noteFailure} */

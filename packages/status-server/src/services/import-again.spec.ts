@@ -3,15 +3,13 @@ import {
   ComponentStatus,
   createStatusModule,
   type IContentRequest,
-  type IImportSorting,
-  ImportedRowKind,
   IncidentState,
   type IStatusReader,
 } from '@stainlex/status';
 import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ImportWorld } from '../test-support/import-world.spec-support.js';
+import { createPeople, ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   findComponent,
   findEvent,
@@ -29,6 +27,7 @@ const dayMs = 24 * hourMs;
 const tables = [
   ...['page', 'change', 'componentGroup', 'component', 'componentClaim', 'componentStatusSpan'],
   ...['componentDay', 'incident', 'incidentUpdate', 'incidentComponent', 'template', 'importedRow'],
+  ...['subscriber', 'subscriberComponent', 'suppression'],
 ];
 
 let world: ImportWorld;
@@ -421,56 +420,39 @@ describe('importing again (F50, task 1807)', () => {
   });
 
   it('brings back nobody who left', async () => {
-    // The people of task 1806 go by the same rule: what somebody has chosen, without their address.
-    const { store } = world.access.server;
-    const target = await world.contents.pageSettings.create(ask('setup'), {
-      ...{ name: 'Larkmoor', timeZone: 'UTC', componentNames: [], suppressionKey: 'key' },
-    });
-    const { importMerges } = world.contents;
-    const everything = JSON.stringify(['active', 1, []]);
-    const arrive = async (incoming: string): Promise<IImportSorting> => {
-      const ids = ['person000001', 'person000002', 'person000003'];
-      const rows = await store.reader.readAll<{ id: string; state: string; isWholePage: number }>({
-        sql: 'SELECT id, state, isWholePage FROM subscriber',
-        values: [],
-      });
-      const present = new Map(
-        rows.map(({ id, isWholePage, state }) => [id, JSON.stringify([state, isWholePage, []])]),
-      );
-      const context = { reader: store.reader, atMs: world.access.clock.now().getTime() };
-      const sorting = await importMerges.sort(
-        context,
-        ImportedRowKind.subscriber,
-        ids.map((id) => ({ id, incoming, present: present.get(id) ?? null })),
-      );
-      await store.outsideWrites.write([
-        ...[...sorting.dueIds].map((id) => ({
-          sql: `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
-  VALUES (?1, ?2, 'email', ?1, ?1, 'active', 1, ?1, 0, '{}') ON CONFLICT (id) DO NOTHING`,
-          values: [id, target.pageId],
-        })),
-        ...sorting.notes,
-      ]);
-      return sorting;
-    };
-    expect((await arrive(everything)).dueIds.size).toBe(3);
-    await store.outsideWrites.write([
-      { sql: "DELETE FROM subscriber WHERE id = 'person000001'", values: [] },
-      { sql: "UPDATE subscriber SET isWholePage = 0 WHERE id = 'person000002'", values: [] },
+    const account = readRecordedAccount();
+    account.active = createPeople(3);
+    account.quarantined = [];
+    account.unsubscribed = [];
+    await openWith(account);
+    await world.importAll();
+    const [left, deleted, chose] = account.active.map(({ id }) => id);
+    const { outsideWrites } = world.access.server.store;
+    await outsideWrites.write([
+      {
+        sql: `INSERT INTO suppression (addressHash, at, reason) SELECT addressHash, 1, 'left' FROM subscriber WHERE id = ?1`,
+        values: [left ?? ''],
+      },
+      { sql: 'DELETE FROM subscriber WHERE id = ?1', values: [left ?? ''] },
+      { sql: 'DELETE FROM subscriber WHERE id = ?1', values: [deleted ?? ''] },
     ]);
+    // Also when they choose something else at Statuspage meanwhile.
+    account.active = account.active.map((one) => ({ ...one, components: ['component001'] }));
 
-    const again = await arrive(everything);
+    await world.importAll();
 
-    expect([...again.dueIds]).toEqual([]);
-    expect(again.keptIds).toEqual(['person000002']);
-    // Also when they chose something else at Statuspage since.
-    const later = await arrive(JSON.stringify(['quarantined', 1, []]));
-    expect([...later.dueIds]).toEqual(['person000003']);
+    const { subscriber, subscriberComponent } = await readTables();
+    expect(subscriber).toHaveLength(1);
+    expect(subscriber?.[0]).toContain(chose);
+    expect(subscriberComponent).toHaveLength(1);
+    const before = await readTables();
+    await world.importAll();
+    expect(await readTables()).toEqual(before);
   });
 
   it('goes on after a stop in every batch', async () => {
     // What differs from run to run by itself: random ids, and when it was written.
-    const random = ['at', 'mark', 'suppressionKey', 'revision'];
+    const random = ['at', 'mark', 'suppressionKey', 'revision', 'linkToken', 'addressHash'];
     const compared = tables.filter((table) => !['change', 'componentStatusSpan'].includes(table));
     changeAtStatuspage(world.statuspage.account);
     const { contentWrites } = world.access.server.store;

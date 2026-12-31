@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 
-import { type ISchemaStep, SchemaStepService } from '@stainlex/status';
+import { DatabaseUnusableException, type ISchemaStep, SchemaStepService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { NodeSqliteStatusDatabase } from '../../../status-runners/src/services/node-sqlite.status-database.js';
@@ -30,13 +30,19 @@ beforeEach(async () => {
 afterEach(() => world.access.close());
 
 /** Builds the upgrade to a release with one more step than this one. */
-function buildUpgrade(step: ISchemaStep, parts: Partial<IUpgradedDatabase> = {}): UpgradeService {
+function buildUpgrade(
+  step: ISchemaStep,
+  parts: Partial<IUpgradedDatabase> = {},
+  reportFailure: (line: string) => void = () => undefined,
+): UpgradeService {
   const { clock, server } = world.access;
-  return new UpgradeService(new SchemaStepService(server.database, clock, [step]), {
+  const database: IUpgradedDatabase = {
     keepCopyOfSchema: () => server.database.keepCopyOfSchema(),
-    clearDeleted: () => server.database.clearDeleted(),
+    clearDeletedOnce: () => server.database.clearDeletedOnce(),
     ...parts,
-  });
+  };
+  const steps = new SchemaStepService(server.database, clock, [step]);
+  return new UpgradeService(steps, database, reportFailure);
 }
 
 /** @returns the page's name, and how far the schema has come. */
@@ -77,7 +83,7 @@ describe('UpgradeService (F50, task 1770)', () => {
     }
   });
 
-  it('clears what was deleted once, after the copy and before the step', async () => {
+  it('clears what was deleted after the copy and before the step', async () => {
     const calls: string[] = [];
     const note = async (call: string): Promise<string> => {
       const [page] = await readPage(world.access.server.database);
@@ -86,32 +92,51 @@ describe('UpgradeService (F50, task 1770)', () => {
     };
     const parts: IUpgradedDatabase = {
       keepCopyOfSchema: (): Promise<string> => note('copy'),
-      clearDeleted: async (): Promise<void> => void (await note('clear')),
+      clearDeletedOnce: async (): Promise<void> => void (await note('clear')),
     };
 
-    await buildUpgrade(goodStep, parts).upgrade();
     await buildUpgrade(goodStep, parts).upgrade();
 
     const before = '{"name":"Larkmoor","version":4}';
     expect(calls).toEqual([`copy ${before}`, `clear ${before}`]);
   });
 
-  it('makes no copy when there is no step to take', async () => {
+  it('makes no copy when there is no step to take, and clears what was deleted', async () => {
     const { clock, server } = world.access;
-    const upgrade = new UpgradeService(new SchemaStepService(server.database, clock), {
-      keepCopyOfSchema: (): Promise<string> => Promise.reject(new Error('A copy was made.')),
-      clearDeleted: (): Promise<void> => Promise.reject(new Error('It was cleared.')),
-    });
+    let clearCount = 0;
+    const upgrade = new UpgradeService(
+      new SchemaStepService(server.database, clock),
+      {
+        keepCopyOfSchema: (): Promise<string> => Promise.reject(new Error('A copy was made.')),
+        clearDeletedOnce: (): Promise<void> => Promise.resolve(void (clearCount += 1)),
+      },
+      () => undefined,
+    );
 
     await expect(upgrade.upgrade()).resolves.toBeUndefined();
+    expect(clearCount).toBe(1);
+  });
+
+  it('goes on, and says so, when there is no room to clear what was deleted', async () => {
+    const lines: string[] = [];
+    const noRoom = new DatabaseUnusableException('status.sqlite', 'its disk is full');
+    const clearDeletedOnce = (): Promise<void> => Promise.reject(noRoom);
+
+    await buildUpgrade(goodStep, { clearDeletedOnce }, (line) => void lines.push(line)).upgrade();
+
+    expect(await readPage(world.access.server.database)).toEqual([
+      { name: 'Upgraded', version: 5 },
+    ]);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('can still be read in the database file');
+    expect(lines[0]).toContain('its disk is full');
   });
 
   it('takes no step without a copy', async () => {
     const noRoom = new Error('no room');
 
-    await expect(
-      buildUpgrade(goodStep, { keepCopyOfSchema: () => Promise.reject(noRoom) }).upgrade(),
-    ).rejects.toBe(noRoom);
+    const upgrade = buildUpgrade(goodStep, { keepCopyOfSchema: () => Promise.reject(noRoom) });
+    await expect(upgrade.upgrade()).rejects.toBe(noRoom);
 
     expect(await readPage(world.access.server.database)).toEqual([
       { name: 'Larkmoor', version: 4 },
