@@ -26,6 +26,9 @@ const dayMs = 24 * 60 * minuteMs;
 const oldId = 'oldoutage001';
 const oldKeys = [`api/v2/incidents/${oldId}.json`, 'history/2026-08', `incidents/${oldId}`];
 
+/** An id as Instatus makes them. */
+const longId = 'cl9x2m1q8zp0000k3j9xabcde1';
+
 let folder: string;
 let database: NodeSqliteStatusDatabase;
 
@@ -40,7 +43,7 @@ afterEach(async () => {
 });
 
 /** Opens a published page with a history the public model does not hold. The store has the clock of the page. */
-async function openOldPage(): Promise<IPublishRig> {
+async function openOldPage(id = oldId): Promise<IPublishRig> {
   const target = new InMemoryPublishTarget({ now: (): Date => rig.clock.now() });
   const rig: IPublishRig = {
     ...(await openPublishRig(database, target)),
@@ -53,7 +56,7 @@ async function openOldPage(): Promise<IPublishRig> {
     CASE n WHEN 0 THEN 'The old outage' ELSE 'Outage ' || n END, 'minor', 'person', at, at, at, at
   FROM (SELECT n, CASE n WHEN 0 THEN ?2 ELSE ?3 + n * 60000 END AS at FROM number), page
   WHERE page.id = 'larkmoorpage'`,
-    values: [oldId, Date.UTC(2026, 7, 10), Date.UTC(2026, 11, 24)],
+    values: [id, Date.UTC(2026, 7, 10), Date.UTC(2026, 11, 24)],
   });
   await buildPass(rig).publish();
   return rig;
@@ -115,6 +118,27 @@ describe('pages of what has left the public model (F50, task 1736)', () => {
     expect(written).toContain('index.html');
     expect(written).not.toContain(key);
     expect((await readFiles(rig.target)).get(key)).toBe(before);
+  });
+
+  it('keeps the page of an old incident with a long id', async () => {
+    const rig = await openOldPage(longId);
+    const keys = [`api/v2/incidents/${longId}.json`, `incidents/${longId}`];
+    const before = await readFiles(rig.target, (key) => keys.includes(key));
+    expect([...before.keys()].sort()).toEqual(keys);
+    // News that no incident has: the old pages are left as they are.
+    await changePage(rig, 'colour', {
+      sql: "UPDATE page SET settingsJson = json_set(settingsJson, '$.accentColour', '#123456')",
+      values: [],
+    });
+    expect((await publishLater(rig)).filter((key) => keys.includes(key))).toEqual([]);
+    expect(Object.keys((await readManifest(rig.target)).files)).toEqual(
+      expect.arrayContaining(keys),
+    );
+    expect(await readFiles(rig.target, (key) => keys.includes(key))).toEqual(before);
+
+    await deleteIncident(rig, longId);
+    await publishLater(rig);
+    expect((await readFiles(rig.target, (key) => keys.includes(key))).size).toBe(0);
   });
 
   it('puts back an old page that somebody deleted', async () => {

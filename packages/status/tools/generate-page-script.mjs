@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Generates the two scripts of the status page as constants (F50): the public page's from
-// `packages/status/src/browser/page-script.ts` (task 1737), and the admin's from
-// `packages/status-server/src/browser/admin-script.ts` (task 1750). Each is one classic script, without comments and with
+// Generates the scripts of the status page as constants (F50): the public page's from
+// `packages/status/src/browser/page-script.ts` (task 1737), that of its `404.html` from `not-found-script.ts` beside it
+// (task 1907), and the admin's from `packages/status-server/src/browser/admin-script.ts` (task 1750). Each is one classic script, without comments and with
 // short names.
 //
 // The publisher and the admin run on Workers too, where no file can be read. So the texts are constants, and they are
@@ -25,6 +25,13 @@ const scripts = [
     entryPoint: 'src/browser/page-script.ts',
     outputFile: 'src/constants/page-script-text.constant.ts',
     constantName: 'pageScriptText',
+  },
+  {
+    title: 'The script of `404.html`, as the store holds it (F50, task 1907).',
+    packagePath: 'packages/status',
+    entryPoint: 'src/browser/not-found-script.ts',
+    outputFile: 'src/constants/not-found-script-text.constant.ts',
+    constantName: 'notFoundScriptText',
   },
   {
     title: "The admin's script, as the server sends it (F50, look guide §2).",

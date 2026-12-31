@@ -274,6 +274,15 @@ describe('the other pages (F50, task 1734)', () => {
     }
   });
 
+  it('leads on from an address without a page, also without the script', () => {
+    const page = notFoundPage
+      .renderNotFoundPage(createHistoryModel(), { ...exampleAssets, scriptKey: null })
+      .toString();
+
+    for (const path of ['/', '/history', '/uptime']) expect(page).toContain(`<a href="${path}">`);
+    expect(page).toContain('data-status-id-pattern="[a-z0-9]{12,40}"');
+  });
+
   it('escapes hostile names', () => {
     const hostile = `"><img src=x onerror=alert(1)>'&`;
     const model = createHistoryModel();

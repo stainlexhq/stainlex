@@ -77,6 +77,7 @@ export type { LinkedPageService } from './services/linked-page.service.js';
 export { LinkedPageState } from './enums/linked-page-state.enum.js';
 export type { TemplateService } from './services/template.service.js';
 export { TemplateKind } from './enums/template-kind.enum.js';
+export { newStatusIdPattern, statusIdPattern } from './constants/status-id-pattern.constant.js';
 export { templateStates } from './constants/template-states.constant.js';
 export type { ITemplate } from './interfaces/i-template.js';
 export type { ITemplateFields } from './interfaces/i-template-fields.js';

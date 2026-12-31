@@ -1,4 +1,9 @@
-import { ChangeActorKind, createStatusId, type IContentRequest } from '@stainlex/status';
+import {
+  ChangeActorKind,
+  createStatusId,
+  type IContentRequest,
+  newStatusIdPattern,
+} from '@stainlex/status';
 import type { IRandom } from '@stainlex/writer-kit';
 
 import type { IAdminPage } from '../interfaces/i-admin-page.js';
@@ -47,7 +52,7 @@ export class ChangeFormService {
     member: ISignedInMember,
     part = '',
   ): IContentRequest {
-    const changeId = requireText(form, 'changeId', /^[a-z0-9]{12}$/);
+    const changeId = requireText(form, 'changeId', newStatusIdPattern);
     return {
       change: {
         id: part === '' ? changeId : `${changeId}-${part}`,
