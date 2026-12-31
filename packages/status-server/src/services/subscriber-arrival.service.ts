@@ -23,7 +23,11 @@ interface IKnownArrivalRow {
   id: string | null;
   state: SubscriberState | null;
   isLeft: 0 | 1;
-  isAskedBefore: 0 | 1;
+}
+
+/** Somebody whom an earlier import had asked. */
+interface IAskedRow {
+  writtenHash: string;
 }
 
 /** Somebody of a list, with what is known of them. */
@@ -97,21 +101,26 @@ export class SubscriberArrivalService {
       sql: 'SELECT id, suppressionKey FROM page ORDER BY id LIMIT 1',
       values: [],
     });
+    const asked = await this.store.reader.readAll<IAskedRow>({
+      sql: `SELECT writtenHash FROM importedRow WHERE kind = '${ImportedRowKind.askedQuestion}'`,
+      values: [],
+    });
     const archived = await this.store.reader.readAll<Pick<IArrivalPage, 'id'>>({
       sql: `SELECT id FROM component WHERE archivedAt IS NOT NULL
   UNION SELECT groupId FROM component WHERE groupId IS NOT NULL GROUP BY groupId HAVING COUNT(archivedAt) = COUNT(*)`,
       values: [],
     });
-    const { added, setAside, held, asked, known, left, askedBefore, nothingToAsk, repeated } =
+    const { added, setAside, held, known, left, askedBefore, nothingToAsk, repeated } =
       SubscriberArrival;
     const counts = {
-      ...{ [added]: 0, [setAside]: 0, [held]: 0, [asked]: 0 },
+      ...{ [added]: 0, [setAside]: 0, [held]: 0, [SubscriberArrival.asked]: 0 },
       ...{ [known]: 0, [left]: 0, [askedBefore]: 0, [repeated]: 0 },
       [nothingToAsk]: 0,
     };
     return {
       ...{ page, isWritten: isWritten && page !== null, seenHashes: new Set<string>() },
       ...{ counts, choiceGoneCount: 0, archivedIds: new Set(archived.map(({ id }) => id)) },
+      askedHashes: new Set(asked.map(({ writtenHash }) => writtenHash)),
     };
   }
 
@@ -150,9 +159,7 @@ export class SubscriberArrivalService {
     const asked = people.map(({ channel }, place) => ({ channel, addressHash: hashes[place] }));
     const rows = await this.store.reader.readAll<IKnownArrivalRow>({
       sql: `SELECT subscriber.id, subscriber.state,
-    EXISTS (SELECT 1 FROM suppression WHERE addressHash = wanted.value ->> 'addressHash') AS isLeft,
-    wanted.value ->> 'addressHash' IN (SELECT writtenHash FROM importedRow
-      WHERE kind = '${ImportedRowKind.askedQuestion}') AS isAskedBefore
+    EXISTS (SELECT 1 FROM suppression WHERE addressHash = wanted.value ->> 'addressHash') AS isLeft
   FROM json_each(?2) AS wanted LEFT JOIN subscriber ON subscriber.pageId = ?1
     AND subscriber.channel = wanted.value ->> 'channel' AND subscriber.addressHash = wanted.value ->> 'addressHash'
   ORDER BY wanted.key`,
@@ -232,7 +239,7 @@ export class SubscriberArrivalService {
 
 /** Decides what becomes of somebody. */
 function resolveArrival(
-  { archivedIds, seenHashes }: Pick<IArrivalRun, 'archivedIds' | 'seenHashes'>,
+  { archivedIds, askedHashes, seenHashes }: IArrivalRun,
   { addressHash, known, person }: IKnownArrival,
 ): SubscriberArrival {
   const seenKey = toSeenHash(person.channel, addressHash);
@@ -240,7 +247,7 @@ function resolveArrival(
   seenHashes.add(seenKey);
   if (known.isLeft === 1) return SubscriberArrival.left;
   const isUnproved = person.state === SubscriberState.unconfirmed;
-  const isSilent = known.isAskedBefore === 1 && (isUnproved || person.isDoubtful);
+  const isSilent = askedHashes.has(addressHash) && (isUnproved || person.isDoubtful);
   const canBeWritten = !isSilent && isOpenFor(known, isUnproved);
   if (canBeWritten) return resolveWritten(archivedIds, person);
   return known.id === null ? SubscriberArrival.askedBefore : SubscriberArrival.known;

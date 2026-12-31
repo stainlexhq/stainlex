@@ -24,6 +24,8 @@ export interface IArrivalRun {
   page: IArrivalPage | null;
   /** Whether people are written, or only counted. */
   isWritten: boolean;
+  /** The hashes of everybody an earlier import had asked. */
+  askedHashes: ReadonlySet<string>;
   /** The components that are archived, and the groups that have no other: nobody hears of them, and nobody is asked about them. */
   archivedIds: ReadonlySet<string>;
   /** The hashes that came by, each with its channel: all that a pass remembers of a person. */

@@ -506,10 +506,15 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     // By the page or the channel alone is everybody, too.
     const readsEverybody =
       /^SCAN (?:subscriber|suppression|importedRow|importItem|notice|delivery)\b|^SEARCH subscriber .*\(pageId=\?(?: AND channel=\?)?\)/;
+    // Everybody who was ever asked may be read once, and not for each piece of the list.
+    const readsAllAsked = /^SEARCH importedRow .*\(kind=\?\)/;
     const scans: string[] = [];
     for (const { sql, values } of statements.values()) {
       const plan = await readAll<{ detail: string }>({ sql: `EXPLAIN QUERY PLAN ${sql}`, values });
-      const found = plan.filter(({ detail }) => readsEverybody.test(detail));
+      const found = plan.filter(
+        ({ detail }) =>
+          readsEverybody.test(detail) || (sql.includes('json_each') && readsAllAsked.test(detail)),
+      );
       scans.push(...found.map(({ detail }) => `${detail}: ${sql}`));
     }
     expect(statements.size).toBeGreaterThan(20);
