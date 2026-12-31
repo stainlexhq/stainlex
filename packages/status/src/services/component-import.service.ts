@@ -21,6 +21,9 @@ import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
 import type { LocalTimeService } from './local-time.service.js';
 
+/** A description of the JSON list; an empty one is none, and none never clears the one that is here. */
+const descriptionSql = "NULLIF(TRIM(value ->> 'description'), '')";
+
 /**
  * Writes the components of another status page under the ids, the places and the dates they had there (F50, design part 3 §13;
  * part 2 §8.4).
@@ -57,11 +60,11 @@ export class ComponentImportService {
         statements: [
           {
             sql: `INSERT INTO componentGroup (id, pageId, name, description, position, createdAt, updatedAt)
-  SELECT value ->> 'id', ?1, value ->> 'name', value ->> 'description', value ->> 'position', value ->> 'createdAtMs',
+  SELECT value ->> 'id', ?1, value ->> 'name', ${descriptionSql}, value ->> 'position', value ->> 'createdAtMs',
     value ->> 'updatedAtMs'
   FROM json_each(?2) WHERE TRUE
-  ON CONFLICT (id) DO UPDATE SET name = excluded.name, description = excluded.description, position = excluded.position,
-    createdAt = excluded.createdAt, updatedAt = excluded.updatedAt`,
+  ON CONFLICT (id) DO UPDATE SET name = excluded.name, position = excluded.position,
+    description = COALESCE(excluded.description, componentGroup.description), createdAt = excluded.createdAt, updatedAt = excluded.updatedAt`,
             values: [request.change.pageId, JSON.stringify(groups)],
           },
         ],
@@ -71,7 +74,8 @@ export class ComponentImportService {
   }
 
   /**
-   * Writes components, each with its record: it worked from its first day until it got the status it has now.
+   * Writes components, each with its record: it worked from its first day until it got the status it has now. When the old page
+   * hides its uptime, nobody knows what was before the import, and the record begins there.
    *
    * @param request - for whom.
    * @param components - the components.
@@ -151,13 +155,15 @@ export class ComponentImportService {
 
   /** @returns what a component had by itself: working from its first day, and its present status since it got that. */
   private toClaims(
-    { createdAtMs, id, ownStatus, ownStatusSinceMs, startDate }: IImportedComponent,
+    component: IImportedComponent,
     timeZone: string,
     atMs: number,
   ): IComponentClaim[] {
+    const { createdAtMs, id, isUptimeShown, ownStatus, ownStatusSinceMs, startDate } = component;
     const { moment } = this.localTimes.readTime(`${startDate ?? ''}T00:00`, timeZone);
     // A day of another zone may begin only later here, and nothing is on record before its time.
-    const firstMs = Math.min(moment === null ? createdAtMs : Date.parse(moment), atMs);
+    const beganMs = Math.min(moment === null ? createdAtMs : Date.parse(moment), atMs);
+    const firstMs = isUptimeShown ? beganMs : atMs;
     const operational = { componentId: id, status: ComponentStatus.operational };
     if (ownStatus === ComponentStatus.operational) {
       return [{ ...operational, startedAt: firstMs, endedAt: null }];
@@ -193,11 +199,11 @@ function toComponentsInsert(
     sql: `INSERT INTO component (id, pageId, groupId, name, description, position, startDate, ownStatus, isUptimeShown,
     isShownOnlyWhenDegraded, createdAt, updatedAt)
   SELECT value ->> 'id', ?1, (SELECT id FROM componentGroup WHERE id = value ->> 'groupId'), value ->> 'name',
-    value ->> 'description', value ->> 'position', value ->> 'startDate', value ->> 'ownStatus', value ->> 'isUptimeShown',
+    ${descriptionSql}, value ->> 'position', value ->> 'startDate', value ->> 'ownStatus', value ->> 'isUptimeShown',
     value ->> 'isShownOnlyWhenDegraded', value ->> 'createdAtMs', value ->> 'updatedAtMs'
   FROM json_each(?2) WHERE TRUE
-  ON CONFLICT (id) DO UPDATE SET groupId = excluded.groupId, name = excluded.name, description = excluded.description,
-    position = excluded.position, startDate = excluded.startDate, ownStatus = excluded.ownStatus,
+  ON CONFLICT (id) DO UPDATE SET groupId = excluded.groupId, name = excluded.name,
+    description = COALESCE(excluded.description, component.description), position = excluded.position, startDate = excluded.startDate, ownStatus = excluded.ownStatus,
     isUptimeShown = excluded.isUptimeShown, isShownOnlyWhenDegraded = excluded.isShownOnlyWhenDegraded,
     createdAt = excluded.createdAt, updatedAt = excluded.updatedAt`,
     values: [pageId, JSON.stringify(components)],

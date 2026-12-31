@@ -18,6 +18,7 @@ import type {
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { INamedThings } from '../interfaces/i-import-report.js';
 import type { StatuspageSubscriberCounts } from '../interfaces/i-statuspage-subscriber.js';
+import { formatDay } from './format-day.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
 
@@ -31,6 +32,15 @@ interface IComponentRow {
 /** A row with a name. */
 interface INameRow {
   name: string;
+}
+
+/** A component with downtime on the day of the reading, without trouble at its end. */
+interface IOutageRow {
+  name: string;
+  /** `YYYY-MM-DD`. */
+  day: string;
+  /** When the last incident ended that said it was down; `null` without any, and far ahead for an open one. */
+  incidentEndsAt: string | null;
 }
 
 /** A number that the database counted. */
@@ -70,6 +80,18 @@ function countUnread(
       .reduce((count, row) => count + row.count, 0);
     return sum + Math.max(0, active + quarantined - readCount);
   }, 0);
+}
+
+/** @returns the outages that no incident of their day tells of, by component and day. */
+function toLostOutages(rows: readonly IOutageRow[], zoneId: string | null): INamedThings {
+  const days = new Intl.DateTimeFormat('en-CA', { timeZone: zoneId ?? 'UTC', dateStyle: 'short' });
+  const lost = rows.filter(
+    ({ day, incidentEndsAt }) =>
+      incidentEndsAt === null || days.format(Date.parse(incidentEndsAt)) < day,
+  );
+  return toNamedThings(
+    lost.map(({ day, name }) => `${name}, ${formatDay(Date.parse(day), 'UTC')}`),
+  );
 }
 
 /** @returns the lists that Statuspage did not give. */
@@ -119,6 +141,7 @@ export class ImportFactsService {
       people,
       counts,
       uptime,
+      outages,
       lists,
     ] = await Promise.all([
       this.readComponents(importId),
@@ -130,12 +153,14 @@ export class ImportFactsService {
       this.readPeople(importId),
       this.staging.list(importId, ImportItemKind.subscriberCounts, '', 1),
       this.readUptime(importId),
+      this.readOutages(importId),
       this.staging.list(importId, ImportItemKind.list, '', 100),
     ]);
     const counted = counts[0]?.document ?? {};
     return {
       ...{ page: page.document, zoneId: resolveImportZone(page.document.time_zone) },
       ...{ components, events, templates, people, uptime },
+      lostOutages: toLostOutages(outages, resolveImportZone(page.document.time_zone)),
       drafts: toNamedThings(draftNames),
       emptyEvents: toNamedThings(emptyNames),
       metrics: toNamedThings(metrics),
@@ -224,6 +249,34 @@ export class ImportFactsService {
   FROM importItem WHERE importId = ?1 AND kind IN (SELECT value FROM json_each(?3))
   GROUP BY kind, documentJson ->> 'mode' ORDER BY 1, 2`,
       values: [importId, importRules.everybodyAskedSince, JSON.stringify(peopleKinds)],
+    });
+  }
+
+  /**
+   * Reads which components had downtime on the day of the reading and have none now. While one is down, that comes over with its
+   * status or its incident.
+   */
+  private readOutages(importId: string): Promise<IOutageRow[]> {
+    return this.reader.readAll<IOutageRow>({
+      sql: `SELECT component.documentJson ->> 'name' AS name, today.documentJson ->> 'firstDay' AS day, (
+    SELECT MAX(COALESCE(incident.documentJson ->> 'resolved_at', '9999-12-31T00:00:00Z'))
+    FROM importItem AS incident, json_each(incident.documentJson, '$.incident_updates') AS note,
+      json_each(note.value, '$.affected_components') AS affected
+    WHERE incident.importId = ?1 AND incident.kind = ?4
+      AND affected.value ->> 'code' = component.externalId
+      AND (affected.value ->> 'old_status' IN ('major_outage', 'partial_outage')
+        OR affected.value ->> 'new_status' IN ('major_outage', 'partial_outage'))
+  ) AS incidentEndsAt
+  FROM importItem AS today JOIN importItem AS component ON component.importId = ?1 AND component.kind = ?3
+    AND component.externalId = today.documentJson ->> 'componentId'
+  WHERE today.importId = ?1 AND today.kind = ?2
+    AND (today.documentJson ->> 'majorSeconds') + (today.documentJson ->> 'partialSeconds') > 0
+    AND component.documentJson ->> 'status' NOT IN ('major_outage', 'partial_outage')
+  ORDER BY component.documentJson ->> 'position', component.externalId`,
+      values: [
+        ...[importId, ImportItemKind.dayUnderWay],
+        ...[ImportItemKind.component, ImportItemKind.incident],
+      ],
     });
   }
 

@@ -80,6 +80,14 @@ export const importLeftRules: readonly IImportReportRule[] = [
     names: ({ components }) => components.uptimeHidden.names,
   },
   {
+    subject: ImportSubject.lostOutages,
+    count: ({ lostOutages }) => lostOutages.count,
+    title: (count) => `An outage of ${countThings(count, 'component')}`,
+    text: () =>
+      'Somebody set it by hand on the day of the import, and it was over before. Statuspage does not say when it was, so the uptime here is a little higher.',
+    names: ({ lostOutages }) => lostOutages.names,
+  },
+  {
     subject: ImportSubject.otherImages,
     count: ({ page }) => listOtherImages(page).length,
     title: () => 'Other images',

@@ -29,6 +29,7 @@ export enum ImportSubject {
   subscribeAgain = 'subscribeAgain',
   unconfirmedSubscribers = 'unconfirmedSubscribers',
   hiddenUptime = 'hiddenUptime',
+  lostOutages = 'lostOutages',
   otherImages = 'otherImages',
   otherColours = 'otherColours',
   senderAddress = 'senderAddress',

@@ -102,25 +102,39 @@ function readWords(page: IStatuspagePage): ISettingsPart {
     { label: words.links.support, url: toWholeAddress(page.support_url?.trim() ?? '') },
   ].filter(({ url }) => url !== '');
   const usableLinks = links.filter(isUsableLink);
+  const headline = readText('headline', page.headline);
+  const description = readText('description', page.page_description);
   return {
     fields: {
       name: page.name,
-      ...readText('headline', page.headline),
-      ...readText('description', page.page_description),
+      ...headline.fields,
+      ...description.fields,
       ...(zoneId === null ? {} : { timeZone: zoneId }),
       ...(usableLinks.length === 0 ? {} : { links: usableLinks }),
       ...(page.hidden_from_search ? { isHiddenFromSearch: true } : {}),
     },
-    problems: links
-      .filter((link) => !isUsableLink(link))
-      .map(({ label }) => ({ name: label, text: words.linkUnsafe })),
+    problems: [
+      ...headline.problems,
+      ...description.problems,
+      ...links
+        .filter((link) => !isUsableLink(link))
+        .map(({ label }) => ({ name: label, text: words.linkUnsafe })),
+    ],
   };
 }
 
-/** @returns a text that somebody has written; nothing for an empty one. */
-function readText(name: 'headline' | 'description', text: string | null): Partial<PageFields> {
+/**
+ * @returns a text that somebody has written; nothing for an empty one, and for one that the settings here would refuse at every
+ *   save. Cut off, it would end in the middle of a sentence.
+ */
+function readText(name: 'headline' | 'description', text: string | null): ISettingsPart {
   const written = text?.trim() ?? '';
-  return written === '' ? {} : { [name]: written };
+  const most = settingsLimits[name];
+  if (written.length > most) {
+    const problem = { name: words[name], text: words.textTooLong(written.length, most) };
+    return { fields: {}, problems: [problem] };
+  }
+  return { fields: written === '' ? {} : { [name]: written }, problems: [] };
 }
 
 /** @returns whether a reader can open a link. */

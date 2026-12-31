@@ -91,3 +91,85 @@ export function defineComponentImportTests(databases: IStatusStoreDatabases): vo
     ]);
   });
 }
+
+/**
+ * The tests of what an import leaves alone, does not know, and corrects.
+ *
+ * @param databases - opens the adapter's databases.
+ */
+export function defineComponentImportLimitTests(databases: IStatusStoreDatabases): void {
+  it('keeps the descriptions here when the old page has none', async () => {
+    const { firstContent } = await openComponentServers(databases);
+    const { componentGroups, componentImports, components } = firstContent;
+    const group = {
+      ...{ id: 'group0000001', name: 'Payments', description: null, position: 3 },
+      ...{ createdAtMs: 1, updatedAtMs: 2 },
+    };
+    const description = 'Typed here';
+    await componentImports.writeGroups(describeRequest('i1'), [group]);
+    await componentImports.writeComponents(describeRequest('i2'), [describeImported()]);
+    await componentGroups.change(describeRequest('c1'), group.id, { description });
+    await components.change(describeRequest('c2'), 'component001', { description });
+
+    for (const empty of [null, ' ']) {
+      const parts = { description: empty };
+      await componentImports.writeGroups(describeRequest(`g${String(empty)}`), [
+        { ...group, ...parts },
+      ]);
+      await componentImports.writeComponents(describeRequest(`p${String(empty)}`), [
+        describeImported(parts),
+      ]);
+    }
+
+    expect(await componentGroups.list('page')).toMatchObject([{ description }]);
+    expect(await components.list('page')).toMatchObject([{ description }]);
+  });
+
+  it('knows nothing of a component before the import when the old page hides its uptime', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const hidden = { isUptimeShown: false };
+
+    await firstContent.componentImports.writeComponents(describeRequest('i1'), [
+      describeImported(hidden),
+      describeImported({
+        ...{ ...hidden, id: 'component002' },
+        ownStatus: ComponentStatus.majorOutage,
+      }),
+    ]);
+
+    expect(await readSpans(first, 'component001')).toEqual([
+      { status: 'operational', startedAt: startMs, endedAt: null },
+    ]);
+    expect(await readSpans(first, 'component002')).toEqual([
+      { status: 'major_outage', startedAt: startMs, endedAt: null },
+    ]);
+  });
+}
+
+/**
+ * The tests of the downtime of past days.
+ *
+ * @param databases - opens the adapter's databases.
+ */
+export function defineComponentDayImportTests(databases: IStatusStoreDatabases): void {
+  it('writes a day again when the old page has corrected it', async () => {
+    const { first, firstContent } = await openComponentServers(databases);
+    const { componentImports } = firstContent;
+    const day = { componentId: 'component001', day: '2026-12-20' };
+    await componentImports.writeComponents(describeRequest('i1'), [describeImported()]);
+
+    await componentImports.writeDays(describeRequest('i2'), [
+      { ...day, majorSeconds: 600, partialSeconds: 0 },
+    ]);
+    await componentImports.writeDays(describeRequest('i3'), [
+      { ...day, majorSeconds: 60, partialSeconds: 5 },
+    ]);
+
+    expect(
+      await first.reader.readAll<object>({
+        sql: 'SELECT day, majorSeconds, partialSeconds FROM componentDay',
+        values: [],
+      }),
+    ).toEqual([{ day: '2026-12-20', majorSeconds: 60, partialSeconds: 5 }]);
+  });
+}

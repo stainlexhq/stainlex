@@ -145,6 +145,28 @@ describe('ImportUptimeService (F50, task 1803)', () => {
     expect(second?.uptime?.uptimePercent).toBe(toStatuspagePercent(273 + 3_600, 0, 90));
   });
 
+  it('shows no uptime from before the import when Statuspage hides it', async () => {
+    const account = readAccountWithDowntime();
+    account.components = account.components.map((one) =>
+      one.id === 'component004' ? { ...one, showcase: false } : one,
+    );
+    account.incidents = [];
+    await openWith(account);
+    await world.bringOver();
+    const pageId = account.page.id;
+
+    await world.contents.components.change(
+      { seenRevision: null, change: { ...changeBy, id: 'show', pageId } },
+      'component004',
+      { isUptimeShown: true },
+    );
+    world.access.clock.advance(hourMs);
+
+    const { uptime } = await world.findPublicComponent('component004');
+    // Only today counts. Statuspage had downtime on the day before, and nobody here knows of it.
+    expect(uptime?.runs).toEqual([{ firstDay: '2026-10-03', dayCount: 89, status: null }]);
+  });
+
   it('gives the figures that Statuspage gave for the recorded day', async () => {
     const localTimes = new LocalTimeService(world.access.clock);
     await world.bringOver();

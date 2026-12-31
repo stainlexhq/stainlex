@@ -60,6 +60,7 @@ export interface IImportDocuments {
   [ImportItemKind.unsubscribed]: IStatuspageSubscriber;
   [ImportItemKind.subscriberCounts]: StatuspageSubscriberCounts;
   [ImportItemKind.uptime]: IImportUptime;
+  [ImportItemKind.dayUnderWay]: IImportUptime;
   [ImportItemKind.choice]: IImportChoice;
 }
 

@@ -1,7 +1,7 @@
 ---
 title: The outage drill for Preview, its preparation (v1)
 version: 1
-status: written 2026-12-30, not yet done
+status: done 2026-12-30
 milestone: M24
 ---
 
@@ -61,15 +61,18 @@ All files are in a folder `drill` on the server, and nothing of it is in the rep
 the admin, 164 MB for the monitor and 36 MB for the proxy. All in all 390 to 430 MB stayed free, and with swap off and the doctor running beside them at
 least 310 MB. Nothing was killed. After a restart of the machine the admin was healthy 49 seconds after the boot.
 
+**Done on 2026-12-30,** right before the drill and not the day before. One key reached all three buckets, so it is **not proved that a key can be kept to
+its own bucket.** The times are IST, from the clock of the laptop.
+
 | What the agent measured | Time | Result |
 |---|---|---|
-| 3. Many writers at once, `drill-page` | | |
-| 3. The same, `drill-spare` | | |
-| 4. `/` shows the page on R2 | | |
-| 8. The doctor | | |
-| 9. A backup in a real store, and nobody else can read it | | |
-| 11. Moved while the old page was down | | |
-| From "Post update" to the page behind the CDN, three times | | |
+| 3. Many writers at once, `drill-page` | 15:27, 17 s | ok, 10 of 10 on all three lines |
+| 3. The same, `drill-spare` | 15:28, 16 s | ok, 10 of 10 on all three lines |
+| 4. `/` shows the page on R2 | 15:28 | Yes. `init` warned of the Cache-Control, rightly: the guide was wrong, and is corrected |
+| 8. The doctor | 15:31 | No error. Two notes: no drill yet, and Always Online |
+| 9. A backup in a real store, and nobody else can read it | 15:31 | Yes. 404 at the address of the page, and refused with HTTP 400 without a key |
+| 11. Moved while the old page was down | 15:36, 15 s for both commands | Refused, and named `--allow-older`; then published, with `Status/OldPagesMissing` |
+| From "Post update" to the page behind the CDN, three times | 15:39 to 15:40 | 6.7 s, 25.2 s and 25.5 s. Before the cache rule was corrected: 182 s, 25.9 s and 25.2 s |
 
 ## 2. The files
 
