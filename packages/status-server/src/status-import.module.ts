@@ -1,4 +1,4 @@
-import type { IStatusReader, IStatusStore } from '@stainlex/status';
+import type { IStatusStore } from '@stainlex/status';
 
 import type { ISourceApiClientParts } from './interfaces/i-source-api-client-parts.js';
 import type { IStatusImport, IStatusImportParts } from './interfaces/i-status-import.js';
@@ -29,6 +29,7 @@ import { ImportUptimeReaderService } from './services/import-uptime-reader.servi
 import { ImportWriteService } from './services/import-write.service.js';
 import { InstatusAccountService } from './services/instatus-account.service.js';
 import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
+import { InstatusPeopleReader } from './services/instatus-people-reader.service.js';
 import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
 import { OutageUptimeService } from './services/outage-uptime.service.js';
 import { pause } from './services/pause.function.js';
@@ -95,13 +96,13 @@ function createWriters(
 /**
  * Builds what reads each service that a page can be imported from (F50, task 1908).
  *
- * @param reader - knows the time zone of the page here.
+ * @param store - knows the time zone of the page here, and whom an earlier import brought.
  * @param staging - keeps what was read.
  * @param clientParts - what calls the services, and the public page of an incident.
  * @returns one reader for each.
  */
 export function createImportSources(
-  reader: IStatusReader,
+  store: Pick<IStatusStore, 'outsideWrites' | 'reader'>,
   staging: ImportStagingService,
   clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'> &
     Pick<IStatusImportParts, 'guardedFetch'>,
@@ -117,8 +118,13 @@ export function createImportSources(
       new InstatusAccountService(clientParts),
       staging,
       {
+        people: new InstatusPeopleReader(
+          staging,
+          new ImportMissingService(store, staging, clock),
+          clock,
+        ),
         postmortems: new InstatusPostmortemService(guardedFetch, staging),
-        uptimes: new OutageUptimeService(reader, staging, clock),
+        uptimes: new OutageUptimeService(store.reader, staging, clock),
       },
       clock,
     ),
@@ -142,7 +148,7 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
   const writers = createWriters(store, parts, staging, subscribers);
   const previews = new ImportPreviewService(new ImportFactsService(reader, staging, subscribers));
   const clientParts = { clock, httpRequester, pause };
-  const sources = createImportSources(reader, staging, {
+  const sources = createImportSources(store, staging, {
     ...{ ...clientParts, guardedFetch: parts.guardedFetch },
   });
   const pageReader = new ImportReaderService(leases, staging, sources, clientParts);

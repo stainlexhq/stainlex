@@ -27,11 +27,14 @@ import {
 } from './instatus-answer.function.js';
 import { toInstatusPage } from './instatus-page.function.js';
 import { takeInstatusRows } from './instatus-thing.function.js';
+import type { InstatusPeopleReader } from './instatus-people-reader.service.js';
 import type { InstatusPostmortemService } from './instatus-postmortem.service.js';
 import type { OutageUptimeService } from './outage-uptime.service.js';
 
 /** What the reader of Instatus works with besides. */
 interface IInstatusReaderParts {
+  /** Reads who is subscribed. */
+  people: Pick<InstatusPeopleReader, 'askAccess' | 'read'>;
   /** Finds out which postmortems everybody can read. */
   postmortems: InstatusPostmortemService;
   /** Works the days out from the outages. */
@@ -64,8 +67,8 @@ function toProgress(
  * - **What the public page does not show never comes into the staging table,** in no field: Instatus lists private incidents and their
  *   outages among the others. They are counted, and nobody's name is kept.
  * - Each thing is turned into the shape that the rest of the import knows (`instatus-thing.function.ts`), field by field.
- * - **Who is subscribed is not read here yet.** Task 1909 asks for the people in {@link readAccount}, after the settings and before the
- *   lists, so that a key that may not read them says so before the reading that takes long.
+ * - **Whether the key may read who is subscribed is asked first,** before the reading that takes long. The people come last, so that the
+ *   list is as new as it can be, and everything else is there without them.
  */
 export class InstatusSourceReader implements IImportSourceReader {
   /** @inheritdoc */
@@ -93,9 +96,11 @@ export class InstatusSourceReader implements IImportSourceReader {
 
   /** @inheritdoc */
   async readAccount(run: IImportRun): Promise<void> {
+    await this.parts.people.askAccess(run);
     await this.readSettings(run);
     for (const list of instatusLists) await this.readList(run, list);
     await this.parts.uptimes.workOut(run.importId);
+    await this.parts.people.read(run);
   }
 
   /** Reads the settings of the page, unless they are read. */

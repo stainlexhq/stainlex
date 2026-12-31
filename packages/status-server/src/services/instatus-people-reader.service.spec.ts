@@ -11,7 +11,6 @@ import {
   instatusPerson as person,
   type IInstatusPersonRow,
   type IPeopleAnswer,
-  listPeople,
   roleRefusal,
 } from '../test-support/instatus-people-world.spec-support.js';
 import { describeImportReport } from './describe-import.function.js';
