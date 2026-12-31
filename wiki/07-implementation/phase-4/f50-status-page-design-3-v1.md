@@ -309,6 +309,7 @@ ten minutes.
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |
 
+*(2026-12-31: [the load proof](f50-load-proof-v1.md) has a measured figure for each row but the readers and D1, and what does not hold.)*
 Rows marked "budget" are limits that a test holds, not measurements. Row sizes are estimates until M23 measures them.
 
 **What gives way first?** Email. Not our queue but the provider's rate and daily limit. §10.2 is built around that.
