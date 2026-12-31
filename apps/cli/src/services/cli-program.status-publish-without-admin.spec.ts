@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExitCode } from '../enums/exit-code.enum.js';
 import type { IStatusEmergencyPublishJsonReport } from '../interfaces/i-status-emergency-publish-json-report.js';
+import { readServedFile } from './served-folder.spec-support.js';
 import { AbandonedPage } from './status-without-admin.spec-support.js';
 
 let page: AbandonedPage;
@@ -28,10 +29,7 @@ async function move(
 
 /** Reads a published file as a web server over the folder does. */
 async function readPublished(key: string): Promise<Buffer | null> {
-  const path = join(page.folder, 'page', key);
-  return readFile(path)
-    .catch(() => readFile(join(path, 'index.html')))
-    .catch(() => null);
+  return readServedFile(join(page.folder, 'page'), key);
 }
 
 beforeEach(async () => {

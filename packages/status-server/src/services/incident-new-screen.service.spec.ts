@@ -60,6 +60,9 @@ describe('the screen that reports a problem (F50, task 1751)', () => {
     );
     expect(readWords(asked)).toContain('Readers will see London time');
     expect(readWords(asked)).toContain('Started 29 Dec, 10:42');
+    // The admin's script writes the time over the one `*`, and must come to the same words.
+    const [, pattern = ''] = /data-pattern="([^"]*)"/.exec(asked) ?? [];
+    expect(pattern.split('*')).toEqual(['Started ', '']);
     // The person moved meanwhile: the times of the form stay those of its own zone.
     screens.zoneCookie = 'America/New_York';
     const answer = await screens.submit(asked, marker, {});
