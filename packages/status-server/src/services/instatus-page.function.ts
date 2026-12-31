@@ -61,17 +61,22 @@ function isPrivate(row: InstatusRow): boolean {
   return row.text('pageType') !== instatusPublicPage;
 }
 
+/** @returns where the readers of a page find it: at a domain of its own, or at Instatus's. */
+function readAddress(row: InstatusRow): string | null {
+  const own = toHostAddress(`${row.text('subdomain')}.instatus.com`);
+  return toHostAddress(row.optionalText('customDomain')) ?? own;
+}
+
 /**
  * Reads what the import needs to know of each page of an account (F50, task 1908).
  *
  * @param row - the page.
- * @returns the page: a domain of its own is where its readers go.
+ * @returns the page.
  */
 export function toInstatusAccountPage(row: InstatusRow): IAccountPage {
-  const own = toHostAddress(`${row.text('subdomain')}.instatus.com`);
   return {
     ...{ id: row.id(), name: row.text('name'), isPrivate: isPrivate(row) },
-    url: toHostAddress(row.optionalText('customDomain')) ?? own,
+    url: readAddress(row),
   };
 }
 
@@ -92,6 +97,6 @@ export function toInstatusPage(row: InstatusRow): IStagedPage {
     css_link_color: readColour(row),
     transactional_logo: { ...unknownImage, original_url: readImage(row, 'logoUrl') },
     favicon_logo: { ...unknownImage, url: readImage(row, 'faviconUrl') },
-    notes: toNotes(row),
+    ...{ address: readAddress(row), notes: toNotes(row) },
   };
 }

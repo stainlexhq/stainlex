@@ -28,6 +28,7 @@ import { ImportUptimeReaderService } from './services/import-uptime-reader.servi
 import { ImportWriteService } from './services/import-write.service.js';
 import { InstatusAccountService } from './services/instatus-account.service.js';
 import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
+import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
 import { OutageUptimeService } from './services/outage-uptime.service.js';
 import { pause } from './services/pause.function.js';
 import { StatuspageAccountService } from './services/statuspage-account.service.js';
@@ -94,15 +95,16 @@ function createWriters(
  *
  * @param reader - knows the time zone of the page here.
  * @param staging - keeps what was read.
- * @param clientParts - what calls the services.
+ * @param clientParts - what calls the services, and the public page of an incident.
  * @returns one reader for each.
  */
 export function createImportSources(
   reader: IStatusReader,
   staging: ImportStagingService,
-  clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'>,
+  clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'> &
+    Pick<IStatusImportParts, 'guardedFetch'>,
 ): readonly IImportSourceReader[] {
-  const { clock } = clientParts;
+  const { clock, guardedFetch } = clientParts;
   return [
     new StatuspageSourceReader(
       new StatuspageAccountService(clientParts),
@@ -112,7 +114,10 @@ export function createImportSources(
     new InstatusSourceReader(
       new InstatusAccountService(clientParts),
       staging,
-      new OutageUptimeService(reader, staging, clock),
+      {
+        postmortems: new InstatusPostmortemService(guardedFetch, staging),
+        uptimes: new OutageUptimeService(reader, staging, clock),
+      },
       clock,
     ),
   ];
@@ -135,7 +140,9 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
   const writers = createWriters(store, parts, staging, subscribers);
   const previews = new ImportPreviewService(new ImportFactsService(reader, staging, subscribers));
   const clientParts = { clock, httpRequester, pause };
-  const sources = createImportSources(reader, staging, clientParts);
+  const sources = createImportSources(reader, staging, {
+    ...{ ...clientParts, guardedFetch: parts.guardedFetch },
+  });
   const pageReader = new ImportReaderService(leases, staging, sources, clientParts);
   return {
     ...{ reader: pageReader, staging, previews, choices, ...writers },

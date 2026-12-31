@@ -66,6 +66,8 @@ export interface IImportLeftFacts {
   hiddenEventCount: number;
   /** Things with a state that nobody here knows. */
   unknownThings: INamedThings;
+  /** Incidents with a postmortem that was not found on their public page. It may be a draft, so it stays behind. */
+  unprovenPostmortems: INamedThings;
   /** Announcements that readers see there now. There is no place for them here. */
   notices: INamedThings;
   /** Incidents that say by themselves how much of the time counts as down: here the uptime of their days differs. */

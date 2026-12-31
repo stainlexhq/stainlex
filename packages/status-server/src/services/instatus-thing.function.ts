@@ -14,8 +14,12 @@ import {
 } from './instatus-event.function.js';
 import type { InstatusRow } from './instatus-row.service.js';
 
-/** Takes a row apart into the things in it. The number is its place in the list, from 1. */
-type ListThings = (row: InstatusRow, position: number) => IInstatusThing[];
+/** Takes a row apart into the things in it. The number is its place in the list, from 1; the ids are those of public postmortems. */
+type ListThings = (
+  row: InstatusRow,
+  position: number,
+  publicPostmortems: ReadonlySet<string>,
+) => IInstatusThing[];
 
 /**
  * @returns an outage as a row of the staging table, under the id of its component first, so that those of one stand together.
@@ -66,7 +70,9 @@ function toNamedItem(
 const listThings: Readonly<Record<InstatusListKind, ListThings>> = {
   [ImportItemKind.outage]: (row) => [{ row, toItem: () => toOutageItem(row) }],
   [ImportItemKind.component]: listComponentThings,
-  [ImportItemKind.incident]: (row) => [{ row, toItem: () => toIncidentItem(row) }],
+  [ImportItemKind.incident]: (row, _position, publicPostmortems) => [
+    { row, toItem: () => toIncidentItem(row, publicPostmortems) },
+  ],
   [ImportItemKind.maintenance]: (row) => [{ row, toItem: () => toMaintenanceItem(row) }],
   // One that was deleted is no template any more, and a notice that is hidden no notice.
   [ImportItemKind.template]: (row) =>
@@ -94,6 +100,7 @@ function takeThing({ row, toItem }: IInstatusThing): IImportItem | string | null
  * @param kind - the list.
  * @param rows - what one answer had.
  * @param firstPosition - the place of the first of them in the list, from 1.
+ * @param publicPostmortems - the ids of the updates that are postmortems everybody can read.
  * @returns what is staged, and what stays behind.
  * @throws {SourceUnreadableException} when a row is not as it should be. Then nothing of the answer is used.
  */
@@ -101,9 +108,10 @@ export function takeInstatusRows(
   kind: InstatusListKind,
   rows: readonly InstatusRow[],
   firstPosition: number,
+  publicPostmortems: ReadonlySet<string>,
 ): IInstatusTaking {
   const taken = rows
-    .flatMap((row, place) => listThings[kind](row, firstPosition + place))
+    .flatMap((row, place) => listThings[kind](row, firstPosition + place, publicPostmortems))
     .map(takeThing);
   return {
     items: taken.filter((one) => one !== null && typeof one !== 'string'),

@@ -130,9 +130,13 @@ function toEventItem(document: IStagedIncident): IImportItem<ImportItemKind.inci
  * **Its `description` is not looked at:** Instatus writes that by itself, and the public page does not show it.
  *
  * @param row - the incident.
+ * @param publicPostmortems - the ids of the updates that are postmortems everybody can read. Any other one is not staged.
  * @returns its row for the staging table; `null` when the public page does not show it, whatever else it has.
  */
-export function toIncidentItem(row: InstatusRow): IImportItem<ImportItemKind.incident> | null {
+export function toIncidentItem(
+  row: InstatusRow,
+  publicPostmortems: ReadonlySet<string>,
+): IImportItem<ImportItemKind.incident> | null {
   if (!isPublished(row)) return null;
   const written = row.rows('updates');
   const isPostmortem = (update: InstatusRow): boolean =>
@@ -146,7 +150,9 @@ export function toIncidentItem(row: InstatusRow): IImportItem<ImportItemKind.inc
   return toEventItem({
     ...toCommonParts(row),
     ...nothingPlanned,
-    ...readPostmortem(written.filter(isPostmortem)),
+    ...readPostmortem(
+      written.filter((update) => isPostmortem(update) && publicPostmortems.has(update.id())),
+    ),
     ...{ status: row.word('status', instatusIncidentStates), created_at: row.time('started') },
     resolved_at: row.timeOrNull('resolved'),
     incident_updates: toIncidentUpdates(sortUpdates(updates)).toReversed(),

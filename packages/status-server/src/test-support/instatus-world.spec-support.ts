@@ -7,6 +7,7 @@ import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IImportResult } from '../interfaces/i-import-run.js';
+import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { IStatusImport } from '../interfaces/i-status-import.js';
 import { ImportFactsService } from '../services/import-facts.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
@@ -30,7 +31,7 @@ export class InstatusWorld {
   /** When each request came, by the clock. */
   readonly requestTimes: number[] = [];
 
-  /** Answers for the images of the page. */
+  /** Answers for the images of the page, and for the public pages of its incidents, which show everything that was written. */
   readonly images = new FakeGuardedFetch();
 
   /** What a person can change on the page here. */
@@ -52,6 +53,13 @@ export class InstatusWorld {
       reportFailure: (line): never => {
         throw new Error(line);
       },
+    });
+    this.images.rules.set('larkmoor.instatus.com', (path) => {
+      const incident = instatus.account.incidents.find(({ id }) => path === `/${id as string}`);
+      const updates = (incident?.updates ?? []) as readonly IJsonObject[];
+      return {
+        text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
+      };
     });
     instatus.onRequest = (path): void => {
       this.requestTimes.push(clock.now().getTime());
@@ -94,7 +102,9 @@ export class InstatusWorld {
       return Promise.resolve();
     };
     const clientParts = { clock, httpRequester: this.instatus, pause };
-    const sources = createImportSources(reader, staging, clientParts);
+    const sources = createImportSources(reader, staging, {
+      ...{ ...clientParts, guardedFetch: this.images },
+    });
     const pageReader = new ImportReaderService(leases, staging, sources, clientParts);
     const reading = await new ImportReadingService(sources, pageReader, staging, reader).read({
       ...{ source: ImportSource.instatus, apiKey: instatusStandInKey, signal, pageId: null },

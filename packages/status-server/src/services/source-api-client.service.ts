@@ -67,6 +67,16 @@ export class SourceApiClient {
     }
   }
 
+  /**
+   * Waits for the next turn, and takes it for a request that somebody else makes without the key, so that all keep to one pace.
+   * Rejects with the signal's reason after a stop.
+   */
+  async takeTurn(): Promise<void> {
+    await this.waitForTurn();
+    await this.parts.beforeRequest();
+    this.waitFrom(this.parts.api.intervalMs);
+  }
+
   private get nowMs(): number {
     return this.parts.clock.now().getTime();
   }
@@ -93,10 +103,8 @@ export class SourceApiClient {
 
   /** Makes one request, when its time has come. */
   private async request(path: string): Promise<IMonitorHttpExchange> {
-    const { api, apiKey, beforeRequest, httpRequester, signal } = this.parts;
-    await this.waitForTurn();
-    await beforeRequest();
-    this.waitFrom(api.intervalMs);
+    const { api, apiKey, httpRequester, signal } = this.parts;
+    await this.takeTurn();
     const exchange = await httpRequester.send(
       {
         method: 'GET',

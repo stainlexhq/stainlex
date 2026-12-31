@@ -18,6 +18,8 @@ export enum ImportItemKind {
   maintenance = 'maintenance',
   /** When a component did not work, of a service that lists that (task 1908). What the public page does not show is not among them. */
   outage = 'outage',
+  /** Whether everybody can read a postmortem, of a service that does not say it. It never has the text. */
+  postmortem = 'postmortem',
   /** A template for incidents. */
   template = 'template',
   /** What a metric is; its points cannot be read. */

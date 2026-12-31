@@ -27,7 +27,16 @@ import {
 } from './instatus-answer.function.js';
 import { toInstatusPage } from './instatus-page.function.js';
 import { takeInstatusRows } from './instatus-thing.function.js';
+import type { InstatusPostmortemService } from './instatus-postmortem.service.js';
 import type { OutageUptimeService } from './outage-uptime.service.js';
+
+/** What the reader of Instatus works with besides. */
+interface IInstatusReaderParts {
+  /** Finds out which postmortems everybody can read. */
+  postmortems: InstatusPostmortemService;
+  /** Works the days out from the outages. */
+  uptimes: OutageUptimeService;
+}
 
 const nothingTaken: IInstatusTaking = { items: [], hiddenCount: 0, unknownNames: [] };
 
@@ -65,13 +74,13 @@ export class InstatusSourceReader implements IImportSourceReader {
   /**
    * @param accounts - knows the pages of an account.
    * @param staging - keeps what was read.
-   * @param uptimes - works the days out from the outages.
+   * @param parts - what it works with besides.
    * @param clock - the only source of now.
    */
   constructor(
     private readonly accounts: Pick<InstatusAccountService, 'listPages'>,
     private readonly staging: ImportStagingService,
-    private readonly uptimes: OutageUptimeService,
+    private readonly parts: IInstatusReaderParts,
     private readonly clock: IClock,
   ) {}
 
@@ -86,7 +95,7 @@ export class InstatusSourceReader implements IImportSourceReader {
   async readAccount(run: IImportRun): Promise<void> {
     await this.readSettings(run);
     for (const list of instatusLists) await this.readList(run, list);
-    await this.uptimes.workOut(run.importId);
+    await this.parts.uptimes.workOut(run.importId);
   }
 
   /** Reads the settings of the page, unless they are read. */
@@ -119,23 +128,30 @@ export class InstatusSourceReader implements IImportSourceReader {
 
   /** Reads one page of a list, and writes its rows together with how far the list is now. */
   private async readPage(
-    { client, importId, pageId }: IImportRun,
+    run: IImportRun,
     { isOptional, kind, name, version }: IInstatusList,
     before: IImportListProgress | undefined,
   ): Promise<void> {
+    const { client, importId, pageId } = run;
     const page = before?.nextPage ?? 1;
     const path = toInstatusListPath(`/${version}/${encodeURIComponent(pageId)}/${name}`, page);
     const answer = await client.read(path);
     const isRefused = isOptional && isRoleRefused(answer);
     const rows = isRefused ? [] : requireInstatusRows(path, answer);
-    const taking = takeInstatusRows(kind, rows, (page - 1) * instatusApi.pageSize + 1);
+    // Before anything of the answer is staged: a draft never is.
+    const publicPostmortems = await this.parts.postmortems.listPublic(
+      run,
+      kind === ImportItemKind.incident ? rows : [],
+    );
+    const firstPosition = (page - 1) * instatusApi.pageSize + 1;
+    const taking = takeInstatusRows(kind, rows, firstPosition, publicPostmortems);
     const progress = toProgress(before, taking, this.toStep(page + 1, isRefused));
     // Only an empty page is surely the last one.
     const state = rows.length === 0 ? ImportItemState.read : ImportItemState.waiting;
     // The groups are among the components, and have a kind of their own.
     const listKinds = kind === ImportItemKind.component ? [ImportItemKind.componentGroup] : [];
     await this.staging.save(importId, [
-      ...(await this.uptimes.withStatusStart(importId, taking.items)),
+      ...(await this.parts.uptimes.withStatusStart(importId, taking.items)),
       ...listKinds.map((other) => toListItem(other, state, this.toStep(page + 1, isRefused))),
       toListItem(kind, state, progress),
     ]);
