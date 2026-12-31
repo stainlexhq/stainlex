@@ -15,8 +15,15 @@ import { readPage } from './read-page.function.js';
 
 /** What the part publishes with. */
 interface IPublishers {
-  /** Makes the publisher of a page, which calls `noteAnswer` each time the store has answered. */
-  createPass: (pageId: string, noteAnswer: () => void) => Pick<PublishPassService, 'publish'>;
+  /**
+   * Makes the publisher of a page, which calls `noteAnswer` each time the store has answered, and publishes nothing of what it has read
+   * while `isHeld` says so.
+   */
+  createPass: (
+    pageId: string,
+    noteAnswer: () => void,
+    isHeld: () => Promise<boolean>,
+  ) => Pick<PublishPassService, 'publish'>;
   /** Catches a restored database up first. */
   catchUp: Pick<RestoreCatchUpService, 'prepare'>;
 }
@@ -62,11 +69,13 @@ export class PublishingPartService implements ITickPart {
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
     if (!(await this.publishers.catchUp.prepare(page.id))) return;
     // Before an import has brought the open incidents, the page would be green during an outage.
-    if (await isPublishingHeld(this.store.reader, this.nowMs)) return;
+    if (await this.isHeld()) return;
     noteProgress();
-    this.pass ??= this.publishers.createPass(page.id, () => {
-      this.noteProgress?.();
-    });
+    this.pass ??= this.publishers.createPass(
+      page.id,
+      () => this.noteProgress?.(),
+      () => this.isHeld(),
+    );
     await this.pass.publish();
     await this.store.outsideWrites.write([
       {
@@ -104,6 +113,11 @@ export class PublishingPartService implements ITickPart {
       values: [],
     });
     if (page === undefined) return null;
-    return (await isPublishingHeld(this.store.reader, this.nowMs)) ? null : page.revision;
+    return (await this.isHeld()) ? null : page.revision;
+  }
+
+  /** @returns whether the page must wait for an import. */
+  private isHeld(): Promise<boolean> {
+    return isPublishingHeld(this.store.reader, this.nowMs);
   }
 }

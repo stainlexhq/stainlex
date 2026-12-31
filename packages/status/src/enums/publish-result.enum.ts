@@ -9,4 +9,6 @@ export enum PublishResult {
    * ones; the next pass that runs a minute later, whoever runs it, finds them by their entity tags and puts them right.
    */
   overtaken = 'overtaken',
+  /** What was read must not be public yet, so nothing was written. Readers keep the last page. */
+  held = 'held',
 }

@@ -98,22 +98,27 @@ export class ImportWriteService {
     const sourcePageId = start.externalId;
     const begun = await staging.find(importId, ImportItemKind.writing, sourcePageId);
     if (begun === null) {
-      return { sourcePageId, hasIncidents: false, note: await this.createNote(importId) };
+      const note = await this.createNote(importId, sourcePageId);
+      return { sourcePageId, hasIncidents: false, note };
     }
-    const { signAtMs, stoppedAtMs, step: _step, ...rest } = begun.document;
-    const note = { ...rest, stoppedAtMs: stoppedAtMs ?? signAtMs };
+    const note = { ...toStoppedFacts(begun.document), report: begun.document.report };
     return { sourcePageId, note, hasIncidents: begun.state === ImportItemState.read };
   }
 
-  /** Notes what the preview says and what was here before the first row, since afterwards nobody could tell. */
-  private async createNote(importId: string): Promise<IWritingRun['note']> {
-    const { changes, choices, clock, previews } = this.parts;
+  /**
+   * Notes what the preview says and what was here before the first row, since afterwards nobody could tell. After a stop everything can
+   * be read afresh: then what was here, and when it began and stopped, is what the stopped import has noted.
+   */
+  private async createNote(importId: string, sourcePageId: string): Promise<IWritingRun['note']> {
+    const { changes, choices, clock, previews, staging } = this.parts;
     const report = await previews.createReport(importId);
     if (report === null) throw new ImportNotReadException();
     if (report.obstacle !== null) throw new ImportRefusedException(report.obstacle);
     if (report.question !== null && (await choices.find(importId)) === null) {
       throw new ImportQuestionOpenException(report.question.count);
     }
+    const stopped = await staging.findNewest(ImportItemKind.writing, sourcePageId);
+    if (stopped !== null) return { ...toStoppedFacts(stopped.document), report };
     const knownRows = await changes.listKnownRows();
     return { report, knownRows, beganAtMs: clock.now().getTime(), stoppedAtMs: null };
   }
@@ -183,4 +188,14 @@ export class ImportWriteService {
     await staging.complete(importId, sourcePageId, result);
     return result;
   }
+}
+
+/** @returns what an import that was stopped hands on to whatever goes on with it. */
+function toStoppedFacts({
+  beganAtMs,
+  knownRows,
+  signAtMs,
+  stoppedAtMs,
+}: IImportWritingNote): Omit<WritingStart['note'], 'report'> {
+  return { beganAtMs, knownRows, stoppedAtMs: stoppedAtMs ?? signAtMs };
 }

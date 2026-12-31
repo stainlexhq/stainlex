@@ -145,6 +145,29 @@ describe('the import in trouble (F50, task 1808)', () => {
     expect(await screens.query('SELECT kind FROM importItem')).toEqual([{ kind: 'result' }]);
   }, 60_000);
 
+  it('still knows what a stopped import brought, and when it stopped, once everything is read afresh', async () => {
+    await screens.readAccount();
+    await breakWriting();
+    await screens.apply();
+    const readNotes = (): Promise<object[]> =>
+      screens.query(`SELECT documentJson ->> 'beganAtMs' AS beganAtMs, documentJson ->> 'knownRows' AS knownRows,
+          COALESCE(documentJson ->> 'stoppedAtMs', documentJson ->> 'signAtMs') AS stoppedAtMs
+        FROM importItem WHERE kind = 'writing' ORDER BY readAt`);
+    const [stopped] = await readNotes();
+
+    screens.access.clock.advance(minuteMs);
+    await screens.readAccount(standInKey, '/import?again=yes');
+    await screens.apply();
+    expect(await readNotes()).toEqual([stopped, stopped]);
+
+    await mendWriting();
+    await screens.post(importForms.goOn);
+    await screens.finishWork();
+    const text = await screens.readText();
+    expect(text).toContain('7 components');
+    expect(text).toContain('5 maintenances');
+  }, 60_000);
+
   it('writes nothing more once its lease is lost', async () => {
     await screens.readAccount();
     const { leases } = screens.access.server.store;

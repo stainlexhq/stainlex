@@ -238,6 +238,24 @@ export class ImportStagingService {
   }
 
   /**
+   * Reads the row of the newest import that has it.
+   *
+   * @param kind - what the row is.
+   * @param externalId - its id.
+   * @returns the row; `null` when no import has it.
+   */
+  async findNewest<TKind extends ImportItemKind>(
+    kind: TKind,
+    externalId: string,
+  ): Promise<IImportItem<TKind> | null> {
+    const [item] = await this.select(kind, {
+      sql: 'kind = ?1 AND externalId = ?2 ORDER BY readAt DESC LIMIT 1',
+      values: [kind, externalId],
+    });
+    return item ?? null;
+  }
+
+  /**
    * Finds a row about which something must still be asked.
    *
    * @param importId - the import.

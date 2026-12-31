@@ -164,9 +164,9 @@ export function createTickLoop(
     store,
     {
       catchUp: options.restoreCatchUp,
-      createPass: (pageId, noteAnswer): PublishPassService =>
+      createPass: (pageId, noteAnswer, isHeld): PublishPassService =>
         statusModule.createPublishPass({
-          ...{ store, isEmergencyFile },
+          ...{ store, isEmergencyFile, isHeld },
           target: new WatchedPublishTarget(target, noteAnswer),
           settings: { pageId, publicUrl, signUp: findSignUp(options), generator },
         }),

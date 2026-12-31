@@ -71,10 +71,22 @@ export class PublishPassService {
     return { ...outcome, diagnostics: [...intakes.drainReports(), ...outcome.diagnostics] };
   }
 
-  /** Publishes the page if it has changed, or if the store is not as it should be. */
+  /** Reads the page, and publishes it unless it must not be public yet. */
   private async publishRound(ownSerials: Set<number>): Promise<IPublishRoundOutcome> {
-    const { oldFiles, plans, starts } = this.services;
+    const { isHeld, starts } = this.services;
     const start = await starts.readStart(this.settings.pageId, ownSerials);
+    // Listing a large store takes long, so what was allowed before it may not be any more.
+    if (!(await isHeld())) return this.publishRead(start, ownSerials);
+    const serial = start.state.manifest?.serial ?? 0;
+    return { result: PublishResult.held, serial, isSettled: true, diagnostics: [] };
+  }
+
+  /** Publishes the page if it has changed, or if the store is not as it should be. */
+  private async publishRead(
+    start: IPublishStart,
+    ownSerials: Set<number>,
+  ): Promise<IPublishRoundOutcome> {
+    const { oldFiles, plans } = this.services;
     const { manifest } = start.state;
     const model = this.mapModel(
       start,

@@ -98,7 +98,7 @@ $ docker compose exec -e STATUSPAGE_API_KEY status stainlex status import status
 
 - **Nobody is told:** no status update about old incidents, and none about planned downtime that came over. For downtime to come, switch its emails on yourself.
 - **The page is published once your incidents are here,** so that it does not look well during an outage. The first publishing writes a file for each incident. With years of history that can take some minutes.
-- **If it stops in the middle,** nothing is lost. Press **Go on** on the screen, or run the command again. A server that starts again goes on by itself. Do not wait long: after ten minutes the page is published as it is, and incidents may be missing. The admin's first screen says so.
+- **If it stops in the middle,** nothing is lost. Press **Go on** on the screen, or run the command again. A server that starts again goes on by itself. Do not wait long: after ten minutes, or twenty while the import is at work again, the page is published as it is, and incidents may be missing. The admin's first screen says so.
 
 At the end the report says what came over, and names what to look at, such as an image that could not be fetched. After a later import it says only what is new and what was refreshed.
 

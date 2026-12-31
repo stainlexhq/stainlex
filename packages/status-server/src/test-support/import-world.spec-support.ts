@@ -1,5 +1,6 @@
 import {
   createStatusModule,
+  type IPublishTarget,
   type ISiteComponent,
   type ISiteModel,
   type IStatusContentServices,
@@ -19,6 +20,7 @@ import { ImportReaderService } from '../services/import-reader.service.js';
 import { ImportStagingService } from '../services/import-staging.service.js';
 import type { ImportSubscriberService } from '../services/import-subscriber.service.js';
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
+import { PublishingPartService } from '../services/publishing-part.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatuspageImport } from '../statuspage-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
@@ -198,6 +200,33 @@ export class ImportWorld {
     return new Map(
       [...access.publishTarget.files].map(([key, { bytes }]) => [key, decoder.decode(bytes)]),
     );
+  }
+
+  /**
+   * Builds the part of a server that publishes the page to the store of this world.
+   *
+   * @param target - the way to that store; a spec may do something on it.
+   */
+  createPublishing(target: IPublishTarget = this.access.publishTarget): PublishingPartService {
+    const { parts, server } = this.access;
+    const { store } = server;
+    return new PublishingPartService(
+      store,
+      {
+        createPass: (pageId, _noteAnswer, isHeld) =>
+          createStatusModule(parts).createPublishPass({
+            ...{ store, target, isHeld, isEmergencyFile: null },
+            settings: { pageId, publicUrl: 'https://status.example.com', generator: '0.0.0-test' },
+          }),
+        catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) },
+      },
+      parts,
+    );
+  }
+
+  /** @returns the front page that is public now; empty before the first one. */
+  readFrontPage(): string {
+    return new TextDecoder().decode(this.access.publishTarget.files.get('index.html')?.bytes);
   }
 
   /** @returns a component as readers get it now. */

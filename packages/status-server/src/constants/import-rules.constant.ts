@@ -21,6 +21,8 @@ export const importRules = {
   choiceLookMs: 1_000,
   /** How long after the first stop of an import that writes the page is not published. */
   publishingHeldMs: 600_000,
+  /** The same while an import is at work, which may bring the incidents any moment. */
+  publishingHeldAtWorkMs: 1_200_000,
   /** How often a server that starts looks whether the lease of one that has died, or of a command, is free. */
   leaseRetryMs: 10_000,
 } as const;

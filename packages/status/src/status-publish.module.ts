@@ -66,6 +66,7 @@ export function createPublishPassServices(
   { clock, random }: IStatusModuleParts,
 ): IPublishPassServices {
   const { carriedFiles = {}, isNoted = true, settings, store, target } = pass;
+  const { isHeld = (): Promise<boolean> => Promise.resolve(false) } = pass;
   const { outsideWrites, reader } = store;
   const rows = new SiteRowsService(reader);
   const mapper = new SiteModelMapperService();
@@ -83,6 +84,7 @@ export function createPublishPassServices(
   const deletes = new PublishDeleteService(target, clock, new StoreSweepService(clock));
   return {
     ...sources,
+    isHeld,
     starts: new PublishStartService(sources, clock),
     mapper,
     plans,
