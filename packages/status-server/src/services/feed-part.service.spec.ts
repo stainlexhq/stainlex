@@ -1,4 +1,11 @@
-import { CheckProblem, ComponentStatus, SignalState } from '@stainlex/status';
+import {
+  CheckProblem,
+  ComponentStatus,
+  createStatusModule,
+  type IIncidentListEntry,
+  IncidentState,
+  SignalState,
+} from '@stainlex/status';
 import {
   InMemoryPublishTarget,
   PublishTargetFault,
@@ -37,6 +44,35 @@ function takeTroubles(): string[] {
   return world.takeMessages().filter((text) => text.includes('reading the monitor'));
 }
 
+/** What readers see of `Payments API`, and every incident there is. */
+interface IReaderView {
+  /** The incidents, drafts included. */
+  readonly incidents: readonly IIncidentListEntry[];
+  /** The component's colour. */
+  readonly shownStatus: ComponentStatus;
+  /** The uptime of 90 days. It is rounded down, so 100% means that no outage was counted. */
+  readonly uptime: string | undefined;
+  /** The sentence that says what the bars of the days show. */
+  readonly bars: string | undefined;
+}
+
+/** Publishes the page, and reads what it says of `Payments API`; and every incident there is, drafts included. */
+async function readWhatReadersSee(): Promise<IReaderView> {
+  const { access, content } = world.screens;
+  const { publishTarget: target, parts, server } = access;
+  const settings = { pageId: 'page', publicUrl: 'https://status.example.com/', generator: 'test' };
+  await createStatusModule(parts)
+    .createPublishPass({ store: server.store, target, isEmergencyFile: null, settings })
+    .publish();
+  const page = (await target.read('index.html'))?.text ?? '';
+  const [, bars, uptime] =
+    /aria-label="(Payments API[^"]*)">.*?<span class="figure">([^<]*)</s.exec(page) ?? [];
+  const states = Object.values(IncidentState);
+  const incidents = await content.incidents.list('page', { states, limit: 50 });
+  const { shownStatus } = await world.screens.find('Payments API');
+  return { incidents, shownStatus, uptime, bars };
+}
+
 describe('FeedPartService (F50, task 1763)', () => {
   it('knows a failure two minutes after the first one, and changes nothing that readers see', async () => {
     await world.play(recordedFeeds.outage, 9, 12);
@@ -73,6 +109,44 @@ describe('FeedPartService (F50, task 1763)', () => {
       expect.stringContaining('Over: reading the monitor') as string,
     ]);
   });
+
+  it.each([
+    ['a monitor that has stopped', null],
+    ['a check that cannot run', 'k'],
+  ] as const)(
+    'opens nothing, turns nothing red and takes nothing off the uptime for %s, and when it is back',
+    async (_name, silentLetter) => {
+      // Publishing without asking: whatever were opened would be on the page.
+      const { id } = await world.screens.find('Payments API');
+      const changes = { isAutomatic: true, startDate: '2026-09-01' };
+      await world.screens.content.components.change(world.screens.asMember('owner'), id, changes);
+      const recorder = new FeedRecorder();
+      const runAt = async (minute: number, letter: 'p' | 'f' | 'k' | null): Promise<void> => {
+        if (letter !== null) await world.put(recorder.run(at(minute), { payments: letter }));
+        await world.tickAt(minute);
+      };
+      const calm = {
+        ...{ incidents: [], shownStatus: ComponentStatus.operational, uptime: '100%' },
+        bars: 'Payments API: no trouble in the last 90 days.',
+      };
+
+      // The last run before the silence failed, which alone confirms nothing.
+      for (const [minute, letter] of (['p', 'p', 'p', 'f'] as const).entries()) {
+        await runAt(minute, letter);
+      }
+      expect(await readWhatReadersSee()).toEqual(calm);
+
+      // Two days: minute by minute at first, then every six hours.
+      const silentMinutes = [4, 5, 6, 7, 8, 9, 10, 11, 12, 360, 720, 1080, 1440, 1800, 2160, 2520];
+      for (const minute of silentMinutes) await runAt(minute, silentLetter);
+      expect(await readWhatReadersSee()).toEqual(calm);
+      expect((await world.readSignal())?.state).toBe(SignalState.unknown);
+
+      for (let minute = 2880; minute < 2892; minute += 1) await runAt(minute, 'p');
+      expect(await readWhatReadersSee()).toEqual(calm);
+      expect((await world.readSignal())?.state).toBe(SignalState.passing);
+    },
+  );
 
   it('wakes nobody while a check rests at night, and tells the team when the morning brings no run', async () => {
     const recorder = new FeedRecorder({

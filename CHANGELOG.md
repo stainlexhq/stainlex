@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.5.0](https://github.com/stainlexhq/stainlex/compare/v0.4.4...v0.5.0) (2026-12-30)
+
+Stainlex now writes a status page that you host yourself. The CLI starts faster, `init` shares models and starts new Go SDKs correctly, and the Python and Go SDKs write more API shapes.
+
+### ⚠️ Read this before you put the status page online
+
+AI agents wrote the status page, and automated tests check it. **No outside person has reviewed its security yet.** The review follows this release. Until it is done, let only your team reach the admin, through a VPN or an identity proxy. Your readers never need it. [What to do](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
+
+Automated tests check the page against WCAG 2.2 AA. No person has tried it with a screen reader.
+
+It sends no email to subscribers, and it imports nothing from Statuspage. Both come with the next release.
+
+### ✨ New
+
+- 📟 **A status page that you host yourself.** The page is plain files in a bucket at Cloudflare R2, Amazon S3 or Google Cloud Storage, so it stays up when its admin is down. The monitor drafts an incident when a check fails, and you publish it with one click. You can also post from any computer with the store's key, with `--without-admin`. Your team signs in with Google, GitHub, Microsoft, Okta, any OpenID Connect provider, or a link from the server. There is an API in the shapes of the Statuspage API, and backups and restore are commands. Try it on your laptop in five minutes with Docker. [Quickstart](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/quickstarts/status-page.md)
+  - On 2026-12-30 we held an outage drill with real providers (Google Cloud, Cloudflare R2, GitHub and Gmail). While the server was off, the page answered 340 of 340 requests. A server that was lost was back from its backup in 95 seconds. It was one drill, in a short version.
+- 🐍 **Python SDK:** dates in models, responses and body fields, an optional header with a hyphen in its name such as `Idempotency-Key`, and a field of `type: object` with nothing else. Each was refused before ([e0d06fb](https://github.com/stainlexhq/stainlex/commit/e0d06fb23ab0108ba27b5abf3064a15dd37c6e8a)) ([7225622](https://github.com/stainlexhq/stainlex/commit/722562204a4afec56638f2787e8ab9d1e82acac0)) ([fe6f4b6](https://github.com/stainlexhq/stainlex/commit/fe6f4b68907107c8871a011a1f1dfe8add9b44bb))
+- 🐹 **Go SDK:** a model that holds itself, an answer that combines a model with fields of its own, `float` and `uuid` formats, optional byte fields, and on version 2 dates, maps of maps, lists of maps and nullable enums ([2d2f4eb](https://github.com/stainlexhq/stainlex/commit/2d2f4eb23a42e43dd897d3aaaee61b005c4b8b2c)) ([ac77280](https://github.com/stainlexhq/stainlex/commit/ac772805b4d93218aae48c8f700b69a03f8702d5))
+
+### ⚡ Faster
+
+- **The CLI starts in 0.4 seconds, not 2.8.** `stainlex --version` now uses 50 MB of memory, not 290 MB. A command loads only the parts it needs ([3cf3b65](https://github.com/stainlexhq/stainlex/commit/3cf3b65f37f1f2e6e78696c29252f6cd948e9171))
+
+### Bug Fixes
+
+* **init, shared models:** `init` moves every model that a shared model uses into `$shared`. The next build refused the config with `Model/SharedUsesUnshared` ([22c3789](https://github.com/stainlexhq/stainlex/commit/22c37899b7ac9ffd973a9e2323ec126d8149ed6e))
+* **init, Go version 2:** a new Go SDK starts on version 2, with `enable_v2: true` and a note. An SDK that starts on version 1 can leave it only by breaking its users. A project that `init` or `migrate` imports from Fern or Speakeasy starts there too. An existing config, and an import from Stainless, stay as they are ([0ba6b36](https://github.com/stainlexhq/stainlex/commit/0ba6b36dda0a0f56f6f2ddcdfef67ef64b601331)) ([1b55737](https://github.com/stainlexhq/stainlex/commit/1b55737b29d689d34d14aa3181ed2e8860cc28f3))
+* **init, model names:** with a Go target, a schema called `Error`, `File` or `Client` is named `error_model`, `file_model` and so on. It clashed with the Go SDK's own names, so the Go SDK and the CLI did not build ([6c8cff1](https://github.com/stainlexhq/stainlex/commit/6c8cff10aaabfdbf9f7223cd7c0b678736bcbe2d))
+* **Go SDK:** a model that holds itself, and an object that holds itself inline, now compile. Two models with clashing names are both written. Before, one was left out ([ff9036f](https://github.com/stainlexhq/stainlex/commit/ff9036f1bbb67bbd47d09e860475ce72d722657d))
+* **Python SDK:** a nullable date or date-time in a request keeps `None` inside its annotation, and is sent as its day ([e0d06fb](https://github.com/stainlexhq/stainlex/commit/e0d06fb23ab0108ba27b5abf3064a15dd37c6e8a))
+* **upgrade while running:** if stainlex is replaced while `stainlex mcp` or another long-running command is up, the command says "stainlex was replaced while it was running. Restart it." and exits with code 3. Before, it ended with "internal error: Cannot find module" ([b709856](https://github.com/stainlexhq/stainlex/commit/b709856f6482536e9dd0b1f789f235859f4926f5))
+
+### What changes in your SDKs
+
+Nothing changes until you build again. Then the next build may change generated Python and Go code in the places above. Read the diff before you publish. Nothing in your `stainlex.yml` has to change. To start an existing Go SDK on version 2, set `targets.go.options.enable_v2: true`. Code that uses the SDK then has to change.
+
+Everything that is new, with the rest of what to do: [What's new in stainlex 0.5](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/cli/whats-new-0.5.md).
+
+The security review of the MCP server's `execute` tool is still open. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.5.0/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
+
 ## [0.4.4](https://github.com/stainlexhq/stainlex/compare/v0.4.3...v0.4.4) (2026-12-29)
 
 

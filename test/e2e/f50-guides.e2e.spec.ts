@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,7 +34,8 @@ let docker: DockerStandIn;
 let processes: TestProcess[];
 
 beforeEach(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'stainlex-f50-guides-'));
+  // Windows may give the folder a short name (RUNNER~1), while a program in it reports the long one.
+  folder = realpathSync.native(await mkdtemp(join(tmpdir(), 'stainlex-f50-guides-')));
   store = await S3Store.open();
   docker = await DockerStandIn.open(store.describeKey('server'));
   processes = [];
