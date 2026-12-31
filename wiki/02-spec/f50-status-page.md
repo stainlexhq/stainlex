@@ -202,6 +202,11 @@ Each line is a test that runs in CI unless it says otherwise.
 39. The sign-up of a hub says that it brings news of the hub only, and a changed state of a product sends no mail.
 40. The other pages of an imported account are offered as a list, and a hub can be set up by API and CLI alone.
 
+*Note, 2026-12-31: what holds each of the 40 lines is on [the Core proof](../07-implementation/phase-4/core-proof-v1.md). Tests prove 36
+of them, 4, 7 and 9 among them, which the note above still calls open. Not proved are 1 (nobody has tried it with a clock), 23 and 32 (no
+outside person has reviewed the security: D270, D271) and a part of 40: the page, its first API key and the title of the list need a screen of
+the admin. The [second drill](../07-implementation/phase-4/core-drill-v1.md), with a real mail provider and a real Statuspage account, has not been held yet.*
+
 ---
 
 **Depends on:** [F4](f04-diagnostics.md), [F42](f42-stainlex-cli.md), [F47](f47-stainlex-mcp.md),
