@@ -113,6 +113,7 @@ describe('ManagePageService (F50, task 1787)', () => {
         at,
         text: 'Acme may send you status updates about these components: Webhooks. We write about incidents and planned maintenance only. Every email has a link to leave.',
         source: 'The form on https://status.example.com, confirmed by the link in the email',
+        isOwn: true,
       },
       emails: [{ kind: 'confirm', at, state: 'sent', reason: null }],
     });
