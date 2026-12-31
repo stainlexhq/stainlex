@@ -14,7 +14,7 @@ import type { IImportItem, IImportListProgress } from '../interfaces/i-import-it
 import type { IImportRun } from '../interfaces/i-import-reading.js';
 import type { IAccountPage } from '../interfaces/i-import-run.js';
 import type { IInstatusList } from '../interfaces/i-instatus-list.js';
-import type { IInstatusTaking } from '../interfaces/i-instatus-reading.js';
+import type { IInstatusTaking, ILatestComponents, PublicComponents } from '../interfaces/i-instatus-reading.js';
 import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
 import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
 import type { ImportStagingService } from './import-staging.service.js';
@@ -29,6 +29,7 @@ import { toInstatusPage } from './instatus-page.function.js';
 import { takeInstatusRows } from './instatus-thing.function.js';
 import type { InstatusPostmortemService } from './instatus-postmortem.service.js';
 import type { InstatusPublicComponentService } from './instatus-public-component.service.js';
+import type { InstatusRow } from './instatus-row.service.js';
 import type { OutageUptimeService } from './outage-uptime.service.js';
 
 /** What the reader of Instatus works with besides. */
@@ -39,6 +40,12 @@ interface IInstatusReaderParts {
   publicComponents: InstatusPublicComponentService;
   /** Works the days out from the outages. */
   uptimes: OutageUptimeService;
+}
+
+/** One list, while it is read. */
+interface IListTurn extends IInstatusList {
+  /** What the public page showed when the reading of the components began or went on; empty for any other list. */
+  components: PublicComponents;
 }
 
 const nothingTaken: IInstatusTaking = { items: [], hiddenCount: 0, unknownNames: [] };
@@ -98,8 +105,6 @@ export class InstatusSourceReader implements IImportSourceReader {
   /** @inheritdoc */
   async readAccount(run: IImportRun): Promise<void> {
     await this.readSettings(run);
-    // Without this nothing may come over, so it comes before all that takes long.
-    await this.parts.publicComponents.readIds(run);
     for (const list of instatusLists) await this.readList(run, list);
     await this.parts.uptimes.workOut(run.importId);
   }
@@ -125,17 +130,22 @@ export class InstatusSourceReader implements IImportSourceReader {
 
   /** Reads one list from where it stands to its end. */
   private async readList(run: IImportRun, list: IInstatusList): Promise<void> {
+    let components: PublicComponents | null = null;
     for (;;) {
       const item = await this.staging.find(run.importId, ImportItemKind.list, list.kind);
       if (item?.state === ImportItemState.read) return;
-      await this.readPage(run, list, item?.document);
+      // Afresh after every stop: one can have been hidden since.
+      if (list.kind === ImportItemKind.component) {
+        components ??= await this.parts.publicComponents.read(run);
+      }
+      await this.readPage(run, { ...list, components: components ?? new Map() }, item?.document);
     }
   }
 
   /** Reads one page of a list, and writes its rows together with how far the list is now. */
   private async readPage(
     run: IImportRun,
-    { isOptional, kind, name, version }: IInstatusList,
+    { components, isOptional, kind, name, version }: IListTurn,
     before: IImportListProgress | undefined,
   ): Promise<void> {
     const { client, importId, pageId } = run;
@@ -144,28 +154,45 @@ export class InstatusSourceReader implements IImportSourceReader {
     const answer = await client.read(path);
     const isRefused = isOptional && isRoleRefused(answer);
     const rows = isRefused ? [] : requireInstatusRows(path, answer);
+    const { publicComponents, uptimes } = this.parts;
     // Before anything of the answer is staged: a draft never is.
-    const { postmortems, publicComponents, uptimes } = this.parts;
-    const shown = {
-      componentIds: await publicComponents.readIds(run),
-      postmortemIds: await postmortems.listPublic(
-        run,
-        kind === ImportItemKind.incident ? rows : [],
-      ),
-    };
+    const shown = { components, postmortemIds: await this.listPostmortems(run, kind, rows) };
     const firstPosition = (page - 1) * instatusApi.pageSize + 1;
     const taking = takeInstatusRows(kind, rows, firstPosition, shown);
-    const items = await publicComponents.withoutHidden(importId, taking.items);
-    const progress = toProgress(before, taking, this.toStep(page + 1, isRefused));
+    const aligned = await publicComponents.alignNamed(importId, taking.items);
+    const step = this.toStep(page + 1, isRefused);
     // Only an empty page is surely the last one.
-    const state = rows.length === 0 ? ImportItemState.read : ImportItemState.waiting;
-    // The groups are among the components, and have a kind of their own.
-    const listKinds = kind === ImportItemKind.component ? [ImportItemKind.componentGroup] : [];
-    await this.staging.save(importId, [
-      ...(await uptimes.withStatusStart(importId, items)),
-      ...listKinds.map((other) => toListItem(other, state, this.toStep(page + 1, isRefused))),
-      toListItem(kind, state, progress),
-    ]);
+    const isLast = rows.length === 0;
+    const latest = await this.compareComponents(run, kind, isLast ? components : null);
+    await this.staging.save(
+      importId,
+      [
+        ...(await uptimes.withStatusStart(importId, [...aligned, ...latest.items])),
+        ...toListItems(kind, isLast, toProgress(before, taking, step)),
+      ],
+      latest.removed,
+    );
+  }
+
+  /** @returns the ids of the postmortems that everybody can read, of a list that has any. */
+  private listPostmortems(
+    run: IImportRun,
+    kind: ImportItemKind,
+    rows: readonly InstatusRow[],
+  ): Promise<ReadonlySet<string>> {
+    return this.parts.postmortems.listPublic(run, kind === ImportItemKind.incident ? rows : []);
+  }
+
+  /** Reads the public list once more at the end of the list of components. @returns what that changes; nothing for any other list. */
+  private async compareComponents(
+    run: IImportRun,
+    kind: ImportItemKind,
+    first: PublicComponents | null,
+  ): Promise<ILatestComponents> {
+    if (kind !== ImportItemKind.component || first === null) return { items: [], removed: [] };
+    const { publicComponents } = this.parts;
+    const latest = await publicComponents.read(run);
+    return publicComponents.compareWithLatest(run.importId, first, latest);
   }
 
   /** @returns which page of a list comes next, and when this one was read. */
@@ -177,11 +204,20 @@ export class InstatusSourceReader implements IImportSourceReader {
   }
 }
 
-/** @returns how far a list is, as a row. */
-function toListItem(
+/** @returns how far a list is, as rows: that of the components has the groups too, which are of a kind of their own. */
+function toListItems(
   kind: ImportItemKind,
-  state: ImportItemState,
-  document: IImportListProgress,
-): IImportItem {
-  return { kind: ImportItemKind.list, externalId: kind, state, document };
+  isLast: boolean,
+  progress: IImportListProgress,
+): IImportItem[] {
+  const state = isLast ? ImportItemState.read : ImportItemState.waiting;
+  const { isRefused, nextPage, readAtMs } = progress;
+  const groups = { isRefused, nextPage, ...(readAtMs === undefined ? {} : { readAtMs }) };
+  const { component, componentGroup, list } = ImportItemKind;
+  return [
+    { kind: list, externalId: kind, state, document: progress },
+    ...(kind === component
+      ? [{ kind: list, externalId: componentGroup, state, document: groups }]
+      : []),
+  ];
 }

@@ -61,10 +61,10 @@ function isPrivate(row: InstatusRow): boolean {
   return row.text('pageType') !== instatusPublicPage;
 }
 
-/** @returns where the readers of a page find it: at a domain of its own, or at Instatus's. */
-function readAddress(row: InstatusRow): string | null {
+/** @returns where the readers of a page find it: at a domain of its own first, and at Instatus's. */
+function listAddresses(row: InstatusRow): string[] {
   const own = toHostAddress(`${row.text('subdomain')}.instatus.com`);
-  return toHostAddress(row.optionalText('customDomain')) ?? own;
+  return [toHostAddress(row.optionalText('customDomain')), own].filter((one) => one !== null);
 }
 
 /**
@@ -76,7 +76,7 @@ function readAddress(row: InstatusRow): string | null {
 export function toInstatusAccountPage(row: InstatusRow): IAccountPage {
   return {
     ...{ id: row.id(), name: row.text('name'), isPrivate: isPrivate(row) },
-    url: readAddress(row),
+    url: listAddresses(row)[0] ?? null,
   };
 }
 
@@ -97,6 +97,6 @@ export function toInstatusPage(row: InstatusRow): IStagedPage {
     css_link_color: readColour(row),
     transactional_logo: { ...unknownImage, original_url: readImage(row, 'logoUrl') },
     favicon_logo: { ...unknownImage, url: readImage(row, 'faviconUrl') },
-    ...{ address: readAddress(row), notes: toNotes(row) },
+    ...{ addresses: listAddresses(row), notes: toNotes(row) },
   };
 }

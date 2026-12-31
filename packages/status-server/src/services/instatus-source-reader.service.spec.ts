@@ -11,6 +11,7 @@ import {
   type IInstatusRefusals,
   instatusOrigin,
   instatusStandInKey,
+  publishMaintenances,
   readInstatusAccount,
   readInstatusFixture,
 } from '../test-support/instatus-stand-in.spec-support.js';
@@ -136,9 +137,10 @@ describe('InstatusSourceReader: what it asks (F50, task 1908)', () => {
   });
 
   it('loses no maintenance when the incidents are too old to be used, and they are not', async () => {
+    await openWith(publishMaintenances);
     await world.read();
     const wholeRows = await world.readRows();
-    await openWith(() => undefined);
+    await openWith(publishMaintenances);
     const stop = new AbortController();
     world.onRequest = (path): void => {
       if (path.includes('/maintenances?per_page=100&page=1')) {
@@ -391,6 +393,7 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
       });
       const [notice] = account.notices;
       account.notices.push({ ...notice, id: 'cm0noticehidden0000000000', isHidden: true });
+      publishMaintenances(account);
       changeRow(account.maintenances, 'cm0maintcoming00000000000', { recurrence: 'WEEKLY' });
       account.metrics = [
         { id: 'cm0metric0000000000000000', name: { default: 'Tide', en: 'Tide' } },
@@ -403,6 +406,7 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
     expect(facts.left).toEqual({
       hiddenEventCount: 2,
       unknownThings: { count: 0, names: [] },
+      unprovenMaintenances: { count: 0, names: [] },
       hiddenComponents: { count: 0, names: [] },
       keptComponents: { count: 0, names: [] },
       unprovenPostmortems: { count: 0, names: [] },
@@ -430,7 +434,7 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
 describe('InstatusSourceReader: what it cannot read (F50, task 1908)', () => {
   it('names a thing with a state nobody knows', async () => {
     await openWith((account) => {
-      const { components, incidents, maintenances, templates } = account;
+      const { components, incidents, maintenances, templates } = publishMaintenances(account);
       changeRow(components, 'cm0fog0000000000000000000', { status: 'FOGGY' });
       changeRow(incidents, 'cm0forty00000000000000000', { status: 'PONDERING' });
       const overlap = 'cm0overlap000000000000000';
@@ -555,5 +559,57 @@ describe('InstatusSourceReader: what it cannot read (F50, task 1908)', () => {
 
     expect(isComplete).toBe(true);
     expect((await world.readFacts(importId)).refusedLists).toEqual([ImportItemKind.metric]);
+  });
+
+  it('names a maintenance that does not say who may see it, and leaves it behind', async () => {
+    await openWith((account) => {
+      const [first, second, ...others] = account.maintenances;
+      account.maintenances = [
+        { ...first, visibilityState: 'PUBLISHED' },
+        { ...second, visibilityState: 'UNPUBLISHED' },
+        ...others,
+      ];
+    });
+
+    const { importId } = await world.read();
+
+    const { left } = await world.readFacts(importId);
+    expect(left.unprovenMaintenances).toEqual({
+      count: 2,
+      names: ['Moving the buoy', 'Changing the lamp'],
+    });
+    expect(left.hiddenEventCount).toBe(3);
+    const events = await world.listDocuments(importId, ImportItemKind.incident);
+    const planned = events.filter(({ scheduled_for }) => scheduled_for !== null);
+    expect(planned.map(({ name }) => name)).toEqual(['Repainting the pier']);
+  });
+
+  it('stages nothing that readers do not see, of no text', async () => {
+    const hide = (text: JsonValue | undefined): string =>
+      `${text as string}<!-- secret --><i hidden>secret</i>`;
+    const hideUpdates = (row: IJsonObject): IJsonObject => ({
+      ...row,
+      name: `${row.name as string} <!-- secret -->`,
+      updates: listRows(row, 'updates').map((one) => ({
+        ...one,
+        messageHtml: hide(one.messageHtml),
+      })),
+    });
+    await openWith((account) => {
+      publishMaintenances(account);
+      account.incidents = account.incidents.map(hideUpdates);
+      account.maintenances = account.maintenances.map(hideUpdates);
+      account.templates = account.templates.map((one) => ({
+        ...one,
+        messageHtml: hide(one.messageHtml),
+      }));
+      account.components = account.components.map((one) => ({
+        ...{ ...one, descriptionHtml: hide(one.descriptionHtml), description: 'secret' },
+      }));
+    });
+
+    await world.read();
+
+    expect(JSON.stringify(await world.readRows())).not.toContain('secret');
   });
 });

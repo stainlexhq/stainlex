@@ -73,8 +73,8 @@ function toNamedItem(
 /** What each list has in its rows. */
 const listThings: Readonly<Record<InstatusListKind, ListThings>> = {
   [ImportItemKind.outage]: (row) => [{ row, toItem: () => toOutageItem(row) }],
-  [ImportItemKind.component]: (row, position, { componentIds }) =>
-    listComponentThings(row, position, componentIds),
+  [ImportItemKind.component]: (row, position, { components }) =>
+    listComponentThings(row, position, components),
   [ImportItemKind.incident]: (row, _position, { postmortemIds }) => [
     { row, toItem: () => toIncidentItem(row, postmortemIds) },
   ],

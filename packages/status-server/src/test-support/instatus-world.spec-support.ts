@@ -131,7 +131,11 @@ export class InstatusWorld {
       ...((one.children ?? []) as readonly IJsonObject[]),
     ]);
     const shown = all.filter(({ id }) => typeof id === 'string' && !unlistedIds.includes(id));
-    return { text: JSON.stringify({ components: shown.map(({ id, name }) => ({ id, name })) }) };
+    return {
+      text: JSON.stringify({
+        components: shown.map(({ id, name, status }) => ({ id, name, status })),
+      }),
+    };
   };
 
   /** Reads the account as it is now, and writes it. @returns what the import did. */
@@ -173,6 +177,23 @@ export class InstatusWorld {
       ...row,
       documentJson: documentJson.replaceAll(/"(readAtMs|untilMs)":\d+/g, '"$1":0'),
     }));
+  }
+
+  /** Publishes the page as it is now. @returns each file as a text, by its key. */
+  async publish(): Promise<ReadonlyMap<string, string>> {
+    const { parts, publishTarget, server } = this.access;
+    const pass = createStatusModule(parts).createPublishPass({
+      ...{ store: server.store, target: publishTarget, isEmergencyFile: null },
+      settings: {
+        pageId: this.instatus.account.pages[0]?.id as string,
+        ...{ publicUrl: 'https://status.example.com', generator: '0.0.0-test' },
+      },
+    });
+    await pass.publish();
+    const decoder = new TextDecoder();
+    return new Map(
+      [...publishTarget.files].map(([key, { bytes }]) => [key, decoder.decode(bytes)]),
+    );
   }
 
   /** @returns what readers get now. */

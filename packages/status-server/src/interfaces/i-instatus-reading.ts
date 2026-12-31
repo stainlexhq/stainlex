@@ -14,10 +14,20 @@ export interface IInstatusThing {
   toItem: () => IImportItem | null;
 }
 
+/** The components and groups that the public page shows, by their ids: the status of each, in Instatus's words. */
+export type PublicComponents = ReadonlyMap<string, string>;
+
+/** What the second copy of the public list of components changes. */
+export interface ILatestComponents {
+  /** The rows to write. */
+  items: readonly IImportItem[];
+  /** The rows that go. */
+  removed: ReadonlyArray<Pick<IImportItem, 'externalId' | 'kind'>>;
+}
+
 /** What the public page shows, by its ids. */
 export interface IInstatusPublicThings {
-  /** Components and groups. */
-  componentIds: ReadonlySet<string>;
+  components: PublicComponents;
   /** The updates that are postmortems. */
   postmortemIds: ReadonlySet<string>;
 }

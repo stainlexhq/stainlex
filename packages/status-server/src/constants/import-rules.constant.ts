@@ -11,6 +11,8 @@ export const importRules = {
   imageTimeoutMs: 10_000,
   /** How long the public page of one incident may take. It is shorter than a lease. */
   publicPageTimeoutMs: 20_000,
+  /** How often it is asked for while the trouble may pass. */
+  publicPageTries: 3,
   /** The most bytes of one such page. */
   publicPageBytes: 4 * 1024 * 1024,
   /** How many rows of the staging table one content write brings over. */

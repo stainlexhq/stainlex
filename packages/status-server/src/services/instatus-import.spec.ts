@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
 import {
+  publishMaintenances,
   readInstatusAccount,
   readInstatusFixture,
 } from '../test-support/instatus-stand-in.spec-support.js';
@@ -21,7 +22,7 @@ const dayMs = 86_400_000;
 let world: InstatusWorld;
 
 beforeEach(async () => {
-  world = await InstatusWorld.open();
+  world = await InstatusWorld.open(publishMaintenances(readInstatusAccount()));
 });
 
 afterEach(() => world.close());
@@ -91,7 +92,7 @@ describe('an import from Instatus (F50, task 1908)', () => {
   });
 
   it('ends a maintenance at its real end when no update says so', async () => {
-    const account = readInstatusAccount();
+    const account = publishMaintenances(readInstatusAccount());
     account.maintenances = account.maintenances.map((one) => ({
       ...one,
       updates: ((one.updates ?? []) as readonly IJsonObject[]).filter(

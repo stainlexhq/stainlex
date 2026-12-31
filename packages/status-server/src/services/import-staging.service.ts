@@ -87,23 +87,18 @@ export class ImportStagingService {
    *
    * @param importId - the import.
    * @param items - the rows; one that is there already is written over.
-   * @param replaced - a row that these take the place of.
+   * @param replaced - the rows that these take the place of.
    */
   async save(
     importId: string,
     items: readonly IImportItem[],
-    replaced?: Pick<IImportItem, 'kind' | 'externalId'>,
+    replaced: ReadonlyArray<Pick<IImportItem, 'kind' | 'externalId'>> = [],
   ): Promise<void> {
-    const deletion: IStatusStatement[] =
-      replaced === undefined
-        ? []
-        : [
-            {
-              sql: 'DELETE FROM importItem WHERE importId = ?1 AND kind = ?2 AND externalId = ?3',
-              values: [importId, replaced.kind, replaced.externalId],
-            },
-          ];
-    await this.store.outsideWrites.write([...deletion, ...this.toInsertions(importId, items)]);
+    const deletions = replaced.map(({ externalId, kind }) => ({
+      sql: 'DELETE FROM importItem WHERE importId = ?1 AND kind = ?2 AND externalId = ?3',
+      values: [importId, kind, externalId],
+    }));
+    await this.store.outsideWrites.write([...deletions, ...this.toInsertions(importId, items)]);
   }
 
   /**
@@ -141,14 +136,13 @@ export class ImportStagingService {
   async forgetOld(importId: string, untilMs: number): Promise<void> {
     const { dayUnderWay, incident, list, maintenance, openMaintenance, postmortem } =
       ImportItemKind;
-    const { component, hiddenComponent, publicComponents } = ImportItemKind;
+    const { component, hiddenComponent, unprovenMaintenance } = ImportItemKind;
     const oldLists = `SELECT externalId FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`;
     await this.store.outsideWrites.write([
       {
         sql: `DELETE FROM importItem WHERE importId = ?1 AND (kind IN (${oldLists})
-    OR kind IN ('${openMaintenance}', '${postmortem}') AND '${incident}' IN (${oldLists})
+    OR kind IN ('${openMaintenance}', '${postmortem}', '${unprovenMaintenance}') AND '${incident}' IN (${oldLists})
     OR kind = '${list}' AND externalId = '${maintenance}' AND '${incident}' IN (${oldLists})
-    OR kind = '${publicComponents}' AND readAt <= ?2
     OR kind IN ('${dayUnderWay}', '${hiddenComponent}') AND '${component}' IN (${oldLists}))`,
         values: [importId, untilMs],
       },

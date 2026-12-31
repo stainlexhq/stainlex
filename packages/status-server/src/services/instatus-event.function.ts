@@ -14,6 +14,7 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IStagedIncident, IStagedIncidentUpdate } from '../interfaces/i-staged-documents.js';
 import type { InstatusRow } from './instatus-row.service.js';
 import { keepMarkdownSigns } from './instatus-text.function.js';
+import { keepVisibleHtml } from './visible-html.function.js';
 
 /** An update with what decides its place among the others. */
 interface IPlacedUpdate {
@@ -41,13 +42,13 @@ export function isPublished(row: InstatusRow): boolean {
 }
 
 /**
- * @returns the text of a message, as HTML.
- * @remarks `message` is Markdown that Instatus has made of the HTML, without its lines (raw 21 §4). It counts only without the other.
+ * @returns the text of a message, as HTML in which nothing is left that a reader would not see: the one way of a text into the staging.
+ * @remarks `message` is Markdown that Instatus has made of the HTML (raw 21 §4), and holds what is hidden there as if it were not. So one
+ *   without the other is refused.
  */
 export function readMessage(row: InstatusRow): string {
-  return row.has('messageHtml')
-    ? keepMarkdownSigns(row.text('messageHtml'))
-    : row.optionalText('message');
+  if (!row.has('messageHtml') && row.optionalText('message') === '') return '';
+  return keepMarkdownSigns(keepVisibleHtml(row.text('messageHtml')));
 }
 
 /** @returns the first text when it is not after the second. Both are times in one spelling. */
@@ -195,10 +196,20 @@ function toMaintenanceUpdates(
  * Instatus shows it. One that was over before its start was called off, which `ImportDowntimeService` finds out.
  *
  * @param row - the maintenance.
- * @returns as {@link toIncidentItem}. One that does not say who may see it was never seen to be private.
+ * @returns as {@link toIncidentItem}. One that does not say who may see it is only named: no private one was seen, so nobody knows how it is
+ *   told (raw 21 §5 has no field for it).
  */
-export function toMaintenanceItem(row: InstatusRow): IImportItem<ImportItemKind.incident> | null {
-  if (row.has('visibilityState') && !isPublished(row)) return null;
+export function toMaintenanceItem(
+  row: InstatusRow,
+): IImportItem<ImportItemKind.incident | ImportItemKind.unprovenMaintenance> | null {
+  if (!row.has('visibilityState')) {
+    const id = row.id();
+    return {
+      ...{ kind: ImportItemKind.unprovenMaintenance, externalId: id, state: ImportItemState.read },
+      document: { id, name: row.name() },
+    };
+  }
+  if (!isPublished(row)) return null;
   const state = row.word('status', instatusMaintenanceStates);
   const resolvedAt = row.timeOrNull('resolved');
   const updates = row.rows('updates').map((update) => ({

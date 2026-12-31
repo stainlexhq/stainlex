@@ -54,7 +54,7 @@ export class ImportLeftFactsService {
     source: ImportSource,
     lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
   ): Promise<IImportLeftFacts> {
-    const { hiddenComponent, incident, maintenance, notice, postmortem } = ImportItemKind;
+    const { hiddenComponent, incident, maintenance, notice, unprovenMaintenance } = ImportItemKind;
     const [
       notices,
       ownPercentages,
@@ -63,19 +63,22 @@ export class ImportLeftFactsService {
       keptPostmortems,
       hiddenComponents,
       keptComponents,
+      unprovenMaintenances,
     ] = await Promise.all([
       this.readNames(importId, notice, 'TRUE'),
       this.readNames(importId, incident, hasOwnPercentage),
       this.readNames(importId, incident, "documentJson ->> 'is_repeated' = 1"),
-      this.readNames(importId, postmortem, "documentJson ->> 'isPublic' = 0"),
+      this.readNames(importId, incident, "documentJson ->> 'is_postmortem_unproven' = 1"),
       this.readNames(importId, incident, isPostmortemKept),
       this.readNames(importId, hiddenComponent, 'TRUE'),
       this.readNames(importId, hiddenComponent, isComponentHere),
+      this.readNames(importId, unprovenMaintenance, 'TRUE'),
     ]);
     const eventKinds: readonly string[] = [incident, maintenance];
     return {
       ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
       ...{ unprovenPostmortems, keptPostmortems, hiddenComponents, keptComponents },
+      unprovenMaintenances,
       hiddenEventCount: lists
         .filter(({ externalId }) => eventKinds.includes(externalId))
         .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),

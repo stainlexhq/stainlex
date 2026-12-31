@@ -10,7 +10,6 @@ import type {
   IStagedOutage,
   IStagedPage,
   IStagedPostmortem,
-  IStagedPublicComponents,
   IStagedTemplate,
   StagedComponent,
   StagedComponentGroup,
@@ -66,12 +65,12 @@ export interface IImportDocuments {
   [ImportItemKind.page]: IStagedPage;
   [ImportItemKind.component]: StagedComponent;
   [ImportItemKind.componentGroup]: StagedComponentGroup;
-  [ImportItemKind.publicComponents]: IStagedPublicComponents;
   [ImportItemKind.hiddenComponent]: IStagedNamedThing;
   [ImportItemKind.incident]: IStagedIncident;
   /** `null` before it is read, and when it was deleted meanwhile. */
   [ImportItemKind.openMaintenance]: IStagedIncident | null;
   [ImportItemKind.maintenance]: IStagedIncident;
+  [ImportItemKind.unprovenMaintenance]: IStagedNamedThing;
   [ImportItemKind.outage]: IStagedOutage;
   [ImportItemKind.postmortem]: IStagedPostmortem;
   [ImportItemKind.template]: IStagedTemplate;

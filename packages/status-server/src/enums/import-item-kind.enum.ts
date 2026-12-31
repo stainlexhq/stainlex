@@ -10,8 +10,6 @@ export enum ImportItemKind {
   component = 'component',
   /** A group, with the ids of its components. */
   componentGroup = 'componentGroup',
-  /** Which components the public page of a service shows, when its API lists others too. */
-  publicComponents = 'publicComponents',
   /** A component or a group that the public page does not show. Only its name is kept, for the team. */
   hiddenComponent = 'hiddenComponent',
   /** An incident or a planned maintenance, with all its updates. */
@@ -20,6 +18,8 @@ export enum ImportItemKind {
   openMaintenance = 'openMaintenance',
   /** The list of planned maintenances of a service that has one. Its rows are `incident`. */
   maintenance = 'maintenance',
+  /** A maintenance that does not say who may see it. Only its name is kept, for the team. */
+  unprovenMaintenance = 'unprovenMaintenance',
   /** When a component did not work, of a service that lists that (task 1908). What the public page does not show is not among them. */
   outage = 'outage',
   /** Whether everybody can read a postmortem, of a service that does not say it. It never has the text. */

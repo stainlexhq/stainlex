@@ -63,7 +63,9 @@ export class SourceApiClient {
         trouble === SourceProblem.tooBusy
           ? resolveBusyWaitMs(exchange.headers, this.nowMs, busyWaitMs)
           : failureWaitMs;
-      this.waitFrom(Math.max(waitMs, intervalMs));
+      // With nothing left, every try before the reset would be lost, whatever this one failed of.
+      const spentWaitMs = resolveSpentWaitMs(exchange.headers, this.nowMs);
+      this.waitFrom(Math.max(waitMs, intervalMs, spentWaitMs));
     }
   }
 
@@ -75,6 +77,17 @@ export class SourceApiClient {
     await this.waitForTurn();
     await this.parts.beforeRequest();
     this.waitFrom(this.parts.api.intervalMs);
+  }
+
+  /**
+   * Puts the next turn off after a trouble of such a request, as after one of our own.
+   *
+   * @param retryAfter - the header `Retry-After` of its answer; `null` without one.
+   */
+  holdBack(retryAfter: string | null): void {
+    const { failureWaitMs, intervalMs } = this.parts.api;
+    const headers = new Map(retryAfter === null ? [] : [['retry-after', retryAfter]]);
+    this.waitFrom(Math.max(resolveBusyWaitMs(Object.fromEntries(headers), this.nowMs, failureWaitMs), intervalMs));
   }
 
   private get nowMs(): number {

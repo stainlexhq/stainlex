@@ -4,14 +4,21 @@ import { GuardedFetchProblem } from '../enums/guarded-fetch-problem.enum.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
+import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
 import type { HostRule } from '../test-support/fake-guarded-fetch.spec-support.js';
 import {
   type IInstatusAccount,
   instatusStandInKey,
   readInstatusAccount,
+  readInstatusFixture,
 } from '../test-support/instatus-stand-in.spec-support.js';
 import { InstatusWorld } from '../test-support/instatus-world.spec-support.js';
+
+/** The public list. */
+interface IPublicList {
+  components: IJsonObject[];
+}
 
 /** Hidden by its own field, though the public list has it. */
 const archivedId = 'cm0harbour000000000000000';
@@ -184,7 +191,7 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
         address: 'https://larkmoor.instatus.com/',
       }),
     ],
-    ['does not answer', (): GuardedFetchProblem => GuardedFetchProblem.timedOut],
+    ['does not answer', (): GuardedFetchProblem => GuardedFetchProblem.noAnswer],
   ])('stops when the public list %s', async (_name, rule) => {
     world.answerPublicList = rule;
 
@@ -193,8 +200,8 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
       explanation: expect.stringContaining('Open the page in a private window') as string,
     });
 
-    // Before anything that takes long.
-    expect(world.instatus.paths.every((path) => path.startsWith('/v2/pages'))).toBe(true);
+    // Before any component is asked for.
+    expect(world.instatus.paths.some((path) => path.includes('/components?'))).toBe(false);
     // It goes on once the list is there.
     world.answerPublicList = null;
     expect((await world.read()).isComplete).toBe(true);
@@ -206,7 +213,7 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
     await expect(world.read()).rejects.toMatchObject({ problem: SourceProblem.formUnknown });
   });
 
-  it('asks for the list once, without the key', async () => {
+  it('asks for the list before and after the components, without the key', async () => {
     const stop = new AbortController();
     world.onRequest = (path): void => {
       if (path.includes('/incidents?')) stop.abort();
@@ -216,25 +223,74 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
     await world.read();
 
     const asked = world.images.requests.filter(({ address }) => address === listAddress);
-    expect(asked).toHaveLength(1);
+    expect(asked).toHaveLength(2);
     expect(JSON.stringify(asked)).not.toContain(instatusStandInKey);
     const listed = (await world.readRows()).filter(({ kind }) => kind === ImportItemKind.incident);
     expect(listed.length).toBeGreaterThan(0);
   });
 
-  it('reads the list again when it is too old to be used', async () => {
+  it('leaves one behind that is hidden while the list of components is read', async () => {
+    world.onRequest = (path): void => {
+      if (path.includes('/components?') && path.endsWith('page=1')) hideTwo(world.instatus.account);
+    };
+
+    await world.importAll();
+
+    const { components } = await world.readPublicModel();
+    expect(components.map(({ id }) => id)).not.toContain(unlistedId);
+    expect(components).toHaveLength(5);
+  });
+
+  it('asks afresh after a stop, so that one hidden since stays behind', async () => {
     const stop = new AbortController();
     world.onRequest = (path): void => {
-      if (path.includes('/outages?')) stop.abort();
+      if (path.includes('/components?') && path.endsWith('page=2')) stop.abort();
     };
-    await world.read(stop.signal);
+    expect((await world.read(stop.signal)).isComplete).toBe(false);
     world.onRequest = (): void => undefined;
-    world.access.clock.advance(2 * 3_600_000);
-    world.instatus.account.unlistedIds.push('cm0cardpayments0000000000');
+    world.instatus.account.unlistedIds.push(unlistedId);
 
     const { importId } = await world.read();
 
-    const { left } = await world.readFacts(importId);
-    expect(left.hiddenComponents.names).toEqual(['Card payments']);
+    const staged = await world.listDocuments(importId, ImportItemKind.component);
+    expect(staged.map(({ id }) => id)).not.toContain(unlistedId);
+    expect((await world.readFacts(importId)).left.hiddenComponents.names).toEqual([
+      'South Mooring',
+    ]);
+  });
+
+  it('takes the status that the public page shows when the API says another', async () => {
+    const list = JSON.parse(
+      JSON.stringify(readInstatusFixture<IPublicList>('public-components')),
+    ) as IPublicList;
+    list.components = list.components.map((one) =>
+      one.id === unlistedId ? { ...one, status: 'MAJOROUTAGE' } : one,
+    );
+    world.answerPublicList = (): ReturnType<HostRule> => ({ text: JSON.stringify(list) });
+
+    await world.importAll();
+
+    const { components } = await world.readPublicModel();
+    expect(components.find(({ id }) => id === unlistedId)?.shownStatus).toBe('major_outage');
+  });
+
+  it('falls back to the address at Instatus when the domain of the team leads elsewhere', async () => {
+    const { rules } = world.images;
+    await openWithHidden((account) => {
+      account.pages = account.pages.map((page) => ({
+        ...page,
+        customDomain: 'status.example.com',
+      }));
+    });
+    expect(rules).not.toBe(world.images.rules);
+    for (const answer of [{ status: 404 }, { text: '<html></html>' }]) {
+      world.images.rules.set('status.example.com', () => answer);
+
+      const { importId, isComplete } = await world.read();
+
+      expect(isComplete).toBe(true);
+      expect((await world.readFacts(importId)).left.hiddenComponents.count).toBe(2);
+      await world.importer.staging.discard(importId);
+    }
   });
 });

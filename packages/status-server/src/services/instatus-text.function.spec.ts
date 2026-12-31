@@ -42,4 +42,17 @@ describe('keepMarkdownSigns (F50, task 1908)', () => {
       expect(draw(text)).toMatch(/^<p>[^<]*<\/p>$/);
     },
   );
+
+  it('keeps the spaces beside a tag within a line', () => {
+    expect(
+      draw(
+        '<p>The <strong>gate</strong> is <em>open</em> <a href="https://e.com/">now</a> - yes</p>',
+      ),
+    ).toBe(
+      '<p>The <strong>gate</strong> is <em>open</em> <a href="https://e.com/">now</a> - yes</p>',
+    );
+    expect(draw('Set <code>x</code> to 1.\n    Then wait.')).toBe(
+      '<p>Set <code>x</code> to 1.\nThen wait.</p>',
+    );
+  });
 });

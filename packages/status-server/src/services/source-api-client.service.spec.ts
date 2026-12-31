@@ -166,4 +166,20 @@ describe('SourceApiClient (F50, task 1801)', () => {
       problem: SourceProblem.answerUnknown,
     });
   });
+
+  it('waits for the reset when nothing remains, whatever the answer failed of', async () => {
+    const { requestTimes, statuspage } = world;
+    statuspage.answerFirst = (): IStandInAnswer | null =>
+      requestTimes.length === 1
+        ? {
+            ...{ status: 503, body: '' },
+            headers: { 'RateLimit-Remaining': '0', 'RateLimit-Reset': '240' },
+          }
+        : null;
+
+    await createClient().read(pagePath);
+
+    const [first = 0, second = 0] = requestTimes;
+    expect(second - first).toBe(240_000);
+  });
 });

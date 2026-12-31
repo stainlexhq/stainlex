@@ -8,6 +8,9 @@ import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
 
 const wholeId = new RegExp(`^${statusIdPattern}$`);
 
+/** A comment, which a name may hold like any text. */
+const comments = /<!--[^]*?(?:-->|$)/g;
+
 /** A time as Instatus writes it. `Date.parse` alone would take many a text for one. */
 const wholeTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 
@@ -56,10 +59,11 @@ export class InstatusRow {
     return value === undefined || value === null ? '' : this.text(field);
   }
 
-  /** @returns a name, which is a text or an object with one for each language. */
+  /** @returns a name, which is a text or an object with one for each language, without what a browser would not show of it. */
   name(): string {
     const value = this.row.name;
-    return isObject(value) ? this.child(value, 'name').text('default') : this.text('name');
+    const name = isObject(value) ? this.child(value, 'name').text('default') : this.text('name');
+    return name.replaceAll(comments, '').trim();
   }
 
   /** @returns an id. It becomes the name of a file and a part of an address, so it may hold nothing that means something there. */

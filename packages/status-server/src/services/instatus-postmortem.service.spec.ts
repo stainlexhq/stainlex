@@ -76,6 +76,16 @@ function changeIncident(change: (incident: IJsonObject) => IJsonObject): void {
   account.incidents = account.incidents.map((one) => (one.id === incidentId ? change(one) : one));
 }
 
+/** Writes the postmortem at Instatus anew. */
+function changePostmortem(messageHtml: string): void {
+  changeIncident((incident) => ({
+    ...incident,
+    updates: ((incident.updates ?? []) as readonly IJsonObject[]).map((update) =>
+      update.status === 'POSTMORTEM' ? { ...update, messageHtml } : update,
+    ),
+  }));
+}
+
 /** Writes over the postmortem here, as a person does. */
 async function writeHere(text: string | null): Promise<void> {
   await world.access.server.database.writeBatch([
@@ -270,4 +280,90 @@ describe('InstatusPostmortemService (F50, task 1908)', () => {
       expect(await readShown()).toBe(text ?? undefined);
     },
   );
+
+  it('stages nothing of a public one that readers do not see', async () => {
+    const hidden = '<!-- secret one --><span hidden>secret two</span><b title="secret three"></b>';
+    changePostmortem(`<p>${postmortemText}${hidden}</p>`);
+
+    const body = await readWith(() => createPage(`<p>${postmortemText}</p>`));
+
+    expect(body).toContain('A full disk');
+    expect(JSON.stringify(await world.readRows())).not.toContain('secret');
+  });
+
+  it.each([
+    ['<a href="https://example.com/secret">A full disk</a> slowed the checkout down.'],
+    [`${postmortemText} <img src="https://example.com/secret.png">`],
+  ])('leaves one behind with an address that the public page lacks: %s', async (html) => {
+    changePostmortem(html);
+
+    expect(await readWith(() => createPage(`<p>${postmortemText}</p>`))).toBeNull();
+    expect(JSON.stringify(await world.readRows())).not.toContain('secret');
+
+    world.access.clock.advance(1);
+    world.answerIncidentPage = (): HostAnswer => createPage(`<p>${html}</p>`);
+    const { importId } = await world.read();
+    await world.importer.staging.discard(importId);
+    expect(await readWith(() => createPage(`<p>${html}</p>`))).toContain(
+      'https://example.com/secret',
+    );
+  });
+
+  it('asks again after a 429 and a failure, as slowly as it is told', async () => {
+    const times: number[] = [];
+    const answers: HostAnswer[] = [{ status: 429, retryAfter: '45' }, { status: 503 }];
+
+    const body = await readWith(() => {
+      times.push(world.access.clock.now().getTime());
+      return answers.shift() ?? createPage(`<p>${postmortemText}</p>`);
+    });
+
+    expect(body).toContain('A full disk');
+    const gaps = times.slice(1).map((time, place) => time - (times[place] ?? 0));
+    expect(gaps).toEqual([45_000, 10_000]);
+  });
+
+  it('notes nothing of a page that did not answer', async () => {
+    const isNoted = async (): Promise<boolean> =>
+      (await world.readRows()).some(({ kind }) => kind === ImportItemKind.postmortem);
+
+    expect(await readWith(() => ({ status: 429 }))).toBeNull();
+    expect(await isNoted()).toBe(false);
+    const { left } = await world.readFacts((await world.read()).importId);
+    expect(left.unprovenPostmortems.names).toEqual(['Checkout is slow']);
+
+    await world.importer.staging.discard((await world.read()).importId);
+    expect(await readWith(() => createPage(''))).toBeNull();
+    expect(await isNoted()).toBe(true);
+  });
+
+  it('takes no page of ours for one of Instatus, once the domain leads here', async () => {
+    const account = readInstatusAccount();
+    account.pages = account.pages.map((page) => ({ ...page, customDomain: 'status.example.com' }));
+    await world.close();
+    world = await InstatusWorld.open(account);
+    // Before the switch the domain is the page at Instatus.
+    const { rules } = world.images;
+    rules.set('status.example.com', (path) => rules.get(pageHost)?.(path) ?? { status: 404 });
+    await world.importAll();
+    expect(await readShown()).toBe(postmortemText);
+
+    // Afterwards it is this one, from a store that answers 200 for whatever it lacks. The incident shows the postmortem here.
+    const files = await world.publish();
+    const own =
+      files.get(`incidents/${incidentId}/index.html`) ?? files.get(`incidents/${incidentId}`);
+    const [frontPage, notFound] = [files.get('index.html'), files.get('404.html')];
+    expect(own).toContain(postmortemText);
+    rules.set('status.example.com', (path) => ({
+      text: path === `/${incidentId}` ? (own ?? '') : (notFound ?? frontPage ?? ''),
+    }));
+    world.answerIncidentPage = (): HostAnswer => createPage('');
+    world.access.clock.advance(60_000);
+
+    const { left } = await world.readFacts((await world.read()).importId);
+    await world.importAll();
+
+    expect(left.unprovenPostmortems.names).toEqual(['Checkout is slow']);
+    expect(await readShown()).toBe(postmortemText);
+  });
 });

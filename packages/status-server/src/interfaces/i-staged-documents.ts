@@ -61,8 +61,8 @@ export interface IStagedPage extends NeededPageFields, Partial<ReportedPageField
   allow_email_subscribers: boolean | null;
   /** The same of feeds. */
   allow_rss_atom_feeds: boolean | null;
-  /** Where readers find it at its service; `null` when that is no address. Left out where nothing is asked for there. */
-  address?: string | null;
+  /** Where readers find it at its service, the domain of its team first. Left out where nothing is asked for there. */
+  addresses?: readonly string[];
   /** Left out by a service of which the report says it for every page. */
   notes?: IStagedPageNotes;
 }
@@ -163,11 +163,6 @@ export interface IStagedPostmortem {
 export interface IStagedNamedThing {
   id: string;
   name: string;
-}
-
-/** The components and groups that the public page of a service shows. */
-export interface IStagedPublicComponents {
-  ids: readonly string[];
 }
 
 /** A template for incidents. */

@@ -115,7 +115,7 @@ export class ImportUptimeReaderService {
     const sums = toSums(path, answer);
     const isDown = (sums.majorSeconds ?? 0) + (sums.partialSeconds ?? 0) > 0;
     if (isDown && firstDay < lastDay) {
-      await this.staging.save(run.importId, halve(item.document), item);
+      await this.staging.save(run.importId, halve(item.document), [item]);
       return;
     }
     await this.staging.save(run.importId, [
