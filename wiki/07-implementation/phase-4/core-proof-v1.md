@@ -19,9 +19,9 @@ the security** of Core; the review follows the release
 
 | | Lines | How many |
 |---|---|---:|
-| Proved by a test | 2 to 22, 24 to 31, 33 to 39 | 36 |
+| Proved by a test | 2 to 22, 24 to 31, 33 to 40 | 37 |
 | Waits for the drill, with no other proof | None. For 24, 26, 28, 29 and 33 the drill adds what is real | 0 |
-| Not proved | 1, 23, 32, and a part of 40 | 4 |
+| Not proved | 1, 23 and 32 | 3 |
 
 ## 2. How to read the lines
 
@@ -82,13 +82,12 @@ the security** of Core; the review follows the release
 | 37 | HTML, too large, too slow or a wrong shape is "No information", and no text of another page is public | **New:** S `linked-page-part.service.spec.ts`: `knows no state from HTML, an answer that is too large or too slow, or one of the wrong shape`. R `node-guarded-fetch.service.spec.ts`: `cuts an answer that unpacks to more than its limit`; `gives up after its time, also when bytes keep coming`. P `linked-page-list.service.spec.ts`: `says of each line what is known and since when`. E `f50-hub.e2e.spec.ts`, as line 33, searches every public file | Proved. The name is the one exception: it is offered once, and is the team's from then on |
 | 38 | A page that lists itself is refused; two hubs pass no state on | S `linked-page-list-screen.service.spec.ts`: `refuses this page itself, the admin and a page already there, each with its reason`. S `api-linked-page.service.spec.ts`: `refuses our own hosts and a page that is there, when one is added and when it changes`. **New:** P `api-v2-linked-page.function.spec.ts`: `passes no state on between two hubs that list each other`, with the files that a hub of ours writes | Proved. Until now the hub in the test was written by hand |
 | 39 | The sign-up of a hub says that it brings news of the hub only; a changed state sends no mail | P `sign-up-form.service.spec.ts`: `says that a sign-up brings news of this page only`. S `linked-page-telling.spec.ts`: `sends no mail when the state of a listed page changes, and one for an incident of its own` | Proved |
-| 40 | The other pages of an imported account are offered; a hub can be set up by API and CLI alone | S `import-screen.service.spec.ts`: `offers the other pages of the account as a list`. C `cli-program.status-hub.spec.ts`: `adds twenty addresses from one command`; `runs every command block of the guide as it is written`. S `api-linked-page.service.spec.ts`: `adds a page with a write key and refuses a read key` | **Not proved in full.** The first half is. The list of a hub can be filled, changed and emptied by API and CLI. But making the page, making the first API key and the title of the list have a screen and neither a call nor a command, so a person opens the admin once |
+| 40 | The other pages of an imported account are offered; once the page exists, a hub's list is kept by API and CLI alone | S `import-screen.service.spec.ts`: `offers the other pages of the account as a list`. C `cli-program.status-hub.spec.ts`: `adds twenty addresses from one command`; `runs every command block of the guide as it is written`. S `api-linked-page.service.spec.ts`: `adds a page with a write key and refuses a read key` | Proved, as the line was narrowed on 2026-12-31: making the page, its first API key and the title of the list stay in the admin, where a person signs in |
 
 ## 5. What was found
 
-1. **Line 40 says more than the product does**, as above. No test shows it, since there is no call that could fail: the
-   [API reference](../../../docs/cli/guides/status-page-api.md) and [the commands](../../../docs/cli/commands/status.md) have none for a
-   page, a key or the title. Either the line is narrowed to the list, or the three are built. That is for the user to decide.
+1. **Line 40 said more than the product does:** there is no call and no command that makes a page, its first API key or the title of a
+   hub's list. Decided on 2026-12-31 that these three stay in the admin, where a person signs in; the line says so now.
 2. **The proofs before this one, read again.** Every test they cite exists and checks what they say. Two are in another file than the
    M25 proof says: `goes on after a stop at every write, …` and `keeps the Message-ID of a repeated message` moved to
    `delivery-sender.stops.spec.ts`. The M25 proof calls lines 29 and 30 not proved; the import has been built since.
@@ -109,7 +108,6 @@ the security** of Core; the review follows the release
 
 1. **Hold the [second drill](core-drill-v1.md)**, gate G5: about 40 minutes of the owner. Step 6 comes first: if the provider does not
    sign both headers, no sign-up opens.
-2. **Decide line 40** (§5, 1).
-3. **See the run of CI on the commit of the release**, Linux and Windows, the shard `status-mail` above all, and write it into §2.
-4. **Look at the emails** in a real mail program and on a phone. Drill 12 does it.
-5. **Say release.** After it: the review of the security (lines 23 and 32), a stranger with a clock (line 1), and somebody with a screen reader.
+2. **See the run of CI on the commit of the release**, Linux and Windows, the shard `status-mail` above all, and write it into §2.
+3. **Look at the emails** in a real mail program and on a phone. Drill 12 does it.
+4. **Say release.** After it: the review of the security (lines 23 and 32), a stranger with a clock (line 1), and somebody with a screen reader.
