@@ -1,0 +1,74 @@
+{
+  "badKey": {
+    "status": 401,
+    "body": {
+      "error": {
+        "code": "invalid_key",
+        "message": "This API key isn’t valid. Check that you copied all of it, or create a new one in Dashboard › Developer."
+      }
+    }
+  },
+  "otherPage": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "page_not_allowed",
+        "message": "This connection can only reach the status pages chosen when it was approved. Reconnect the app and include this page to use it here."
+      }
+    }
+  },
+  "undocumentedAddress": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "route_not_allowed",
+        "message": "API keys can only call the documented Instatus API."
+      }
+    }
+  },
+  "roleSubscribers": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "role_not_allowed",
+        "message": "This API key’s role can’t view subscribers."
+      }
+    }
+  },
+  "roleMetrics": {
+    "status": 403,
+    "body": {
+      "error": {
+        "code": "role_not_allowed",
+        "message": "This API key’s role can’t view page settings."
+      }
+    }
+  },
+  "unknownIncident": {
+    "status": 500,
+    "body": {
+      "error": {
+        "code": "error_occurred",
+        "message": "UserError: No status page for that incident"
+      }
+    }
+  },
+  "unknownComponent": {
+    "status": 500,
+    "body": {
+      "error": {
+        "code": "error_occurred",
+        "message": "UserError: No status page for that component"
+      }
+    }
+  },
+  "uptimeTooLong": {
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "invalid_range",
+        "message": "The range can be at most 395 days."
+      }
+    }
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "page": {
+    "name": "Larkmoor",
+    "url": "https://larkmoor.instatus.com",
+    "status": "ONEPARTIALOUTAGE"
+  },
+  "activeIncidents": [
+    {
+      "id": "cm0openmonitoring00000000",
+      "name": "Fog bell rang twice",
+      "started": "2026-12-03T11:51:43.719Z",
+      "status": "MONITORING",
+      "impact": "NONE",
+      "url": "https://larkmoor.instatus.com/cm0openmonitoring00000000",
+      "updatedAt": "2026-12-03T13:03:14.062Z",
+      "lastUpdate": {
+        "message": "Quiet since.",
+        "createdAt": "2026-12-03T13:02:41.516Z"
+      }
+    },
+    {
+      "id": "cm0openidentified00000000",
+      "name": "Lantern slow to light",
+      "started": "2026-12-03T11:41:43.719Z",
+      "status": "IDENTIFIED",
+      "impact": "DEGRADEDPERFORMANCE",
+      "url": "https://larkmoor.instatus.com/cm0openidentified00000000",
+      "updatedAt": "2026-12-03T13:03:10.293Z",
+      "lastUpdate": {
+        "message": "A wick is short.",
+        "createdAt": "2026-12-03T13:02:38.040Z"
+      }
+    },
+    {
+      "id": "cm0openinvestigating00000",
+      "name": "South rope loose",
+      "started": "2026-12-03T11:31:43.719Z",
+      "status": "INVESTIGATING",
+      "impact": "PARTIALOUTAGE",
+      "url": "https://larkmoor.instatus.com/cm0openinvestigating00000",
+      "updatedAt": "2026-12-03T13:02:34.564Z",
+      "lastUpdate": {
+        "message": "We look at the rope.",
+        "createdAt": "2026-12-03T13:02:34.573Z"
+      }
+    }
+  ],
+  "activeMaintenances": [
+    {
+      "id": "cm0maintrunning0000000000",
+      "name": "Oiling the winch",
+      "start": "2026-12-03T12:31:43.719Z",
+      "status": "NOTSTARTEDYET",
+      "duration": 4350,
+      "url": "https://larkmoor.instatus.com/cm0maintrunning0000000000",
+      "updatedAt": "2026-12-03T13:02:50.264Z",
+      "lastUpdate": {
+        "message": "An invented maintenance.",
+        "createdAt": "2026-12-03T13:02:50.271Z"
+      }
+    },
+    {
+      "id": "cm0maintcoming00000000000",
+      "name": "Changing the lamp",
+      "start": "2027-01-02T13:01:43.719Z",
+      "status": "NOTSTARTEDYET",
+      "duration": 60,
+      "url": "https://larkmoor.instatus.com/cm0maintcoming00000000000",
+      "updatedAt": "2026-12-03T13:02:51.984Z",
+      "lastUpdate": {
+        "message": "An invented maintenance.",
+        "createdAt": "2026-12-03T13:02:51.998Z"
+      }
+    }
+  ],
+  "recentlyResolvedIncidents": [
+    {
+      "id": "cm0checkoutslow0000000000",
+      "name": "Checkout is slow",
+      "started": "2026-12-03T12:38:52.203Z",
+      "resolved": "2026-12-03T12:43:11.520Z",
+      "impact": "NONE",
+      "url": "https://larkmoor.instatus.com/cm0checkoutslow0000000000"
+    }
+  ],
+  "generalNotices": [
+    {
+      "id": "cm0notice0000000000000000",
+      "name": "The harbour has new hours",
+      "message": "From spring on.",
+      "url": "https://larkmoor.instatus.com/cm0notice0000000000000000",
+      "createdAt": "2026-12-03T13:03:00.509Z",
+      "updatedAt": "2026-12-03T13:03:00.509Z"
+    }
+  ]
+}

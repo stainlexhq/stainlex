@@ -1,0 +1,91 @@
+{
+  "name": "North Mooring",
+  "description": "",
+  "nameHtml": "<p>North Mooring</p>",
+  "descriptionHtml": "",
+  "id": "cm0north00000000000000000",
+  "status": "OPERATIONAL",
+  "internalStatus": "OPERATIONAL",
+  "order": 5,
+  "showUptime": true,
+  "createdAt": "2026-12-03T13:02:08.110Z",
+  "updatedAt": "2026-12-03T13:02:48.534Z",
+  "archivedAt": null,
+  "siteId": "cm0larkmoorpage0000000000",
+  "uniqueEmail": "north-mooring@automation.example.com",
+  "oldGroup": null,
+  "groupId": "cm0group00000000000000000",
+  "isParent": false,
+  "isCollapsed": true,
+  "thirdPartyMonitorId": null,
+  "isThirdParty": false,
+  "thirdPartyStatus": null,
+  "thirdPartyComponentId": null,
+  "thirdPartyComponentServiceId": null,
+  "dataToSync": "OUTAGES_ONLY",
+  "thirdPartyLinkVisibility": "VISIBLE",
+  "thirdPartyShouldPublish": true,
+  "thirdPartyNotifySubscribers": false,
+  "importedFrom": null,
+  "startDate": null,
+  "children": [],
+  "group": {
+    "name": "Moorings",
+    "description": "An invented group",
+    "nameHtml": "<p>Moorings</p>",
+    "descriptionHtml": "<p>An invented group</p>",
+    "id": "cm0group00000000000000000",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 4,
+    "showUptime": true,
+    "createdAt": "2026-12-03T13:02:06.390Z",
+    "updatedAt": "2026-12-03T13:02:09.792Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "moorings@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": true,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "translations": {
+      "name": {
+        "en": "Moorings"
+      },
+      "description": {
+        "en": "An invented group"
+      },
+      "nameHtml": {
+        "en": "<p>Moorings</p>"
+      },
+      "descriptionHtml": {
+        "en": "<p>An invented group</p>"
+      }
+    }
+  },
+  "translations": {
+    "name": {
+      "en": "North Mooring"
+    },
+    "description": {
+      "en": ""
+    },
+    "nameHtml": {
+      "en": "<p>North Mooring</p>"
+    },
+    "descriptionHtml": {
+      "en": ""
+    }
+  }
+}

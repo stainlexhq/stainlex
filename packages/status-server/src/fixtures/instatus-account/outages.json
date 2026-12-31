@@ -1,0 +1,344 @@
+[
+  {
+    "id": "cm0other03000000000000000",
+    "from": "2026-12-03T12:21:43.719Z",
+    "to": "2026-12-03T12:41:43.719Z",
+    "status": "MAJOROUTAGE",
+    "visibilityState": "UNPUBLISHED",
+    "createdAt": "2026-12-03T13:02:43.232Z",
+    "updatedAt": "2026-12-03T13:02:55.457Z",
+    "component": {
+      "id": "cm0quiet00000000000000000",
+      "name": {
+        "en": "Quiet Buoy",
+        "default": "Quiet Buoy"
+      }
+    },
+    "incident": {
+      "id": "cm0privateopen00000000000",
+      "name": {
+        "en": "Private bell test",
+        "default": "Private bell test"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "INVESTIGATING"
+    }
+  },
+  {
+    "id": "cm0other03100000000000000",
+    "from": "2026-12-03T12:01:43.719Z",
+    "to": null,
+    "status": "DEGRADEDPERFORMANCE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:38.052Z",
+    "updatedAt": "2026-12-03T13:02:38.052Z",
+    "component": {
+      "id": "cm0lantern000000000000000",
+      "name": {
+        "en": "Lantern Web",
+        "default": "Lantern Web"
+      }
+    },
+    "incident": {
+      "id": "cm0openidentified00000000",
+      "name": {
+        "en": "Lantern slow to light",
+        "default": "Lantern slow to light"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "IDENTIFIED"
+    }
+  },
+  {
+    "id": "cm0other03200000000000000",
+    "from": "2026-12-03T11:41:43.719Z",
+    "to": "2026-12-03T12:01:43.719Z",
+    "status": "DEGRADEDPERFORMANCE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:36.310Z",
+    "updatedAt": "2026-12-03T13:02:38.046Z",
+    "component": {
+      "id": "cm0lantern000000000000000",
+      "name": {
+        "en": "Lantern Web",
+        "default": "Lantern Web"
+      }
+    },
+    "incident": {
+      "id": "cm0openidentified00000000",
+      "name": {
+        "en": "Lantern slow to light",
+        "default": "Lantern slow to light"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "IDENTIFIED"
+    }
+  },
+  {
+    "id": "cm0other03300000000000000",
+    "from": "2026-12-03T11:31:43.719Z",
+    "to": null,
+    "status": "PARTIALOUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:34.580Z",
+    "updatedAt": "2026-12-03T13:02:34.580Z",
+    "component": {
+      "id": "cm0south00000000000000000",
+      "name": {
+        "en": "South Mooring",
+        "default": "South Mooring"
+      }
+    },
+    "incident": {
+      "id": "cm0openinvestigating00000",
+      "name": {
+        "en": "South rope loose",
+        "default": "South rope loose"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "INVESTIGATING"
+    }
+  },
+  {
+    "id": "cm0other03400000000000000",
+    "from": "2026-11-28T02:00:00.000Z",
+    "to": "2026-11-28T03:30:00.000Z",
+    "status": "UNDERMAINTENANCE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:46.786Z",
+    "updatedAt": "2026-12-03T13:02:48.533Z",
+    "component": {
+      "id": "cm0north00000000000000000",
+      "name": {
+        "en": "North Mooring",
+        "default": "North Mooring"
+      }
+    },
+    "incident": null
+  },
+  {
+    "id": "cm0other03500000000000000",
+    "from": "2026-11-27T09:00:00.000Z",
+    "to": "2026-11-27T10:00:00.000Z",
+    "status": "MAJOROUTAGE",
+    "visibilityState": "UNPUBLISHED",
+    "createdAt": "2026-12-03T13:02:31.110Z",
+    "updatedAt": "2026-12-03T13:02:32.860Z",
+    "component": {
+      "id": "cm0north00000000000000000",
+      "name": {
+        "en": "North Mooring",
+        "default": "North Mooring"
+      }
+    },
+    "incident": {
+      "id": "cm0privatepast00000000000",
+      "name": {
+        "en": "Private rope check",
+        "default": "Private rope check"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other03600000000000000",
+    "from": "2026-11-26T10:00:00.000Z",
+    "to": "2026-11-26T12:00:00.000Z",
+    "status": "PARTIALOUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:27.615Z",
+    "updatedAt": "2026-12-03T13:02:29.370Z",
+    "component": {
+      "id": "cm0lantern000000000000000",
+      "name": {
+        "en": "Lantern Web",
+        "default": "Lantern Web"
+      }
+    },
+    "incident": {
+      "id": "cm0forty00000000000000000",
+      "name": {
+        "en": "Lantern flickers",
+        "default": "Lantern flickers"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other03700000000000000",
+    "from": "2026-11-24T00:30:00.000Z",
+    "to": "2026-11-24T01:00:00.000Z",
+    "status": "DEGRADEDPERFORMANCE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:20.673Z",
+    "updatedAt": "2026-12-03T13:02:22.385Z",
+    "component": {
+      "id": "cm0fog0000000000000000000",
+      "name": {
+        "en": "Fog Relay",
+        "default": "Fog Relay"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other03800000000000000",
+    "from": "2026-11-24T00:30:00.000Z",
+    "to": "2026-11-24T01:00:00.000Z",
+    "status": "DEGRADEDPERFORMANCE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:20.666Z",
+    "updatedAt": "2026-12-03T13:02:22.385Z",
+    "component": {
+      "id": "cm0harbour000000000000000",
+      "name": {
+        "en": "Harbour API",
+        "default": "Harbour API"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other03900000000000000",
+    "from": "2026-11-23T23:40:00.000Z",
+    "to": "2026-11-24T00:30:00.000Z",
+    "status": "PARTIALOUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:18.941Z",
+    "updatedAt": "2026-12-03T13:02:20.660Z",
+    "component": {
+      "id": "cm0harbour000000000000000",
+      "name": {
+        "en": "Harbour API",
+        "default": "Harbour API"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other04000000000000000",
+    "from": "2026-11-23T23:40:00.000Z",
+    "to": "2026-11-24T00:30:00.000Z",
+    "status": "PARTIALOUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:18.954Z",
+    "updatedAt": "2026-12-03T13:02:20.660Z",
+    "component": {
+      "id": "cm0fog0000000000000000000",
+      "name": {
+        "en": "Fog Relay",
+        "default": "Fog Relay"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other04100000000000000",
+    "from": "2026-11-23T23:30:00.000Z",
+    "to": "2026-11-24T00:10:00.000Z",
+    "status": "PARTIALOUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:24.105Z",
+    "updatedAt": "2026-12-03T13:02:25.841Z",
+    "component": {
+      "id": "cm0harbour000000000000000",
+      "name": {
+        "en": "Harbour API",
+        "default": "Harbour API"
+      }
+    },
+    "incident": {
+      "id": "cm0overlap000000000000000",
+      "name": {
+        "en": "Harbour lamp dim",
+        "default": "Harbour lamp dim"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other04200000000000000",
+    "from": "2026-11-23T23:00:00.000Z",
+    "to": "2026-11-23T23:40:00.000Z",
+    "status": "MAJOROUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:17.145Z",
+    "updatedAt": "2026-12-03T13:02:18.930Z",
+    "component": {
+      "id": "cm0harbour000000000000000",
+      "name": {
+        "en": "Harbour API",
+        "default": "Harbour API"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  },
+  {
+    "id": "cm0other04300000000000000",
+    "from": "2026-11-23T23:00:00.000Z",
+    "to": "2026-11-23T23:40:00.000Z",
+    "status": "MAJOROUTAGE",
+    "visibilityState": "PUBLISHED",
+    "createdAt": "2026-12-03T13:02:17.153Z",
+    "updatedAt": "2026-12-03T13:02:18.930Z",
+    "component": {
+      "id": "cm0fog0000000000000000000",
+      "name": {
+        "en": "Fog Relay",
+        "default": "Fog Relay"
+      }
+    },
+    "incident": {
+      "id": "cm0night00000000000000000",
+      "name": {
+        "en": "Harbour gate stuck",
+        "default": "Harbour gate stuck"
+      },
+      "createdByType": "TEAMMEMBER",
+      "status": "RESOLVED"
+    }
+  }
+]

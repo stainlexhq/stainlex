@@ -1,0 +1,110 @@
+{
+  "components": [
+    {
+      "id": "cm0cardpayments0000000000",
+      "name": "Card payments",
+      "description": "",
+      "status": "OPERATIONAL",
+      "group": null
+    },
+    {
+      "id": "cm0harbour000000000000000",
+      "name": "Harbour API",
+      "description": "Invented for a test",
+      "status": "OPERATIONAL",
+      "group": null
+    },
+    {
+      "id": "cm0lantern000000000000000",
+      "name": "Lantern Web",
+      "description": "",
+      "status": "DEGRADEDPERFORMANCE",
+      "group": null,
+      "activeIncidents": [
+        {
+          "id": "cm0openidentified00000000",
+          "name": "Lantern slow to light",
+          "status": "IDENTIFIED",
+          "started": "2026-12-03T11:41:43.719Z",
+          "impact": "DEGRADEDPERFORMANCE",
+          "url": "https://larkmoor.instatus.com/cm0openidentified00000000"
+        }
+      ],
+      "activeMaintenances": [
+        {
+          "id": "cm0maintcoming00000000000",
+          "name": "Changing the lamp",
+          "start": "2027-01-02T13:01:43.719Z",
+          "duration": 60,
+          "end": "2027-01-02T14:01:43.719Z",
+          "status": "NOTSTARTEDYET",
+          "url": "https://larkmoor.instatus.com/cm0maintcoming00000000000"
+        }
+      ]
+    },
+    {
+      "id": "cm0group00000000000000000",
+      "name": "Moorings",
+      "description": "An invented group",
+      "status": "OPERATIONAL",
+      "group": null
+    },
+    {
+      "id": "cm0north00000000000000000",
+      "name": "North Mooring",
+      "description": "",
+      "status": "OPERATIONAL",
+      "group": {
+        "id": "cm0group00000000000000000",
+        "name": "Moorings",
+        "description": "An invented group"
+      },
+      "activeMaintenances": [
+        {
+          "id": "cm0maintrunning0000000000",
+          "name": "Oiling the winch",
+          "start": "2026-12-03T12:31:43.719Z",
+          "duration": 4350,
+          "end": "2026-12-06T13:01:43.719Z",
+          "status": "NOTSTARTEDYET",
+          "url": "https://larkmoor.instatus.com/cm0maintrunning0000000000"
+        }
+      ]
+    },
+    {
+      "id": "cm0south00000000000000000",
+      "name": "South Mooring",
+      "description": "",
+      "status": "PARTIALOUTAGE",
+      "group": {
+        "id": "cm0group00000000000000000",
+        "name": "Moorings",
+        "description": "An invented group"
+      },
+      "activeIncidents": [
+        {
+          "id": "cm0openinvestigating00000",
+          "name": "South rope loose",
+          "status": "INVESTIGATING",
+          "started": "2026-12-03T11:31:43.719Z",
+          "impact": "PARTIALOUTAGE",
+          "url": "https://larkmoor.instatus.com/cm0openinvestigating00000"
+        }
+      ]
+    },
+    {
+      "id": "cm0quiet00000000000000000",
+      "name": "Quiet Buoy",
+      "description": "",
+      "status": "OPERATIONAL",
+      "group": null
+    },
+    {
+      "id": "cm0fog0000000000000000000",
+      "name": "Fog Relay",
+      "description": "",
+      "status": "OPERATIONAL",
+      "group": null
+    }
+  ]
+}
