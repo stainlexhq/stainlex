@@ -1,3 +1,5 @@
+import { removeTrailingSlashes } from '@stainlex/status';
+
 import type { Route } from './interfaces/i-route.js';
 import type { AdminPageService } from './services/admin-page.service.js';
 import { ApiCallContentService } from './services/api-call-content.service.js';
@@ -14,7 +16,7 @@ import { ApiScreenService } from './services/api-screen.service.js';
  */
 export function createApiScreenRoutes(pages: AdminPageService, adminUrl: string): readonly Route[] {
   const document = buildApiDocument();
-  const address = adminUrl.replace(/\/+$/, '');
+  const address = removeTrailingSlashes(adminUrl);
   return new ApiScreenService(document, pages, {
     overview: new ApiOverviewContentService(document, address),
     calls: new ApiCallContentService(document, address),

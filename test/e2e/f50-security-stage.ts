@@ -167,7 +167,7 @@ export function isHtml({ headers }: Response): boolean {
 }
 
 /** Serves the files of the store as an object store does: under their own names, with their own types. */
-async function servePublicFiles({ files }: InMemoryPublishTarget): Promise<Server> {
+export async function servePublicFiles({ files }: InMemoryPublishTarget): Promise<Server> {
   const server = createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://localhost').pathname;
     const key = path === '/' ? 'index.html' : decodeURIComponent(path.slice(1));

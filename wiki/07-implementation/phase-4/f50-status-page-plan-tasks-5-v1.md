@@ -218,6 +218,8 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 - **Failing tests first.** None: the script of the drill is written first, with the expected result of each step.
 - **Done when.** Every step has a time and a result, and each surprise has a task or a line in the runbook.
 - **Risk.** Needs accounts and an hour of the user.
+- **Status.** Held 2026-12-30 in a short version: every step has a time and passed ([record](preview-drill-v1.md)). Two small surprises wait for
+  later, and nobody has signed.
 
 ### Task 1781: custom CSS (S)
 - **Goal.** A team changes any colour, font, space or shape of its page.

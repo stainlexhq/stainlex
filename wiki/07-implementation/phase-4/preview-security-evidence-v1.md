@@ -246,7 +246,7 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 
 - No person has read the code for security, and nobody has attacked a running server.
 - Real providers: Google, Microsoft, Okta and GitHub were recorded or made up on this machine.
-- A real proxy, CDN, S3, R2 or Cloud Storage, and their rights. The drill (1778) does that.
+- A real proxy, CDN, S3, R2 or Cloud Storage, and their rights. The [drill](preview-drill-v1.md) (1778) used Caddy, Cloudflare and R2 on 2026-12-30, but attacked nothing, and one key reached all its buckets.
 - The `execute` tool of the MCP servers that stainlex generates. It is another product, and has a review of its own (F31).
 - The policy in Firefox and Safari. The browser tests use Chrome or Edge.
 - Timing: whether the answer for a known address takes longer than for an unknown one.

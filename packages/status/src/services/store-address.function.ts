@@ -24,10 +24,8 @@ function toFolderSteps(path: string): string[] {
  * name is taken there once for all regions.
  */
 function toProvider(endpoint: string | undefined): string {
-  const host = (endpoint ?? '')
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/\/.*$/, '');
+  const address = (endpoint ?? '').toLowerCase().replace(/^https?:\/\//, '');
+  const [host = ''] = address.split('/', 1);
   return host === '' || host.endsWith('.amazonaws.com') ? 'amazon' : host;
 }
 

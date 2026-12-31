@@ -166,6 +166,8 @@ Each line is a test that runs in CI unless it says otherwise.
 23. **A person, not an agent, has reviewed the admin's security** and signed the review. *(Until 2026-12-30 this came before
     the release. It now follows it, D270, and users are told that it is open.)*
 
+*Note, 2026-12-30: the proof of lines 1 to 22 is on [the Preview proof](../07-implementation/phase-4/preview-proof-v1.md). Lines 1, 4, 7 and 9 are not fully proved there, and line 22 is the automated part only (D270). No outside person has reviewed the admin's security yet.*
+
 **Core**
 
 24. 10,000 test subscribers are sent one update at 10 a second. The process is killed halfway and restarted. Everyone

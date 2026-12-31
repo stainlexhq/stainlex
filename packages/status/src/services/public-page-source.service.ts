@@ -2,6 +2,7 @@ import type { IHttpRequester } from '@stainlex/monitor';
 
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
+import { removeTrailingSlashes } from './trailing-slashes.function.js';
 
 /** How long one file may take: the store behind the address may be down, and its CDN may still answer. */
 const fileTimeoutMs = 20_000;
@@ -24,7 +25,7 @@ export class PublicPageSourceService implements IPageFileSource {
     publicUrl: string,
     private readonly httpRequester: IHttpRequester,
   ) {
-    this.address = publicUrl.replace(/\/+$/, '');
+    this.address = removeTrailingSlashes(publicUrl);
   }
 
   /**
