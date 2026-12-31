@@ -132,6 +132,8 @@ export interface IStagedIncident extends Pick<
   incident_updates: readonly IStagedIncidentUpdate[];
   /** With the status that each has now. */
   components: ReadonlyArray<Pick<IStatuspageComponent, 'id' | 'status'>>;
+  /** Whether it has a postmortem that was not found on its public page. Its text is not here; the one that the page here has stays. */
+  is_postmortem_unproven?: boolean;
   /** Whether it is a maintenance that comes again and again. Only this one comes over. */
   is_repeated?: boolean;
 }
@@ -157,10 +159,15 @@ export interface IStagedPostmortem {
   isPublic: boolean;
 }
 
-/** An announcement, of which only the name is told. */
-export interface IStagedNotice {
+/** Something of which only the name is told: an announcement, or a component that the public page does not show. */
+export interface IStagedNamedThing {
   id: string;
   name: string;
+}
+
+/** The components and groups that the public page of a service shows. */
+export interface IStagedPublicComponents {
+  ids: readonly string[];
 }
 
 /** A template for incidents. */

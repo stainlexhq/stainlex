@@ -4,7 +4,11 @@ import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { InstatusWordUnknownException } from '../exceptions/instatus-word-unknown.exception.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { InstatusListKind } from '../interfaces/i-instatus-list.js';
-import type { IInstatusTaking, IInstatusThing } from '../interfaces/i-instatus-reading.js';
+import type {
+  IInstatusPublicThings,
+  IInstatusTaking,
+  IInstatusThing,
+} from '../interfaces/i-instatus-reading.js';
 import { listComponentThings } from './instatus-component.function.js';
 import {
   isPublished,
@@ -14,11 +18,11 @@ import {
 } from './instatus-event.function.js';
 import type { InstatusRow } from './instatus-row.service.js';
 
-/** Takes a row apart into the things in it. The number is its place in the list, from 1; the ids are those of public postmortems. */
+/** Takes a row apart into the things in it. The number is its place in the list, from 1. */
 type ListThings = (
   row: InstatusRow,
   position: number,
-  publicPostmortems: ReadonlySet<string>,
+  shown: IInstatusPublicThings,
 ) => IInstatusThing[];
 
 /**
@@ -69,9 +73,10 @@ function toNamedItem(
 /** What each list has in its rows. */
 const listThings: Readonly<Record<InstatusListKind, ListThings>> = {
   [ImportItemKind.outage]: (row) => [{ row, toItem: () => toOutageItem(row) }],
-  [ImportItemKind.component]: listComponentThings,
-  [ImportItemKind.incident]: (row, _position, publicPostmortems) => [
-    { row, toItem: () => toIncidentItem(row, publicPostmortems) },
+  [ImportItemKind.component]: (row, position, { componentIds }) =>
+    listComponentThings(row, position, componentIds),
+  [ImportItemKind.incident]: (row, _position, { postmortemIds }) => [
+    { row, toItem: () => toIncidentItem(row, postmortemIds) },
   ],
   [ImportItemKind.maintenance]: (row) => [{ row, toItem: () => toMaintenanceItem(row) }],
   // One that was deleted is no template any more, and a notice that is hidden no notice.
@@ -100,7 +105,7 @@ function takeThing({ row, toItem }: IInstatusThing): IImportItem | string | null
  * @param kind - the list.
  * @param rows - what one answer had.
  * @param firstPosition - the place of the first of them in the list, from 1.
- * @param publicPostmortems - the ids of the updates that are postmortems everybody can read.
+ * @param shown - what of it the public page shows.
  * @returns what is staged, and what stays behind.
  * @throws {SourceUnreadableException} when a row is not as it should be. Then nothing of the answer is used.
  */
@@ -108,10 +113,10 @@ export function takeInstatusRows(
   kind: InstatusListKind,
   rows: readonly InstatusRow[],
   firstPosition: number,
-  publicPostmortems: ReadonlySet<string>,
+  shown: IInstatusPublicThings,
 ): IInstatusTaking {
   const taken = rows
-    .flatMap((row, place) => listThings[kind](row, firstPosition + place, publicPostmortems))
+    .flatMap((row, place) => listThings[kind](row, firstPosition + place, shown))
     .map(takeThing);
   return {
     items: taken.filter((one) => one !== null && typeof one !== 'string'),

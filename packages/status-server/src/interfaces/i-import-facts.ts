@@ -64,10 +64,16 @@ export interface IImportUptimeFacts {
 export interface IImportLeftFacts {
   /** Incidents and maintenances that the public page does not show. Only their number may be told. */
   hiddenEventCount: number;
+  /** Components and groups that the public page does not show. They and their uptime stay behind. */
+  hiddenComponents: INamedThings;
+  /** Those of them that are here already, from an import before. They stay as they are, and readers see them. */
+  keptComponents: INamedThings;
   /** Things with a state that nobody here knows. */
   unknownThings: INamedThings;
   /** Incidents with a postmortem that was not found on their public page. It may be a draft, so it stays behind. */
   unprovenPostmortems: INamedThings;
+  /** Those of them whose postmortem is here already. It stays as it is. */
+  keptPostmortems: INamedThings;
   /** Announcements that readers see there now. There is no place for them here. */
   notices: INamedThings;
   /** Incidents that say by themselves how much of the time counts as down: here the uptime of their days differs. */

@@ -29,6 +29,8 @@ import { ImportWriteService } from './services/import-write.service.js';
 import { InstatusAccountService } from './services/instatus-account.service.js';
 import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
 import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
+import { InstatusPublicComponentService } from './services/instatus-public-component.service.js';
+import { InstatusPublicPageService } from './services/instatus-public-page.service.js';
 import { OutageUptimeService } from './services/outage-uptime.service.js';
 import { pause } from './services/pause.function.js';
 import { StatuspageAccountService } from './services/statuspage-account.service.js';
@@ -95,7 +97,7 @@ function createWriters(
  *
  * @param reader - knows the time zone of the page here.
  * @param staging - keeps what was read.
- * @param clientParts - what calls the services, and the public page of an incident.
+ * @param clientParts - what calls the services, and the public pages of their accounts.
  * @returns one reader for each.
  */
 export function createImportSources(
@@ -105,6 +107,7 @@ export function createImportSources(
     Pick<IStatusImportParts, 'guardedFetch'>,
 ): readonly IImportSourceReader[] {
   const { clock, guardedFetch } = clientParts;
+  const publicPages = new InstatusPublicPageService(guardedFetch, staging);
   return [
     new StatuspageSourceReader(
       new StatuspageAccountService(clientParts),
@@ -115,7 +118,8 @@ export function createImportSources(
       new InstatusAccountService(clientParts),
       staging,
       {
-        postmortems: new InstatusPostmortemService(guardedFetch, staging),
+        postmortems: new InstatusPostmortemService(publicPages, staging),
+        publicComponents: new InstatusPublicComponentService(publicPages, staging, reader),
         uptimes: new OutageUptimeService(reader, staging, clock),
       },
       clock,

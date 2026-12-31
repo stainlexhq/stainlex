@@ -10,6 +10,10 @@ export enum ImportItemKind {
   component = 'component',
   /** A group, with the ids of its components. */
   componentGroup = 'componentGroup',
+  /** Which components the public page of a service shows, when its API lists others too. */
+  publicComponents = 'publicComponents',
+  /** A component or a group that the public page does not show. Only its name is kept, for the team. */
+  hiddenComponent = 'hiddenComponent',
   /** An incident or a planned maintenance, with all its updates. */
   incident = 'incident',
   /** A maintenance that is not over, read by itself: the list leaves out what it does at its start and end. */

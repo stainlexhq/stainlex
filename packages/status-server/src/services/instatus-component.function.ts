@@ -14,6 +14,20 @@ interface IComponentPlace {
   dated: InstatusRow;
 }
 
+/** @returns whether readers see a component or a group: no account has shown how a hidden one is told, so both must say so. */
+function isShown(row: InstatusRow, publicIds: ReadonlySet<string>): boolean {
+  return publicIds.has(row.id()) && !row.has('archivedAt');
+}
+
+/** @returns a component or a group that readers do not see, of which only the name is kept. */
+function toHiddenItem(row: InstatusRow): IImportItem<ImportItemKind.hiddenComponent> {
+  const id = row.id();
+  return {
+    ...{ kind: ImportItemKind.hiddenComponent, externalId: id, state: ImportItemState.read },
+    document: { id, name: row.name() },
+  };
+}
+
 /** @returns whether a row is a group. One without components is told by its flag alone. */
 function isGroup(row: InstatusRow): boolean {
   return row.flag('isParent') || row.rows('children').length > 0;
@@ -47,8 +61,8 @@ function toComponentItem(
       ...{ id, name: row.name(), description: readDescription(row), group: false },
       ...{ group_id: groupId, position, status: row.word('status', instatusStatuses) },
       showcase: row.flag('showUptime'),
-      // UNCONFIRMED: that one which is hidden while it works is told by this (raw 21 §2).
-      only_show_if_degraded: row.has('archivedAt'),
+      // One that is hidden, whenever, does not come over.
+      only_show_if_degraded: false,
       // Midnight of UTC on that day.
       start_date: row.timeOrNull('startDate')?.slice(0, 10) ?? null,
       ...{ created_at: dated.time('createdAt'), updated_at: dated.time('updatedAt') },
@@ -78,21 +92,28 @@ function toGroupItem(
  *
  * @param row - a component, or a group with its components.
  * @param position - its place on the page. Instatus's own numbers go across groups, and two can be the same.
+ * @param publicIds - the ids of those that the public page shows. Any other one stays behind.
  * @returns the component; or the group, then its components.
  */
-export function listComponentThings(row: InstatusRow, position: number): IInstatusThing[] {
+export function listComponentThings(
+  row: InstatusRow,
+  position: number,
+  publicIds: ReadonlySet<string>,
+): IInstatusThing[] {
+  const toShown = (one: InstatusRow, toItem: () => IImportItem): IInstatusThing => ({
+    row: one,
+    toItem: (): IImportItem => (isShown(one, publicIds) ? toItem() : toHiddenItem(one)),
+  });
   if (!isGroup(row)) {
-    return [
-      {
-        row,
-        toItem: () => toComponentItem(row, { groupId: readGroupId(row), position, dated: row }),
-      },
-    ];
+    const place = { groupId: readGroupId(row), position, dated: row };
+    return [toShown(row, () => toComponentItem(row, place))];
   }
-  const children = row.rows('children').map((child, place) => ({
-    row: child,
-    toItem: (): IImportItem =>
-      toComponentItem(child, { groupId: row.id(), position: place + 1, dated: row }),
-  }));
-  return [{ row, toItem: () => toGroupItem(row, position) }, ...children];
+  const children = row
+    .rows('children')
+    .map((child, place) =>
+      toShown(child, () =>
+        toComponentItem(child, { groupId: row.id(), position: place + 1, dated: row }),
+      ),
+    );
+  return [toShown(row, () => toGroupItem(row, position)), ...children];
 }

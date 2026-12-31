@@ -1,4 +1,5 @@
 import type { IImportedEventRecord } from '../interfaces/i-imported-event-record.js';
+import type { ISitePostmortem } from '../interfaces/i-site-postmortem.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import {
   eventColumns,
@@ -13,6 +14,12 @@ type DatabaseRow = Readonly<Record<string, string | number | null>>;
 
 /** A row of the table `incident`. */
 interface IPresentEventRow extends DatabaseRow {
+  id: string;
+}
+
+/** A postmortem that readers see here. */
+interface IPresentPostmortemRow extends ISitePostmortem {
+  /** The id of its incident. */
   id: string;
 }
 
@@ -80,6 +87,26 @@ export async function readPresentEvents(
       return [id, toText({ event, ...rows })];
     }),
   );
+}
+
+/**
+ * Reads the postmortems that are here.
+ *
+ * @param reader - the write's reader.
+ * @param ids - the ids of the incidents.
+ * @returns those that readers see, by the ids of their incidents.
+ */
+export async function readPresentPostmortems(
+  reader: IStatusReader,
+  ids: readonly string[],
+): Promise<ReadonlyMap<string, ISitePostmortem>> {
+  if (ids.length === 0) return new Map();
+  const rows = await reader.readAll<IPresentPostmortemRow>({
+    sql: `SELECT id, postmortemText AS text, postmortemPublishedAt AS publishedAtMs FROM incident
+  WHERE id IN (SELECT value FROM json_each(?1)) AND postmortemText IS NOT NULL AND postmortemPublishedAt IS NOT NULL`,
+    values: [JSON.stringify(ids)],
+  });
+  return new Map(rows.map(({ id, publishedAtMs, text }) => [id, { text, publishedAtMs }]));
 }
 
 /** @returns the rows as one text, which is the same whatever order they come in. */

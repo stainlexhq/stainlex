@@ -55,6 +55,8 @@ export interface IInstatusAccount {
   notices: IJsonObject[];
   /** `null` for a key whose role may not read them, as the recorded one. */
   metrics: IJsonObject[] | null;
+  /** The components that the public page does not show, though nothing in the answers says so. */
+  unlistedIds: string[];
 }
 
 /** @returns the account of the recorded trial page. */
@@ -68,12 +70,28 @@ export function readInstatusAccount(): IInstatusAccount {
     templates: readInstatusFixture('templates'),
     notices: readInstatusFixture('general-notices'),
     metrics: null,
+    unlistedIds: [],
   };
 }
 
-/** @returns what the public page of an incident answers: everything that was written about it. */
-export function createPublicPageRule({ incidents }: IInstatusAccount): HostRule {
+/** Where the public page lists its components. */
+export const instatusPublicListPath = '/components.json';
+
+/** @returns the components as the public page lists them: those of a group beside it. */
+function listPublicComponents({ components, unlistedIds }: IInstatusAccount): string {
+  const all = components.flatMap((one) => [
+    one,
+    ...((one.children ?? []) as readonly IJsonObject[]),
+  ]);
+  const shown = all.filter(({ id }) => typeof id === 'string' && !unlistedIds.includes(id));
+  return JSON.stringify({ components: shown.map(({ id, name }) => ({ id, name })) });
+}
+
+/** @returns what the public page answers: its list of components, and of an incident everything that was written about it. */
+export function createPublicPageRule(account: IInstatusAccount): HostRule {
   return (path) => {
+    if (path === instatusPublicListPath) return { text: listPublicComponents(account) };
+    const { incidents } = account;
     const incident = incidents.find(({ id }) => path === `/${id as string}`);
     const updates = (incident?.updates ?? []) as readonly IJsonObject[];
     return {

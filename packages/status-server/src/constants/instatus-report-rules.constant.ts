@@ -27,6 +27,8 @@ const { carried, left, waiting } = ImportOutcome;
 /** What Statuspage's report has a line for, and Instatus either lacks or does not say. */
 const unfitSubjects: ReadonlySet<ImportSubject> = new Set([
   ...[ImportSubject.incidentMetadata, ImportSubject.mailLook, ImportSubject.signUpSwitches],
+  // One that is hidden there does not come over at all.
+  ImportSubject.onlyWhenDegraded,
   ...[ImportSubject.templateFolders, ImportSubject.posts, ImportSubject.incidentFollowers],
   ...[ImportSubject.unreadSubscribers, ImportSubject.unconfirmedSubscribers],
   // It gives the uptime of every component, and every outage.
@@ -62,6 +64,14 @@ function hasUsableColour({ css_link_color: digits }: IStagedPage): boolean {
   return isColourText(`#${digits.toLowerCase()}`);
 }
 
+/** @returns how many of the postmortems that nobody could find are here already; nothing for none. */
+function describeKept(count: number): string {
+  if (count === 0) return '';
+  return count === 1
+    ? ' 1 of them is here already, and stays as it is.'
+    : ` ${countThings(count, 'of them are', 'of them are')} here already, and stay as they are.`;
+}
+
 /** The lines that Instatus alone has, or has in other words. */
 const ownRules: readonly OutcomeRule[] = [
   [
@@ -85,20 +95,6 @@ const ownRules: readonly OutcomeRule[] = [
       title: (count) => `${countThings(count, 'subscriber')} by text message or webhook`,
       text: () => 'They come over and get nothing until then.',
       doneText: () => 'They are here, and get nothing until then.',
-    },
-  ],
-  [
-    waiting,
-    {
-      subject: ImportSubject.onlyWhenDegraded,
-      release: 'R2',
-      count: ({ components }) => components.onlyWhenDegraded.count,
-      title: (count) => countThings(count, 'hidden component'),
-      text: () =>
-        'Nothing can be hidden here before that release, so everybody will see them. Delete them at Instatus first if nobody should.',
-      doneText: () =>
-        'Nothing can be hidden here before that release, so everybody sees them. Delete them here if nobody should.',
-      names: ({ components }) => components.onlyWhenDegraded.names,
     },
   ],
   [
@@ -141,12 +137,34 @@ const ownRules: readonly OutcomeRule[] = [
   [
     left,
     {
+      subject: ImportSubject.hiddenComponents,
+      count: ({ left: { hiddenComponents } }) => hiddenComponents.count,
+      title: (count) => `${countThings(count, 'component')} that your page does not show`,
+      text: () =>
+        'They stay at Instatus with their uptime. Incidents come over without their names.',
+      names: ({ left: { hiddenComponents } }) => hiddenComponents.names,
+    },
+  ],
+  [
+    left,
+    {
+      subject: ImportSubject.keptComponents,
+      count: ({ left: { keptComponents } }) => keptComponents.count,
+      title: (count) => `${countThings(count, 'of them is', 'of them are')} here already`,
+      text: () =>
+        'They stay as they are here, and readers see them. Delete them here if nobody should.',
+      names: ({ left: { keptComponents } }) => keptComponents.names,
+    },
+  ],
+  [
+    left,
+    {
       subject: ImportSubject.postmortemDrafts,
       count: ({ left: { unprovenPostmortems } }) => unprovenPostmortems.count,
       title: (count) =>
         `${countThings(count, 'postmortem')} that we could not find on your public page`,
-      text: () =>
-        'It may be a draft, so it stays behind. Copy the text from Instatus if you want it.',
+      text: ({ left: { keptPostmortems } }) =>
+        `It may be a draft, so it stays behind. Copy the text from Instatus if you want it.${describeKept(keptPostmortems.count)}`,
       names: ({ left: { unprovenPostmortems } }) => unprovenPostmortems.names,
     },
   ],

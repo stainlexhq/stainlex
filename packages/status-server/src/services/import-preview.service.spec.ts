@@ -88,6 +88,7 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
 const ofInstatus: readonly ImportSubject[] = [
   ...[ImportSubject.hiddenEvents, ImportSubject.unknownThings, ImportSubject.ownPercentages],
   ...[ImportSubject.repeatedMaintenances, ImportSubject.notices, ImportSubject.otherLanguages],
+  ...[ImportSubject.hiddenComponents, ImportSubject.keptComponents],
   ...[ImportSubject.unknownLeavers, ImportSubject.integrations],
 ];
 

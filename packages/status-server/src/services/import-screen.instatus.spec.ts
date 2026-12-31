@@ -5,7 +5,10 @@ import {
   ImportScreens,
   instatusStartPath,
 } from '../test-support/import-screens.spec-support.js';
-import { instatusStandInKey } from '../test-support/instatus-stand-in.spec-support.js';
+import {
+  instatusPublicHost,
+  instatusStandInKey,
+} from '../test-support/instatus-stand-in.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import type * as pauseFile from './pause.function.js';
 
@@ -73,6 +76,17 @@ describe('the screen of an import from Instatus (F50, task 1910)', () => {
     const other = await screens.readText('/import?from=statuspage');
     expect(other).toContain('API key of Statuspage');
     expect(other).not.toContain('refused');
+  });
+
+  it('stops when the public page does not say what it shows, with the next step', async () => {
+    screens.guardedFetch.rules.set(instatusPublicHost, () => ({ status: 503 }));
+    await screens.readAccount(instatusStandInKey, instatusStartPath);
+    const text = await screens.readText();
+    expect(text).toContain('Your public page at Instatus did not say which components it shows.');
+    expect(text).toContain('Open the page in a private window');
+    expect(text).toContain('API key of Instatus');
+    expect(text).not.toContain('What comes over');
+    expect(await screens.query('SELECT 1 FROM page')).toEqual([]);
   });
 
   it('names Instatus where an import stopped, also at home', async () => {

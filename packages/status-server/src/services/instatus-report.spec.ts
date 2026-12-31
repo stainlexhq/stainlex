@@ -54,7 +54,10 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
   ['`brandColor`', [ImportSubject.linkColour, ImportSubject.otherColours]],
   [
     'Components, groups, order, descriptions, whether uptime shows',
-    [ImportSubject.components, ImportSubject.followedCompanies],
+    [
+      ...[ImportSubject.components, ImportSubject.followedCompanies],
+      ...[ImportSubject.hiddenComponents, ImportSubject.keptComponents],
+    ],
   ],
   ['Uptime of 90 days', [ImportSubject.uptime, ImportSubject.ownPercentages]],
   [
@@ -153,13 +156,46 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
   });
 
   it('names the incident of a postmortem that its public page does not show', async () => {
-    world.images.rules.set('larkmoor.instatus.com', () => ({ text: '<p>Nothing of it</p>' }));
+    world.answerIncidentPage = () => ({ text: '<p>Nothing of it</p>' });
     const report = await preview();
     expect(findLine(report, ImportSubject.postmortemDrafts)).toMatchObject({
       ...{ count: 1, names: ['Checkout is slow'] },
       title: '1 postmortem that we could not find on your public page',
     });
     expect(findLine(report, ImportSubject.postmortems).count).toBe(0);
+  });
+
+  it('names what the page does not show, and says of those that are here already that readers see them', async () => {
+    await world.importAll();
+    const { account } = world.instatus;
+    const [first] = account.components.filter(({ isParent }) => isParent !== true);
+    account.unlistedIds.push(first?.id as string);
+    world.access.clock.advance(3_700_000);
+    const { importId } = await world.read();
+    const report = await world.importer.previews.createReport(importId);
+    if (report === null) throw new Error('There is no report.');
+
+    expect(findLine(report, ImportSubject.hiddenComponents)).toMatchObject({
+      ...{ count: 1, names: [first?.name], title: '1 component that your page does not show' },
+      text: 'They stay at Instatus with their uptime. Incidents come over without their names.',
+    });
+    expect(findLine(report, ImportSubject.keptComponents)).toMatchObject({
+      ...{ count: 1, names: [first?.name], title: '1 of them is here already' },
+      text: 'They stay as they are here, and readers see them. Delete them here if nobody should.',
+    });
+    expect(JSON.stringify(report)).not.toContain('everybody will see them');
+  });
+
+  it('says that a postmortem stays here when nobody can find it at Instatus any more', async () => {
+    await world.importAll();
+    world.answerIncidentPage = () => ({ text: '<p>Nothing of it</p>' });
+    world.access.clock.advance(3_700_000);
+    const { importId } = await world.read();
+    const report = await world.importer.previews.createReport(importId);
+    if (report === null) throw new Error('There is no report.');
+    expect(findLine(report, ImportSubject.postmortemDrafts).text).toMatch(
+      / 1 of them is here already, and stays as it is\.$/,
+    );
   });
 
   it('says that the zone has to be set here, and brings nothing that is hidden for its uptime', async () => {
