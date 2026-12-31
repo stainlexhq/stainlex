@@ -48,6 +48,8 @@ export interface IInstatusAccount {
   notices: IJsonObject[];
   /** `null` for a key whose role may not read them, as the recorded one. */
   metrics: IJsonObject[] | null;
+  /** The components that the public page does not show, though nothing in the answers says so. */
+  unlistedIds: string[];
 }
 
 /** @returns the account of the recorded trial page. */
@@ -61,6 +63,7 @@ export function readInstatusAccount(): IInstatusAccount {
     templates: readInstatusFixture('templates'),
     notices: readInstatusFixture('general-notices'),
     metrics: null,
+    unlistedIds: [],
   };
 }
 

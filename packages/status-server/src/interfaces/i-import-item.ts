@@ -6,10 +6,11 @@ import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import
 import type { IImportSourceNote } from './i-import-source-note.js';
 import type {
   IStagedIncident,
-  IStagedNotice,
+  IStagedNamedThing,
   IStagedOutage,
   IStagedPage,
   IStagedPostmortem,
+  IStagedPublicComponents,
   IStagedTemplate,
   StagedComponent,
   StagedComponentGroup,
@@ -65,6 +66,8 @@ export interface IImportDocuments {
   [ImportItemKind.page]: IStagedPage;
   [ImportItemKind.component]: StagedComponent;
   [ImportItemKind.componentGroup]: StagedComponentGroup;
+  [ImportItemKind.publicComponents]: IStagedPublicComponents;
+  [ImportItemKind.hiddenComponent]: IStagedNamedThing;
   [ImportItemKind.incident]: IStagedIncident;
   /** `null` before it is read, and when it was deleted meanwhile. */
   [ImportItemKind.openMaintenance]: IStagedIncident | null;
@@ -73,7 +76,7 @@ export interface IImportDocuments {
   [ImportItemKind.postmortem]: IStagedPostmortem;
   [ImportItemKind.template]: IStagedTemplate;
   [ImportItemKind.metric]: StagedMetric;
-  [ImportItemKind.notice]: IStagedNotice;
+  [ImportItemKind.notice]: IStagedNamedThing;
   [ImportItemKind.activeSubscriber]: StagedSubscriber;
   [ImportItemKind.quarantinedSubscriber]: StagedSubscriber;
   [ImportItemKind.unsubscribed]: StagedSubscriber;

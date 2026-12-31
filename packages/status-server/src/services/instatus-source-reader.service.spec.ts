@@ -403,6 +403,8 @@ describe('InstatusSourceReader: what it keeps (F50, task 1908)', () => {
     expect(facts.left).toEqual({
       hiddenEventCount: 2,
       unknownThings: { count: 0, names: [] },
+      hiddenComponents: { count: 0, names: [] },
+      keptComponents: { count: 0, names: [] },
       unprovenPostmortems: { count: 0, names: [] },
       keptPostmortems: { count: 0, names: [] },
       notices: { count: 1, names: ['The harbour has new hours'] },

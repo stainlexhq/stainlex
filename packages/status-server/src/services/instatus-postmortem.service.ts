@@ -1,12 +1,10 @@
-import { importRules } from '../constants/import-rules.constant.js';
 import { instatusPostmortem } from '../constants/instatus-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
-import { GuardedFetchFailedException } from '../exceptions/guarded-fetch-failed.exception.js';
 import type { IImportRun } from '../interfaces/i-import-reading.js';
-import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { isPublished } from './instatus-event.function.js';
+import type { InstatusPublicPageService } from './instatus-public-page.service.js';
 import type { InstatusRow } from './instatus-row.service.js';
 import { readVisibleText } from './visible-text.function.js';
 
@@ -33,11 +31,11 @@ function readWords(row: InstatusRow): string {
  */
 export class InstatusPostmortemService {
   /**
-   * @param guardedFetch - calls addresses that are not our own.
-   * @param staging - knows the address of the page, and keeps what was found out: never the text.
+   * @param pages - asks the public page.
+   * @param staging - keeps what was found out: never the text.
    */
   constructor(
-    private readonly guardedFetch: IGuardedFetch,
+    private readonly pages: Pick<InstatusPublicPageService, 'read'>,
     private readonly staging: ImportStagingService,
   ) {}
 
@@ -94,28 +92,7 @@ export class InstatusPostmortemService {
     if (words === '' || [incident.name(), ...others].some((one) => hasWords(one, words))) {
       return false;
     }
-    const page = await this.staging.find(run.importId, ImportItemKind.page, run.pageId);
-    const address = page?.document.address ?? null;
-    if (address === null) return false;
-    return hasWords(await this.readPage(run, `${address}/${incident.id()}`), words);
-  }
-
-  /** @returns what a reader sees of the page of an incident; empty when it cannot be read, or another page answers. */
-  private async readPage({ client }: IImportRun, address: string): Promise<string> {
-    await client.takeTurn();
-    try {
-      const answer = await this.guardedFetch.fetch({
-        address,
-        maxBytes: importRules.publicPageBytes,
-        timeoutMs: importRules.publicPageTimeoutMs,
-      });
-      // One that does not exist, or is private, leads to the front page (raw 21 §1).
-      const isSamePage = new URL(answer.address).pathname === new URL(address).pathname;
-      if (answer.status !== 200 || !isSamePage) return '';
-      return readVisibleText(new TextDecoder().decode(answer.body));
-    } catch (error) {
-      if (error instanceof GuardedFetchFailedException) return '';
-      throw error;
-    }
+    const { text } = await this.pages.read(run, `/${incident.id()}`);
+    return text !== null && hasWords(readVisibleText(text), words);
   }
 }

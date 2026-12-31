@@ -159,10 +159,15 @@ export interface IStagedPostmortem {
   isPublic: boolean;
 }
 
-/** An announcement, of which only the name is told. */
-export interface IStagedNotice {
+/** Something of which only the name is told: an announcement, or a component that the public page does not show. */
+export interface IStagedNamedThing {
   id: string;
   name: string;
+}
+
+/** The components and groups that the public page of a service shows. */
+export interface IStagedPublicComponents {
+  ids: readonly string[];
 }
 
 /** A template for incidents. */
