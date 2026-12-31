@@ -192,7 +192,7 @@ is complete, and unsubscribe links from last year still work after a move.
 
 *(Changed 2026-12-30, D270: this review follows the first release and no longer holds it back.)* **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
-A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
+A second, shorter review of sign-up, the queue and the import follows Core (D271; it was to come before); R4's custom
 JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team

@@ -1,7 +1,7 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 30
-date: 2026-12-30
+count: 31
+date: 2026-12-31
 ---
 
 # Decision log — phase 4, F50
@@ -309,7 +309,24 @@ Ruled by the user on 2026-12-30. It changes D260 for the first release.
 - **The walk with a screen reader (task 1776) is waived for the release.** Wherever we speak of accessibility, we say that
   it was checked by automated tests against WCAG 2.2 AA and not yet tried by a person with a screen reader.
 - **What stays:** the outage drill (G2) comes before the release. The second review before Core (G4) is not changed.
+  *(Changed by [D271](#d271--06-is-released-before-an-outside-person-has-reviewed-the-security) on 2026-12-31.)*
 
 **Options.** Wait for a reviewer; release and say nothing; release and say it plainly. **Cost if wrong.** High: somebody
 could get into an admin that a review would have closed. The advice to keep the admin behind a VPN or an identity proxy
 makes that less likely, and only for those who follow it.
+
+### D271 — 0.6 is released before an outside person has reviewed the security
+
+Ruled by the user on 2026-12-31. It does for Core what D270 did for 0.5, and changes D260 and gate G4.
+
+- **Gate G4 no longer holds the release back.** A named person, never an agent, still reviews sign-up, the queue, the import and
+  the hub's reads of other hosts (task 1813), after the release. Each finding gets a test that fails first, and goes out in a fix
+  release.
+- **Users read two things before they use it,** in the README and in the guides about hosting and email: that no outside person has
+  reviewed the security yet, and that from 0.6 on the server stores the addresses of subscribers, also in its backups for up to 14
+  days after somebody has left. The guide about privacy says what is kept of whom.
+- **What stays:** no other gate of the plan is changed by this.
+
+**Options.** Wait for a reviewer; release without emails and the import; release and say it plainly. **Cost if wrong.** High, and
+higher than with D270: somebody could read the addresses of people who never chose this software. The advice to keep the admin behind a
+VPN or an identity proxy does not cover the port for subscribers, which must be public.

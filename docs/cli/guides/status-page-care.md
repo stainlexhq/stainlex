@@ -23,11 +23,11 @@ If the admin is down, this does the same:
 $ docker compose run --rm status doctor
 ```
 
-It checks the settings, the database, the admin, the stores, the page's address, the monitor, the clock and the last drill, among others. For each thing that is wrong it says what to do next. If there are several, begin at the top. It changes nothing but a small test file in your stores, which it deletes again.
+It checks the settings, the database, the admin, the stores, the page's address, the monitor, your emails, the clock and the last drill, among others. For each thing that is wrong it says what to do next. If there are several, begin at the top. It changes nothing but a small test file in your stores, which it deletes again.
 
 If you run the server without Docker and on a port of your own, tell the doctor: add `--admin-port` with that port.
 
-It does not try your mail server, Slack or your sign-in providers. For these, and for everything else that happened, look at the log:
+It signs in to your mail server and sends nothing. It does not try Slack or your sign-in providers. For these, and for everything else that happened, look at the log:
 
 ```sh
 $ docker compose logs --tail 50 status
@@ -39,6 +39,7 @@ $ docker compose logs --tail 50 status
 | The admin's server | The last page. After ten minutes it says that it may be out of date | Start the server again. The admin publishes when it starts. Until then, [write without it](status-page-outage.md#without-the-admin) |
 | The admin's server, for good | The same | [Bring back a backup](#bring-a-backup-back) on a new one |
 | Your sign-in provider or your mail | No change | [Print a sign-in link on the server](status-page-sign-in.md#when-nothing-else-works) |
+| Your email provider takes nothing | The page. Subscribers get their emails late, or not after four hours | Read what it says under **Subscribers**: [when your provider takes nothing](status-page-email.md#8-when-your-provider-takes-nothing) |
 | The store takes no changes | The last page | Look at Home for the reason. The admin tries again every minute |
 | The store is down | The last copy of your CDN, if it has one, for up to a day | Wait, or [move the page](#move-the-page-to-another-store) |
 | The monitor | No change | Start it again. Home says that its feed is missing or silent |
@@ -127,11 +128,23 @@ $ docker compose pull
 $ docker compose up -d
 ```
 
-For the next version, such as `0.6`, first write it at both stainlex images in `compose.yml`. Read what changed in the [changelog](../../../CHANGELOG.md), and make a [backup](#set-up-backups) before.
+For the next version, such as `0.6`, first write it at both stainlex images in `compose.yml`. Read what changed in the [changelog](../../../CHANGELOG.md), and make a [backup](#set-up-backups) before. For this one, read also [from 0.5 to 0.6](#from-05-to-06).
 
 If the new version has to change the database, it first keeps a copy beside it, such as `status.sqlite.schema-1`. If the change fails, nothing of it stays, the admin does not start, and readers keep the page as it was. The log names the version to go back to.
 
 **From 0.5.0:** that version left what was deleted readable inside the database file, and so in its backups. The first start of a newer version clears the file, in about 4 seconds for 200 MB. Older backups stay as they are. Those that the admin made are gone after 14 days. Delete the copies that you made yourself.
+
+### From 0.5 to 0.6
+
+- **What happens to the database.** The first start keeps a copy, `status.sqlite.schema-1`, and then adds the tables for subscribers, listed pages, templates and imports. It deletes nothing of yours. The copy needs as much free space as the database has. On 2026-12-31 a new, small page was back in about 5 seconds with it. If you come from 0.5.0, add the time to clear the file, as above.
+- **Upgrade every computer that writes without the admin, on the same day.** Version 0.6 writes the page in a newer form, which an older command does not know. With `--without-admin` an older one then refuses with `Status/ModelTooNew`, writes nothing, and prints the line to use. Upgrade the server first, and then each laptop and script:
+
+  ```sh
+  $ npm i -g @stainlex/cli@latest
+  ```
+
+- **The uptime figures can change a little.** Today now counts as a whole day in every figure, as at Statuspage. Before, it counted only up to now. The figure of a component that is only some days old can jump at midnight, because one more day counts from then on. The page `/uptime` leaves today out.
+- **Nobody gets an email by this.** Emails to subscribers stay off until you [set them up](status-page-email.md). From then on the server stores the addresses of your subscribers, and so do its backups: [what is kept of whom](status-page-privacy.md).
 
 ### Go back
 
@@ -149,6 +162,14 @@ If the new version has to change the database, it first keeps a copy beside it, 
    ```
 
 3. Look at Home, as after [any restore](#bring-a-backup-back).
+
+**From 0.6 to 0.5, one more step is needed.** Version 0.5 cannot read the page that 0.6 has published. Without this step it publishes nothing, and Home has no button to go on. So after `docker compose stop status`, delete the file `publish.json` in the store of the page, with a key that may do it. For Amazon S3:
+
+```sh
+$ aws s3 rm s3://acme-status/publish.json
+```
+
+The admin then publishes the page as it was at the upgrade. Everything after that is gone from the page and from the database: incidents, updates, subscribers. Write again what readers still need. Before you do this, keep a list of your subscribers with [`status subscribers export`](../commands/status-subscribers-export.md), if you have any.
 
 If there is no such copy, the upgrade did not change the database. Then write the older version into `compose.yml` and run `docker compose up -d`.
 
@@ -227,6 +248,8 @@ It holds the names and email addresses of your team and of your subscribers, so 
 | API keys | Until the day that you chose, a year at most |
 | Backups | The newest of each of the last 24 hours and of each of the last 14 days |
 | Copies that `restore` or an upgrade left beside the database | Until you delete them |
+
+For your privacy notice, and for a subscriber who asks, there is [what your status page keeps about people](status-page-privacy.md).
 
 The public page sets no cookie and counts no readers. Your CDN or web server may keep a log of its own.
 

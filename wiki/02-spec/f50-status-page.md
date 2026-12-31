@@ -186,7 +186,9 @@ Each line is a test that runs in CI unless it says otherwise.
     day's uptime.
 30. A row of a plain CSV with no proof of consent is asked once, and gets nothing else until it says yes.
 31. A page of 1,100 components and 25,000 subscribers stays inside the budgets in the design's load section.
-32. **Before Core ships, a person has reviewed sign-up, the queue, the import and the hub's calls to other hosts,** and signed the review.
+32. **Before Core ships, a person has reviewed sign-up, the queue, the import and the hub's calls to other hosts,**
+    and signed the review. *(Until 2026-12-31 this came before the release. It now follows it, D271, and users are told that
+    it is open.)*
 
 **Core, the status hub**
 

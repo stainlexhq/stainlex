@@ -1,6 +1,6 @@
 ---
 title: Moving from Atlassian Statuspage
-status: draft 2026-12-28 — a plan; no command here is built yet
+status: built 2026-12-31 for release 0.6, but for the rows of later releases; the steps for users are in docs/cli/quickstarts/migrate-from-statuspage.md
 sources:
   - ../99-method/raw/15-statuspage-atlassian-research.md
   - https://developer.statuspage.io/ (retrieved 2026-12-28)
@@ -9,6 +9,16 @@ sources:
 ---
 
 # Moving from Atlassian Statuspage
+
+*Note, 2026-12-31 (task 1811): the steps for users are now in [the migration guide](../../docs/cli/quickstarts/migrate-from-statuspage.md),
+and where the two differ, the guide is right. What was built differs from this page in these places:*
+
+- *Sending has no switch of its own. It is on from the moment a test email has passed, also before step 7. So until the switch a team
+  writes at Statuspage only.*
+- *People who are to be asked again get that email as soon as the test email has passed, also before the switch.*
+- *A plain CSV may also have `whole_page`, and an owner stands for a whole list with a day too (`--confirmed-at`).*
+- *Before the old page is closed, the whole import is run again; there is no import of the unsubscribed list alone.*
+- *Uptime for 90 past days of a component is one question, and more only where there was downtime. The 75 minutes below are too many.*
 
 This page is the planned move from Atlassian Statuspage to the **stainlex status page**
 ([F50](../02-spec/f50-status-page.md)), a self-hosted page in stainlex, an open-source SDK generator with an API

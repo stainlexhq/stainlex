@@ -107,12 +107,14 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
   ghcr.io/stainlexhq/stainlex-status init --store ./page
 ```
 
-It does not send email to your users yet, and it cannot import a page from Atlassian Statuspage. Both come with the next
-release.
+Your users can get [status updates by email](docs/cli/guides/status-page-email.md), and one page can
+[list the status pages of all your products](docs/cli/guides/status-page-hub.md). It sends no text messages, and it does not post to
+Slack for your users yet.
 
 AI agents wrote the status page, automated tests check it, and **no outside person has reviewed its security yet**. Read
 [what to do until then](docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet) before you put its admin on the
-internet.
+internet. From version 0.6 on, its server stores the email addresses of your subscribers, and its backups keep them for up to 14 days
+after somebody has left ([what is kept of whom](docs/cli/guides/status-page-privacy.md)).
 
 ## Quick start
 
@@ -172,8 +174,9 @@ keys, and `stainlex adopt` takes over your SDK repositories with their custom co
 [Move from Stainless](docs/cli/quickstarts/migrate-from-stainless.md). API tests in Runscope?
 [Move those too](docs/cli/quickstarts/migrate-from-runscope.md).
 
-**On Atlassian Statuspage?** Our status page writes the same public JSON files, so tools that read them at your own domain keep
-working. See [what it does today and what is missing](https://stainlex.dev/statuspage-alternative) before you move.
+**On Atlassian Statuspage?** [Move your page](docs/cli/quickstarts/migrate-from-statuspage.md) with its components, uptime,
+incidents, templates and email subscribers. Nobody is sent anything by the move. Our page writes the same public JSON files, so tools
+that read them at your own domain keep working. See [what is missing](https://stainlex.dev/statuspage-alternative) first.
 
 ## Comparison
 
@@ -192,7 +195,7 @@ paid support. [Correct a cell](https://github.com/stainlexhq/stainlex/issues/new
 
 ## How complete it is
 
-stainlex is young, and we count in the open. In version 0.5, of the 50 features in the [specification](wiki/02-spec/index.md):
+stainlex is young, and we count in the open. In version 0.6, of the 50 features in the [specification](wiki/02-spec/index.md):
 
 | | Features | What they are |
 |---|---:|---|
@@ -200,8 +203,8 @@ stainlex is young, and we count in the open. In version 0.5, of the 50 features 
 | **In use, not finished** | **11** | The TypeScript SDK, the MCP server, the monitor, the shared test suite, custom code, releases, publishing, previews, breaking changes, the move from Stainless, the status page. Each has open items on its page |
 | **Not started** | **9** | SDKs in Java, Kotlin, Ruby, PHP and C#, a Terraform provider, a SQL extension, a self-hosted web app, an editor language server |
 
-**Next:** security reviews by outside people, of `execute` and of the status page's admin; email and the import for the status
-page; then the web app and the language server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
+**Next:** security reviews by outside people, of `execute` and of the status page; then the web app and the language
+server. [Roadmap](wiki/02-spec/index.md#by-build-phase)
 
 ## Verify a release
 
