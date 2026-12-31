@@ -43,14 +43,14 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Import Larkmoor from Statuspage | Status page admin</title>
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/assets/7d0855218fc7deea7e011d761086c4d4.css">
+<link rel="stylesheet" href="/assets/d5121ffb908889de7137020abebea7eb.css">
 <script src="/assets/3e8bccc09fcadf5e4a9f9894f81fefcd.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" class="icon-sprite" aria-hidden="true"><symbol id="icon-scheduled" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></symbol><symbol id="icon-chevron" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol></svg>
 <main class="admin admin-main door-wide"><div>
 <p class="status-brand"><span class="status-name">Status page</span></p>
-<h1>Import Larkmoor from Statuspage</h1>
+<h1>Import Larkmoor from <span class="statuspage-name"><svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true"><g transform="translate(-162 -10081)"><path d="M162 10105C162 10091.7 172.745 10081 186 10081H234C247.255 10081 258 10091.7 258 10105V10153C258 10166.3 247.255 10177 234 10177H186C172.745 10177 162 10166.3 162 10153V10105Z" fill="#FFC716"/><path d="M209.688 10120.6C202.297 10120.6 195.109 10123.9 189.237 10129.1C188.63 10129.7 188.023 10130 187.415 10130C186.909 10130 186.403 10129.7 185.998 10129.2L178.607 10120.5C178.202 10120 178 10119.5 178 10119.1C178 10118.5 178.304 10118 178.911 10117.4C187.82 10109.5 198.653 10105 209.688 10105C220.722 10105 231.555 10109.5 240.464 10117.4C241.071 10118 241.375 10118.5 241.375 10119.1C241.375 10119.5 241.173 10120 240.768 10120.5L233.377 10129.2C232.972 10129.7 232.466 10130 231.96 10130C231.352 10130 230.745 10129.7 230.138 10129.1C224.266 10123.9 217.078 10120.6 209.688 10120.6ZM209.688 10153.2C201.487 10153.2 194.806 10146.5 194.806 10138.4C194.806 10130.3 201.487 10123.6 209.688 10123.6C217.888 10123.6 224.569 10130.2 224.569 10138.4C224.569 10146.6 217.888 10153.2 209.688 10153.2Z" fill="#101214"/></g></svg>Statuspage</span></h1>
 <p class="muted">Everything there is read. Nothing has changed here yet. Read 09:00. <a href="/import?again=yes">Read it again</a></p><div class="columns"><div class="stack"><section class="panel"><div class="panel-header"><h2 class="panel-title">What comes over</h2></div>
 <ul class="rows"><li class="row-long"><div><span class="row-title">Name and settings</span><p>Name and time zone (UTC).</p></div></li>
 <li class="row-long"><div><span class="row-title">Link colour</span><p>#1868db becomes the one colour of your page: links, buttons and emails follow it.</p></div></li>
@@ -766,7 +766,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Larkmoor is imported | Larkmoor admin</title>
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/assets/7d0855218fc7deea7e011d761086c4d4.css">
+<link rel="stylesheet" href="/assets/d5121ffb908889de7137020abebea7eb.css">
 <script src="/assets/3e8bccc09fcadf5e4a9f9894f81fefcd.js" defer></script>
 </head>
 <body>
@@ -842,7 +842,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <ul class="rows"><li><div><a class="row-title" href="https://status.example.com">Compare the two pages</a><p>Components, open incidents and uptime.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
 <li><div><a class="row-title" href="/subscribers/test">Prepare status updates by email</a><p>Do it on the day you switch: once the test email has passed, subscribers get what you publish here. Until then they get nothing.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
 <li><div><a class="row-title" href="/people">Let your team in</a><p>Statuspage does not say who they are.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
-<li><div><a class="row-title" href="/import?again=yes">Import again on the day you switch</a><p>It adds what is new, and keeps what you changed here.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
+<li><div><a class="row-title" href="/import?again=yes">Import from <span class="statuspage-name"><svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true"><g transform="translate(-162 -10081)"><path d="M162 10105C162 10091.7 172.745 10081 186 10081H234C247.255 10081 258 10091.7 258 10105V10153C258 10166.3 247.255 10177 234 10177H186C172.745 10177 162 10166.3 162 10153V10105Z" fill="#FFC716"/><path d="M209.688 10120.6C202.297 10120.6 195.109 10123.9 189.237 10129.1C188.63 10129.7 188.023 10130 187.415 10130C186.909 10130 186.403 10129.7 185.998 10129.2L178.607 10120.5C178.202 10120 178 10119.5 178 10119.1C178 10118.5 178.304 10118 178.911 10117.4C187.82 10109.5 198.653 10105 209.688 10105C220.722 10105 231.555 10109.5 240.464 10117.4C241.071 10118 241.375 10118.5 241.375 10119.1C241.375 10119.5 241.173 10120 240.768 10120.5L233.377 10129.2C232.972 10129.7 232.466 10130 231.96 10130C231.352 10130 230.745 10129.7 230.138 10129.1C224.266 10123.9 217.078 10120.6 209.688 10120.6ZM209.688 10153.2C201.487 10153.2 194.806 10146.5 194.806 10138.4C194.806 10130.3 201.487 10123.6 209.688 10123.6C217.888 10123.6 224.569 10130.2 224.569 10138.4C224.569 10146.6 217.888 10153.2 209.688 10153.2Z" fill="#101214"/></g></svg>Statuspage</span> again on the day you switch</a><p>It adds what is new, and keeps what you changed here.</p></div><svg class="icon icon-chevron" aria-hidden="true"><use href="#icon-chevron"/></svg></li>
 <li><div><span class="row-title">Delete the API key at Statuspage</span><p>Once you have imported for the last time.</p></div></li>
 </ul>
 </section>
@@ -897,7 +897,7 @@ What to do next:
   Compare the two pages. Components, open incidents and uptime.
   Prepare status updates by email. Do it on the day you switch: once the test email has passed, subscribers get what you publish here. Until then they get nothing.
   Let your team in. Statuspage does not say who they are.
-  Import again on the day you switch. It adds what is new, and keeps what you changed here.
+  Import from Statuspage again on the day you switch. It adds what is new, and keeps what you changed here.
   Delete the API key at Statuspage. Once you have imported for the last time.
 "
 `;
@@ -1496,7 +1496,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up your status page | Status page admin</title>
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/assets/7d0855218fc7deea7e011d761086c4d4.css">
+<link rel="stylesheet" href="/assets/d5121ffb908889de7137020abebea7eb.css">
 <script src="/assets/3e8bccc09fcadf5e4a9f9894f81fefcd.js" defer></script>
 </head>
 <body>
@@ -1505,7 +1505,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <p class="status-brand"><span class="status-name">Status page</span></p>
 <h1>Set up your status page</h1>
 <p class="lead">Two answers, and it is live. Everything else has a good default, and you can change all of it later.</p>
-<p class="lead">Is your page at Atlassian Statuspage? <a href="/import">Import it from Statuspage</a></p>
+<p class="lead">Is your page at Atlassian Statuspage? <a href="/import">Import it from <span class="statuspage-name"><svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true"><g transform="translate(-162 -10081)"><path d="M162 10105C162 10091.7 172.745 10081 186 10081H234C247.255 10081 258 10091.7 258 10105V10153C258 10166.3 247.255 10177 234 10177H186C172.745 10177 162 10166.3 162 10153V10105Z" fill="#FFC716"/><path d="M209.688 10120.6C202.297 10120.6 195.109 10123.9 189.237 10129.1C188.63 10129.7 188.023 10130 187.415 10130C186.909 10130 186.403 10129.7 185.998 10129.2L178.607 10120.5C178.202 10120 178 10119.5 178 10119.1C178 10118.5 178.304 10118 178.911 10117.4C187.82 10109.5 198.653 10105 209.688 10105C220.722 10105 231.555 10109.5 240.464 10117.4C241.071 10118 241.375 10118.5 241.375 10119.1C241.375 10119.5 241.173 10120 240.768 10120.5L233.377 10129.2C232.972 10129.7 232.466 10130 231.96 10130C231.352 10130 230.745 10129.7 230.138 10129.1C224.266 10123.9 217.078 10120.6 209.688 10120.6ZM209.688 10153.2C201.487 10153.2 194.806 10146.5 194.806 10138.4C194.806 10130.3 201.487 10123.6 209.688 10123.6C217.888 10123.6 224.569 10130.2 224.569 10138.4C224.569 10146.6 217.888 10153.2 209.688 10153.2Z" fill="#101214"/></g></svg>Statuspage</span></a></p>
 <form class="set-up-form" method="post" action="/set-up" autocomplete="off">
 <input type="hidden" name="formToken" value="…"><input type="hidden" name="pageId" value="adv68gsoj0du">
 <div><label class="label" for="name">Name of the page</label><input class="input" type="text" id="name" name="name" value="" maxlength="255" required aria-describedby="name-hint"><p class="hint" id="name-hint">Your company or product, such as Larkmoor.</p></div>
@@ -1529,14 +1529,14 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Import from Statuspage | Status page admin</title>
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/assets/7d0855218fc7deea7e011d761086c4d4.css">
+<link rel="stylesheet" href="/assets/d5121ffb908889de7137020abebea7eb.css">
 <script src="/assets/3e8bccc09fcadf5e4a9f9894f81fefcd.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" class="icon-sprite" aria-hidden="true"></svg>
 <main class="admin admin-main door-wide"><div>
 <p class="status-brand"><span class="status-name">Status page</span></p>
-<h1>Import from Statuspage</h1>
+<h1>Import from <span class="statuspage-name"><svg width="96" height="96" viewBox="0 0 96 96" fill="none" aria-hidden="true"><g transform="translate(-162 -10081)"><path d="M162 10105C162 10091.7 172.745 10081 186 10081H234C247.255 10081 258 10091.7 258 10105V10153C258 10166.3 247.255 10177 234 10177H186C172.745 10177 162 10166.3 162 10153V10105Z" fill="#FFC716"/><path d="M209.688 10120.6C202.297 10120.6 195.109 10123.9 189.237 10129.1C188.63 10129.7 188.023 10130 187.415 10130C186.909 10130 186.403 10129.7 185.998 10129.2L178.607 10120.5C178.202 10120 178 10119.5 178 10119.1C178 10118.5 178.304 10118 178.911 10117.4C187.82 10109.5 198.653 10105 209.688 10105C220.722 10105 231.555 10109.5 240.464 10117.4C241.071 10118 241.375 10118.5 241.375 10119.1C241.375 10119.5 241.173 10120 240.768 10120.5L233.377 10129.2C232.972 10129.7 232.466 10130 231.96 10130C231.352 10130 230.745 10129.7 230.138 10129.1C224.266 10123.9 217.078 10120.6 209.688 10120.6ZM209.688 10153.2C201.487 10153.2 194.806 10146.5 194.806 10138.4C194.806 10130.3 201.487 10123.6 209.688 10123.6C217.888 10123.6 224.569 10130.2 224.569 10138.4C224.569 10146.6 217.888 10153.2 209.688 10153.2Z" fill="#101214"/></g></svg>Statuspage</span></h1>
 <p class="muted">Your page comes over from Atlassian Statuspage: components, uptime, incidents, templates and subscribers.</p><div class="columns"><div class="stack"><form class="panel" method="post" action="/import" autocomplete="off">
 <div class="panel-header"><h2 class="panel-title">Read your page</h2></div>
 <input type="hidden" name="formToken" value="…"><input type="hidden" name="action" value="read">
