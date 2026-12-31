@@ -116,6 +116,16 @@ trial page equalled ours to the last digit. For that, **today counts as a whole 
 Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals. UNCONFIRMED: how Statuspage counts a day
 of 23 or 25 hours.
 
+Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 100, each one row of the change
+log. **Nobody is told, also not later:** updates count as told, the three messages of a downtime are off, and the team gets no reminder of
+what came over; only when checks here still fail at a downtime's end is the team asked. A state here follows from the updates, so an
+update dated after the one that decides gets that one's time: the example incident of every new page would be open again. A maintenance
+that was completed before it could begin is `cancelled`. **What a component shows is what Statuspage shows:** each open incident claims
+what its updates said, never worse than the component is now; when no incident explains its status, each open one that names it claims it. "Under
+maintenance" is claimed by a maintenance alone. What nobody claims is the component's own. Incidents typed in afterwards claim nothing. HTML
+tags become Markdown: Statuspage's list, paragraphs, lists and `code`; an image is a link. Any other tag stays as text. The
+postmortem of a maintenance stays behind and is named. A template that ends an incident starts at "Monitoring", and is named.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

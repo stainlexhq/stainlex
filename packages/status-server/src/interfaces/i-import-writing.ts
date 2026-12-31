@@ -1,7 +1,14 @@
-import type { ComponentImportService, IStatusReader, PageSettingsService } from '@stainlex/status';
+import type {
+  ComponentImportService,
+  EventImportService,
+  IStatusReader,
+  PageSettingsService,
+  TemplateService,
+} from '@stainlex/status';
 import type { IRandom } from '@stainlex/writer-kit';
 
 import type { ISecretSource } from '../ports/secret-source.port.js';
+import type { HtmlToMarkdownService } from '../services/html-to-markdown.service.js';
 import type { ImportImageService } from '../services/import-image.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
 
@@ -35,6 +42,24 @@ export interface IImportComponentParts {
   componentImports: ComponentImportService;
   /** For the ids of the changes. */
   random: IRandom;
+}
+
+/** What the services work with that bring incidents and maintenances over. */
+export interface IImportEventParts {
+  staging: ImportStagingService;
+  eventImports: EventImportService;
+  /** Turns their texts into Markdown. */
+  texts: HtmlToMarkdownService;
+  /** As in {@link IImportComponentParts}. */
+  random: IRandom;
+}
+
+/** What the service works with that brings the templates over. */
+export interface IImportTemplateParts extends Pick<
+  IImportEventParts,
+  'staging' | 'texts' | 'random'
+> {
+  templates: TemplateService;
 }
 
 /** What the service works with that brings the settings of the page over. */

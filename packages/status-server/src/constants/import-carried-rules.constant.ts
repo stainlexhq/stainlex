@@ -104,7 +104,7 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     count: ({ events }) => events.maintenanceCount,
     title: (count) => countThings(count, 'maintenance'),
     text: ({ events }) =>
-      `Here they are called planned downtime.${describeSome(events.runningCount, 'going on')}${describeSome(events.plannedCount, 'still to come, and will run here')}`,
+      `Here they are called planned downtime.${describeSome(events.runningCount, 'going on')}${describeSome(events.plannedCount, 'still to come, and will run here')}${events.plannedCount === 0 ? '' : ' Emails about them are off until you switch them on here.'}`,
   },
   {
     subject: ImportSubject.postmortems,

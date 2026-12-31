@@ -6,4 +6,8 @@ export const importProblemWords = {
   linkUnsafe: 'Its address is not one a reader can open. Add the link in the settings.',
   linkColour: 'Link colour',
   notAColour: 'Statuspage gave no colour. Choose one in the settings.',
+  postmortemOfDowntime:
+    'Planned downtime has no postmortem here. Copy its text from Statuspage if you still want it.',
+  templateEnds:
+    'A template here cannot end an incident. This one says "Monitoring"; choose "Resolved" when you use it.',
 } as const;

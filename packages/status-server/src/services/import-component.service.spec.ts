@@ -2,6 +2,7 @@ import { ComponentStatus } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
+import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   type IStandInAccount,
@@ -66,13 +67,23 @@ describe('ImportComponentService (F50, task 1803)', () => {
   it('takes the status of a component for its own only while no open incident names it', async () => {
     const account = readRecordedAccount();
     const down = { status: 'major_outage' };
-    const open = account.incidents.find(({ status }) => status === 'in_progress');
-    if (open === undefined) throw new Error('The account has no running maintenance.');
-    const named = { ...find(account, 'component004'), ...down };
+    const downIds = ['component001', 'component003', 'component004'];
     account.components = account.components.map((one) =>
-      ['component001', 'component004'].includes(one.id) ? { ...one, ...down } : one,
+      downIds.includes(one.id) ? { ...one, ...down } : one,
     );
-    account.incidents = [{ ...open, components: [named] }];
+    const findOpen = (state: string): IStatuspageIncident => {
+      const open = account.incidents.find(({ status }) => status === state);
+      if (open === undefined) throw new Error(`The account has nothing that is ${state}.`);
+      return open;
+    };
+    account.incidents = [
+      { ...findOpen('identified'), components: [find(account, 'component004')] },
+      // Work is going on at both; one of them is down besides, which is not what a maintenance says.
+      {
+        ...findOpen('in_progress'),
+        components: ['component002', 'component003'].map((id) => find(account, id)),
+      },
+    ];
     await openWith(account);
 
     await world.bringOver();
@@ -82,6 +93,8 @@ describe('ImportComponentService (F50, task 1803)', () => {
     );
     expect(statuses).toContainEqual(['component001', ComponentStatus.majorOutage]);
     expect(statuses).toContainEqual(['component004', ComponentStatus.operational]);
+    expect(statuses).toContainEqual(['component002', ComponentStatus.operational]);
+    expect(statuses).toContainEqual(['component003', ComponentStatus.majorOutage]);
   });
 
   it('brings over more components than one batch holds, and the same again', async () => {

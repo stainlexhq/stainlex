@@ -168,7 +168,7 @@ export class ImportFactsService {
     COUNT(plannedAt) AS maintenanceCount,
     COUNT(CASE WHEN plannedAt IS NOT NULL AND status = 'scheduled' THEN 1 END) AS plannedCount,
     COUNT(CASE WHEN plannedAt IS NOT NULL AND status IN ('in_progress', 'verifying') THEN 1 END) AS runningCount,
-    COUNT(publishedAt) AS postmortemCount, COUNT(CASE WHEN hasMetadata THEN 1 END) AS metadataCount,
+    COUNT(CASE WHEN plannedAt IS NULL THEN publishedAt END) AS postmortemCount, COUNT(CASE WHEN hasMetadata THEN 1 END) AS metadataCount,
     MIN(COALESCE(plannedAt, createdAt)) AS oldestAt
   FROM event`,
       values: [importId, ImportItemKind.incident],

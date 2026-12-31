@@ -59,7 +59,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
   });
 
   it('says what an import brought over', async () => {
-    const { componentImports } = screens.content;
+    const { componentImports, eventImports, templates } = screens.content;
     const { change } = screens.asMember('owner');
     const actor = { kind: ChangeActorKind.import, id: null };
     const request = (id: string): IContentRequest => ({
@@ -69,9 +69,12 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     await componentImports.writeGroups(request('groups'), []);
     await componentImports.writeComponents(request('components'), []);
     await componentImports.writeDays(request('days'), []);
+    await eventImports.writeDowntimes(request('downtimes'), []);
+    await eventImports.writeIncidents(request('incidents'), []);
+    await templates.writeImported(request('templates'), []);
 
     expect(await readLog()).toMatch(
-      /The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
+      /The import brought over templates .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
     );
   });
 

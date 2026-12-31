@@ -92,7 +92,7 @@ Numbers in brackets are people's time, not waiting time.
 | Automation address of a component | no | Reported; R3 has a new one |
 | Third-party components | as ordinary components | Their link cannot be read; R3 makes a new one |
 | Incidents, updates, impact, metadata, postmortems | yes, all but unpublished drafts of postmortems | Ids are kept, so `/incidents/<id>` on your own domain still opens. HTML tags become Markdown |
-| Maintenance and its switches | yes | Future ones run in the new page |
+| Maintenance and its switches | yes, but for those that send messages | Future ones run in the new page. Their messages to subscribers are off until you switch them on |
 | Who wrote each update | no | Not in their API |
 | Uptime | yes, as totals per day | Which days were corrected by hand is not known |
 | Status changes made without an incident | only as those totals | |

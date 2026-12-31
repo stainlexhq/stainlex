@@ -9,6 +9,7 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { IImportDocuments, IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
+import { pause } from './pause.function.js';
 
 /** The row that a caller has of the import itself. */
 interface IImportIdRow {
@@ -178,6 +179,10 @@ export class ImportStagingService {
   /**
    * Goes through all rows of a kind, batch after batch.
    *
+   * @remarks
+   * Between two batches whatever else waits gets its turn. The database of Node answers at once, so years of history would else
+   * keep every request waiting until they are written.
+   *
    * @param importId - the import.
    * @param kind - what the rows are.
    * @param size - the most rows of a batch.
@@ -190,6 +195,7 @@ export class ImportStagingService {
     let batch = await this.list(importId, kind, '', size);
     while (batch.length > 0) {
       yield batch;
+      await pause(0, new AbortController().signal);
       batch = await this.list(importId, kind, batch.at(-1)?.externalId ?? '', size);
     }
   }

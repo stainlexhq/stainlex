@@ -6,6 +6,10 @@ import {
 } from '@stainlex/status';
 
 import { importRules } from '../constants/import-rules.constant.js';
+import {
+  openIncidentStatesSql,
+  runningMaintenanceStatesSql,
+} from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportComponentParts, IImportTarget } from '../interfaces/i-import-writing.js';
 import type {
@@ -13,6 +17,8 @@ import type {
   IStatuspageComponentGroup,
 } from '../interfaces/i-statuspage-component.js';
 import { toImportRequest } from './import-request.function.js';
+
+const { underMaintenance } = ComponentStatus;
 
 /** A component that an incident names. */
 interface INamedComponentRow {
@@ -25,7 +31,8 @@ interface INamedComponentRow {
  * @remarks
  * Statuspage has one status for a component and does not say who set it. While an open incident or a running maintenance names the
  * component, the status is taken for theirs, and comes with them; else it was set by hand and is the component's own. Taken for
- * both, the component would stay down here after the incident is resolved.
+ * both, the component would stay down here after the incident is resolved. Only a maintenance puts a component under maintenance,
+ * and it says nothing else.
  */
 export class ImportComponentService {
   /**
@@ -68,7 +75,8 @@ export class ImportComponentService {
       sql: `SELECT DISTINCT named.value ->> 'id' AS componentId
   FROM importItem, json_each(documentJson, '$.components') AS named
   WHERE importId = ?1 AND kind = ?2
-    AND documentJson ->> 'status' IN ('investigating', 'identified', 'monitoring', 'in_progress', 'verifying')`,
+    AND (named.value ->> 'status' <> '${underMaintenance}' AND documentJson ->> 'status' IN (${openIncidentStatesSql})
+      OR named.value ->> 'status' = '${underMaintenance}' AND documentJson ->> 'status' IN (${runningMaintenanceStatesSql}))`,
       values: [importId, ImportItemKind.incident],
     });
     return new Set(rows.map(({ componentId }) => componentId));

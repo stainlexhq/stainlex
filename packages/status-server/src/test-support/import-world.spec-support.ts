@@ -8,6 +8,7 @@ import {
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { IImportProblem } from '../interfaces/i-import-writing.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
 import type { IStatuspageImport } from '../interfaces/i-statuspage-import.js';
@@ -141,6 +142,14 @@ export class ImportWorld {
     return importId;
   }
 
+  /** Brings what was read of downtime, incidents and templates over. @returns what must be done by hand. */
+  async bringEventsOver(importId: string): Promise<readonly IImportProblem[]> {
+    const target = { importId, pageId: this.statuspage.account.page.id };
+    const problems = await this.importer.downtimes.write(target);
+    await this.importer.incidents.write(target);
+    return [...problems, ...(await this.importer.templates.write(target))];
+  }
+
   /** @returns what readers get now. */
   readPublicModel(): Promise<ISiteModel> {
     const previews = createStatusModule(this.access.parts).createPagePreview(
@@ -148,6 +157,23 @@ export class ImportWorld {
     );
     const addresses = { publicUrl: 'https://status.example.com', signUp: undefined };
     return previews.readModel(this.statuspage.account.page.id, addresses);
+  }
+
+  /** Publishes the page as it is now. @returns each file as a text, by its key. */
+  async publish(): Promise<ReadonlyMap<string, string>> {
+    const { access } = this;
+    const pass = createStatusModule(access.parts).createPublishPass({
+      ...{ store: access.server.store, target: access.publishTarget, isEmergencyFile: null },
+      settings: {
+        ...{ pageId: this.statuspage.account.page.id, publicUrl: 'https://status.example.com' },
+        generator: '0.0.0-test',
+      },
+    });
+    await pass.publish();
+    const decoder = new TextDecoder();
+    return new Map(
+      [...access.publishTarget.files].map(([key, { bytes }]) => [key, decoder.decode(bytes)]),
+    );
   }
 
   /** @returns a component as readers get it now. */

@@ -4,15 +4,19 @@ import type {
   IStatuspageImport,
   IStatuspageImportParts,
 } from './interfaces/i-statuspage-import.js';
+import { HtmlToMarkdownService } from './services/html-to-markdown.service.js';
 import { ImageUploadService } from './services/image-upload.service.js';
 import { ImportChoiceService } from './services/import-choice.service.js';
 import { ImportComponentService } from './services/import-component.service.js';
+import { ImportDowntimeService } from './services/import-downtime.service.js';
 import { ImportFactsService } from './services/import-facts.service.js';
 import { ImportImageService } from './services/import-image.service.js';
+import { ImportIncidentService } from './services/import-incident.service.js';
 import { ImportPageService } from './services/import-page.service.js';
 import { ImportPreviewService } from './services/import-preview.service.js';
 import { ImportReaderService } from './services/import-reader.service.js';
 import { ImportStagingService } from './services/import-staging.service.js';
+import { ImportTemplateService } from './services/import-template.service.js';
 import { ImportUptimeService } from './services/import-uptime.service.js';
 import { ImportUptimeReaderService } from './services/import-uptime-reader.service.js';
 import { pause } from './services/pause.function.js';
@@ -36,8 +40,10 @@ export function createStatuspageImport(
   const uptimeReader = new ImportUptimeReaderService(staging, clock);
   const teamImages = new TeamImageService(parts.publishTarget);
   const uploads = new ImageUploadService(teamImages, parts.reportFailure);
-  const { componentImports, pageSettings } = contents;
+  const { componentImports, eventImports, pageSettings, templates } = contents;
   const componentParts = { staging, componentImports, random };
+  const texts = new HtmlToMarkdownService();
+  const eventParts = { staging, eventImports, texts, random };
   return {
     reader: new ImportReaderService(store.leases, staging, uptimeReader, {
       ...{ clock, httpRequester, pause },
@@ -51,5 +57,8 @@ export function createStatuspageImport(
     }),
     components: new ImportComponentService(reader, componentParts),
     uptimes: new ImportUptimeService(componentParts),
+    downtimes: new ImportDowntimeService(eventParts),
+    incidents: new ImportIncidentService(reader, eventParts),
+    templates: new ImportTemplateService({ staging, templates, texts, random }),
   };
 }

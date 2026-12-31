@@ -60,6 +60,12 @@ export type {
   IImportedComponentDay,
   ImportedGroup,
 } from './interfaces/i-imported-component.js';
+export type { EventImportService } from './services/event-import.service.js';
+export type {
+  IImportedDowntime,
+  IImportedIncident,
+  ImportedUpdate,
+} from './interfaces/i-imported-event.js';
 export type { ComponentOrderService } from './services/component-order.service.js';
 export type { LinkedPageService } from './services/linked-page.service.js';
 export { LinkedPageState } from './enums/linked-page-state.enum.js';

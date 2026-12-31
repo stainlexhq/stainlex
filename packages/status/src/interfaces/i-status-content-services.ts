@@ -7,6 +7,7 @@ import type { ComponentOrderService } from '../services/component-order.service.
 import type { DowntimeService } from '../services/downtime.service.js';
 import type { DowntimeOverlapService } from '../services/downtime-overlap.service.js';
 import type { EmergencyConflictService } from '../services/emergency-conflict.service.js';
+import type { EventImportService } from '../services/event-import.service.js';
 import type { EventReadService } from '../services/event-read.service.js';
 import type { IncidentService } from '../services/incident.service.js';
 import type { IncidentCheckReadingService } from '../services/incident-check-reading.service.js';
@@ -29,6 +30,8 @@ export interface IStatusContentServices {
   readonly componentOrder: ComponentOrderService;
   /** What an import from another status page brings of them. */
   readonly componentImports: ComponentImportService;
+  /** What an import from another status page brings of incidents and planned downtime. */
+  readonly eventImports: EventImportService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
   /** What the team wrote about them afterwards. */

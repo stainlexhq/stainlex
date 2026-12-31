@@ -6,10 +6,13 @@ import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
 import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportComponentService } from '../services/import-component.service.js';
+import type { ImportDowntimeService } from '../services/import-downtime.service.js';
+import type { ImportIncidentService } from '../services/import-incident.service.js';
 import type { ImportPageService } from '../services/import-page.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
 import type { ImportReaderService } from '../services/import-reader.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
+import type { ImportTemplateService } from '../services/import-template.service.js';
 import type { ImportUptimeService } from '../services/import-uptime.service.js';
 
 /** What the import from Statuspage works with. */
@@ -23,7 +26,10 @@ export interface IStatuspageImportParts {
   /** The public store, which keeps the images. */
   publishTarget: IPublishTarget;
   /** What writes the page. */
-  contents: Pick<IStatusContentServices, 'componentImports' | 'pageSettings'>;
+  contents: Pick<
+    IStatusContentServices,
+    'componentImports' | 'eventImports' | 'pageSettings' | 'templates'
+  >;
   /** For the key that hides the subscribers' addresses, when the import makes the page. */
   secretSource: ISecretSource;
   /** Told, in one line, of an image the store did not take. */
@@ -48,4 +54,10 @@ export interface IStatuspageImport {
   components: ImportComponentService;
   /** Brings the uptime of past days over, after the components. */
   uptimes: ImportUptimeService;
+  /** Brings the planned downtime over, after the components. */
+  downtimes: ImportDowntimeService;
+  /** Brings the incidents over, after the components. Until then the page is green for what an open incident holds. */
+  incidents: ImportIncidentService;
+  /** Brings the templates over, after the components. */
+  templates: ImportTemplateService;
 }

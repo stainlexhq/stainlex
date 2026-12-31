@@ -1,0 +1,112 @@
+import { ComponentStatus, type IImportedDowntime, IncidentState } from '@stainlex/status';
+
+import { importProblemWords } from '../constants/import-problem-words.constant.js';
+import { importRules } from '../constants/import-rules.constant.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type {
+  IImportEventParts,
+  IImportProblem,
+  IImportTarget,
+} from '../interfaces/i-import-writing.js';
+import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
+import { toImportRequest } from './import-request.function.js';
+import {
+  isMaintenance,
+  toImportedParts,
+  toImportedState,
+  toImportedUpdates,
+} from './imported-event-parts.function.js';
+
+const { cancelled, completed, inProgress, scheduled, verifying } = IncidentState;
+
+/** The states in which a downtime is going on. */
+const runningStates: readonly string[] = [inProgress, verifying];
+
+/**
+ * Brings the planned maintenances over, which are called planned downtime here (F50, design part 3 §13).
+ *
+ * @remarks
+ * What is still to come starts and ends here at its time, by the switches it had. **Subscribers hear nothing of it by themselves,**
+ * whatever was switched on: somebody can switch that on again here.
+ */
+export class ImportDowntimeService {
+  /** @param parts - what it works with. */
+  constructor(private readonly parts: IImportEventParts) {}
+
+  /**
+   * Writes the downtime, after the components.
+   *
+   * @param target - the import, and the page here.
+   * @returns the maintenances of which something stays behind.
+   */
+  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
+    const { eventImports, random, staging } = this.parts;
+    const problems: IImportProblem[] = [];
+    const { incident: kind } = ImportItemKind;
+    for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
+      const maintenances = batch.map(({ document }) => document).filter(isMaintenance);
+      if (maintenances.length === 0) continue;
+      const downtimes = maintenances.map((maintenance) => this.toDowntime(maintenance));
+      await eventImports.writeDowntimes(toImportRequest(random, pageId), downtimes);
+      problems.push(
+        ...maintenances
+          .filter(({ postmortem_published_at }) => postmortem_published_at !== null)
+          .map(({ name }) => ({ name, text: importProblemWords.postmortemOfDowntime })),
+      );
+    }
+    return problems;
+  }
+
+  /** @returns a maintenance as our page has it. */
+  private toDowntime(maintenance: IStatuspageIncident): IImportedDowntime {
+    const { components, scheduled_for, scheduled_until } = maintenance;
+    const parts = toImportedParts(maintenance);
+    const state = resolveState(maintenance);
+    const scheduledFor = scheduled_for === null ? parts.createdAt : Date.parse(scheduled_for);
+    return {
+      ...{ ...parts, updates: toImportedUpdates(maintenance, state, this.parts.texts) },
+      scheduledFor,
+      scheduledUntil: scheduled_until === null ? scheduledFor : Date.parse(scheduled_until),
+      componentIds: components.map(({ id }) => id),
+      claimedIds: listClaimed(maintenance, state),
+      isStartAutomatic: maintenance.scheduled_auto_in_progress,
+      isEndAutomatic: maintenance.scheduled_auto_completed,
+      isReleasingComponents: maintenance.auto_transition_to_operational_state !== false,
+    };
+  }
+}
+
+/** @returns the state it is in. Statuspage has none for a cancelled one: it is completed before it could begin (raw 18 §5). */
+function resolveState({
+  incident_updates: updates,
+  resolved_at,
+  scheduled_for,
+  status,
+}: IStatuspageIncident): IncidentState {
+  const state = toImportedState(status, scheduled);
+  const hasBegun = updates.some((update) => runningStates.includes(update.status));
+  const isEndedBefore =
+    resolved_at !== null && Date.parse(resolved_at) < Date.parse(scheduled_for ?? '');
+  return state === completed && isEndedBefore && !hasBegun ? cancelled : state;
+}
+
+/**
+ * @returns the components it shows as "under maintenance": of one to come all, unless that is switched off; of one that is going on
+ *   those that are so now; of one that is over those that it said were.
+ */
+function listClaimed(maintenance: IStatuspageIncident, state: IncidentState): readonly string[] {
+  const { auto_transition_to_maintenance_state: isClaiming, components } = maintenance;
+  const ids = components.map(({ id }) => id);
+  if (state === scheduled) return isClaiming === false ? [] : ids;
+  const underMaintenance = String(ComponentStatus.underMaintenance);
+  if (runningStates.includes(state)) {
+    return components.filter(({ status }) => status === underMaintenance).map(({ id }) => id);
+  }
+  const changes = maintenance.incident_updates
+    .filter(({ status }) => runningStates.includes(status))
+    .flatMap(({ affected_components }) => affected_components ?? []);
+  const claimedIds = new Set(
+    changes.filter(({ new_status }) => new_status === underMaintenance).map(({ code }) => code),
+  );
+  return ids.filter((id) => claimedIds.has(id));
+}
