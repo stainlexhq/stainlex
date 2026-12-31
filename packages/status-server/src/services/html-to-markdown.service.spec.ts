@@ -45,7 +45,7 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
 
     const kept = [
       ...['A < B, and C > D', '- found\n- being fixed', '    code\n\n\n# Title  \nx &amp; y'],
-      ...['<script>alert(1)</script>', '<div onclick="x()">a</div>', '<b>never closed', 'a</b>'],
+      ...['<div onclick="x()">a</div>', '<b>never closed', 'a</b>'],
       ...[
         '`<p>` and ```\n<b>x</b>\n```',
         '<a href="javascript:alert(1)">x</a>',
@@ -55,6 +55,14 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
       '<iframe src="https://example.com"></iframe>',
     ];
     for (const text of kept) expect(service.convert(text)).toBe(text);
+  });
+
+  it('brings nothing over that no reader saw there', () => {
+    expect(service.convert('Working.<!-- internal note -->')).toBe('Working.');
+    expect(service.convert('<p>One.<!-- <b>note</b> --></p><script>alert(1)</script>Two.')).toBe(
+      'One.\n\nTwo.',
+    );
+    expect(service.convert('`<!-- an example -->`')).toBe('`<!-- an example -->`');
   });
 
   it('turns what is odd but allowed', () => {

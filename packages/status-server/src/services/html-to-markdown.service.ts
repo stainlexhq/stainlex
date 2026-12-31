@@ -1,5 +1,7 @@
 import { isSafeLink } from '@stainlex/status';
 
+import { removeHiddenHtml } from './remove-hidden-html.function.js';
+
 /** Stands where a paragraph ends, while a text is turned. All marks here are characters that Unicode gives no meaning. */
 const paragraphMark = '\uE000';
 
@@ -80,15 +82,16 @@ const characterNames: ReadonlyArray<readonly [string, string]> = [
  *
  * @remarks
  * Statuspage's list of them is in raw 15 §3.1; paragraphs, lists and `code` are added, since people type them too. **Everything else
- * is text and stays as it was typed,** a `<script>` too: whatever draws the Markdown writes it as text. A text without any of
- * these tags is not touched, since it may be Markdown already.
+ * is text and stays as it was typed:** whatever draws the Markdown writes it as text. Only what no reader saw there is left out
+ * ({@link removeHiddenHtml}). A text without any of these tags is not touched, since it may be Markdown already.
  */
 export class HtmlToMarkdownService {
   /**
-   * @param text - the text as somebody typed it: HTML, Markdown, or both.
+   * @param typed - the text as somebody typed it: HTML, Markdown, or both.
    * @returns the text in Markdown.
    */
-  convert(text: string): string {
+  convert(typed: string): string {
+    const text = removeHiddenHtml(typed);
     const source = text.replaceAll(marks, '');
     const root = createElement('', '');
     const open = [root];

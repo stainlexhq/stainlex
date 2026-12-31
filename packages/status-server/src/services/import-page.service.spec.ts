@@ -38,7 +38,7 @@ async function bringPage(fields: Partial<IStatuspagePage>): Promise<IImportedPag
 describe('ImportPageService (F50, task 1803)', () => {
   it('makes the page under its old id, with its words, links and zone', async () => {
     const { pageId, problems } = await bringPage({
-      ...{ headline: ' All about our services ', page_description: 'What we run.' },
+      ...{ headline: ' All about our services <!-- x -->', page_description: 'What we run.<!--y' },
       ...{ url: 'www.example.com', support_url: 'help@example.com' },
       ...{ time_zone: 'Eastern Time (US & Canada)', hidden_from_search: true },
     });
