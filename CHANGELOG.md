@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.5.1](https://github.com/stainlexhq/stainlex/compare/v0.5.0...v0.5.1) (2026-12-31)
+
+Fixes for the self-hosted status page. If you run one, please upgrade: 0.5.0 left deleted text readable in the database file and its backups.
+
+### Bug Fixes
+
+* **status page, deleted text:** what you delete is now gone from the database file and from new backups. In 0.5.0 it could still be read in both by whoever has the file. The first start of 0.5.1 clears your database, in about 4 seconds for 200 MB. ⚠️ Backups from before stay as they are. The admin deletes its own after 14 days. Delete the copies that you made yourself ([b1b10ae](https://github.com/stainlexhq/stainlex/commit/b1b10aec49e36daf1f33c1473cf9f2329a9d2554))
+* **status page, `Idempotency-Key`:** the change log keeps a hash of the key that a script sends, not the key itself. Keys that 0.5.0 stored stay until their line in the log is 400 days old, and are still recognised ([8889bfd](https://github.com/stainlexhq/stainlex/commit/8889bfd528ca8b4aa9604e515fdba99116ee6fca))
+* **status page, `/api/v2`:** while a component is under maintenance, `indicator` is `maintenance` and the text is "Service Under Maintenance", as at Statuspage. It said `none` and "System Under Maintenance". ⚠️ A script that compares these words has to know the new ones ([48fdae7](https://github.com/stainlexhq/stainlex/commit/48fdae79e9caea4f66580e1bf1a07c47b5b234f8))
+* **status page, restore:** "Last changed" on the page keeps the time of your last real change after `status restore`. It showed the time of the restore ([c6c63fb](https://github.com/stainlexhq/stainlex/commit/c6c63fb27a1a90f88d8c54d045da309e4e1489ef))
+* **status doctor:** a real change with `--without-admin` counts as a rehearsal, once the admin has taken it in. The doctor said that nobody had rehearsed ([c15bd9b](https://github.com/stainlexhq/stainlex/commit/c15bd9b8dda4ae0bf3f1db4c1e0e2d799beb3ba5))
+
+The change log still shows your team the text of a deleted incident for 400 days. Somebody whom you switch off stays in the list of people, with their address.
+
+To upgrade, run `docker compose pull` and `docker compose up -d`. Nothing in your `status.yml` has to change, and your SDKs stay as they are.
+
+### Known: `npm audit` reports `js-yaml`
+
+`npm audit` reports [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) in `js-yaml`. It was published after 0.5.0 was built. The package comes with Jest, and there it reads only a settings file of your own project. We take no version of a package before it is a week old, so a stainlex release with the fixed `js-yaml` follows after that.
+
+No outside person has reviewed the security of the status page yet. Until then, let only your team reach the admin. [What to do](https://github.com/stainlexhq/stainlex/blob/v0.5.1/docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). The security review of the MCP server's `execute` tool is still open too. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.5.1/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
+
 ## [0.5.0](https://github.com/stainlexhq/stainlex/compare/v0.4.4...v0.5.0) (2026-12-30)
 
 Stainlex now writes a status page that you host yourself. The CLI starts faster, `init` shares models and starts new Go SDKs correctly, and the Python and Go SDKs write more API shapes.
