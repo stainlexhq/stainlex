@@ -27,9 +27,11 @@ interface IPublishingNoteRow {
   failingSince: number | null;
 }
 
-/** What a change's id is hashed with. */
-interface IPageKeyRow {
+/** What a change's id is made from. */
+interface IChangeIdSourceRow {
   suppressionKey: string;
+  /** Whether the log has the key as it was sent. */
+  isKeptAsSent: 0 | 1;
 }
 
 /** Reads JSON that a stranger sent; `undefined` for what is none. */
@@ -160,8 +162,8 @@ export class ApiFrameService {
 
   /**
    * @returns the id of the change. A repeated one gives the first result through the rule for every write (F50, design part
-   *   1 §4.2), also when both calls come at once. A script may take somebody's address for a key, and the change log outlives a
-   *   deleted person: so it gets a keyed hash.
+   *   1 §4.2), also when both calls come at once. A script may take somebody's address for a key, so the log gets a keyed hash. A
+   *   key that 0.5.0 kept as it was sent stays the id, or a repeat after the upgrade would make its change twice.
    */
   private async readChangeId({ headers }: Request): Promise<string> {
     const key = headers.get('Idempotency-Key');
@@ -171,10 +173,13 @@ export class ApiFrameService {
     if (!apiRules.idempotencyKeyPattern.test(key)) {
       throw createApiRefusal(400, 'An Idempotency-Key has 1 to 255 characters, all of them ASCII.');
     }
-    const [page] = await this.reader.readAll<IPageKeyRow>({
-      sql: 'SELECT suppressionKey FROM page ORDER BY id LIMIT 1',
-      values: [],
+    const [source] = await this.reader.readAll<IChangeIdSourceRow>({
+      sql: `SELECT suppressionKey, EXISTS (SELECT 1 FROM change WHERE id = ?1) AS isKeptAsSent
+  FROM page ORDER BY id LIMIT 1`,
+      values: [key],
     });
-    return hashWithPageKey(page?.suppressionKey ?? '', `Idempotency-Key ${key}`);
+    return source?.isKeptAsSent === 1
+      ? key
+      : hashWithPageKey(source?.suppressionKey ?? '', `Idempotency-Key ${key}`);
   }
 }

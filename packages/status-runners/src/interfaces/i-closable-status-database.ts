@@ -20,10 +20,13 @@ export interface IClosableStatusDatabase extends IStatusDatabase {
   keepCopyOfSchema(): Promise<string>;
 
   /**
-   * Writes the file anew without what was deleted from it by a release that left deleted rows readable in the free pages. Call it
-   * while nobody waits for the database.
+   * Writes the file anew without what stainlex 0.5.0 deleted from it and left readable in the free pages. It does so once for a
+   * file, which keeps a mark of it, and so do its backups. Call it while nobody waits for the database.
+   *
+   * @returns once the file is clear; rejects when it could not be written, such as without room for a second one, and leaves
+   *   everything as it was.
    */
-  clearDeleted(): Promise<void>;
+  clearDeletedOnce(): Promise<void>;
 
   /** Closes the file; the database cannot be used after it. */
   close(): void;

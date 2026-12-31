@@ -54,10 +54,23 @@ async function fillWithAddresses(database: NodeSqliteStatusDatabase): Promise<vo
   ]);
 }
 
+/** Deletes every fifth person, from the given one on, as 0.5.0 did, which left what it deleted readable. */
+async function deleteAsBefore(filePath: string, firstId = 0): Promise<void> {
+  const { DatabaseSync } = await import('node:sqlite');
+  const earlier = new DatabaseSync(filePath);
+  earlier.exec(`PRAGMA secure_delete = OFF; DELETE FROM person WHERE id % 5 = ${String(firstId)}`);
+  earlier.close();
+}
+
 /** @returns whose address stands somewhere in the bytes of a file, by their ids. */
 function findAddresses(bytes: Uint8Array): number[] {
   const text = Buffer.from(bytes).toString('latin1');
   return [...new Set([...text.matchAll(/person-(\d+)@/g)].map(([, id]) => Number(id)))];
+}
+
+/** @returns the deleted people, every fifth from the given one on, of whom the address is still there. */
+function findDeleted(bytes: Uint8Array, firstId = 0): number[] {
+  return findAddresses(bytes).filter((id) => id % 5 === firstId);
 }
 
 /** Overwrites ten pages in the middle of a file, its header left as it was. */
@@ -116,32 +129,44 @@ describe('NodeSqliteStatusDatabase', () => {
   });
 
   it('leaves nothing of what is deleted, in the file or in a backup of it', async () => {
-    const database = await openDatabase(join(folder, 'status.sqlite'));
+    const filePath = join(folder, 'status.sqlite');
+    const database = await openDatabase(filePath);
     await fillWithAddresses(database);
     await database.writeBatch([{ sql: 'DELETE FROM person WHERE id % 5 = 0', values: [] }]);
 
-    const left = findAddresses(await database.backUp());
-    expect(left.filter((id) => id % 5 === 0)).toEqual([]);
-    expect(left).toHaveLength(160);
+    const backup = await database.backUp();
+    expect(findDeleted(backup)).toEqual([]);
+    expect(findAddresses(backup)).toHaveLength(160);
+    closeDatabases();
+    expect(findDeleted(await readFile(filePath))).toEqual([]);
   });
 
-  it('clears what an earlier release left of deleted rows', async () => {
+  it('clears what an earlier release left of deleted rows, once for each file', async () => {
     const filePath = join(folder, 'status.sqlite');
     await fillWithAddresses(await openDatabase(filePath));
     closeDatabases();
-    const { DatabaseSync } = await import('node:sqlite');
-    const earlier = new DatabaseSync(filePath);
-    earlier.exec('PRAGMA secure_delete = OFF; DELETE FROM person WHERE id % 5 = 0');
-    earlier.close();
+    await deleteAsBefore(filePath);
     const database = await openDatabase(filePath);
-    expect(findAddresses(await database.backUp()).filter((id) => id % 5 === 0)).not.toEqual([]);
+    expect(findDeleted(await database.backUp())).not.toEqual([]);
 
-    await database.clearDeleted();
+    await database.clearDeletedOnce();
 
-    expect(findAddresses(await database.backUp()).filter((id) => id % 5 === 0)).toEqual([]);
+    const backup = await database.backUp();
+    expect(findDeleted(backup)).toEqual([]);
     closeDatabases();
-    expect(findAddresses(await readFile(filePath)).filter((id) => id % 5 === 0)).toEqual([]);
+    expect(findDeleted(await readFile(filePath))).toEqual([]);
     expect(findAddresses(await readFile(filePath))).toHaveLength(160);
+
+    // The mark is in the file, so neither the next start nor a backup that is brought back writes it anew.
+    const { size, mtimeMs } = await stat(filePath);
+    await (await openDatabase(filePath)).clearDeletedOnce();
+    closeDatabases();
+    expect(await stat(filePath)).toMatchObject({ size, mtimeMs });
+    const copyPath = join(folder, 'copy.sqlite');
+    await writeFile(copyPath, backup);
+    await deleteAsBefore(copyPath, 1);
+    await (await openDatabase(copyPath)).clearDeletedOnce();
+    expect(findDeleted(await readFile(copyPath), 1)).not.toEqual([]);
   });
 
   it('refuses a damaged file with DatabaseUnusable', async () => {
