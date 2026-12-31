@@ -1,7 +1,6 @@
 import { importReportRules } from '../constants/import-report-rules.constant.js';
 import {
   instatusPeopleRules,
-  isPeopleRefused,
   peopleSubjects,
 } from '../constants/instatus-people-rules.constant.js';
 import type { ImportOutcome } from '../enums/import-outcome.enum.js';
@@ -24,7 +23,7 @@ export function listReportRules(
     ...instatusPeopleRules,
     ...importReportRules.filter(([, { subject }]) => !own.has(subject)),
   ];
-  return isPeopleRefused(facts)
+  return facts.peopleGap !== null
     ? rules.filter(([, { subject }]) => !peopleSubjects.has(subject))
     : rules;
 }

@@ -1,6 +1,6 @@
 /** Why nobody is taken out although some are, or may be, missing in the list of a service (F50, the import from Instatus §5.2). */
 export enum MissingDoubt {
-  /** The key may not read the list. */
+  /** The key may not read the list, or it was not as expected. */
   refused = 'refused',
   /** The list was not read to its end, or only once. */
   unfinished = 'unfinished',

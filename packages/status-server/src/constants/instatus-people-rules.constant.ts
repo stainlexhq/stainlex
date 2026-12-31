@@ -1,14 +1,13 @@
 import { formatCount } from '../browser/format-count.js';
-import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { MissingDoubt } from '../enums/missing-doubt.enum.js';
-import type { IImportFacts } from '../interfaces/i-import-facts.js';
+import { PeopleGap } from '../enums/people-gap.enum.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IMissingDoubt } from '../interfaces/i-missing-people.js';
 import { countThings } from './import-report-words.constant.js';
 
-/** Why nobody is taken out. Of a refused list the line about the key says it. */
+/** Why nobody is taken out. Of a list that was not read the line about that says it. */
 const doubtTexts: Readonly<Record<MissingDoubt, (doubt: IMissingDoubt) => string>> = {
   [MissingDoubt.refused]: () => '',
   [MissingDoubt.unfinished]: () =>
@@ -21,10 +20,13 @@ const doubtTexts: Readonly<Record<MissingDoubt, (doubt: IMissingDoubt) => string
     `${formatCount(missingCount)} of the ${formatCount(broughtCount)} people who came from Instatus are not in its list any more. That is more than can be believed, so nobody is taken out. Look at the subscribers there. Whoever really left can be deleted here under Subscribers.`,
 };
 
-/** @returns whether the key may not read who is subscribed. */
-export function isPeopleRefused({ refusedLists }: IImportFacts): boolean {
-  return refusedLists.includes(ImportItemKind.activeSubscriber);
-}
+/** Why the people stay there, and what to do. */
+const gapTexts: Readonly<Record<PeopleGap, string>> = {
+  [PeopleGap.refused]:
+    'This key may not read them. Make a key with the role Member there and import again; what is already here stays.',
+  [PeopleGap.unexpected]:
+    'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.',
+};
 
 /** What the report says of the people of Instatus (F50, the import from Instatus §5). One of the same subject goes before the usual one. */
 export const instatusPeopleRules: ReadonlyArray<readonly [ImportOutcome, IImportReportRule]> = [
@@ -44,10 +46,9 @@ export const instatusPeopleRules: ReadonlyArray<readonly [ImportOutcome, IImport
     ImportOutcome.left,
     {
       subject: ImportSubject.refusedSubscribers,
-      count: (facts) => (isPeopleRefused(facts) ? 1 : 0),
+      count: ({ peopleGap }) => (peopleGap === null ? 0 : 1),
       title: () => 'Your subscribers stay at Instatus',
-      text: () =>
-        'This key may not read them. Make a key with the role Member there and import again; what is already here stays.',
+      text: ({ peopleGap }) => (peopleGap === null ? '' : gapTexts[peopleGap]),
     },
   ],
   [

@@ -284,7 +284,7 @@ Built on the documentation: **no real list of subscribers was seen yet**, so all
 
 - **For the reader of the account (1908).** Its `readAccount` calls `InstatusPeopleReader.askAccess(run)` before anything else and `.read(run)` after everything else. Paths begin with `/v2`, so the base address of its
   `ISourceApi` is `https://api.instatus.com` without a version. `ImportMissingService`, which the people reader needs, takes the store, the staging and the clock.
-- **One place knows the shape:** `readInstatusSubscriber`. `confirmed`, `approved` and `all` must be there as yes or no, `components` as a list of ids or of objects with an `id`. Anything else stops the reading, already at the one row that is asked for first.
+- **One place knows the shape:** `readInstatusSubscriber`. `confirmed`, `approved` and `all` must be there as yes or no, `components` as a list of ids or of objects with an `id`. Anything else, in any row, is taken for no list at all: the rest goes on without people, as after a refusal, and the report says so and what to do (decided 2026-12-31).
   Only whoever is confirmed and approved is staged. Somebody with an address and a telephone number is two subscribers here, one of them held.
 - **Choices.** `all` with a list of components is that list. A chosen group stands for its components only while nothing else that was chosen is gone, since the missing one may have been the one of that group.
 - **Kept once is kept.** Whom an earlier import brought as active is not in the question again, and still follows what they choose at Instatus.
@@ -292,7 +292,7 @@ Built on the documentation: **no real list of subscribers was seen yet**, so all
   who comes over is then who is in the second. Nobody is taken out, and the report says why, when the list is empty, refused or not read twice to its end, when those who are here came from another page there, or when more than half of them and more than three
   are missing. That last figure is a choice.
 - **A leave here always wins** over such a proof, whatever its day: it is only the day of the reading, and an import into a restored copy can come before the server has read who left (`LeaveRecordService`).
-- **A refusal** at any moment forgets who was read so far, and the rest goes on. The next reading asks again, since the key may be another one. The report then has no line about people but the one sentence.
+- **A refusal or a list that is not as expected** (`IImportFacts.peopleGap`), at any moment, forgets who was read so far, and the rest goes on. The next reading asks again, since the key may be another one. The report then has no line about people but the one sentence.
 - **Left for 1910:** the other lines that still say "Statuspage", what a first import says about people who left before it, `"subscribers": "refused"` in the JSON, and the progress of the reading.
 
 ## 9. When: in 0.6, or right after?

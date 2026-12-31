@@ -1,6 +1,7 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import-run.js';
 import type { IImportSourceNote } from './i-import-source-note.js';
 import type {
@@ -26,6 +27,8 @@ export interface IImportListProgress {
   nextPage: number;
   /** Whether Statuspage does not give this list to this key or this plan (403). Then nothing of it is there. */
   isRefused: boolean;
+  /** Of the people of Instatus: why there is nothing of the list. */
+  gap?: PeopleGap;
 }
 
 /** The downtime of a component over whole days of the page's zone. */

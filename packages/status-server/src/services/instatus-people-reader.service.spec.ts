@@ -192,8 +192,29 @@ describe('the people of Instatus: the key and the answers (F50, task 1909)', () 
     expect(await world.staging.list(importId, activeSubscriber, '', 10)).toHaveLength(1);
   });
 
-  it('refuses a row that is not as documented, before anything takes long, and names nobody', async () => {
-    const good = person('ada');
+  /** Expects that the rest goes on without people, and that one sentence says why, with nothing of what came. */
+  async function expectWithoutPeople(): Promise<void> {
+    const { importId, report } = await world.preview();
+    expect(findLine(report, ImportSubject.components)).toMatchObject({ count: 4 });
+    expect(findLine(report, ImportSubject.refusedSubscribers)).toMatchObject({
+      title: 'Your subscribers stay at Instatus',
+      text: 'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.',
+    });
+    expect(findLine(report, ImportSubject.refusedLists)).toBeUndefined();
+    expect(report.question).toBeNull();
+    const said = `${JSON.stringify(report)}${describeImportReport(report)}`;
+    expect(said).not.toMatch(/0 [^"]*(?:subscriber|people|address)/);
+    const kept = JSON.stringify(await world.query('SELECT * FROM importItem'));
+    expect(`${said}${kept}${world.subscribers.logLines.join()}`).not.toMatch(/bob|sentinel/);
+    expect(await world.importer.subscribers.write(importId)).toMatchObject({
+      ...{ takenOutCount: 0, counts: { added: 0, asked: 0, held: 0 } },
+    });
+    expect(await world.listNames()).toEqual(['ada']);
+  }
+
+  it('goes on without people when a row is not as documented, and names nobody', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(keep);
     const strange: ReadonlyArray<Record<string, JsonValue | undefined>> = [
       { confirmed: undefined },
       { confirmed: 'true' },
@@ -204,22 +225,54 @@ describe('the people of Instatus: the key and the answers (F50, task 1909)', () 
       { approved: null },
     ];
     for (const fields of strange) {
-      world.answerFirst = (): IPeopleAnswer => ({ status: 200, body: [{ ...good, ...fields }] });
-      const message = await world.read().then(
-        () => 'It was read.',
-        (error: unknown) => String(error),
-      );
-      expect(message).toContain('gave an answer that this release cannot read');
-      expect(message).not.toMatch(/ada@|example|sentinel/);
+      const row = { ...person('bob'), ...fields };
+      world.paths.length = 0;
+      world.answerFirst = (): IPeopleAnswer => ({ status: 200, body: [row] });
+      await expectWithoutPeople();
+      // The first question has told it, so nothing more is asked.
+      expect(world.paths).toHaveLength(1);
     }
-    expect(world.paths.every((path) => path.includes('per_page=1&'))).toBe(true);
-    expect(await world.query("SELECT 1 FROM importItem WHERE kind LIKE '%ubscriber'")).toEqual([]);
   });
 
-  it('refuses a list that never ends', async () => {
-    world.people = listPeople(3);
-    world.answerFirst = (): IPeopleAnswer => ({ status: 200, body: world.people });
-    await expect(world.read()).rejects.toMatchObject({ code: 'instatusUnreadable' });
+  it('goes on without people when only a later page or the second reading is strange', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(keep);
+    const strange = { ...person('bob'), all: 'yes' };
+    world.people = [person('ada'), person('bob')];
+    world.answerFirst = (path): IPeopleAnswer | null =>
+      path.endsWith('per_page=100&page=2') ? { status: 200, body: [strange] } : null;
+    await expectWithoutPeople();
+
+    world.people = [person('bob')];
+    let count = 0;
+    world.answerFirst = (path): IPeopleAnswer | null => {
+      if (path.endsWith('per_page=100&page=1')) count += 1;
+      return count === 2 ? { status: 200, body: [strange] } : null;
+    };
+    await expectWithoutPeople();
+    expect(count).toBe(2);
+  });
+
+  it('goes on without people when the answer is no list, or the address is not there', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(keep);
+    const refusal = { error: { code: 'route_not_allowed', message: 'Only the documented API.' } };
+    for (const answer of [
+      { status: 200, body: { email: 'bob@example.com' } },
+      { status: 403, body: refusal },
+      { status: 404, body: {} },
+    ]) {
+      world.answerFirst = (): IPeopleAnswer => answer;
+      await expectWithoutPeople();
+    }
+  });
+
+  it('goes on without people when the list never ends', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(keep);
+    const body = [person('bob')];
+    world.answerFirst = (): IPeopleAnswer => ({ status: 200, body });
+    await expectWithoutPeople();
   });
 
   it('has no address in a report, a log, an address or a line of the change log', async () => {

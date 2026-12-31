@@ -3,6 +3,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { instatusPeople, toInstatusPeoplePath } from '../constants/instatus-people.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { PeopleGap } from '../enums/people-gap.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
@@ -33,7 +34,7 @@ interface IPeoplePage {
  *
  * @remarks
  * - **A key that may not read them is a refusal and no empty list.** The rest comes over without them.
- * - **A row that is not as the reference says stops the reading.** The error names what was asked for, and nobody.
+ * - **So is a list that is not as the reference says,** in any row of it: nobody is guessed, and nothing of the row is kept or told.
  */
 export class InstatusPeopleReader {
   /**
@@ -52,18 +53,10 @@ export class InstatusPeopleReader {
    * for again, since the key may be another one now.
    *
    * @param run - the import, the page, and the client that asks.
-   * @throws {SourceUnreadableException} when the answer is neither a refusal nor a list that can be read.
+   * @throws {SourceUnreadableException} when Instatus does not answer, or the key is refused as a whole.
    */
-  async askAccess(run: IImportRun): Promise<void> {
-    const { client, importId, pageId } = run;
-    const progress = await this.staging.find(importId, ImportItemKind.list, activeSubscriber);
-    const isRefused = progress?.document.isRefused === true;
-    if (progress?.state === ImportItemState.read && !isRefused) return;
-    const path = toInstatusPeoplePath(pageId, 1, 1);
-    const answer = await client.read(path);
-    if (isPeopleRefusal(answer)) return void (await this.noteRefusal(importId));
-    this.requirePage(path, answer);
-    if (isRefused) await this.staging.forgetLists(importId, [activeSubscriber]);
+  askAccess(run: IImportRun): Promise<void> {
+    return this.orNoteGap(run, () => this.askFirst(run));
   }
 
   /**
@@ -72,7 +65,35 @@ export class InstatusPeopleReader {
    * @param run - the import, the page, and the client that asks.
    * @throws {SourceUnreadableException} when Instatus cannot be read. What was read stays.
    */
-  async read(run: IImportRun): Promise<void> {
+  read(run: IImportRun): Promise<void> {
+    return this.orNoteGap(run, () => this.readTwice(run));
+  }
+
+  /** Does something, and notes that there is no list when what came is not as expected. The rest of the import goes on. */
+  private async orNoteGap({ importId }: IImportRun, work: () => Promise<void>): Promise<void> {
+    try {
+      await work();
+    } catch (error) {
+      const isUnexpected =
+        error instanceof SourceUnreadableException && error.problem === SourceProblem.answerUnknown;
+      if (!isUnexpected) throw error;
+      await this.noteGap(importId, PeopleGap.unexpected);
+    }
+  }
+
+  private async askFirst(run: IImportRun): Promise<void> {
+    const { client, importId, pageId } = run;
+    const progress = await this.staging.find(importId, ImportItemKind.list, activeSubscriber);
+    const isRefused = progress?.document.isRefused === true;
+    if (progress?.state === ImportItemState.read && !isRefused) return;
+    const path = toInstatusPeoplePath(pageId, 1, 1);
+    const answer = await client.read(path);
+    if (isPeopleRefusal(answer)) return void (await this.noteGap(importId, PeopleGap.refused));
+    this.requirePage(path, answer);
+    if (isRefused) await this.staging.forgetLists(importId, [activeSubscriber]);
+  }
+
+  private async readTwice(run: IImportRun): Promise<void> {
     const { importId } = run;
     const progress = await this.staging.find(importId, ImportItemKind.list, activeSubscriber);
     // A second reading that is older than the first one says nothing about it.
@@ -83,7 +104,7 @@ export class InstatusPeopleReader {
     }
   }
 
-  /** Reads the list from where it stands to its end. @returns whether the key may read it. */
+  /** Reads the list from where it stands to its end. @returns whether it can be read. */
   private async readList(run: IImportRun, kind: PeopleKind): Promise<boolean> {
     const { importId } = run;
     let lastIds = '';
@@ -93,7 +114,7 @@ export class InstatusPeopleReader {
       const page = findNextPage(progress);
       const path = toInstatusPeoplePath(run.pageId, page, pageSize);
       const answer = await run.client.read(path);
-      if (isPeopleRefusal(answer)) return this.noteRefusal(importId);
+      if (isPeopleRefusal(answer)) return this.noteGap(importId, PeopleGap.refused);
       const { ids, people } = this.requirePage(path, answer);
       const isLast = ids.length === 0;
       // The same people again and again: it does not know the number of the page, and would never end.
@@ -106,10 +127,15 @@ export class InstatusPeopleReader {
     }
   }
 
-  /** Forgets who was read, and notes that the key may not read them. @returns `false`: it may not. */
-  private async noteRefusal(importId: string): Promise<false> {
+  /** Forgets who was read, and notes why there is no list. @returns `false`: it cannot be read. */
+  private async noteGap(importId: string, gap: PeopleGap): Promise<false> {
     await this.staging.forgetLists(importId, [activeSubscriber, recountedSubscriber]);
-    await this.staging.save(importId, [toProgress(activeSubscriber, 1, true, true)]);
+    await this.staging.save(importId, [
+      {
+        ...{ kind: ImportItemKind.list, externalId: activeSubscriber },
+        ...{ state: ImportItemState.read, document: { nextPage: 1, isRefused: true, gap } },
+      },
+    ]);
     return false;
   }
 
@@ -151,14 +177,9 @@ function toItem(kind: PeopleKind, document: StagedSubscriber): IImportItem {
 }
 
 /** @returns how far a reading of the list is, as a row. */
-function toProgress(
-  kind: PeopleKind,
-  nextPage: number,
-  isRead: boolean,
-  isRefused = false,
-): IImportItem {
+function toProgress(kind: PeopleKind, nextPage: number, isRead: boolean): IImportItem {
   return {
-    ...{ kind: ImportItemKind.list, externalId: kind, document: { nextPage, isRefused } },
+    ...{ kind: ImportItemKind.list, externalId: kind, document: { nextPage, isRefused: false } },
     state: isRead ? ImportItemState.read : ImportItemState.waiting,
   };
 }
