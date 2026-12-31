@@ -45,6 +45,34 @@ describe('describeError (F50)', () => {
     expect(describeError(nameless)).toBe('TypeError at serve.js:3');
   });
 
+  it.each([
+    ['async new Store.<anonymous> (/app/ours.js:2:1)', 'Store.<anonymous> (ours.js:2)'],
+    ['Store.#open [as open] (/app/ours.js:2:1)', 'Store.#open (ours.js:2)'],
+    [String.raw`open (C:\Program Files (x86)\ours.js:2:1)`, 'open (ours.js:2)'],
+    ['async file:///app/ours-2.mjs:2:1', 'ours-2.mjs:2'],
+    ['/app/a folder/ours.js:2:1', 'ours.js:2'],
+  ])('reads the place in "%s"', (frame, place) => {
+    expect(describeError(createError('x', frame))).toBe(`TypeError at ${place}`);
+  });
+
+  it.each(['async Promise.all (index 0)', 'open (/app/ours.js:2)', 'open (<anonymous>)', ''])(
+    'finds no place in "%s"',
+    (frame) => {
+      expect(describeError(createError('x', frame))).toBe('TypeError');
+    },
+  );
+
+  it.each([
+    ['the word new', 'new '.repeat(100_000)],
+    ['dashes', '-'.repeat(100_000)],
+  ])('takes no longer for a line with many times %s', (_what, frame) => {
+    const error = createError('x', frame);
+    const startedAt = performance.now();
+
+    expect(describeError(error)).toBe('TypeError');
+    expect(performance.now() - startedAt).toBeLessThan(500);
+  });
+
   it('never repeats the text of an error, even one that looks like a place', () => {
     const text = 'no\n    at secretToken (secret.js:1:1)';
     expect(describeError(createError(text, 'read (/app/ours.js:2:1)'))).toBe(

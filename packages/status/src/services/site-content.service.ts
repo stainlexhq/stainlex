@@ -1,3 +1,4 @@
+import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import type { ILastChangeRow } from '../interfaces/i-last-change-row.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { IPageTimeZoneRow } from '../interfaces/i-page-time-zone-row.js';
@@ -77,13 +78,14 @@ export class SiteContentService {
    * Reads when the content was last written. It is read after the rows: a change in between makes the time too late for this
    * pass, and the next one has that change. Read before them, the time would stay too early for good.
    *
-   * @returns the time of the newest change with a revision, which only a content write has.
+   * @returns the time of the newest change with a revision, which only a content write has. What a restore takes back is written
+   *   by the host and is no change of the text: it was written when the page said so, and the page keeps that time.
    */
   private async readLastWrittenAt(pageId: string): Promise<number | null> {
     const [change] = await this.reader.readAll<ILastChangeRow>({
-      sql: `SELECT at FROM change WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') IS NOT NULL
+      sql: `SELECT at FROM change WHERE pageId = ?1 AND json_extract(detailJson, '$.revision') IS NOT NULL AND actorKind <> ?2
   ORDER BY at DESC LIMIT 1`,
-      values: [pageId],
+      values: [pageId, ChangeActorKind.host],
     });
     return change?.at ?? null;
   }
