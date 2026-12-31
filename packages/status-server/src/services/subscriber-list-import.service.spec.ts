@@ -1,0 +1,394 @@
+import { ChangeActorKind } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
+import type { IOwnerWords, ISubscriberListImport } from '../interfaces/i-subscriber-list.js';
+import type { ISubscriberHostTools } from '../interfaces/i-subscriber-host-tools.js';
+import { DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
+import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
+import { ImportQuestionPartService } from './import-question-part.service.js';
+import { MailPauseService } from './mail-pause.service.js';
+
+const hostActor = { kind: ChangeActorKind.host, id: null };
+const ada = 'ada@example.com';
+const bob = 'bob@example.com';
+const cyd = 'cyd@example.com';
+const header = 'email,components,confirmed_at,consent_source';
+/** What Excel puts before a text. */
+const byteOrderMark = String.fromCharCode(0xfeff);
+const askedAda = `${ada}: Confirm your status updates about Acme`;
+
+let people: SubscriberWorld;
+let queue: DeliveryWorld;
+let tools: ISubscriberHostTools;
+let isMailOn: boolean;
+let random: CountingRandom;
+
+beforeEach(async () => {
+  people = await SubscriberWorld.open();
+  queue = new DeliveryWorld(people.access);
+  isMailOn = true;
+  random = new CountingRandom(99);
+  const { database, store } = people.access.server;
+  tools = people.access.buildServerModule().createSubscriberTools(store);
+  await database.writeBatch([
+    {
+      sql: `INSERT INTO member (id, name, email, role, createdAt) VALUES
+        ('owner1', 'Ann', 'ann@example.com', 'owner', 0), ('editor1', 'Ben', 'ben@example.com', 'editor', 0)`,
+      values: [],
+    },
+  ]);
+});
+
+afterEach(() => people.close());
+
+/** Imports a file. */
+function importBytes(
+  bytes: Uint8Array,
+  ownerWords: IOwnerWords | null = null,
+  isDryRun = false,
+): Promise<ISubscriberListImport> {
+  return tools.imports.import(hostActor, { bytes, ownerWords, isDryRun });
+}
+
+/** Imports lines of text. */
+function importLines(
+  lines: readonly string[],
+  ownerWords: IOwnerWords | null = null,
+  isDryRun = false,
+): Promise<ISubscriberListImport> {
+  return importBytes(new TextEncoder().encode(lines.join('\n')), ownerWords, isDryRun);
+}
+
+/** @returns what asks people, as the server has it. */
+function buildQuestions(): ImportQuestionPartService {
+  const { clock, server } = people.access;
+  return new ImportQuestionPartService({
+    ...{ store: server.store, clock, random },
+    sendSwitch: { isOn: () => Promise.resolve(isMailOn) },
+    pauses: new MailPauseService(server.store.reader, clock),
+  });
+}
+
+/** Lets a server work for some minutes: it asks people, and sends what waits. */
+async function work(minutes = 3): Promise<void> {
+  const questions = buildQuestions();
+  const sender = queue.buildSender(undefined, {
+    sendSwitch: { isOn: () => Promise.resolve(isMailOn) },
+  });
+  for (let minute = 0; minute < minutes; minute += 1) {
+    await questions.run();
+    await sender.run();
+    people.access.clock.advance(60_000);
+  }
+}
+
+/** @returns to whom something was sent, and what it was about. */
+function listSent(): string[] {
+  return queue.provider.mails.map(({ subject, to }) => `${to}: ${subject}`);
+}
+
+/** @returns everything an import can write. */
+async function readAll(): Promise<object[][]> {
+  const tables = ['subscriber', 'subscriberComponent', 'suppression', 'notice', 'delivery'];
+  const all: object[][] = [];
+  for (const table of [...tables, 'importedRow', 'change', 'lease']) {
+    all.push(await people.read(`SELECT * FROM ${table} ORDER BY 1, 2`));
+  }
+  return all;
+}
+
+describe('SubscriberListImportService (F50, task 1806)', () => {
+  it('asks a CSV row without proof once and sends it nothing else', async () => {
+    const list = [header, `${ada},,,`, `${bob},Webhooks,2025-05-01,The form on our site`];
+    const { counts } = await importLines(list);
+    expect(counts).toMatchObject({ added: 1, asked: 1 });
+    // The import itself sends nothing.
+    expect(await people.read('SELECT 1 FROM notice')).toEqual([]);
+    await work();
+    expect(listSent()).toEqual([askedAda]);
+
+    // An incident goes to whoever agreed, and not to whoever has not answered.
+    await queue.run(
+      `INSERT INTO incident (id, pageId, kind, state, name, impact, origin, startedAt, createdAt, updatedAt)
+        VALUES ('outage', 'page', 'incident', 'investigating', 'Payments fail', 'major', 'person', 0, 0, 0)`,
+      'UPDATE subscriber SET isWholePage = 1',
+    );
+    await queue.addUpdate('first');
+    await work();
+    expect(listSent()).toHaveLength(2);
+    expect(listSent()[1]).toMatch(/^bob@/);
+
+    // Not by the same list again either, before or after they were forgotten.
+    expect((await importLines(list)).counts).toMatchObject({ known: 2, asked: 0 });
+    await people.write(`DELETE FROM subscriber WHERE address = '${ada}'`);
+    expect((await importLines(list)).counts).toMatchObject({ known: 1, askedBefore: 1, asked: 0 });
+    await work();
+    expect(listSent()).toHaveLength(2);
+  });
+
+  it('makes somebody who was asked a subscriber by their own yes', async () => {
+    await importLines([header, `${ada},Webhooks,,`]);
+    await work();
+    const { linkToken } = await people.readSubscriber();
+    expect((await people.confirm(linkToken)).status).toBe(200);
+
+    const subscriber = await people.readSubscriber();
+    expect(subscriber).toMatchObject({ state: 'active', isWholePage: 0 });
+    expect(subscriber.consentJson).toContain(
+      'A list that the team imported, confirmed by the link in the email',
+    );
+    await work();
+    expect(listSent()).toEqual([askedAda]);
+    expect(await people.read('SELECT kind FROM importedRow')).toEqual([{ kind: 'askedQuestion' }]);
+  });
+
+  it('waits with the question until mail goes out, and asks anew what expired unsent', async () => {
+    isMailOn = false;
+    await importLines([header, `${ada},,,`]);
+    await work(5);
+    expect(await people.read('SELECT 1 FROM notice')).toEqual([]);
+
+    isMailOn = true;
+    await buildQuestions().run();
+    // The provider takes nothing for longer than a mail is worth sending.
+    await people.write("UPDATE delivery SET state = 'expired'");
+    people.access.clock.advance(5 * 3_600_000);
+    await work();
+    expect(listSent()).toEqual([askedAda]);
+    // They have seven days from the mail that reached them.
+    const { createdAt } = await people.readSubscriber();
+    expect(people.access.clock.now().getTime() - createdAt).toBe(3 * 60_000);
+  });
+
+  it('asks a few at a time, so that no news waits behind thousands', async () => {
+    const many = Array.from({ length: 250 }, (_one, place) => `p${String(place)}@example.com,,,`);
+    await importLines([header, ...many]);
+    const questions = buildQuestions();
+    await questions.run();
+    await questions.run();
+    expect(await people.read('SELECT 1 FROM delivery')).toHaveLength(100);
+    await work(4);
+    expect(listSent()).toHaveLength(250);
+    expect(new Set(listSent()).size).toBe(250);
+  });
+
+  it('writes thousands of people in small pieces, so that the server goes on answering', async () => {
+    const { outsideWrites } = people.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    const sizes: number[] = [];
+    outsideWrites.write = (statements): Promise<number[]> => {
+      sizes.push(statements.length);
+      return write(statements);
+    };
+    const many = Array.from(
+      { length: 3_000 },
+      (_one, place) => `p${String(place)}@example.com,Webhooks,2025-05-01,The form`,
+    );
+    expect((await importLines([header, ...many])).counts.added).toBe(3_000);
+    expect(await people.read('SELECT COUNT(*) AS count FROM subscriber')).toEqual([
+      { count: 3_000 },
+    ]);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(200);
+  });
+
+  it('keeps the words of the owner as the proof for a whole file', async () => {
+    const ownerWords = {
+      ...{ email: 'Ann@example.com', text: 'Staff list, told on joining' },
+      confirmedOn: '2025-04-01',
+    };
+    const list = [
+      `${header},state`,
+      `${ada},,,,`,
+      `${bob},,2025-05-01,The form on our site,`,
+      `${cyd},,,,unconfirmed`,
+    ];
+    await importLines(list, ownerWords);
+
+    const rows = new Map((await people.listSubscribers()).map((row) => [row.address, row]));
+    const ownersDay = Date.parse('2025-04-01');
+    expect(rows.get(ada)).toMatchObject({ state: 'active', confirmedAt: ownersDay });
+    expect(JSON.parse(rows.get(ada)?.consentJson ?? '')).toEqual({
+      at: ownersDay,
+      text: 'Staff list, told on joining',
+      source: 'For the whole list, by the owner owner1',
+    });
+    // A row's own proof is worth more, and nobody speaks for somebody of whom the list says they never confirmed.
+    expect(rows.get(bob)?.consentJson).toContain('The form on our site');
+    expect(rows.get(cyd)).toMatchObject({ state: 'unconfirmed', confirmedAt: null });
+
+    for (const wrong of [
+      { email: 'ben@example.com' },
+      { text: ' ' },
+      { confirmedOn: '01/04/2025' },
+      { confirmedOn: '2999-01-01' },
+    ]) {
+      await expect(importLines(list, { ...ownerWords, ...wrong })).rejects.toMatchObject({
+        code: 'subscriberListRefused',
+      });
+    }
+  });
+
+  it('names the line of a bad row and takes the rest', async () => {
+    const proof = '2025-05-01,The form';
+    const { counts, problems, problemCount } = await importLines([
+      `${header},channel,other_address,state,note`,
+      `${ada},,${proof},,,,"two`,
+      'lines"',
+      `no address,,${proof}`,
+      'eve@example.com,,05/01/2025,The form',
+      `fay@example.com,Reports nobody has,${proof}`,
+      '',
+      'gil@example.com,,2999-01-01,The form',
+      `,,${proof},sms,,`,
+      ',,,,webhook,https://hooks.example.com/a,',
+      'hal@example.com,,2025-02-30,The form',
+      `ivy@example.com,,${proof},,,left`,
+      'jon@example.com,,,,,,quarantined',
+      `kim@example.com,,${proof},,,,,too,many`,
+      `${bob},,${proof}`,
+    ]);
+
+    expect(counts).toMatchObject({ added: 2, asked: 0 });
+    expect((await people.listSubscribers()).map(({ address }) => address)).toEqual([ada, bob]);
+    expect(problems.map(({ line }) => line)).toEqual([4, 5, 6, 8, 9, 10, 11, 12, 13, 14]);
+    expect(problemCount).toBe(10);
+    expect(problems[1]?.text).toBe(
+      'The date in "confirmed_at" cannot be read for sure. Write it like 2024-05-01.',
+    );
+    expect(problems[2]?.text).toBe('It names a component that is not on this page.');
+    expect(JSON.stringify(problems)).not.toMatch(/@|hooks/);
+  });
+
+  it('takes our own export back as it was, also what a spreadsheet would run', async () => {
+    await people.subscribe('+ada@example.com', ['webhooks0001', 'paymentsapi1']);
+    await people.subscribe("'+ada@example.com");
+    await people.subscribe(bob);
+    await people.signUp(cyd);
+    await people.write(
+      `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt,
+          confirmedAt, consentJson)
+        VALUES ('sms1', 'page', 'sms', '+442079460000', '${await people.hash('+442079460000')}', 'held', 1, 'sms1', 5, 5,
+          '{"at":5,"text":"Yes","source":"There"}')`,
+    );
+    await people.write(
+      `UPDATE subscriber SET state = 'quarantined', quarantinedAt = 5 WHERE address = '${bob}'`,
+    );
+    await people.access.server.database.writeBatch([
+      { sql: "UPDATE component SET name = '=A; B' WHERE id = 'webhooks0001'", values: [] },
+    ]);
+    const file = await tools.exports.exportCsv(hostActor);
+    expect((await importLines([file])).counts).toMatchObject({ known: 5, added: 0 });
+    // Whoever has not confirmed starts anew.
+    const kept = `SELECT address, channel, state, isWholePage, confirmedAt,
+        CASE WHEN confirmedAt IS NULL THEN '' ELSE consentJson END AS proof,
+        (SELECT group_concat(componentId) FROM (SELECT componentId FROM subscriberComponent
+          WHERE subscriberId = subscriber.id ORDER BY 1)) AS chosen
+      FROM subscriber ORDER BY address`;
+    const before = await people.read(kept);
+    await people.write('DELETE FROM subscriber');
+
+    const { counts, ignoredColumns } = await importLines([file]);
+    expect(counts).toMatchObject({ added: 2, setAside: 1, held: 1, asked: 1 });
+    expect(ignoredColumns).toEqual([]);
+    expect(await people.read(kept)).toEqual(before);
+  });
+
+  it('never brings back whoever left, and changes nothing the second time', async () => {
+    await people.leave(await people.subscribe(ada));
+    const list = [
+      ...[header, 'ADA@example.com,,2025-05-01,The form', `${ada},,,`],
+      `${bob},,2025-05-01,The form`,
+    ];
+    expect((await importLines(list)).counts).toMatchObject({ added: 1, left: 1, repeated: 1 });
+    expect((await people.listSubscribers()).map(({ address }) => address)).toEqual([bob]);
+
+    // Nor by an owner who speaks for the whole list.
+    const before = await readAll();
+    people.access.clock.advance(60_000);
+    const words = { email: 'ann@example.com', text: 'Staff', confirmedOn: '2025-04-01' };
+    expect((await importLines(list, words)).counts).toMatchObject({ added: 0, left: 1, known: 1 });
+    expect(await readAll()).toEqual(before);
+  });
+
+  it('confirms by a list with proof whom an earlier one was going to ask', async () => {
+    await importLines([header, `${ada},,,`]);
+    // Twice in one list, once without: whoever has a proof is not asked.
+    await importLines([header, `${ada},,,`, `${ada},Webhooks,2025-05-01,The form`]);
+    expect(await people.readSubscriber()).toMatchObject({
+      ...{ state: 'active', isWholePage: 0, confirmedAt: Date.parse('2025-05-01') },
+    });
+    expect(await people.read('SELECT componentId FROM subscriberComponent')).toHaveLength(1);
+    await work();
+    expect(listSent()).toEqual([]);
+  });
+
+  it('says beforehand what it will do, and writes nothing', async () => {
+    const list = [
+      ...[`${header},phone number`, `${ada},,,`, `${bob},,2025-05-01,The form`, 'nobody,,,'],
+    ];
+    const before = await readAll();
+    const said = await importLines(list, null, true);
+    expect(said).toMatchObject({
+      ...{ isRecorded: false, problemCount: 1, ignoredColumns: ['phone number'] },
+    });
+    expect(await readAll()).toEqual(before);
+
+    expect(await importLines(list)).toEqual({ ...said, isRecorded: true });
+    expect(await people.read('SELECT actorKind, action FROM change')).toEqual([
+      { actorKind: 'host', action: 'import' },
+    ]);
+  });
+
+  it('reads what Excel writes: semicolons, tabs, UTF-16, marks, line breaks and empty rows', async () => {
+    const rows = [
+      ['Email', 'Components', 'Confirmed_At', 'Consent_Source'],
+      [ada, 'Webhooks', '2025-05-01 10:00', '"Form;\r\nfooter ""A"""'],
+      ['', '', '', ''],
+    ];
+    const text = (separator: string): string =>
+      `${rows.map((cells) => cells.join(separator)).join('\r\n')}\r\n`;
+    const files: ReadonlyArray<readonly [string, Buffer]> = [
+      ['semicolons with a mark', Buffer.from(`${byteOrderMark}${text(';')}`)],
+      ['told by sep=', Buffer.from(`sep=;\r\n${text(';')}`)],
+      ['tabs in UTF-16', Buffer.from(`${byteOrderMark}${text('\t')}`, 'utf16le')],
+      ['UTF-16 without a mark', Buffer.from(text(';'), 'utf16le')],
+      [
+        'UTF-16, the other way round',
+        Buffer.from(`${byteOrderMark}${text(',')}`, 'utf16le').swap16(),
+      ],
+    ];
+    for (const [name, bytes] of files) {
+      const { counts, problems } = await importBytes(new Uint8Array(bytes));
+      expect(problems, name).toEqual([]);
+      expect(counts.added, name).toBe(1);
+      const { confirmedAt, consentJson, isWholePage } = await people.readSubscriber();
+      expect([confirmedAt, isWholePage], name).toEqual([Date.parse('2025-05-01T10:00Z'), 0]);
+      expect(JSON.parse(consentJson), name).toMatchObject({ source: 'Form;\r\nfooter "A"' });
+      await people.write('DELETE FROM subscriber');
+    }
+  });
+
+  it('refuses a file that it cannot read, with what to do', async () => {
+    const files: ReadonlyArray<readonly [Buffer, RegExp]> = [
+      [Buffer.from([0x50, 0x4b, 3, 4]), /Excel workbook.*CSV UTF-8/],
+      [Buffer.from('email\ncafé@example.com', 'latin1'), /CSV UTF-8/],
+      [Buffer.from(''), /empty/],
+      [Buffer.from(`${ada},,`), /must name the columns/],
+      [Buffer.from('email,email\n'), /"email" more than once/],
+      [
+        Buffer.from(`${header}\n${ada},,2025-05-01,The form\n${bob},"Web\n`),
+        /In line 3 .*never ends/,
+      ],
+    ];
+    for (const [file, sentence] of files) {
+      const refusal: unknown = await importBytes(new Uint8Array(file)).catch(
+        (error: unknown) => error,
+      );
+      expect(refusal).toMatchObject({ code: 'subscriberListRefused' });
+      expect(String(refusal)).toMatch(sentence);
+      expect(String(refusal)).not.toContain('@');
+    }
+    expect(await people.listSubscribers()).toEqual([]);
+  });
+});

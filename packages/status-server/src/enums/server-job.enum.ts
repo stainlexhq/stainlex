@@ -8,4 +8,6 @@ export enum ServerJob {
   linkedPageTrouble = 'linkedPageTrouble',
   /** Deleting old rows. */
   retention = 'retention',
+  /** Asking the people of an imported list whether they want status updates. */
+  importQuestions = 'importQuestions',
 }

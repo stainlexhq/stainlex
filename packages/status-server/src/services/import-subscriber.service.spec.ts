@@ -1,0 +1,337 @@
+import { hashSubscriberAddress } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { ImportOutcome } from '../enums/import-outcome.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
+import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import type { IImportedSubscribers } from '../interfaces/i-imported-subscribers.js';
+import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
+import { createPeople, ImportWorld } from '../test-support/import-world.spec-support.js';
+import { testPage } from '../test-support/screen-browser.spec-support.js';
+import {
+  type IStandInAccount,
+  readRecordedAccount,
+} from '../test-support/statuspage-stand-in.spec-support.js';
+import type { ISubscriberTestRow } from '../test-support/subscriber-world.spec-support.js';
+
+const createdAt = '2025-05-01T10:00:00Z';
+const createdMs = Date.parse(createdAt);
+
+let world: ImportWorld;
+
+/** Opens a page with the components of the recorded account, as task 1803 brings them, beside an account of these people. */
+async function openWith(people: Partial<IStandInAccount>): Promise<void> {
+  const account = {
+    ...{ ...readRecordedAccount(), active: [], quarantined: [], unsubscribed: [] },
+    ...people,
+  };
+  world = await ImportWorld.open(account);
+  await world.access.server.database.writeBatch([
+    testPage,
+    {
+      sql: `INSERT INTO componentGroup (id, pageId, name, position, createdAt, updatedAt)
+        VALUES ('group0000001', 'page', 'Payments', 0, 0, 0)`,
+      values: [],
+    },
+    ...account.components
+      .filter(({ group }) => !group)
+      .map(({ group_id, id, name }) => ({
+        sql: `INSERT INTO component (id, pageId, name, groupId, position, createdAt, updatedAt)
+          VALUES (?1, 'page', ?2, ?3, 0, 0, 0)`,
+        values: [id, name, group_id],
+      })),
+  ]);
+}
+
+beforeEach(() => openWith({}));
+afterEach(() => world.close());
+
+/** Opens another account. */
+async function reopenWith(people: Partial<IStandInAccount>): Promise<void> {
+  await world.close();
+  await openWith(people);
+}
+
+/** @returns somebody at Statuspage. */
+function person(id: string, fields: Partial<IStatuspageSubscriber> = {}): IStatuspageSubscriber {
+  const [one] = createPeople(1, { created_at: createdAt });
+  if (one === undefined) throw new Error('Nobody was made.');
+  return { ...one, id, email: `${id}@example.com`, ...fields };
+}
+
+/** Reads the account afresh and imports its people. */
+async function importAll(choice?: OldSubscriberChoice): Promise<IImportedSubscribers> {
+  const { importId } = await world.read();
+  if (choice !== undefined) await world.choices.save(importId, choice);
+  return world.subscribers.write(importId).finally(() => world.staging.discard(importId));
+}
+
+function read<TRow extends object>(sql: string): Promise<TRow[]> {
+  return world.access.server.store.reader.readAll<TRow>({ sql, values: [] });
+}
+
+function listSubscribers(): Promise<ISubscriberTestRow[]> {
+  return read<ISubscriberTestRow>('SELECT * FROM subscriber ORDER BY id');
+}
+
+/** @returns everything an import of people can write. */
+function readAll(): Promise<object[][]> {
+  const tables = ['subscriber', 'subscriberComponent', 'suppression', 'notice', 'delivery'];
+  return Promise.all(
+    [...tables, 'importedRow', 'change'].map((table) =>
+      read(`SELECT * FROM ${table} ORDER BY 1, 2`),
+    ),
+  );
+}
+
+async function run(sql: string): Promise<void> {
+  await world.access.server.store.outsideWrites.write([{ sql, values: [] }]);
+}
+
+function hash(name: string): Promise<string> {
+  return hashSubscriberAddress('k', `${name}@example.com`);
+}
+
+describe('ImportSubscriberService (F50, task 1806)', () => {
+  it('leaves unconfirmed people behind', async () => {
+    const counts = {
+      ...readRecordedAccount().counts,
+      email: { active: 1, unconfirmed: 2, quarantined: 0, total: 3 },
+    };
+    await reopenWith({ active: [person('ada')], counts });
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+    await world.subscribers.write(importId);
+
+    const rows = await listSubscribers();
+    expect(rows.map(({ id, state }) => [id, state])).toEqual([['ada', 'active']]);
+    expect(
+      report?.lines.find(({ subject }) => subject === ImportSubject.unconfirmedSubscribers),
+    ).toMatchObject({ count: 2, outcome: ImportOutcome.left });
+    // Nobody's address is even asked for.
+    expect(world.statuspage.paths.filter((path) => path.includes('state=unconfirmed'))).toEqual([]);
+  });
+
+  it('keeps people who left out, as a hash', async () => {
+    await reopenWith({ active: [person('ada')], unsubscribed: [person('bob')] });
+    await importAll();
+
+    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['ada']);
+    expect(await read('SELECT addressHash, reason, recordedAt FROM suppression')).toEqual([
+      { addressHash: await hash('bob'), reason: 'left', recordedAt: null },
+    ]);
+    expect(JSON.stringify(await readAll())).not.toContain('bob@');
+  });
+
+  it('holds SMS and webhook people until their channel ships', async () => {
+    const endpoint = 'https://hooks.example.com/status';
+    await reopenWith({
+      active: [
+        person('a-sms', { mode: 'sms', email: null, display_phone_number: '+44 20 7946 0000' }),
+        person('b-hook', { mode: 'webhook', email: 'keeper@example.com', endpoint }),
+        person('c-teams', { mode: 'teams', email: null, endpoint: `${endpoint}/teams` }),
+        // Of these two Statuspage does not say where they are told.
+        person('d-teams', { mode: 'teams', email: null }),
+        person('e-slack', { mode: 'slack', email: null, obfuscated_channel_name: '#s***l' }),
+      ],
+    });
+    const { counts } = await importAll();
+
+    const rows = await listSubscribers();
+    expect(rows.map(({ address, id, state }) => [id, state, address])).toEqual([
+      ['a-sms', 'held', '+442079460000'],
+      ['b-hook', 'held', endpoint],
+      ['c-teams', 'held', `${endpoint}/teams`],
+    ]);
+    expect(counts).toMatchObject({ held: 3, added: 0 });
+    expect(await read('SELECT * FROM notice')).toEqual([]);
+  });
+
+  it('keeps what people chose, when they came and their proof, under their id there', async () => {
+    await reopenWith({
+      active: [
+        person('ada', { email: 'Ada@Example.com' }),
+        person('bob', { components: ['component002', 'component005', 'goneForGood1'] }),
+        person('cyd', { components: ['group0000001'] }),
+        person('dan', { components: ['group0000001', 'component004'] }),
+        person('eli', { components: ['goneForGood1'] }),
+      ],
+      quarantined: [person('fay', { quarantined_at: '2026-12-01T00:00:00Z' })],
+    });
+    await importAll();
+
+    const rows = await listSubscribers();
+    expect(rows[0]).toMatchObject({
+      ...{ id: 'ada', address: 'ada@example.com', state: 'active', isWholePage: 1 },
+      ...{ createdAt: createdMs, confirmedAt: createdMs, quarantinedAt: null },
+    });
+    expect(JSON.parse(rows[0]?.consentJson ?? '')).toEqual({
+      at: createdMs,
+      text: 'Confirmed in Atlassian Statuspage.',
+      source: 'Imported from Statuspage, created on 2025-05-01',
+    });
+    expect(rows.at(-1)).toMatchObject({
+      ...{ id: 'fay', state: 'quarantined', quarantinedAt: Date.parse('2026-12-01T00:00:00Z') },
+    });
+    const chosen = await read<{ line: string }>(
+      "SELECT subscriberId || ' ' || componentId AS line FROM subscriberComponent ORDER BY 1",
+    );
+    expect(chosen.map(({ line }) => line)).toEqual([
+      ...['bob component002', 'bob component005', 'cyd component002', 'cyd component004'],
+      'dan component004',
+    ]);
+    // Whoever chose only what is gone does not hear of everything instead.
+    expect(rows.find(({ id }) => id === 'eli')).toMatchObject({ isWholePage: 0 });
+  });
+
+  it('writes nobody before it is said what becomes of those who may never have been asked', async () => {
+    const old = person('old', { created_at: '2023-05-01T10:00:00Z' });
+    await reopenWith({ active: [person('ada'), old] });
+    await expect(importAll()).rejects.toMatchObject({ code: 'importQuestionOpen' });
+    expect((await readAll()).flat()).toEqual([]);
+
+    await importAll(OldSubscriberChoice.ask);
+    const [ada, asked] = await listSubscribers();
+    expect(ada).toMatchObject({ id: 'ada', state: 'active' });
+    expect(asked).toMatchObject({ id: 'old', state: 'unconfirmed', confirmedAt: null });
+    expect(await read('SELECT kind, externalId FROM importedRow')).toEqual([
+      { kind: 'waitingQuestion', externalId: 'old' },
+    ]);
+
+    // They were not asked yet, and the team thinks better of it.
+    await importAll(OldSubscriberChoice.keep);
+    const kept = (await listSubscribers())[1];
+    expect(kept).toMatchObject({
+      ...{ id: 'old', state: 'active', confirmedAt: Date.parse(old.created_at) },
+    });
+    expect(kept?.consentJson).toContain('The team chose to keep them.');
+  });
+
+  it('does not keep somebody after all who was asked and has not said yes', async () => {
+    await reopenWith({ active: [person('old', { created_at: '2023-05-01T10:00:00Z' })] });
+    await importAll(OldSubscriberChoice.ask);
+    await run(`UPDATE importedRow SET kind = 'askedQuestion'`);
+    expect((await importAll(OldSubscriberChoice.keep)).counts).toMatchObject({ known: 1 });
+    await run('DELETE FROM subscriber');
+
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+    expect(report?.question).toBeNull();
+    expect(
+      report?.lines.find(({ subject }) => subject === ImportSubject.peopleAskedBefore),
+    ).toMatchObject({ count: 1 });
+    await world.choices.save(importId, OldSubscriberChoice.keep);
+    await world.subscribers.write(importId);
+    expect(await listSubscribers()).toEqual([]);
+  });
+
+  it('changes nothing the second time, and sends nothing', async () => {
+    await reopenWith({
+      active: [
+        person('ada', { components: ['component005'] }),
+        person('old', { created_at: '2023-05-01T10:00:00Z' }),
+        person('hook', { mode: 'webhook', endpoint: 'https://hooks.example.com/status' }),
+      ],
+      quarantined: [person('fay')],
+      unsubscribed: [person('bob')],
+    });
+    await importAll(OldSubscriberChoice.ask);
+    // An edit made here stays.
+    await run(`UPDATE subscriber SET isWholePage = 1 WHERE id = 'ada'`);
+    const before = await readAll();
+    world.access.clock.advance(3_600_000);
+    const { counts, oldCount } = await importAll();
+
+    expect(await readAll()).toEqual(before);
+    expect(counts).toMatchObject({ known: 4, added: 0, asked: 0, held: 0, setAside: 0 });
+    // Nor has the question to be answered again.
+    expect(oldCount).toBe(0);
+    expect(await read('SELECT * FROM notice')).toEqual([]);
+    expect(await read("SELECT 1 FROM change WHERE actorKind = 'import'")).toHaveLength(1);
+  });
+
+  it('never brings back whoever left here or was deleted here, however they are spelled', async () => {
+    await reopenWith({
+      active: [person('ada', { email: 'ADA@example.com' }), person('bob'), person('cyd')],
+      quarantined: [person('dan')],
+    });
+    for (const [name, reason] of Object.entries({ ada: 'left', bob: 'deleted', dan: 'left' })) {
+      await run(
+        `INSERT INTO suppression (addressHash, at, reason) VALUES ('${await hash(name)}', 1, '${reason}')`,
+      );
+    }
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+    const { counts } = await world.subscribers.write(importId);
+
+    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['cyd']);
+    expect(counts).toMatchObject({ added: 1, left: 3 });
+    const findLine = (subject: ImportSubject): object | undefined =>
+      report?.lines.find((one) => one.subject === subject);
+    expect(findLine(ImportSubject.emailSubscribers)).toMatchObject({ count: 1 });
+    expect(findLine(ImportSubject.peopleWhoLeftHere)).toMatchObject({
+      ...{ count: 3, title: '3 people who left here', code: 'Status/ImportIncomplete' },
+    });
+  });
+
+  it('keeps somebody out who leaves at the very moment of the writing', async () => {
+    await reopenWith({ active: [person('ada'), person('bob')] });
+    const adaHash = await hash('ada');
+    const { importId } = await world.read();
+    const { outsideWrites } = world.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    let hasLeft = false;
+    outsideWrites.write = async (statements): Promise<number[]> => {
+      if (!hasLeft) {
+        hasLeft = true;
+        const sql = "INSERT INTO suppression (addressHash, at, reason) VALUES (?1, 1, 'left')";
+        await write([{ sql, values: [adaHash] }]);
+      }
+      return write(statements);
+    };
+    const { counts } = await world.subscribers.write(importId);
+
+    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['bob']);
+    expect(counts.added).toBe(1);
+  });
+
+  it('takes out whoever left there after the first import, and nobody who signed up here', async () => {
+    const { account } = world.statuspage;
+    account.active = [person('ada'), person('bob'), person('cyd'), person('eli')];
+    await importAll();
+    // Bob and Dan signed up here by themselves.
+    await run(
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source', 'The form'), id = 'own1' WHERE id = 'bob'`,
+    );
+    await run(
+      `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt,
+          confirmedAt, consentJson)
+        VALUES ('own2', 'page', 'email', 'dan@example.com', '${await hash('dan')}', 'active', 1, 'own2', 1, 1,
+          '{"source":"The form"}')`,
+    );
+    account.unsubscribed = [
+      ...[person('ada'), person('bob'), person('dan')],
+      // Cyd came back there, under a new id. Eli left while the lists were read.
+      ...[person('cyd-before', { email: 'cyd@example.com' }), person('eli')],
+    ];
+    account.active = [person('cyd'), person('eli')];
+    await importAll();
+
+    expect((await listSubscribers()).map(({ id }) => id)).toEqual(['cyd', 'own1', 'own2']);
+    const hashes = await read<{ addressHash: string }>('SELECT addressHash FROM suppression');
+    expect(new Set(hashes.map(({ addressHash }) => addressHash))).toEqual(
+      new Set([await hash('ada'), await hash('eli')]),
+    );
+  });
+
+  it('counts an address that nothing can be sent to', async () => {
+    await reopenWith({ active: [person('ada'), person('bad', { email: 'no address' })] });
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+
+    expect(await world.subscribers.write(importId)).toMatchObject({ unusableCount: 1 });
+    expect(
+      report?.lines.find(({ subject }) => subject === ImportSubject.unusableAddresses)?.title,
+    ).toBe('1 address that cannot be used');
+  });
+});

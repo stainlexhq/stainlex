@@ -6,6 +6,7 @@ export const serverJobLabels: Readonly<Record<ServerJob, string>> = {
   [ServerJob.linkedPages]: 'reading the listed status pages',
   [ServerJob.linkedPageTrouble]: 'watching for listed status pages without a state',
   [ServerJob.retention]: 'deleting old rows of the database',
+  [ServerJob.importQuestions]: 'asking imported subscribers to confirm',
 };
 
 /** The words of the messages to the team (F50, design part 1 §2). */

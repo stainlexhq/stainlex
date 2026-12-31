@@ -12,7 +12,7 @@ import type {
   IImportReportLine,
   IImportReportRule,
 } from '../interfaces/i-import-report.js';
-import { countOldSubscribers, isPrivatePage } from './import-facts.function.js';
+import { isPrivatePage } from './import-facts.function.js';
 import type { ImportFactsService } from './import-facts.service.js';
 
 /** The diagnostic of each outcome (appendix 2 §H). */
@@ -53,7 +53,7 @@ function toLine(
 
 /** @returns the question about people who may have been added without being asked; `null` without any, since then nothing is open. */
 function toQuestion(facts: IImportFacts): IImportQuestion | null {
-  const count = countOldSubscribers(facts);
+  const count = facts.arrivals.oldCount;
   const { text, title } = importQuestionWords;
   return count === 0 ? null : { count, title: title(count), text };
 }

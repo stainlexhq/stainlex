@@ -132,8 +132,9 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](commands/status-backup.md) | Copy the database to the store of the backups, now. |
 | [`stainlex status restore`](commands/status-restore.md) | Put a backup in the place of the database. |
-| [`stainlex status subscribers`](commands/status-subscribers.md) | Export the subscribers, or delete one. |
+| [`stainlex status subscribers`](commands/status-subscribers.md) | Export or import the subscribers, or delete one. |
 | [`stainlex status subscribers export`](commands/status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
+| [`stainlex status subscribers import`](commands/status-subscribers-import.md) | Import subscribers from a CSV file. |
 | [`stainlex status subscribers delete`](commands/status-subscribers-delete.md) | Delete one subscriber. |
 | [`stainlex status export`](commands/status-export.md) | Print everything as JSON, without secrets. |
 | [`stainlex status sign-in-link`](commands/status-sign-in-link.md) | Print a link that signs one person in to the admin. |

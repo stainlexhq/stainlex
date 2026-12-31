@@ -20,4 +20,6 @@ export enum LeaseName {
   retention = 'retention',
   /** Reading or writing an import from Statuspage. */
   import = 'import',
+  /** Asking the people of an imported list whether they want status updates. */
+  importQuestions = 'importQuestions',
 }

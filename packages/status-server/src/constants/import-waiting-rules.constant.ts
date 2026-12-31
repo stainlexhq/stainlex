@@ -1,8 +1,9 @@
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
-import { countHeldPeople, isPrivatePage } from '../services/import-facts.function.js';
+import { isPrivatePage } from '../services/import-facts.function.js';
 import { countThings } from './import-report-words.constant.js';
 
 /** The footer that Statuspage writes by itself, with the name of the page in the middle (the trial page, raw 18). */
@@ -48,7 +49,7 @@ export const importWaitingRules: ReadonlyArray<
   {
     subject: ImportSubject.heldSubscribers,
     release: 'R2',
-    count: countHeldPeople,
+    count: ({ arrivals }) => arrivals.counts[SubscriberArrival.held],
     title: (count) => `${countThings(count, 'subscriber')} by text message, webhook or Teams`,
     text: () => 'They come over and get nothing until then.',
   },

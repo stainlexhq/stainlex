@@ -147,8 +147,10 @@ export type {
   ISignInLink,
   IStatusExport,
   IFoundSubscriber,
+  IOwnerWords,
   ISubscriberHostTools,
   ISubscriberListExport,
+  ISubscriberListImport,
 } from '@stainlex/status-server';
 // `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
 export {

@@ -1,10 +1,10 @@
-import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { formatDay } from '../services/format-day.function.js';
-import { countMailPeople, countPeopleWhoLeft } from '../services/import-facts.function.js';
+import { countPeopleWhoLeft } from '../services/import-facts.function.js';
 import { countThings, joinWords } from './import-report-words.constant.js';
 
 /** @returns whether somebody has filled in a text at Statuspage. */
@@ -120,13 +120,14 @@ export const importCarriedRules: readonly IImportReportRule[] = [
   },
   {
     subject: ImportSubject.emailSubscribers,
-    count: (facts) => countMailPeople(facts, ImportItemKind.activeSubscriber),
+    count: ({ arrivals }) =>
+      arrivals.counts[SubscriberArrival.added] + arrivals.counts[SubscriberArrival.asked],
     title: (count) => countThings(count, 'email subscriber'),
     text: () => 'With the components they chose.',
   },
   {
     subject: ImportSubject.refusedAddresses,
-    count: (facts) => countMailPeople(facts, ImportItemKind.quarantinedSubscriber),
+    count: ({ arrivals }) => arrivals.counts[SubscriberArrival.setAside],
     title: (count) =>
       countThings(count, 'address that refuses email', 'addresses that refuse email'),
     text: () => 'Set aside here too: nothing is sent there.',

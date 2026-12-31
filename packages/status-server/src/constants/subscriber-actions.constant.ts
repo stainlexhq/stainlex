@@ -13,4 +13,6 @@ export const subscriberActions = {
   putBack: 'putBack',
   /** An owner or a command on the server downloaded everybody. */
   export: 'export',
+  /** An import brought people over: from Statuspage, or a list that a command on the server read. */
+  import: 'import',
 } as const;

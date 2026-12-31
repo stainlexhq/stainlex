@@ -70,5 +70,6 @@ $ stainlex status subscribers export --format json --state ./status.sqlite | jq 
 
 ## See also
 
+- [`stainlex status subscribers import`](status-subscribers-import.md), which reads this file
 - [`stainlex status subscribers delete`](status-subscribers-delete.md)
 - [`stainlex status export`](status-export.md)

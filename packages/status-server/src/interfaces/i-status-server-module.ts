@@ -67,7 +67,7 @@ export interface IStatusServerModule {
   createExportService(store: IStatusStore): ExportService;
 
   /**
-   * Builds what exports and deletes subscribers, for the commands on the host.
+   * Builds what exports, imports and deletes subscribers, for the commands on the host.
    *
    * @param store - the store of the open status database.
    * @returns the services. They need no running admin.

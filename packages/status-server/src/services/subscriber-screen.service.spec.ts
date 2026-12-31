@@ -1,3 +1,4 @@
+import { ChangeActorKind } from '@stainlex/status';
 import { dumpDatabase } from '@stainlex/status/test-support/private-strings';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -116,6 +117,21 @@ describe('the subscribers screen (F50, task 1794)', () => {
     expect(JSON.stringify(lines)).not.toContain('@');
     const log = readMain(await browser.open('/log'));
     expect(log).toContain('The owner downloaded the list of all subscribers (2)');
+  });
+
+  it('says in the change log who imported how many', async () => {
+    const { access } = screens.world;
+    const { imports } = access.buildServerModule().createSubscriberTools(access.server.store);
+    const lines = ['email,confirmed_at,consent_source', `${ada},2025-05-01,Our form`, bob];
+    const bytes = new TextEncoder().encode(lines.join('\n'));
+    await imports.import(
+      { kind: ChangeActorKind.host, id: null },
+      { bytes, ownerWords: null, isDryRun: false },
+    );
+
+    const log = readMain(await (await screens.openAs(owner)).open('/log'));
+    expect(log).toContain('imported subscribers (2, 1 to be asked first)');
+    expect(log).not.toContain('@');
   });
 
   it('shows an old session counts only, with one way to sign in again', async () => {

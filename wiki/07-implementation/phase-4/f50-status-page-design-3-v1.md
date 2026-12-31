@@ -106,6 +106,15 @@ of. It names things, never people. The one question, about email subscribers fro
 answer is kept with the staging rows. **A page that only some people may read is not imported** before R5, since everybody could read it here.
 Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one the page keeps its own.
 
+Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the
+date of the list, or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them;
+whoever signed up here themselves stays. The question of the preview is only about people who are not here yet. **The import sends nothing:** who is to be
+asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits behind
+thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the
+import, so it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date
+that means two days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by
+`--owner`, `--consent` and `--confirmed-at` together: a date too, since a restore compares it with the leaves.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

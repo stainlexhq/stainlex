@@ -5,12 +5,17 @@ import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
 import type { ISubscriberHostTools } from './interfaces/i-subscriber-host-tools.js';
+import type { ISecretSource } from './ports/secret-source.port.js';
+import { ImportConsentService } from './services/import-consent.service.js';
 import { QueueScreenService } from './services/queue-screen.service.js';
 import type { SendSwitchService } from './services/send-switch.service.js';
+import { SubscriberArrivalService } from './services/subscriber-arrival.service.js';
 import { SubscriberChangeService } from './services/subscriber-change.service.js';
 import { SubscriberChoiceService } from './services/subscriber-choice.service.js';
 import { SubscriberContentService } from './services/subscriber-content.service.js';
+import { SubscriberCsvService } from './services/subscriber-csv.service.js';
 import { SubscriberExportService } from './services/subscriber-export.service.js';
+import { SubscriberListImportService } from './services/subscriber-list-import.service.js';
 import { SubscriberListService } from './services/subscriber-list.service.js';
 import { SubscriberPersonService } from './services/subscriber-person.service.js';
 import { SubscriberRecordService } from './services/subscriber-record.service.js';
@@ -20,6 +25,11 @@ import { SubscriberScreenService } from './services/subscriber-screen.service.js
 interface ISubscriberToolSources {
   readonly clock: IClock;
   readonly random: IRandom;
+}
+
+/** The same, with what makes the tokens of new subscribers. */
+interface ISubscriberHostToolSources extends ISubscriberToolSources {
+  readonly secretSource: ISecretSource;
 }
 
 /**
@@ -32,11 +42,33 @@ interface ISubscriberToolSources {
 export function createSubscriberTools(
   store: IStatusStore,
   { clock, random }: ISubscriberToolSources,
-): ISubscriberHostTools {
+): Omit<ISubscriberHostTools, 'imports'> {
   return {
     lists: new SubscriberListService(store.reader),
     changes: new SubscriberChangeService(store, new SuppressionService(store, clock)),
     exports: new SubscriberExportService(store, random),
+  };
+}
+
+/**
+ * Builds the same for the commands on the host, with what imports a list.
+ *
+ * @param store - the store of the open status database.
+ * @param sources - the only sources of now, of ids and of secrets.
+ * @returns the services.
+ */
+export function createSubscriberHostTools(
+  store: IStatusStore,
+  sources: ISubscriberHostToolSources,
+): ISubscriberHostTools {
+  const { clock, random, secretSource } = sources;
+  return {
+    ...createSubscriberTools(store, sources),
+    imports: new SubscriberListImportService({
+      ...{ store, clock, random },
+      arrivals: new SubscriberArrivalService(store, clock, secretSource),
+      lists: new SubscriberCsvService({ consents: new ImportConsentService(), clock, random }),
+    }),
   };
 }
 

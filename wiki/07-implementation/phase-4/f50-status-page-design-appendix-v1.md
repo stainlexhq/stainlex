@@ -195,6 +195,8 @@ CREATE TABLE stoppedPart (               -- a part that does not work, so that t
 );
 ```
 
+`importedRow` also has `waitingQuestion` and `askedQuestion` (task 1806): the id of a subscriber who is to be asked or was, with the hash of the address in `writtenHash`.
+
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
 Statuspage's: an incident's name has 255 characters, an update 25,000.
 
