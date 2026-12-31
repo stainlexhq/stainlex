@@ -80,7 +80,7 @@ export class HomeTroubleService {
   private async listFailedParts(view: IHomeView): Promise<SafeHtml[]> {
     const rows = await this.parts.reader.readAll<IFailedPartRow>({
       // `publishing: …` is a change that did not fit, which waits for a person and is in that list.
-      sql: `SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 AND part NOT LIKE ?1 || ': %'
+      sql: `SELECT part, stoppedAt FROM stoppedPart WHERE backAt IS NULL AND part <> ?1 AND part NOT LIKE ?1 || ': %'
   ORDER BY stoppedAt, part`,
       values: [StatusConfigPart.publishing],
     });

@@ -194,6 +194,7 @@ CREATE TABLE stoppedPart (               -- a part that does not work, so that t
   part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
   claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
 );
+ALTER TABLE stoppedPart ADD COLUMN backAt INTEGER; -- it works again since then, and only the team has still to be told
 ```
 
 `importedRow` also has `waitingQuestion` and `askedQuestion` (task 1806): the id of a subscriber who is to be asked or was, with the hash of the address in `writtenHash`.

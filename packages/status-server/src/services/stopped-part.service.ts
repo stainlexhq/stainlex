@@ -15,8 +15,10 @@ const isUnclaimed = '(claimedAt IS NULL OR claimedAt NOT BETWEEN ?2 AND ?3)';
  * §16.1): one row in `stoppedPart` for each, written outside the page content.
  *
  * @remarks
- * Whoever wants to tell the team claims the row first, tells, and then confirms. A server that dies in between leaves a
- * claim that runs out, so the message is sent late, or in the worst case twice, and never lost.
+ * - Whoever wants to tell the team claims the row first, tells, and then confirms. A server that dies in between leaves a
+ *   claim that runs out, so the message is sent late, or in the worst case twice, and never lost.
+ * - **Whether a part works is `backAt` alone,** which is empty while it does not. It waits for no message and no claim: a row
+ *   that has it is there only because the team has still to be told, and Home and the doctor leave it out.
  */
 export class StoppedPartService {
   /**
@@ -29,24 +31,28 @@ export class StoppedPartService {
   ) {}
 
   /**
-   * Notes that a part does not work, and claims telling the team.
+   * Notes that a part does not work, and claims telling the team. A part that was back meanwhile has stopped anew.
    *
    * @param part - the part, or one thing about it, by a name that begins with the part's.
    * @returns the claim; `null` when the team knows already or somebody else is telling it.
    */
   async claimStop(part: string): Promise<IStoppedPartClaim | null> {
-    const row = await this.read(part);
-    if (row?.isTold === 1) {
-      return null;
-    }
+    const known = await this.read(part);
     const atMs = this.clock.now().getTime();
-    await this.store.outsideWrites.write([
-      {
-        sql: 'INSERT OR IGNORE INTO stoppedPart (part, stoppedAt) VALUES (?1, ?2)',
-        values: [part, atMs],
-      },
-    ]);
-    return this.claim(row ?? { part, stoppedAt: atMs, isTold: 0, claimedAt: null });
+    const isNew = known?.backAt !== null;
+    const row = isNew
+      ? { part, stoppedAt: atMs, isTold: known?.isTold ?? 0, claimedAt: null, backAt: null }
+      : known;
+    if (isNew) {
+      await this.store.outsideWrites.write([
+        {
+          sql: `INSERT INTO stoppedPart (part, stoppedAt) VALUES (?1, ?2)
+  ON CONFLICT (part) DO UPDATE SET stoppedAt = excluded.stoppedAt, claimedAt = NULL, backAt = NULL WHERE backAt IS NOT NULL`,
+          values: [part, atMs],
+        },
+      ]);
+    }
+    return row.isTold === 1 ? null : this.claim(row);
   }
 
   /**
@@ -60,14 +66,15 @@ export class StoppedPartService {
     if (row === null) {
       return null;
     }
-    if (row.isTold === 1) {
-      return this.claim(row);
-    }
-    // Nobody heard of the stop, so nobody needs to hear of its end.
     await this.store.outsideWrites.write([
+      // Nobody heard of the stop, so nobody needs to hear of its end. A message on its way keeps the row.
       this.guardByClaim('DELETE FROM stoppedPart WHERE part = ?1 AND isTold = 0', part),
+      {
+        sql: 'UPDATE stoppedPart SET backAt = ?2 WHERE part = ?1 AND backAt IS NULL',
+        values: [part, this.clock.now().getTime()],
+      },
     ]);
-    return null;
+    return row.isTold === 1 ? this.claim(row) : null;
   }
 
   /**
@@ -85,23 +92,24 @@ export class StoppedPartService {
   }
 
   /**
-   * Forgets a part, once the team was told that it works again.
+   * Forgets a part, once the team was told that it works again. If it has stopped anew meanwhile, the team does not know of that.
    *
    * @param part - the part.
    */
   async confirmBackTold(part: string): Promise<void> {
     await this.store.outsideWrites.write([
-      { sql: 'DELETE FROM stoppedPart WHERE part = ?1', values: [part] },
+      { sql: 'DELETE FROM stoppedPart WHERE part = ?1 AND backAt IS NOT NULL', values: [part] },
+      { sql: 'UPDATE stoppedPart SET isTold = 0 WHERE part = ?1', values: [part] },
     ]);
   }
 
   /**
-   * Lists what is noted as not working.
+   * Lists what is noted: what does not work, and what does again while the team has still to be told.
    *
    * @param prefix - what the names begin with.
    * @returns the names.
    */
-  async listStopped(prefix: string): Promise<string[]> {
+  async listNoted(prefix: string): Promise<string[]> {
     const rows = await this.store.reader.readAll<Pick<IStoppedPartRow, 'part'>>({
       sql: 'SELECT part FROM stoppedPart WHERE substr(part, 1, length(?1)) = ?1 ORDER BY part',
       values: [prefix],
@@ -109,10 +117,10 @@ export class StoppedPartService {
     return rows.map(({ part }) => part);
   }
 
-  /** @returns the part's row, or `null` when it works as far as anybody knows. */
+  /** @returns the part's row, or `null` when it works and the team knows of nothing else. */
   private async read(part: string): Promise<IStoppedPartRow | null> {
     const [row] = await this.store.reader.readAll<IStoppedPartRow>({
-      sql: 'SELECT part, stoppedAt, isTold, claimedAt FROM stoppedPart WHERE part = ?1',
+      sql: 'SELECT part, stoppedAt, isTold, claimedAt, backAt FROM stoppedPart WHERE part = ?1',
       values: [part],
     });
     return row ?? null;
@@ -124,7 +132,7 @@ export class StoppedPartService {
     stoppedAt,
     isTold,
     claimedAt,
-  }: IStoppedPartRow): Promise<IStoppedPartClaim | null> {
+  }: Omit<IStoppedPartRow, 'backAt'>): Promise<IStoppedPartClaim | null> {
     const claimedAtMs = this.clock.now().getTime();
     const statement = this.guardByClaim(
       'UPDATE stoppedPart SET claimedAt = ?4 WHERE part = ?1 AND isTold = ?5',

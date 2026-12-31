@@ -83,13 +83,12 @@ Letters as in the proof of the first release: **E** `test/e2e/`, **S** `packages
 3. **`f50-hub.e2e.spec.ts` was in no shard of CI,** so it never ran there. It is in the new shard `status-mail`.
 4. **A test of the abandoned page looked for a caller's `Idempotency-Key` in the database,** which keeps a code of it since task 1795.
 
-**Found and not mended,** since others were at work in those files:
+**Found by this proof, and mended on 2026-12-31 in commits of their own:**
 
-1. **Home can go on saying that emails do not go out, after they went.** It happens when nobody of the team could be told of the trouble:
-   without `teamAlerts`, or with alerts that go through the same mail provider. `StoppedPartService.claimBack` leaves a row alone that was
-   claimed less than two minutes ago, and the first retry after a refusal comes after one minute. The sender looks only at the end of a run,
-   and no run follows once the queue is empty. So the row stays until the next email. A part of the tick is asked again each minute; the
-   sender has to be too.
+1. **Home could go on saying that emails do not go out, after they went.** It happened when nobody of the team could be told of the trouble:
+   without `teamAlerts`, or with alerts that go through the same mail provider. The row of `stoppedPart` stayed until a message had got through or its claim had run out,
+   for every part. Now `backAt` says that a part works again, whatever the team has heard, and the sender is asked each minute as a part of
+   the tick is (`stopped-part.service.spec.ts`).
 2. **With very few subscribers the screen of the subscribers says that emails go out while none does.** When the first retry fails and every
    message has failed before, `mailPause.isForAll` becomes 0, and the screen takes that for no pause. Home says it right.
 

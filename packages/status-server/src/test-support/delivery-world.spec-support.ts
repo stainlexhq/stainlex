@@ -39,16 +39,24 @@ export interface IDeliveryTestRow {
 }
 
 /** The team's one channel, which keeps what it was told. */
-class FakeTeamAlerter implements ITeamAlerter {
+export class FakeTeamAlerter implements ITeamAlerter {
   readonly channel = 'a test';
 
   readonly part = StatusConfigPart.slackAlerts;
 
   readonly alerts: ITeamAlert[] = [];
 
-  tell(alert: ITeamAlert): Promise<ITeamAlertOutcome> {
-    this.alerts.push(alert);
-    return Promise.resolve({ isDelivered: true, reason: null });
+  /** Whether a message gets through. */
+  isReachable = true;
+
+  /** What a message waits for before it arrives. */
+  arrival: Promise<void> = Promise.resolve();
+
+  async tell(alert: ITeamAlert): Promise<ITeamAlertOutcome> {
+    const { isReachable } = this;
+    if (isReachable) this.alerts.push(alert);
+    await this.arrival;
+    return { isDelivered: isReachable, reason: isReachable ? null : 'no way there' };
   }
 }
 
