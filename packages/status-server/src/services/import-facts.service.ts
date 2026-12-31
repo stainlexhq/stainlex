@@ -1,6 +1,5 @@
 import type { IStatusStore } from '@stainlex/status';
 
-import { importRules } from '../constants/import-rules.constant.js';
 import {
   hasUpdatesSql,
   runningMaintenanceStatesSql,
@@ -20,6 +19,8 @@ import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { INamedThings } from '../interfaces/i-import-report.js';
 import type { StatuspageSubscriberCounts } from '../interfaces/i-statuspage-subscriber.js';
 import { formatDay } from './format-day.function.js';
+import { toNamedThings } from './import-facts.function.js';
+import { ImportLeftFactsService } from './import-left-facts.service.js';
 import { readImportSource } from './import-source.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import type { ImportSubscriberService } from './import-subscriber.service.js';
@@ -61,11 +62,6 @@ const peopleKinds = [
 /** A postmortem that somebody has written and nobody has published (raw 18 §5). */
 const isDraft = `(TRIM(COALESCE(documentJson ->> 'postmortem_body', '')) <> ''
       AND documentJson ->> 'postmortem_published_at' IS NULL)`;
-
-/** @returns how many things there are, with the names of the first. */
-function toNamedThings(names: readonly string[]): INamedThings {
-  return { count: names.length, names: names.slice(0, importRules.namedAtMost) };
-}
 
 /** @returns how many people never confirmed, over all channels. */
 function countUnconfirmed(counts: StatuspageSubscriberCounts): number {
@@ -121,6 +117,8 @@ function findPeopleGap(lists: ReadonlyArray<IImportItem<ImportItemKind.list>>): 
  * The database counts, so that the texts of a thousand incidents and the addresses of 25,000 people never leave it. It only reads.
  */
 export class ImportFactsService {
+  private readonly leftFacts: ImportLeftFactsService;
+
   /**
    * @param reader - counts the rows.
    * @param staging - reads single rows.
@@ -130,7 +128,9 @@ export class ImportFactsService {
     private readonly reader: IStatusStore['reader'],
     private readonly staging: Pick<ImportStagingService, 'list'>,
     private readonly subscribers: Pick<ImportSubscriberService, 'count'>,
-  ) {}
+  ) {
+    this.leftFacts = new ImportLeftFactsService(reader);
+  }
 
   /**
    * Counts everything.
@@ -171,8 +171,9 @@ export class ImportFactsService {
     ]);
     const arrivals = await this.subscribers.count(importId);
     const counted = counts[0]?.document ?? {};
+    const source = readImportSource(start.document);
     return {
-      source: readImportSource(start.document),
+      ...{ source, left: await this.leftFacts.readFacts(importId, source, lists) },
       ...{ page: page.document, zoneId: resolveImportZone(page.document.time_zone) },
       ...{ components, events, templates, people, arrivals, uptime },
       lostOutages: toLostOutages(outages, resolveImportZone(page.document.time_zone)),

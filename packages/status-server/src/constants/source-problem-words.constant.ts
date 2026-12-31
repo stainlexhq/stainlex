@@ -14,6 +14,10 @@ export const sourceProblemWords: Readonly<Record<SourceProblem, (name: string) =
   [SourceProblem.tooBusy]: (name) =>
     `${name} keeps saying that there are too many requests. Something else may be using a key of this account. ${goesOn}`,
   [SourceProblem.noAnswer]: (name) => `${name} does not answer. ${goesOn}`,
+  [SourceProblem.roleRefused]: (name) =>
+    `The role of this API key may not read what the page needs. Make a key in ${name} whose role may read everything of the page. ${goesOn}`,
+  [SourceProblem.formUnknown]: (name) =>
+    `${name} gave something in a form that this release does not know, and none of that came over. Update stainlex, and start the import again.`,
   [SourceProblem.answerUnknown]: (name) =>
     `${name} gave an answer that this release cannot read. ${goesOn}`,
 };

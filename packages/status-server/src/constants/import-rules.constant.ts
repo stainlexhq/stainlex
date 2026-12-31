@@ -9,6 +9,10 @@ export const importRules = {
   namedAtMost: 5,
   /** How long one image of the old page may take in all (F50, design part 3 §15). */
   imageTimeoutMs: 10_000,
+  /** How long the public page of one incident may take. It is shorter than a lease. */
+  publicPageTimeoutMs: 20_000,
+  /** The most bytes of one such page. */
+  publicPageBytes: 4 * 1024 * 1024,
   /** How many rows of the staging table one content write brings over. */
   batchSize: 100,
   /** The same of incidents and maintenances, which have long texts: while one write lasts, the server answers nobody. */
@@ -26,6 +30,9 @@ export const importRules = {
   /** How often a server that starts looks whether the lease of one that has died, or of a command, is free. */
   leaseRetryMs: 10_000,
 } as const;
+
+/** The time zone of a new page when nobody knows the one it had. */
+export const usualTimeZone = 'UTC';
 
 /** The screen of the import (F50, design appendix §D, screen 11). */
 export const importPath = '/import';

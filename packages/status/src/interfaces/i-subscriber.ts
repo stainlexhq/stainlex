@@ -30,7 +30,7 @@ export interface ISubscriberConsent {
  * Personal data. Only its `id` may be in a log line, an error or the change log, never the address.
  */
 export interface ISubscriber {
-  /** Its id, 12 characters as in Statuspage. */
+  /** Its id: 12 characters, or up to 40 when it was imported. */
   id: string;
   /** How they are told. */
   channel: SubscriberChannel;

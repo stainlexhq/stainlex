@@ -1,6 +1,8 @@
-import type { IStatusStore } from '@stainlex/status';
+import type { IStatusReader, IStatusStore } from '@stainlex/status';
 
+import type { ISourceApiClientParts } from './interfaces/i-source-api-client-parts.js';
 import type { IStatusImport, IStatusImportParts } from './interfaces/i-status-import.js';
+import type { IImportSourceReader } from './ports/import-source-reader.port.js';
 import { HtmlToMarkdownService } from './services/html-to-markdown.service.js';
 import { ImageUploadService } from './services/image-upload.service.js';
 import { ImportChangeService } from './services/import-change.service.js';
@@ -25,6 +27,10 @@ import { ImportUptimeService } from './services/import-uptime.service.js';
 import { ImportSubscriberService } from './services/import-subscriber.service.js';
 import { ImportUptimeReaderService } from './services/import-uptime-reader.service.js';
 import { ImportWriteService } from './services/import-write.service.js';
+import { InstatusAccountService } from './services/instatus-account.service.js';
+import { InstatusSourceReader } from './services/instatus-source-reader.service.js';
+import { InstatusPostmortemService } from './services/instatus-postmortem.service.js';
+import { OutageUptimeService } from './services/outage-uptime.service.js';
 import { pause } from './services/pause.function.js';
 import { StatuspageAccountService } from './services/statuspage-account.service.js';
 import { StatuspageSourceReader } from './services/statuspage-source-reader.service.js';
@@ -87,6 +93,39 @@ function createWriters(
 }
 
 /**
+ * Builds what reads each service that a page can be imported from (F50, task 1908).
+ *
+ * @param reader - knows the time zone of the page here.
+ * @param staging - keeps what was read.
+ * @param clientParts - what calls the services, and the public page of an incident.
+ * @returns one reader for each.
+ */
+export function createImportSources(
+  reader: IStatusReader,
+  staging: ImportStagingService,
+  clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'> &
+    Pick<IStatusImportParts, 'guardedFetch'>,
+): readonly IImportSourceReader[] {
+  const { clock, guardedFetch } = clientParts;
+  return [
+    new StatuspageSourceReader(
+      new StatuspageAccountService(clientParts),
+      staging,
+      new ImportUptimeReaderService(staging, clock),
+    ),
+    new InstatusSourceReader(
+      new InstatusAccountService(clientParts),
+      staging,
+      {
+        postmortems: new InstatusPostmortemService(guardedFetch, staging),
+        uptimes: new OutageUptimeService(reader, staging, clock),
+      },
+      clock,
+    ),
+  ];
+}
+
+/**
  * Builds the import of a page from another service (F50, design part 3 §13).
  *
  * @param store - the status page's database.
@@ -103,13 +142,9 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
   const writers = createWriters(store, parts, staging, subscribers);
   const previews = new ImportPreviewService(new ImportFactsService(reader, staging, subscribers));
   const clientParts = { clock, httpRequester, pause };
-  const sources = [
-    new StatuspageSourceReader(
-      new StatuspageAccountService(clientParts),
-      staging,
-      new ImportUptimeReaderService(staging, clock),
-    ),
-  ];
+  const sources = createImportSources(reader, staging, {
+    ...{ ...clientParts, guardedFetch: parts.guardedFetch },
+  });
   const pageReader = new ImportReaderService(leases, staging, sources, clientParts);
   return {
     ...{ reader: pageReader, staging, previews, choices, ...writers },

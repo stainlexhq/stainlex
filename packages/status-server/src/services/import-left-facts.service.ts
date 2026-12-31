@@ -1,0 +1,80 @@
+import type { IStatusReader } from '@stainlex/status';
+
+import { importGaps } from '../constants/import-gaps.constant.js';
+import { importRules } from '../constants/import-rules.constant.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
+import type { IImportLeftFacts } from '../interfaces/i-import-facts.js';
+import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { INamedThings } from '../interfaces/i-import-report.js';
+import { toNamedThings } from './import-facts.function.js';
+
+/** A row with a name. */
+interface INameRow {
+  name: string;
+}
+
+/** Whether an update of an incident gives a component a percentage of its own. */
+const hasOwnPercentage = `EXISTS (SELECT 1 FROM json_each(documentJson, '$.incident_updates') AS written,
+      json_each(written.value, '$.affected_components') AS said
+    WHERE said.value ->> 'own_percentage' IS NOT NULL)`;
+
+/** @returns everything that has a state nobody here knows, over all lists. */
+function joinUnknownThings(lists: ReadonlyArray<IImportItem<ImportItemKind.list>>): INamedThings {
+  const all = lists.map(({ document }) => document.unknownThings ?? { count: 0, names: [] });
+  return {
+    count: all.reduce((sum, { count }) => sum + count, 0),
+    names: all.flatMap(({ names }) => names).slice(0, importRules.namedAtMost),
+  };
+}
+
+/** Finds out what of an account stays where it is, beside what every account lacks (F50, task 1908). It only reads. */
+export class ImportLeftFactsService {
+  /** @param reader - reads the staging table. */
+  constructor(private readonly reader: IStatusReader) {}
+
+  /**
+   * Counts and names it.
+   *
+   * @param importId - the import.
+   * @param source - the service it is from.
+   * @param lists - how far each list is, which has what of it was not staged.
+   * @returns the counts, and the names of the first. What the public page does not show is only a number.
+   */
+  async readFacts(
+    importId: string,
+    source: ImportSource,
+    lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
+  ): Promise<IImportLeftFacts> {
+    const { incident, maintenance, notice, postmortem } = ImportItemKind;
+    const [notices, ownPercentages, repeatedMaintenances, unprovenPostmortems] = await Promise.all([
+      this.readNames(importId, notice, 'TRUE'),
+      this.readNames(importId, incident, hasOwnPercentage),
+      this.readNames(importId, incident, "documentJson ->> 'is_repeated' = 1"),
+      this.readNames(importId, postmortem, "documentJson ->> 'isPublic' = 0"),
+    ]);
+    const eventKinds: readonly string[] = [incident, maintenance];
+    return {
+      ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
+      unprovenPostmortems,
+      hiddenEventCount: lists
+        .filter(({ externalId }) => eventKinds.includes(externalId))
+        .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),
+      unknownThings: joinUnknownThings(lists),
+    };
+  }
+
+  /** Reads what some rows are called. The condition is a text of ours. */
+  private async readNames(
+    importId: string,
+    kind: ImportItemKind,
+    condition: string,
+  ): Promise<INamedThings> {
+    const rows = await this.reader.readAll<INameRow>({
+      sql: `SELECT documentJson ->> 'name' AS name FROM importItem
+  WHERE importId = ?1 AND kind = ?2 AND ${condition} ORDER BY externalId`,
+      values: [importId, kind],
+    });
+    return toNamedThings(rows.map(({ name }) => name));
+  }
+}

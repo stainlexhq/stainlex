@@ -72,6 +72,7 @@ since an open tab runs yesterday's script on today's page. Times are UTC, like `
 | `data-status-old` | The `<title>` of a hub | The title of the tab while the page may be out of date |
 | `data-status-starts`, `data-status-ends` | Each planned event | Its window. Inside, `data-status-window="planned"` and `"now"` (`hidden`) are its two labels |
 | `data-status-when="current"`, `"old"` | What rests on the states of other status pages; what is said in its place, `hidden` | While the notice `old` is shown, the script hides every `current` one and shows every `old` one (task 1856) |
+| `data-status-id-pattern` | A wrapper on `404.html` | What an id may be. The script of `404.html`, which no other page loads, sends `/<id>`, `/incident/<id>` and `/maintenance/<id>` to `/incidents/<id>` when there is a page (task 1907) |
 
 The script is `<script src="…/assets/<hash>.js" defer>`. The page's policy needs `script-src`, `style-src` and `connect-src`
 `'self'`, and no `require-trusted-types-for`. The front page with the form for emails also names the origin of `subscriberUrl` in

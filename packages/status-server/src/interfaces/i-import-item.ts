@@ -2,11 +2,15 @@ import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import type { PeopleGap } from '../enums/people-gap.enum.js';
+import type { INamedThings } from './i-import-report.js';
 import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import-run.js';
 import type { IImportSourceNote } from './i-import-source-note.js';
 import type {
   IStagedIncident,
+  IStagedNotice,
+  IStagedOutage,
   IStagedPage,
+  IStagedPostmortem,
   IStagedTemplate,
   StagedComponent,
   StagedComponentGroup,
@@ -29,6 +33,14 @@ export interface IImportListProgress {
   isRefused: boolean;
   /** Of the people of Instatus: why there is nothing of the list. */
   gap?: PeopleGap;
+  /** When the last page was read, in milliseconds since 1970. This and the next three are left out for Statuspage. */
+  readAtMs?: number;
+  /** How many of its things the public page does not show. Nothing else is kept of them. */
+  hiddenCount?: number;
+  /** Those with a state that nobody here knows. They stay behind. */
+  unknownThings?: INamedThings;
+  /** Of the days that are worked out here: in which time zone. */
+  zoneId?: string;
 }
 
 /** The downtime of a component over whole days of the page's zone. */
@@ -59,8 +71,12 @@ export interface IImportDocuments {
   [ImportItemKind.incident]: IStagedIncident;
   /** `null` before it is read, and when it was deleted meanwhile. */
   [ImportItemKind.openMaintenance]: IStagedIncident | null;
+  [ImportItemKind.maintenance]: IStagedIncident;
+  [ImportItemKind.outage]: IStagedOutage;
+  [ImportItemKind.postmortem]: IStagedPostmortem;
   [ImportItemKind.template]: IStagedTemplate;
   [ImportItemKind.metric]: StagedMetric;
+  [ImportItemKind.notice]: IStagedNotice;
   [ImportItemKind.activeSubscriber]: StagedSubscriber;
   [ImportItemKind.recountedSubscriber]: StagedSubscriber;
   [ImportItemKind.quarantinedSubscriber]: StagedSubscriber;

@@ -14,7 +14,7 @@ export interface ISourceApi {
   timeoutMs: number;
   /** The statuses that mean too many requests. */
   busyStatuses: readonly number[];
-  /** After too many requests. */
+  /** After too many requests, when the answer does not say for how long. */
   busyWaitMs: number;
   /** After no answer, or a failure of the server. */
   failureWaitMs: number;

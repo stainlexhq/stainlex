@@ -1,0 +1,164 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { GuardedFetchProblem } from '../enums/guarded-fetch-problem.enum.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { IJsonObject } from '../interfaces/i-json-value.js';
+import type { HostAnswer, HostRule } from '../test-support/fake-guarded-fetch.spec-support.js';
+import {
+  instatusStandInKey,
+  readInstatusAccount,
+} from '../test-support/instatus-stand-in.spec-support.js';
+import { InstatusWorld } from '../test-support/instatus-world.spec-support.js';
+
+const pageHost = 'larkmoor.instatus.com';
+
+const incidentId = 'cm0checkoutslow0000000000';
+
+/** What the postmortem of the recorded account says. */
+const postmortemText = 'A full disk slowed the checkout down.';
+
+let world: InstatusWorld;
+
+beforeEach(async () => {
+  world = await InstatusWorld.open();
+});
+
+afterEach(() => world.close());
+
+/** @returns what is staged of the incident with the postmortem, after a reading while its page answers like this. */
+async function readWith(rule: HostRule): Promise<string | null | undefined> {
+  world.images.rules.set(pageHost, rule);
+  const { importId } = await world.read();
+  const incidents = await world.listDocuments(importId, ImportItemKind.incident);
+  return incidents.find(({ id }) => id === incidentId)?.postmortem_body;
+}
+
+/** @returns a page of the incident with some more markup. */
+function createPage(markup: string): HostAnswer {
+  return {
+    text: `<!doctype html><html><head><title>Checkout is slow</title></head><body><p>The checkout is quick again.</p>${markup}</body></html>`,
+  };
+}
+
+describe('InstatusPostmortemService (F50, task 1908)', () => {
+  it.each<[string, HostRule]>([
+    ['does not show it', (): HostAnswer => createPage('')],
+    [
+      'has it only in the data of its script',
+      (): HostAnswer => createPage(`<script type="application/json">"${postmortemText}"</script>`),
+    ],
+    [
+      'has it in a script without an end',
+      (): HostAnswer => createPage(`<script>const text = "<p>${postmortemText}</p>";`),
+    ],
+    [
+      'has it only in an attribute',
+      (): HostAnswer => createPage(`<div data-text="a > b ${postmortemText}"></div>`),
+    ],
+    ['has it only in a comment', (): HostAnswer => createPage(`<!-- ${postmortemText} -->`)],
+    ['cannot be read', (): GuardedFetchProblem => GuardedFetchProblem.noAnswer],
+    ['is refused', (): HostAnswer => ({ ...createPage(`<p>${postmortemText}</p>`), status: 403 })],
+    [
+      'leads to the front page',
+      (): HostAnswer => ({
+        ...createPage(`<p>${postmortemText}</p>`),
+        address: `https://${pageHost}/`,
+      }),
+    ],
+  ])('never stages a draft: the public page %s', async (_name, rule) => {
+    expect(await readWith(rule)).toBeNull();
+
+    const { importId } = await world.read();
+    expect(JSON.stringify(await world.readRows())).not.toContain('A full disk');
+    const { left } = await world.readFacts(importId);
+    expect(left.unprovenPostmortems).toEqual({ count: 1, names: ['Checkout is slow'] });
+    // The incident itself comes over.
+    await world.importAll();
+    const { events } = await world.readPublicModel();
+    expect(events.find(({ id }) => id === incidentId)?.postmortem).toBeNull();
+  });
+
+  it('takes one that the public page shows, however it is marked up', async () => {
+    const markup =
+      '<div class="x">\n<p>A full&#32;disk <!-- -->slowed the\n checkout down.</p></div>';
+
+    expect(await readWith(() => createPage(markup))).toBe(`<p>${postmortemText}</p>`);
+
+    const { importId } = await world.read();
+    const { left } = await world.readFacts(importId);
+    expect(left.unprovenPostmortems).toEqual({ count: 0, names: [] });
+  });
+
+  it('takes no word that an update says too for a proof', async () => {
+    const account = readInstatusAccount();
+    account.incidents = account.incidents.map((incident) =>
+      incident.id === incidentId
+        ? {
+            ...incident,
+            updates: ((incident.updates ?? []) as readonly IJsonObject[]).map((update) =>
+              update.status === 'POSTMORTEM' ? { ...update, messageHtml: 'quick again.' } : update,
+            ),
+          }
+        : incident,
+    );
+    await world.close();
+    world = await InstatusWorld.open(account);
+
+    expect(await readWith(() => createPage(''))).toBeNull();
+  });
+
+  it('asks only for public incidents that have one, at the pace of all questions and without the key', async () => {
+    const account = readInstatusAccount();
+    const written = account.incidents.find(({ id }) => id === incidentId);
+    const [postmortem] = ((written?.updates ?? []) as readonly IJsonObject[]).slice(-1);
+    account.incidents = account.incidents.map((incident) =>
+      incident.id === 'cm0privatepast00000000000'
+        ? { ...incident, updates: [{ ...postmortem }] }
+        : incident,
+    );
+    await world.close();
+    world = await InstatusWorld.open(account);
+    const { clock } = world.access;
+    const times: number[] = [];
+    world.images.rules.set(pageHost, () => {
+      times.push(clock.now().getTime());
+      return createPage(`<p>${postmortemText}</p>`);
+    });
+
+    await world.read();
+
+    expect(world.images.requests.map(({ address }) => address)).toEqual([
+      `https://${pageHost}/${incidentId}`,
+    ]);
+    expect(JSON.stringify(world.images.requests)).not.toContain(instatusStandInKey);
+    const all = [...world.requestTimes, ...times].toSorted((a, b) => a - b);
+    const gaps = all.slice(1).map((time, place) => time - (all[place] ?? 0));
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(3_000);
+  });
+
+  it('asks for no page twice after a stop', async () => {
+    const account = readInstatusAccount();
+    const [first] = account.incidents;
+    const ids = ['a', 'b', 'c'].map((letter) => `cm0stopped${letter}00000000000000`);
+    account.incidents = ids.map((id, place) => ({
+      ...{ ...first, id },
+      updates: ((first?.updates ?? []) as readonly IJsonObject[]).map((update) => ({
+        ...{ ...update, id: `${(update.id as string).slice(0, -1)}${String(place)}` },
+      })),
+    }));
+    await world.close();
+    world = await InstatusWorld.open(account);
+    const stop = new AbortController();
+    world.images.rules.set(pageHost, (path) => {
+      if (path === `/${ids[1] ?? ''}`) stop.abort();
+      return createPage(`<p>${postmortemText}</p>`);
+    });
+
+    expect((await world.read(stop.signal)).isComplete).toBe(false);
+    expect((await world.read()).isComplete).toBe(true);
+
+    expect(world.images.requests.map(({ address }) => address)).toEqual(
+      ids.map((id) => `https://${pageHost}/${id}`),
+    );
+  });
+});

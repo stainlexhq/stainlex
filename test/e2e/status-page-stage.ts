@@ -173,7 +173,8 @@ export class StatusPageStage {
     const isKept = kept !== undefined && this.now - kept.takenAt < copyKeptForMs;
     const body = isKept ? kept.body : this.readStore(path);
     if (body === undefined) {
-      response.writeHead(404).end();
+      const notFoundPage = this.readStore('/404.html');
+      response.writeHead(404, { 'Content-Type': 'text/html' }).end(notFoundPage);
       return;
     }
     const takenAt = isKept ? kept.takenAt : this.now;

@@ -14,10 +14,18 @@ export enum ImportItemKind {
   incident = 'incident',
   /** A maintenance that is not over, read by itself: the list leaves out what it does at its start and end. */
   openMaintenance = 'openMaintenance',
+  /** The list of planned maintenances of a service that has one. Its rows are `incident`. */
+  maintenance = 'maintenance',
+  /** When a component did not work, of a service that lists that (task 1908). What the public page does not show is not among them. */
+  outage = 'outage',
+  /** Whether everybody can read a postmortem, of a service that does not say it. It never has the text. */
+  postmortem = 'postmortem',
   /** A template for incidents. */
   template = 'template',
   /** What a metric is; its points cannot be read. */
   metric = 'metric',
+  /** An announcement that stays until somebody takes it away. Only its name is kept. */
+  notice = 'notice',
   /** Somebody who is subscribed. */
   activeSubscriber = 'activeSubscriber',
   /** Somebody who is subscribed, by a second reading of the same list: for a service that does not say who has left. */

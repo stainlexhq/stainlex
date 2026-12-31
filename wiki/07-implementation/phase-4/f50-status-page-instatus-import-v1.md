@@ -235,6 +235,20 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
   public page does not show')`; `it('refuses a private page before it reads more')`; `it('names a thing with a state nobody knows')`; `it('works all days out anew in another time zone')`.
 - **Risk.** High: privacy (§5.3). A second reviewer.
 
+- **Built 2026-12-31.** What 1910 has to know:
+  - `IImportFacts.left` has what stays: `hiddenEventCount` (a number, never a name), `unknownThings`, `notices`, `ownPercentages` (their days can have another figure here), `repeatedMaintenances`,
+    `notGiven` (the time zone and who left). `page.notes` has, by Instatus's own names, the places with CSS or HTML, the other languages, and the pictures that are Instatus's own.
+  - `zoneId` is always `null`, so the present line on the time zone does not fit. Nor does the one on hidden uptime: Instatus gives it for every component, and it comes over.
+  - `css_link_color` is empty without a colour, and as Instatus wrote it when something shines through.
+  - The part "incidents" of the progress is made of the lists `incident` and `maintenance`, and nothing waits while the uptime is worked out.
+  - `SourceProblem` has two more: `roleRefused` and `formUnknown`. A list of templates, notices or metrics that the role may not read is in `refusedLists`; for any other the reading stops.
+- **Waiting.** One request in 3.1 seconds over all addresses. `Retry-After` counts, else `RateLimit-Reset`, for ten minutes at most, and the lease is renewed each minute meanwhile. This holds for Statuspage too.
+- **Postmortems, decided 2026-12-31:** no field that was seen tells a draft, so one comes over only when the public page of its incident (`/<id>`, asked without the key and at the same pace) shows its text to a reader. Text in scripts,
+  attributes and comments does not count. By [raw 20 §5][r20] the page shows it to a plain request; if a browser were needed, all would stay behind. `left.unprovenPostmortems` names the incidents of the others, for
+  1910: "1 postmortem that we could not find on your public page". When that page cannot be read on a second run, one that came over before goes too, unless it was changed here.
+- **Still open for 1912:** that a published postmortem is found on its page, and what a draft looks like; hidden components, tables and code from the dashboard, whether a team's own picture can be at `instatus.com`
+  (it would stay behind, named), a 429, a repeated maintenance, one that says `INPROGRESS`.
+
 ### Task 1909: the people of Instatus (M)
 - **Goal.** §5.1 and §5.2. **Depends on.** 1906.
 - **Files.** Change `V/services/import-subscriber.service.ts`, `import-consent.service.ts`, `import-leaver.service.ts`, `V/constants/import-consent-words.constant.ts`; create
