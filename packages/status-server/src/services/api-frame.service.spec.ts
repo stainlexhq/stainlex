@@ -149,6 +149,29 @@ describe('the frame of the API (F50, task 1760)', () => {
     expect(await countNamed('Search')).toBe(1);
   });
 
+  it('keeps nothing of an Idempotency-Key that can be read, as a script may take an address for one', async () => {
+    expect((await api.call(toMake('Search', 'ada@example.com'))).status).toBe(201);
+
+    const { reader } = api.screens.access.server.store;
+    const log = await reader.readAll({ sql: 'SELECT * FROM change', values: [] });
+    expect(JSON.stringify(log)).not.toContain('ada@example.com');
+  });
+
+  it('knows an Idempotency-Key again that 0.5.0 kept as it was sent', async () => {
+    const first = await api.call(toMake('Search', 'deploy 41'));
+    await api.screens.access.server.database.writeBatch([
+      {
+        sql: 'UPDATE change SET id = ?1 WHERE targetId = ?2',
+        values: ['deploy 41', String(first.body.id)],
+      },
+    ]);
+
+    const again = await api.call(toMake('Search', 'deploy 41'));
+
+    expect(again.body).toEqual(first.body);
+    expect(await countNamed('Search')).toBe(1);
+  });
+
   it('repeats a deletion with what it did the first time', async () => {
     const headers = { 'Idempotency-Key': 'delete-1' };
     const componentId = (await api.screens.find('Sandbox')).id;

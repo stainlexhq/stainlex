@@ -364,7 +364,7 @@ Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idem
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
 their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
-if that was deleted since, it answers 404 and says so. The same key for another call answers 422.
+if that was deleted since, it answers 404 and says so. The same key for another call answers 422. Since 0.5.1 `change.id` is a keyed hash of the key, as a script may take an address for one.
 
 As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
 
