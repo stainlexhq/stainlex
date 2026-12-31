@@ -305,7 +305,12 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const { store, database } = access.server;
     const serverModule = access.buildServerModule();
     const handler = await serverModule.createAdminHandler({
-      ...{ store, publishTarget: access.publishTarget, guardedFetch: new FakeGuardedFetch() },
+      ...{
+        store,
+        publishTarget: access.publishTarget,
+        httpRequester: new FakeHttpRequester(),
+        guardedFetch: new FakeGuardedFetch(),
+      },
       adminUrl: 'https://admin.example.com',
       ...{ publicUrl: null, generator: '0.0.0-test', trustedProxies: 0, hasBackups: true },
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },

@@ -126,7 +126,7 @@ export class StatusServeService {
       catchUpGate: this.createGate(store),
       restoreCatchUp: this.createCatchUp(store, target),
     };
-    const adminHandler = await this.createAdminHandler(request, shared);
+    const adminHandler = await this.createAdminHandler(request, shared, signal);
     const subscriberHandler = await this.createSubscriberHandler(request, shared);
     const loop = this.createTickLoop(request, shared, useCopy);
     const server = await new NodeHttpServerService(adminHandler, shared.afterAnswer).listen(
@@ -144,12 +144,15 @@ export class StatusServeService {
   private createAdminHandler(
     request: IStatusServeRequest,
     { afterAnswer, alerts, catchUpGate, mailer, restoreCatchUp, store, target }: ISharedServerParts,
+    stopSignal: AbortSignal,
   ): Promise<RequestHandlerService> {
     const { config, offParts, reportFailure } = request;
     const { adminUrl, email, publicUrl, subscriberUrl, trustedProxies } = config;
     const { signIn, monitorHistory } = config;
     return this.parts.serverModule.createAdminHandler({
-      ...{ store, publishTarget: target },
+      ...{ store, publishTarget: target, stopSignal },
+      ...{ httpRequester: this.parts.httpRequester },
+      runInBackground: (work) => afterAnswer.run(work),
       ...{ generator: this.parts.generator, guardedFetch: this.parts.guardedFetch },
       ...{ adminUrl, email, publicUrl, subscriberUrl, trustedProxies, signIn, monitorHistory },
       mail:

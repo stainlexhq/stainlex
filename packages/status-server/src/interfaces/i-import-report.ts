@@ -70,3 +70,12 @@ export interface IImportReportRule {
   /** The first of them by name; left out where names help nobody. */
   names?: (facts: IImportFacts) => readonly string[];
 }
+
+/** The lines of a report in the groups in which they are shown. */
+export interface IImportLineGroups {
+  carried: readonly IImportReportLine[];
+  waiting: readonly IImportReportLine[];
+  left: readonly IImportReportLine[];
+  /** What no account can bring. It says nothing about this one, so it comes last. */
+  never: readonly IImportReportLine[];
+}

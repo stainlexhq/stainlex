@@ -142,6 +142,7 @@ function listPlainScreens(content: IAdminContent): IAdminState[] {
     plain('Person', '/people?person=editor'),
     plain('Your account', '/me'),
     plain('Look and settings', '/settings'),
+    plain('Import', '/import'),
     plain('Change log', '/log'),
     plain('Nothing here', '/nothing-here'),
   ];

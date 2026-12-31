@@ -47,18 +47,18 @@ export class ImportReaderService {
   ) {}
 
   /**
-   * Reads what of an account is not read yet. To read it afresh, discard the import first.
+   * Reads what of an account is not read yet. `finishedKeptMs` says when to read it afresh.
    *
    * @param request - the page, the key and what stops the reading.
    * @returns the import, and whether everything is read.
    * @throws {ImportUnderWayException} when another import runs.
    * @throws {StatuspageUnreadableException} when Statuspage cannot be read. What was read stays.
    */
-  async read({ apiKey, pageId, signal }: IImportRequest): Promise<IImportReading> {
+  async read({ apiKey, finishedKeptMs, pageId, signal }: IImportRequest): Promise<IImportReading> {
     const lease = await this.leases.take(LeaseName.import);
     if (lease === null) throw new ImportUnderWayException();
     try {
-      const importId = await this.staging.open(pageId);
+      const importId = await this.staging.open(pageId, finishedKeptMs);
       const beforeRequest = async (): Promise<void> => {
         if (!(await this.leases.renew(lease))) throw new ImportUnderWayException();
       };

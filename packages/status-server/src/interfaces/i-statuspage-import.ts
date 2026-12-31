@@ -11,10 +11,13 @@ import type { ImportIncidentService } from '../services/import-incident.service.
 import type { ImportPageService } from '../services/import-page.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
 import type { ImportReaderService } from '../services/import-reader.service.js';
+import type { ImportReadingService } from '../services/import-reading.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
+import type { ImportStandingService } from '../services/import-standing.service.js';
 import type { ImportTemplateService } from '../services/import-template.service.js';
 import type { ImportSubscriberService } from '../services/import-subscriber.service.js';
 import type { ImportUptimeService } from '../services/import-uptime.service.js';
+import type { ImportWriteService } from '../services/import-write.service.js';
 
 /** What the import from Statuspage works with. */
 export interface IStatuspageImportParts {
@@ -46,6 +49,12 @@ export interface IStatuspageImportParts {
 
 /** The import from Statuspage (F50, design part 3 §13). */
 export interface IStatuspageImport {
+  /** Finds the page of an account, and reads it: where the screen and the command begin. */
+  readings: ImportReadingService;
+  /** Says how far the newest import is. */
+  standings: ImportStandingService;
+  /** Writes everything that was read. */
+  writer: ImportWriteService;
   /** Reads an account. */
   reader: ImportReaderService;
   /** Keeps what was read until the import ends. */

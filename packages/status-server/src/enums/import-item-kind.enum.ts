@@ -32,4 +32,10 @@ export enum ImportItemKind {
   dayUnderWay = 'dayUnderWay',
   /** What a person answered to the one question of the preview. */
   choice = 'choice',
+  /** Another page of the account. */
+  otherPage = 'otherPage',
+  /** That the import is being written, by the id of the page: `waiting` until the page may be published again. */
+  writing = 'writing',
+  /** What the import did: the one row that is left once it is done. */
+  result = 'result',
 }

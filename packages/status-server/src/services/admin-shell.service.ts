@@ -82,13 +82,13 @@ ${screen.content}
   async renderDoor(
     title: string,
     content: SafeHtml,
-    { nextAddress, hasScript = false }: IDoorOptions = {},
+    { nextAddress, hasScript = false, isWide = false }: IDoorOptions = {},
   ): Promise<SafeHtml> {
     const brand = await this.brands.readBrand();
     return this.renderDocument(
       title,
       brand,
-      safeHtml`<main class="door"><div>
+      safeHtml`<main class="${isWide ? 'admin admin-main door-wide' : 'door'}"><div>
 <p class="status-brand">${renderOwnBrand(brand)}</p>
 <h1>${title}</h1>
 ${content}

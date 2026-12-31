@@ -51,7 +51,8 @@ describe('ImportPreviewContentService (F50, task 1802)', () => {
     ]);
     expect(text).toContain('7 components');
     expect(text).toContain('Batch exports');
-    expect(text).toContain('Release R2');
+    expect(text).toContain('A later release');
+    expect(text).not.toMatch(/\bR[2-5]\b/);
     expect(text).not.toMatch(/\b0 /);
     expect(text).not.toContain('Posts to X');
   });

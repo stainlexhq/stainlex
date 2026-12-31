@@ -1,5 +1,7 @@
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminMenuEntry } from '../interfaces/i-admin-menu-entry.js';
+import { importPath } from './import-rules.constant.js';
+import { importScreenWords } from './import-screen-words.constant.js';
 import { subscribersPath } from './subscribers-path.constant.js';
 
 /**
@@ -7,7 +9,7 @@ import { subscribersPath } from './subscribers-path.constant.js';
  * how often it is looked at; and how it is set up, for the owners.
  *
  * @remarks
- * A screen joins the menu with its route. The screens of Core that are not built yet (import) are not here.
+ * A screen joins the menu with its route.
  */
 export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
   [
@@ -24,5 +26,6 @@ export const adminMenu: ReadonlyArray<readonly IAdminMenuEntry[]> = [
     { path: subscribersPath, label: 'Subscribers', icon: 'subscribers', role: MemberRole.viewer },
     { path: '/people', label: 'People and keys', icon: 'people', role: MemberRole.owner },
     { path: '/settings', label: 'Look and settings', icon: 'settings', role: MemberRole.owner },
+    { path: importPath, label: importScreenWords.menu, icon: 'import', role: MemberRole.owner },
   ],
 ];

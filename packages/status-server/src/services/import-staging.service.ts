@@ -9,11 +9,16 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { IImportDocuments, IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
+import type { IImportResult } from '../interfaces/i-import-run.js';
 import { pause } from './pause.function.js';
 
 /** The row that a caller has of the import itself. */
 interface IImportIdRow {
   importId: string;
+  state: ImportItemState;
+  readAt: number;
+  /** 1 when it was stopped while it was written: then it goes on, however old it is. */
+  isWriting: number;
 }
 
 /**
@@ -40,15 +45,24 @@ export class ImportStagingService {
    * Finds the import of a page that has begun, or begins one.
    *
    * @param pageId - the id of the page in Statuspage.
+   * @param finishedKeptMs - how old one may be of which everything is read; an older one is deleted. Hold the lease.
    * @returns the import's id.
    */
-  async open(pageId: string): Promise<string> {
+  async open(pageId: string, finishedKeptMs = importKeptMs): Promise<string> {
+    const nowMs = this.clock.now().getTime();
     const [begun] = await this.store.reader.readAll<IImportIdRow>({
-      sql: `SELECT importId FROM importItem WHERE kind = ?1 AND externalId = ?2 AND readAt > ?3
+      sql: `SELECT importId, state, readAt,
+    EXISTS (SELECT 1 FROM importItem AS other WHERE other.importId = importItem.importId AND other.kind = '${ImportItemKind.writing}') AS isWriting
+  FROM importItem WHERE kind = ?1 AND externalId = ?2 AND readAt > ?3
   ORDER BY readAt DESC LIMIT 1`,
-      values: [ImportItemKind.import, pageId, this.clock.now().getTime() - importKeptMs],
+      values: [ImportItemKind.import, pageId, nowMs - importKeptMs],
     });
-    if (begun !== undefined) return begun.importId;
+    const isTooOld =
+      begun?.state === ImportItemState.read &&
+      begun.isWriting === 0 &&
+      begun.readAt <= nowMs - finishedKeptMs;
+    if (begun !== undefined && !isTooOld) return begun.importId;
+    if (begun !== undefined) await this.discard(begun.importId);
     const importId = createStatusId(this.random);
     await this.save(importId, [
       {
@@ -114,6 +128,41 @@ export class ImportStagingService {
   async discard(importId: string): Promise<void> {
     await this.store.outsideWrites.write([
       { sql: 'DELETE FROM importItem WHERE importId = ?1', values: [importId] },
+    ]);
+  }
+
+  /**
+   * Gives a sign that an import which was stopped goes on, so that the page is not published before it did.
+   *
+   * @param importId - the import.
+   */
+  async touchWriting(importId: string): Promise<void> {
+    await this.store.outsideWrites.write([
+      {
+        sql: 'UPDATE importItem SET readAt = ?3 WHERE importId = ?1 AND kind = ?2',
+        values: [importId, ImportItemKind.writing, this.clock.now().getTime()],
+      },
+    ]);
+  }
+
+  /**
+   * Deletes everything of an import, and keeps what it did in its place. That holds no address, and goes after seven days too.
+   *
+   * @param importId - the import.
+   * @param pageId - the id of the page in Statuspage.
+   * @param result - what it did.
+   */
+  async complete(importId: string, pageId: string, result: IImportResult): Promise<void> {
+    const { result: kind } = ImportItemKind;
+    await this.store.outsideWrites.write([
+      { sql: 'DELETE FROM importItem WHERE importId = ?1', values: [importId] },
+      {
+        sql: `INSERT INTO importItem (importId, kind, externalId, documentJson, state, readAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
+        values: [
+          ...[importId, kind, pageId, JSON.stringify(result), ImportItemState.read],
+          this.clock.now().getTime(),
+        ],
+      },
     ]);
   }
 

@@ -18,7 +18,7 @@ export function joinWords(words: readonly string[]): string {
 export const importObstacleWords: Readonly<Record<'privatePage', IImportObstacle>> = {
   privatePage: {
     title: 'This page is private at Statuspage, so it cannot be imported yet.',
-    text: 'Everybody could read it here: pages for some readers only come with release R5. If everybody may read it, make it public at Statuspage first, then read the account again.',
+    text: 'Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at Statuspage first, then read the account again.',
   },
 };
 

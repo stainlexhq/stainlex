@@ -33,15 +33,14 @@ export class RetentionPartService implements ITickPart {
     private readonly clock: IClock,
   ) {}
 
-  /** Deletes a batch if it is time. Before the set-up there is no page, and nothing old. */
+  /** Deletes a batch if it is time. Before the set-up there is no page, but an import may have read one. */
   async run(): Promise<void> {
     const nowMs = this.clock.now().getTime();
     // A rest that is longer than a rest is what a clock that was set back leaves.
     const isResting = nowMs < this.restsUntilMs && this.restsUntilMs - nowMs <= restMs;
     if (isResting) return;
     const page = await readPage(this.reader);
-    if (page === null) return;
-    const isMoreLeft = await this.retention.deleteOldRows(page.id);
+    const isMoreLeft = await this.retention.deleteOldRows(page?.id ?? null);
     this.restsUntilMs = isMoreLeft ? nowMs : nowMs + restMs;
   }
 

@@ -1,6 +1,7 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import-run.js';
 import type { IStatuspageComponent, IStatuspageComponentGroup } from './i-statuspage-component.js';
 import type { IStatuspageIncident } from './i-statuspage-incident.js';
 import type { IStatuspageMetric } from './i-statuspage-metric.js';
@@ -62,6 +63,9 @@ export interface IImportDocuments {
   [ImportItemKind.uptime]: IImportUptime;
   [ImportItemKind.dayUnderWay]: IImportUptime;
   [ImportItemKind.choice]: IImportChoice;
+  [ImportItemKind.otherPage]: IAccountPage;
+  [ImportItemKind.writing]: IImportWritingNote;
+  [ImportItemKind.result]: IImportResult;
 }
 
 /** One row of the staging table. */

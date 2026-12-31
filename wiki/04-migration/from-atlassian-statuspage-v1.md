@@ -52,17 +52,17 @@ Numbers in brackets are people's time, not waiting time.
 
 1. **Start the new page** (15 minutes) with the [five steps](../07-implementation/phase-4/f50-status-page-design-v1.md)
    of the setup, at a test address. On the last screen choose "Import from Statuspage" in place of typing components.
-2. **Look at the import** (5 minutes). Give the page id and the key. The same by command, on the server:
+2. **Look at the import** (5 minutes). Give the key; it says which page it is. The same by command, on the server:
 
    ```sh
    export STATUSPAGE_API_KEY=…
-   docker compose exec -e STATUSPAGE_API_KEY="$STATUSPAGE_API_KEY" status stainlex status import statuspage --page y2j98763l56x --dry-run
+   docker compose exec -e STATUSPAGE_API_KEY="$STATUSPAGE_API_KEY" status stainlex status import statuspage --dry-run
    ```
 
    The preview shows counts, what cannot be carried, and the choices in the next section. Their limit is 60 calls a
    minute: 25,000 subscribers take about four minutes, and day-by-day uptime takes one call per component per day, so 50
    components for 90 days take 75 minutes. You can close the window.
-3. **Import** (1 minute). Press Apply, or run it without `--dry-run`. Nothing is sent to anyone. Subscribers are loaded
+3. **Import** (1 minute). Press Import, or run it without `--dry-run`. Nothing is sent to anyone. Subscribers are loaded
    but sending stays off until step 7. You can go on editing here: a later import refreshes only what you have not
    touched, and names what it left alone.
 4. **Check the page** (10 minutes) at a test address of the new store. Compare components, the open incidents, the last

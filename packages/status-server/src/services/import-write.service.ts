@@ -1,0 +1,158 @@
+import { type ILease, LeaseName } from '@stainlex/status';
+
+import { tickTimes } from '../constants/tick-times.constant.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { ImportStep } from '../enums/import-step.enum.js';
+import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import { ImportNotReadException } from '../exceptions/import-not-read.exception.js';
+import { ImportQuestionOpenException } from '../exceptions/import-question-open.exception.js';
+import { ImportRefusedException } from '../exceptions/import-refused.exception.js';
+import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
+import type { IImportReport } from '../interfaces/i-import-report.js';
+import type { IImportResult, IImportWriteParts } from '../interfaces/i-import-run.js';
+import type { IImportProblem, IImportTarget } from '../interfaces/i-import-writing.js';
+
+/** What brings one kind of thing over. */
+interface IStepWriter {
+  /** Writes it. @returns what somebody has to look at. */
+  write: (target: IImportTarget) => Promise<readonly IImportProblem[]>;
+}
+
+/** One import while it is written. */
+interface IWritingRun {
+  importId: string;
+  /** The id of the page in Statuspage. */
+  sourcePageId: string;
+  /** What the preview said. */
+  report: IImportReport;
+  /** The lease that is held over all of it. */
+  lease: ILease;
+  /** Stops it between two steps. */
+  signal: AbortSignal;
+}
+
+/** The steps after which the page may be published: what is open is on it by then. */
+const publishedSteps: readonly ImportStep[] = [ImportStep.templates, ImportStep.subscribers];
+
+/**
+ * Writes an import from its first row to its last (F50, design part 3 §13, task 1808).
+ *
+ * @remarks
+ * - **One lease is held and renewed over all of it,** so nobody else imports meanwhile.
+ * - **The page is not published before the incidents are here** (`isPublishingHeld`): it would be green during an outage.
+ * - **A stop at any moment is made good by writing again.** Every step finds out by itself what is here. What the preview said is
+ *   noted before the first row, since afterwards it would count what is here already.
+ */
+export class ImportWriteService {
+  /** @param parts - what it works with. */
+  constructor(private readonly parts: IImportWriteParts) {}
+
+  /**
+   * Writes everything, and leaves only the report of it.
+   *
+   * @param importId - the import, read to its end.
+   * @param choice - the answer to the one question; `null` for the one that was given before, or none.
+   * @param signal - stops it between two steps.
+   * @returns what it did; `null` after a stop.
+   * @throws {ImportNotReadException} when not everything is read, or the import is forgotten.
+   * @throws {ImportQuestionOpenException} when the one question has no answer. Nothing was written.
+   * @throws {ImportRefusedException} when only some people may read the page. Nothing was written.
+   * @throws {ImportUnderWayException} when another import runs.
+   */
+  async write(
+    importId: string,
+    choice: OldSubscriberChoice | null,
+    signal: AbortSignal,
+  ): Promise<IImportResult | null> {
+    const { leases } = this.parts.store;
+    const lease = await leases.take(LeaseName.import);
+    if (lease === null) throw new ImportUnderWayException();
+    // One step can take longer than a lease. If a renewal fails, the next step finds out.
+    const renewal = setInterval(
+      () => void leases.renew(lease).catch(() => false),
+      tickTimes.leaseRenewalMs,
+    );
+    try {
+      if (choice !== null) await this.parts.choices.save(importId, choice);
+      return await this.writeAll({ importId, lease, signal, ...(await this.prepare(importId)) });
+    } finally {
+      clearInterval(renewal);
+      await leases.giveUp(lease);
+    }
+  }
+
+  /** Finds what the preview said, and refuses what may not be written. */
+  private async prepare(importId: string): Promise<Pick<IWritingRun, 'report' | 'sourcePageId'>> {
+    const { choices, previews, staging } = this.parts;
+    const [start] = await staging.list(importId, ImportItemKind.import, '', 1);
+    if (start === undefined) throw new ImportNotReadException();
+    const sourcePageId = start.externalId;
+    const begun = await staging.find(importId, ImportItemKind.writing, sourcePageId);
+    const report = begun?.document.report ?? (await previews.createReport(importId));
+    if (report === null) throw new ImportNotReadException();
+    if (report.obstacle !== null) throw new ImportRefusedException(report.obstacle);
+    if (report.question !== null && (await choices.find(importId)) === null) {
+      throw new ImportQuestionOpenException(report.question.count);
+    }
+    return { report, sourcePageId };
+  }
+
+  private async writeAll(run: IWritingRun): Promise<IImportResult | null> {
+    const { importId } = run;
+    const { pages, subscribers } = this.parts.writers;
+    if (!(await this.begin(run, ImportStep.page))) return null;
+    const { pageId, problems } = await pages.write(importId);
+    const all = [...problems];
+    for (const [step, writer] of this.listSteps()) {
+      if (!(await this.begin(run, step))) return null;
+      all.push(...(await writer.write({ importId, pageId })));
+    }
+    if (!(await this.begin(run, ImportStep.subscribers))) return null;
+    // What becomes of whom stands in the report: the preview counts by the same rules.
+    await subscribers.write(importId, run.lease);
+    return this.complete(run, all);
+  }
+
+  /** @returns what comes between the page and the people, in its order. */
+  private listSteps(): ReadonlyArray<readonly [ImportStep, IStepWriter]> {
+    const { components, downtimes, incidents, templates, uptimes } = this.parts.writers;
+    return [
+      [ImportStep.components, components],
+      [ImportStep.uptime, uptimes],
+      [ImportStep.downtime, downtimes],
+      [ImportStep.incidents, incidents],
+      [ImportStep.templates, templates],
+    ];
+  }
+
+  /** Notes which step comes, and makes sure of the lease. @returns `false` after a stop. */
+  private async begin(run: IWritingRun, step: ImportStep): Promise<boolean> {
+    const { importId, lease, report, signal, sourcePageId } = run;
+    if (signal.aborted) return false;
+    const { staging, store } = this.parts;
+    if (!(await store.leases.renew(lease))) throw new ImportUnderWayException();
+    const state = publishedSteps.includes(step) ? ImportItemState.read : ImportItemState.waiting;
+    await staging.save(importId, [
+      {
+        ...{ kind: ImportItemKind.writing, externalId: sourcePageId, state },
+        document: { report, step },
+      },
+    ]);
+    return true;
+  }
+
+  private async complete(
+    { importId, report, sourcePageId }: IWritingRun,
+    problems: readonly IImportProblem[],
+  ): Promise<IImportResult> {
+    const { staging } = this.parts;
+    const others = await staging.list(importId, ImportItemKind.otherPage, '', 1_000);
+    const result = {
+      ...{ pageName: report.pageName, lines: report.lines, problems },
+      otherPages: others.map(({ document }) => document),
+    };
+    await staging.complete(importId, sourcePageId, result);
+    return result;
+  }
+}

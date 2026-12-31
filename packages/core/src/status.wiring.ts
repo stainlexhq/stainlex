@@ -16,6 +16,7 @@ import type { IStatusCore } from './interfaces/i-status-core.js';
 import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 import type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
+import type { IStatuspageImportOutcome } from './interfaces/i-statuspage-import-request.js';
 import type { StatusAdminClientService } from './services/status-admin-client.service.js';
 import type { StatusEmergencyService } from './services/status-emergency.service.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
@@ -129,20 +130,20 @@ async function loadServer(
 }
 
 /**
- * Binds the commands that copy the database, and put a copy in its place (F50, design part 3 §16.2).
+ * Binds the commands that copy the database, put a copy in its place (F50, design part 3 §16.2), or import into it (§13).
  *
  * @param options - the front end's clock and randomness.
- * @param httpRequester - calls Cloud Storage.
+ * @param httpRequester - calls Cloud Storage and Statuspage.
  * @param statusModule - the rules of the page.
  * @param loadServerModule - loads the admin when a command runs.
- * @returns the two commands.
+ * @returns the commands.
  */
 function createDatabaseCommands(
   options: ICoreOptions,
   httpRequester: IHttpRequester,
   statusModule: IStatusModule,
   loadServerModule: () => Promise<IStatusServerModule>,
-): Pick<IStatusCore, 'backUp' | 'restore'> {
+): Pick<IStatusCore, 'backUp' | 'importStatuspage' | 'restore'> {
   return {
     backUp: async (request): Promise<IMadeBackup> => {
       const { createStatusBackupService } = await import('./status-backup.wiring.js');
@@ -150,6 +151,13 @@ function createDatabaseCommands(
       return createStatusBackupService(options, httpRequester, statusModule, serverModule).backUp(
         request,
       );
+    },
+    importStatuspage: async (request, signal): Promise<IStatuspageImportOutcome> => {
+      const { createStatuspageImportService } = await import('./statuspage-import.wiring.js');
+      const serverModule = await loadServerModule();
+      return createStatuspageImportService(
+        ...([options, httpRequester, statusModule, serverModule] as const),
+      ).import(request, signal);
     },
     restore: async (request): Promise<IStatusRestoreOutcome> => {
       const { createStatusRestoreService } = await import('./status-restore.wiring.js');

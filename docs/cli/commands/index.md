@@ -107,6 +107,8 @@ order: 1
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](status-backup.md) | Copy the database to the store of the backups, now. |
 | [`stainlex status restore`](status-restore.md) | Put a backup in the place of the database. |
+| [`stainlex status import`](status-import.md) | Import a status page from another product. |
+| [`stainlex status import statuspage`](status-import-statuspage.md) | Import your page from Atlassian Statuspage. |
 | [`stainlex status subscribers`](status-subscribers.md) | Export or import the subscribers, or delete one. |
 | [`stainlex status subscribers export`](status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
 | [`stainlex status subscribers import`](status-subscribers-import.md) | Import subscribers from a CSV file. |

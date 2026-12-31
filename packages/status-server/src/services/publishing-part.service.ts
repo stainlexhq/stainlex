@@ -10,6 +10,7 @@ import {
 
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { IUnpublishedRevisionRow } from '../interfaces/i-unpublished-revision-row.js';
+import { isPublishingHeld } from './import-hold.function.js';
 import { readPage } from './read-page.function.js';
 
 /** What the part publishes with. */
@@ -42,12 +43,18 @@ export class PublishingPartService implements ITickPart {
     private readonly parts: IStatusModuleParts,
   ) {}
 
+  private get nowMs(): number {
+    return this.parts.clock.now().getTime();
+  }
+
   /** Runs one pass, and notes that publishing works. Before the set-up there is no page, and nothing to do. */
   async run(): Promise<void> {
     const page = await readPage(this.store.reader);
     if (page === null) return;
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
     if (!(await this.publishers.catchUp.prepare(page.id))) return;
+    // Before an import has brought the open incidents, the page would be green during an outage.
+    if (await isPublishingHeld(this.store.reader, this.nowMs)) return;
     this.pass ??= this.publishers.createPass(page.id);
     await this.pass.publish();
     await this.store.outsideWrites.write([
@@ -69,12 +76,7 @@ export class PublishingPartService implements ITickPart {
   VALUES (?1, ?2, 0, ?3, ?4)
   ON CONFLICT (pageId) DO UPDATE SET
     failingSince = COALESCE(failingSince, excluded.failingSince), lastError = excluded.lastError`,
-        values: [
-          page.id,
-          createStatusId(this.parts.random),
-          this.parts.clock.now().getTime(),
-          reason,
-        ],
+        values: [page.id, createStatusId(this.parts.random), this.nowMs, reason],
       },
     ]);
   }
@@ -82,7 +84,7 @@ export class PublishingPartService implements ITickPart {
   /**
    * Looks for a change that readers do not have yet, whoever made it: this server, another one or a command on the host.
    *
-   * @returns the page's revision; `null` when the newest one is public.
+   * @returns the page's revision; `null` when the newest one is public, or while it must wait for an import.
    */
   async findUnpublishedRevision(): Promise<number | null> {
     const [page] = await this.store.reader.readAll<IUnpublishedRevisionRow>({
@@ -90,6 +92,7 @@ export class PublishingPartService implements ITickPart {
   WHERE revision > COALESCE(publishedRevision, 0) ORDER BY page.id LIMIT 1`,
       values: [],
     });
-    return page?.revision ?? null;
+    if (page === undefined) return null;
+    return (await isPublishingHeld(this.store.reader, this.nowMs)) ? null : page.revision;
   }
 }

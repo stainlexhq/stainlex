@@ -4,6 +4,8 @@ export enum StatuspageProblem {
   keyRefused = 'keyRefused',
   /** The key's account has no page of this id. */
   pageMissing = 'pageMissing',
+  /** The key's account has no page at all. */
+  accountEmpty = 'accountEmpty',
   /** It said again and again that there were too many requests. */
   tooBusy = 'tooBusy',
   /** It did not answer, or only with a failure of its own, again and again. */

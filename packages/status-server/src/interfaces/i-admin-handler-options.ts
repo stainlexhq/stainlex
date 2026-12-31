@@ -1,3 +1,4 @@
+import type { IHttpRequester } from '@stainlex/monitor';
 import type {
   ICatchUpGate,
   IPublishTarget,
@@ -13,6 +14,7 @@ import type { IGuardedFetch } from '../ports/guarded-fetch.port.js';
 import type { TeamAlertService } from '../services/team-alert.service.js';
 import type { IAdminMailOptions } from './i-admin-mail-options.js';
 import type { IDoctorSources } from './i-doctor-options.js';
+import type { RunInBackground } from './i-import-run.js';
 import type { IRequestHandlerOptions } from './i-request-handler-options.js';
 
 /** What the admin needs to know of the host it runs on (F50, design part 1 §3). */
@@ -23,6 +25,12 @@ export interface IAdminHandlerOptions extends IRequestHandlerOptions {
   publishTarget: IPublishTarget;
   /** Calls the status pages that somebody pastes into the status hub. */
   guardedFetch: IGuardedFetch;
+  /** Reads the Statuspage account that somebody imports. */
+  httpRequester: IHttpRequester;
+  /** Ends what goes on behind the answers when the server stops; without it nothing does. */
+  stopSignal?: AbortSignal;
+  /** Does work that goes on after an answer, and that the host waits for before it stops; by itself, when left out. */
+  runInBackground?: RunInBackground;
   /** `adminUrl` of `status.yml`: the only address whose pages may change anything. */
   adminUrl: string;
   /** `publicUrl` of `status.yml`, where the menu's link to the public page goes; `null` when it does not say. */

@@ -27,10 +27,10 @@ export class RetentionService {
   /**
    * Deletes one batch of old rows of every kind.
    *
-   * @param pageId - the page whose change log is cleaned.
+   * @param pageId - the page whose change log is cleaned; `null` before there is one.
    * @returns whether more may be left, so that it is worth calling again.
    */
-  async deleteOldRows(pageId: string): Promise<boolean> {
+  async deleteOldRows(pageId: string | null): Promise<boolean> {
     const nowMs = this.clock.now().getTime();
     const { change: changeRule, delivery: deliveryRule, ...ownTimeRules } = retentionRules;
     const batches = [
@@ -42,13 +42,12 @@ export class RetentionService {
       const counts = await this.store.outsideWrites.write(statements);
       deletedCounts.push(counts.at(-1) ?? 0);
     }
-    deletedCounts.push(
-      await this.store.outsideWrites.deleteOldChanges(
-        pageId,
-        nowMs - changeRule.keptMs,
-        retentionBatchSize,
-      ),
-    );
+    if (pageId !== null) {
+      const untilMs = nowMs - changeRule.keptMs;
+      deletedCounts.push(
+        await this.store.outsideWrites.deleteOldChanges(pageId, untilMs, retentionBatchSize),
+      );
+    }
     return deletedCounts.some((count) => count === retentionBatchSize);
   }
 }

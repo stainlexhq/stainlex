@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { NodeHttpRequester } from '@stainlex/monitor';
 import {
   createStatusModule,
   type IStatusModuleParts,
@@ -334,6 +335,7 @@ export class AdminAccess {
       store: this.server.store,
       publishTarget: this.publishTarget,
       guardedFetch: new FakeGuardedFetch(),
+      httpRequester: new NodeHttpRequester({ nowMs: (): number => 0 }),
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       generator: '0.0.0-test',

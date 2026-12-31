@@ -292,7 +292,7 @@ for a failed operation, 2 for wrong use.
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
 | `status hub list`, `status hub add <address>…`, `status hub remove <id>` | A | The status hub. `add` takes `--name`, `--group`, `--link-only`; `--dry-run` looks up and adds nothing |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
-| `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
+| `status import statuspage [--page <id>] [--dry-run] [--old-subscribers keep\|ask]` | H | Core. Key in `STATUSPAGE_API_KEY`. `--page` only when the account has several |
 | `status publish [--to <store> [--allow-older]] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |

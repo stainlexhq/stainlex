@@ -38,6 +38,8 @@ export function readRecorded<TDocument>(name: string): TDocument {
 /** What an account holds. A spec may change it before and while it is read. */
 export interface IStandInAccount {
   page: IStatuspagePage;
+  /** The other pages that the key opens. */
+  otherPages: IStatuspagePage[];
   components: IStatuspageComponent[];
   groups: IStatuspageComponentGroup[];
   incidents: IStatuspageIncident[];
@@ -57,6 +59,7 @@ export interface IStandInAccount {
 export function readRecordedAccount(): IStandInAccount {
   return {
     page: readRecorded('page'),
+    otherPages: [],
     components: readRecorded('components'),
     groups: readRecorded('component-groups'),
     incidents: readRecorded('incidents'),
@@ -179,6 +182,9 @@ export class StatuspageStandIn implements IHttpRequester {
       return { status: 401, body: { error: 'Could not authenticate' } };
     }
     const { searchParams, pathname } = new URL(path, statuspageOrigin);
+    if (pathname === '/pages') {
+      return cutPage([this.account.page, ...this.account.otherPages], searchParams, 'per_page');
+    }
     const ownPath = `/pages/${this.account.page.id}`;
     if (pathname !== ownPath && !pathname.startsWith(`${ownPath}/`)) return notFound;
     return this.answerPage(pathname.slice(ownPath.length), searchParams);

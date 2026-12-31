@@ -85,6 +85,7 @@ describe('stainlex status sign-in-link (F50, task 1747)', () => {
         store: (await core.loadStatus()).statusModule.createStore(database),
         publishTarget: new InMemoryPublishTarget(),
         guardedFetch: { fetch: () => Promise.reject(new Error('No page is looked up here.')) },
+        httpRequester: { send: () => Promise.reject(new Error('Nothing is imported here.')) },
         adminUrl,
         publicUrl: null,
         generator: core.version,

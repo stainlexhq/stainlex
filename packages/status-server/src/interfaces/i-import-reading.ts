@@ -8,6 +8,8 @@ export interface IImportRequest {
   apiKey: string;
   /** Stops the reading; what was read stays. */
   signal: AbortSignal;
+  /** How old a finished reading may be to be used again; without it any that is still kept. */
+  finishedKeptMs?: number;
 }
 
 /** What came of a reading. */

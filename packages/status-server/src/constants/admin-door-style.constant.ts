@@ -24,5 +24,14 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 .set-up-form details { margin: 0; }
 .set-up-form details > div { margin-top: var(--status-space-2); color: var(--status-text); }
 .set-up-form > .button + .hint { margin-top: calc(-1 * var(--status-space-3)); }
+/* The import: the width of a screen, before there is a page and a menu */
+.admin.door-wide { display: block; border-left: 0; }
+.door-wide > div { max-width: 70rem; margin-inline: auto; }
+.door-wide h1 { margin-block: var(--status-space-8) var(--status-space-2); }
+.door-wide h1 + .muted { margin-bottom: var(--status-space-6); }
+.import-live { max-width: 44rem; }
+.import-notes { display: grid; gap: var(--status-space-2); padding-left: 1.125rem; list-style: disc; }
+.import-notes + p { margin-top: var(--status-space-3); }
+.fold-end { display: inline-flex; align-items: center; gap: var(--status-space-3); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
 `;

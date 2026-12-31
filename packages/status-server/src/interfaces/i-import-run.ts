@@ -1,0 +1,136 @@
+import type { IStatusReader, IStatusStore, LogLine } from '@stainlex/status';
+import type { IClock } from '@stainlex/writer-kit';
+
+import type { ImportStage } from '../enums/import-stage.enum.js';
+import type { ImportStep } from '../enums/import-step.enum.js';
+import type { ImportChoiceService } from '../services/import-choice.service.js';
+import type { ImportPreviewService } from '../services/import-preview.service.js';
+import type { ImportStagingService } from '../services/import-staging.service.js';
+import type { IImportReport, IImportReportLine } from './i-import-report.js';
+import type { IImportProblem } from './i-import-writing.js';
+import type { IStatuspageClientParts } from './i-statuspage-client-parts.js';
+import type { IStatuspageImport } from './i-statuspage-import.js';
+
+/** A page of a Statuspage account. */
+export interface IAccountPage {
+  /** Its id in Statuspage. */
+  id: string;
+  name: string;
+  /** Where its readers find it. */
+  url: string;
+  /** Whether only some people may read it. */
+  isPrivate: boolean;
+}
+
+/** Which page of an account is to be read, and how. */
+export interface IAccountReadingRequest extends Pick<IStatuspageClientParts, 'apiKey' | 'signal'> {
+  /** The id of the page; `null` to find it out. */
+  pageId: string | null;
+  /** Asks a person which of several pages it is. @returns the page; `null` when nobody said so. */
+  choosePage: (pages: readonly IAccountPage[]) => Promise<IAccountPage | null>;
+  /** How old a finished reading may be to be used again; 0 to read everything afresh. */
+  finishedKeptMs: number;
+}
+
+/** What is noted while an import is written: enough to go on after a stop. */
+export interface IImportWritingNote {
+  /** What the preview said before the first row was written. Afterwards it would count what is here already. */
+  report: IImportReport;
+  /** The step that is under way. */
+  step: ImportStep;
+}
+
+/** What an import did. */
+export interface IImportResult {
+  /** What the page is called at Statuspage. */
+  pageName: string;
+  /** What came over, what waits and what stayed. */
+  lines: readonly IImportReportLine[];
+  /** What somebody has to look at. */
+  problems: readonly IImportProblem[];
+  /** The other pages of the account that everybody may read. */
+  otherPages: readonly IAccountPage[];
+}
+
+/** How far the newest import is. */
+export interface IImportStanding {
+  stage: ImportStage;
+  /** The import; empty without one. */
+  importId: string;
+  /** When its reading began, or when it was done, in milliseconds since 1970. */
+  atMs: number;
+  /** Whether an import is at work now, here or in another process. */
+  isAtWork: boolean;
+  /** While it is written; else `null`. */
+  note: IImportWritingNote | null;
+  /** Once it is done; else `null`. */
+  result: IImportResult | null;
+}
+
+/** How far one list has been read. */
+export interface IImportListReading {
+  isRead: boolean;
+  /** How many rows of it are here. */
+  count: number;
+}
+
+/** How far a reading is. */
+export interface IImportProgress {
+  /** The lists that were begun, by the kind of their rows. */
+  lists: ReadonlyMap<string, IImportListReading>;
+  /** How many questions about uptime were asked. */
+  askedCount: number;
+  /** How many are still to ask, as far as is known. */
+  waitingCount: number;
+}
+
+/** How far one part of the work is. */
+export type ImportPartState = 'done' | 'now' | 'later';
+
+/** One part of the work, for people. */
+export interface IImportPart {
+  name: string;
+  state: ImportPartState;
+  /** How many there are by now; empty where that says nothing. */
+  text: string;
+}
+
+/** What the service works with that writes an import. */
+export interface IImportWriteParts {
+  store: Pick<IStatusStore, 'leases'>;
+  staging: ImportStagingService;
+  choices: ImportChoiceService;
+  previews: ImportPreviewService;
+  /** What writes each kind of thing. */
+  writers: Pick<
+    IStatuspageImport,
+    'components' | 'downtimes' | 'incidents' | 'pages' | 'subscribers' | 'templates' | 'uptimes'
+  >;
+}
+
+/** Does work that goes on after the answer to a request; the host waits for it before it stops. */
+export type RunInBackground = (work: () => Promise<void>) => void;
+
+/** What the service works with that runs imports for the screen. */
+export interface IImportRunParts {
+  importer: Pick<IStatuspageImport, 'readings' | 'staging' | 'standings' | 'writer'>;
+  reader: IStatusReader;
+  runInBackground: RunInBackground;
+  /** Ends whatever is under way when the server stops. */
+  stopSignal: AbortSignal;
+  clock: IClock;
+  /** Told, in one line, of a failure that nobody foresaw. */
+  reportFailure: (line: LogLine) => void;
+}
+
+/** What the screen has to know of the work in this process. */
+export interface IImportRunState {
+  /** Whether something is under way here. */
+  isBusy: boolean;
+  /** Whether that is a reading; else it writes. */
+  isReading: boolean;
+  /** The pages to choose from; `null` when there is nothing to choose. */
+  pages: readonly IAccountPage[] | null;
+  /** Why the last work ended, in sentences for people; `null` when it did not fail. */
+  failure: string | null;
+}

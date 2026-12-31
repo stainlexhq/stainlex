@@ -125,7 +125,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
   `docs/cli/commands/status-import-statuspage.md`; change `V/services/set-up-screen.service.ts`.
 - **Depends on.** 1807, 1857.
 - **Build.** Screen 11 of [appendix §D][a1]; the `import statuspage` row of [appendix §C][a1]. When the account has more pages, they are
-  offered in the box of 1857 ([hub, H7](f50-status-page-design-hub-v1.md)).
+  offered in the box of 1857 ([hub, H7](f50-status-page-design-hub-v1.md)). Built 2026-12-31; what it settled is at the end of [part 3 §13][d3].
 - **Failing tests first.** `it('goes on when the window is closed')`; `it('asks for a fresh sign-in')`; `it('prints the
   same report as the screen')`; `it('imports a recorded account end to end')`; `it('offers the other pages of the account as a list')`.
 - **Done when.** The set-up screen offers the import on a new page.

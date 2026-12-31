@@ -4,4 +4,6 @@ export interface IDoorOptions {
   nextAddress?: string;
   /** Whether the admin's script has something to do on it. */
   hasScript?: boolean;
+  /** Whether its content needs the width of a screen of the admin. */
+  isWide?: boolean;
 }

@@ -1,7 +1,7 @@
 ---
 title: stainlex status subscribers export
 description: "Print every subscriber as CSV or JSON."
-order: 34
+order: 36
 group: Status
 ---
 

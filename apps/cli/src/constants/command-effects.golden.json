@@ -1513,6 +1513,37 @@
     ]
   },
   {
+    "path": "status import",
+    "effect": null,
+    "optionEffects": []
+  },
+  {
+    "path": "status import statuspage",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--page",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--old-subscribers",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status subscribers",
     "effect": null,
     "optionEffects": []

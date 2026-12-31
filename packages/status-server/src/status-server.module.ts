@@ -10,6 +10,7 @@ import { createDoctor, createDoctorRoutes } from './doctor.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createHomeRoutes } from './home-screens.module.js';
+import { createImportRoutes } from './import-screen.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
@@ -62,6 +63,7 @@ import { TellChoiceService } from './services/tell-choice.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
+import { createStatuspageImportTools } from './statuspage-import-tools.module.js';
 import {
   createSubscriberScreenRoutes,
   createSubscriberHostTools,
@@ -178,6 +180,7 @@ function createHostServices(
   | 'createDoctor'
   | 'createExportService'
   | 'createRestoreMarkService'
+  | 'createStatuspageImportTools'
   | 'createSubscriberTools'
 > {
   const { clock, random, secretSource } = parts;
@@ -186,6 +189,7 @@ function createHostServices(
     createExportService: ({ reader }) => new ExportService(reader),
     createSubscriberTools: (store) =>
       createSubscriberHostTools(store, { clock, random, secretSource }),
+    createStatuspageImportTools: (options) => createStatuspageImportTools(options, parts),
     createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
   };
@@ -247,6 +251,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...createContentRoutes(parts, options, {
           ...{ ...tools, members, shell, lastBackup, reader: store.reader },
         }),
+        ...(await createImportRoutes(options, { ...tools, shell }, parts)),
         ...createApiRoutes(parts, options, tools),
         ...createApiScreenRoutes(tools.pages, adminUrl),
         ...createDoctorRoutes(store, options.doctor, parts),

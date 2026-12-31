@@ -93,6 +93,16 @@ ${this.renderForm(form)}</details>`;
   }
 
   /**
+   * Draws a field for a secret, such as the key of another service. Nothing puts a value into it, and no browser is to keep it.
+   *
+   * @param field - the field.
+   * @returns the label, the field, its help and its error.
+   */
+  renderSecretField(field: IFormField): SafeHtml {
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><input class="input" type="password" id="${field.name}" name="${field.name}" autocomplete="off" spellcheck="false" required${this.renderDescription(field)}${this.renderFocus(field)}>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
    * Draws a field for several lines of text.
    *
    * @param field - the field.

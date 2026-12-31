@@ -12,6 +12,10 @@ import type { IBackupOptions } from './i-backup-options.js';
 import type { IDoctorOptions } from './i-doctor-options.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
+import type {
+  IStatuspageImportToolOptions,
+  IStatuspageImportTools,
+} from './i-statuspage-import-tools.js';
 import type { ISubscriberHostTools } from './i-subscriber-host-tools.js';
 import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
 import type { ITickLoopOptions } from './i-tick-loop-options.js';
@@ -73,6 +77,14 @@ export interface IStatusServerModule {
    * @returns the services. They need no running admin.
    */
   createSubscriberTools(store: IStatusStore): ISubscriberHostTools;
+
+  /**
+   * Builds what imports a page from Statuspage, for the command on the host. The screen has its own.
+   *
+   * @param options - the store of the open status database, and what calls Statuspage.
+   * @returns the services. They need no running admin.
+   */
+  createStatuspageImportTools(options: IStatuspageImportToolOptions): IStatuspageImportTools;
 
   /**
    * Builds what copies the database to the private store, for the command on the host. The loop has its own.

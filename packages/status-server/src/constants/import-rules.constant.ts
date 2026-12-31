@@ -13,10 +13,24 @@ export const importRules = {
   batchSize: 100,
   /** The same of incidents and maintenances, which have long texts: while one write lasts, the server answers nobody. */
   eventBatchSize: 50,
+  /** How long the key waits in memory until somebody has said which page of the account it is. */
+  choiceWaitMs: 3_600_000,
+  /** How long after the last sign of an import that writes the page is not published. */
+  publishingHeldMs: 600_000,
+  /** How long a server that starts waits for the lease of one that has died: longer than that lasts. */
+  leaseWaitMs: 180_000,
+  /** How often it looks. */
+  leaseRetryMs: 10_000,
 } as const;
 
 /** The screen of the import (F50, design appendix §D, screen 11). */
 export const importPath = '/import';
+
+/** The same with the form for one more import. */
+export const importAgainPath = `${importPath}?again=yes`;
+
+/** The field with the key of Statuspage's API. No page has its value in it, a refused form included. */
+export const importKeyField = 'apiKey';
 
 /** How many people of a list are in memory at once, and in one write: some milliseconds, after which the server does other things. */
 export const subscribersAtOnce = 100;

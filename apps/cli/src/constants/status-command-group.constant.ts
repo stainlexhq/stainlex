@@ -150,6 +150,14 @@ export const statusCommandGroup: ICliCommandGroup = {
       unservedReason: 'it replaces the database of your status page. Run it on the host',
       optionEffects: readOptions('--state'),
     },
+    describeGroup('status import'),
+    {
+      path: 'status import statuspage',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'it needs a key that opens a whole Statuspage account, and brings its people over. Run it on the host',
+      optionEffects: readOptions('--page', '--dry-run', '--old-subscribers', '--state'),
+    },
     describeGroup('status subscribers'),
     {
       path: 'status subscribers export',
