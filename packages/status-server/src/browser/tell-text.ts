@@ -4,10 +4,11 @@ import { tellWords } from './tell-words.js';
 import type {
   IDowntimeNews,
   IDowntimeNewsParts,
+  IDowntimeSpread,
   IDowntimeTellPlan,
   IDowntimeTold,
 } from '../interfaces/i-downtime-telling.js';
-import type { ITellAudience } from '../interfaces/i-tell-audience.js';
+import type { IAudienceGroup, ITellAudience } from '../interfaces/i-tell-audience.js';
 import type { ITellChoiceState, ITellOffer } from '../interfaces/i-tell-offer.js';
 
 /**
@@ -40,38 +41,59 @@ export function describeWill(
  *
  * @param audience - who follows what.
  * @param componentIds - the components it is about.
+ * @param toldComponentIds - of which people were told already: whoever follows one, or the whole page, is left out; `null` leaves
+ *   nobody out.
  * @returns how many people; `null` when they cannot be counted here.
  */
 export function countPeople(
   { groups, wholePageCount }: ITellAudience,
   componentIds: readonly string[],
+  toldComponentIds: readonly string[] | null = null,
 ): number | null {
-  if (componentIds.length === 0) return wholePageCount;
+  const reachedCount = toldComponentIds === null ? wholePageCount : 0;
+  const toldIds = toldComponentIds ?? [];
+  if (componentIds.every((id) => toldIds.includes(id))) return reachedCount;
+  const follows = (group: IAudienceGroup, ids: readonly string[]): boolean =>
+    group.componentIds.some((id) => ids.includes(id));
   return groups === null
     ? null
     : groups
-        .filter((group) => group.componentIds.some((id) => componentIds.includes(id)))
-        .reduce((sum, { count }) => sum + count, wholePageCount);
+        .filter((group) => follows(group, componentIds) && !follows(group, toldIds))
+        .reduce((sum, { count }) => sum + count, reachedCount);
 }
 
 /**
  * Finds what saving the form of a downtime has people told of, as the server does it: a new message also goes to whoever follows a
- * component that leaves with it.
+ * component that leaves with it, and a component that joins without one has its followers told of what the others know.
  *
  * @param values - what the form says.
  * @param seen - what it held at first; `null` for new downtime, and when nobody is to be told now.
+ * @param spread - what a component that joins does; `null` when nobody was to hear of the downtime so far.
  * @returns it.
  */
 export function findDowntimeNews(
   values: IDowntimeNewsParts,
   seen: IDowntimeNewsParts | null,
+  spread: IDowntimeSpread | null,
 ): IDowntimeNews {
   const { componentIds } = values;
-  if (seen === null) return { hasNews: false, componentIds };
+  const nothing = { hasNews: false, isJoining: false, componentIds, toldComponentIds: null };
+  if (seen === null) return nothing;
   if (values.message !== '' && values.message !== seen.message) {
-    return { hasNews: true, componentIds: [...new Set([...seen.componentIds, ...componentIds])] };
+    const allIds = [...new Set([...seen.componentIds, ...componentIds])];
+    return { ...nothing, hasNews: true, componentIds: allIds };
   }
-  return { hasNews: componentIds.some((id) => !seen.componentIds.includes(id)), componentIds };
+  if (componentIds.every((id) => seen.componentIds.includes(id))) return nothing;
+  // Nobody hears of it now, as if everybody had.
+  if (spread === null) return { ...nothing, isJoining: true, toldComponentIds: componentIds };
+  const { isWaiting, toldComponentIds } = spread;
+  return {
+    // What waits still was news when it was written.
+    ...{ hasNews: !isWaiting, isJoining: true, toldComponentIds },
+    componentIds: isWaiting
+      ? [...new Set([...spread.componentIds, ...componentIds])]
+      : componentIds,
+  };
 }
 
 /** @returns whether the clock skips the reminder, because people hear of the downtime now or have just heard of it. */
@@ -92,17 +114,37 @@ function describeReminder(plan: IDowntimeTellPlan): 'before' | 'now' | null {
   return nowMs - dueMs > missedAfterMs ? null : 'now';
 }
 
-/** @returns the moments at which people are told, in their order. */
-function listMoments(plan: IDowntimeTellPlan): string[] {
-  const { isNew, isTelling, nowMs, startMs, telling } = plan;
+/** @returns the moments at which people are told once the form is saved, in their order. */
+function listLaterMoments(plan: IDowntimeTellPlan): string[] {
+  const { nowMs, startMs, telling } = plan;
   const reminder = describeReminder(plan);
   const isStartToCome = startMs === null || startMs > nowMs;
   return [
-    ...(isTelling ? [isNew ? words.now : words.ofNewMessage] : []),
     ...(reminder === null ? [] : [words[reminder]]),
     ...(telling.isTellingStart && isStartToCome ? [words.start] : []),
     ...(telling.isTellingEnd ? [words.end] : []),
   ];
+}
+
+/** @returns the sentence for a component that joins: fewer people may hear of it now than are told later. */
+function describeJoining(count: number, laterCount: number, laterMoments: string[]): string {
+  if (count === laterCount) return words.willBeTold(count, [words.now, ...laterMoments]);
+  const now = count === 0 ? [] : [words.willBeTold(count, [words.now])];
+  const later = laterMoments.length === 0 ? [] : [words.willBeTold(laterCount, laterMoments)];
+  const sentences = [...now, ...later];
+  return sentences.length === 0 ? nobodyWill : sentences.join(' ');
+}
+
+/** @returns the sentence, and the moments that it names. */
+function describeMoments(count: number, plan: IDowntimeTellPlan): readonly [string, string[]] {
+  const { isJoining = false, isNew, isTelling, laterCount = count } = plan;
+  const laterMoments = listLaterMoments(plan);
+  if (isJoining && isTelling) {
+    return [describeJoining(count, laterCount, laterMoments), laterMoments];
+  }
+  const now = isTelling ? [isNew ? words.now : words.ofNewMessage] : [];
+  const moments = [...now, ...laterMoments];
+  return [moments.length === 0 ? nobodyWill : words.willBeTold(count, moments), moments];
 }
 
 /**
@@ -122,16 +164,14 @@ export function describeDowntimeTold(
   const { count } = offer;
   if (count === null) return { ...nothingTold, sentence: off };
   if (!hasComponents) return { ...nothingTold, sentence: words.tickFirst };
-  const moments = listMoments(plan);
-  if (count === 0 || moments.length === 0) {
-    const sentence = moments.length === 0 ? nobodyWill : words.willBeTold(count, moments);
-    return { ...nothingTold, sentence };
-  }
+  const [sentence, moments] = describeMoments(count, plan);
+  const laterCount = plan.laterCount ?? count;
+  if (count === 0 && laterCount === 0) return { ...nothingTold, sentence };
   const isIn = (moment: string, text: string): string => (moments.includes(moment) ? text : '');
   return {
-    sentence: words.willBeTold(count, moments),
+    sentence,
     now: isIn(words.now, words.steps.now(count)),
-    before: isIn(words.before, words.steps.reminded(plan.laterCount ?? count)),
+    before: isIn(words.before, words.steps.reminded(laterCount)),
     start: isIn(words.start, words.steps.told),
     end: isIn(words.end, words.steps.told),
   };

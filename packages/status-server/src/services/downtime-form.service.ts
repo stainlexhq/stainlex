@@ -14,6 +14,7 @@ import type { IDowntimeFormState } from '../interfaces/i-downtime-form-state.js'
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import type {
   IDowntimeNewsParts,
+  IDowntimeSpread,
   IDowntimeTellPlan,
   IDowntimeTold,
 } from '../interfaces/i-downtime-telling.js';
@@ -41,6 +42,8 @@ interface IFormTelling {
   offer: ITellOffer | null;
   /** When people were last told; `null` when they never were. */
   newsMs: number | null;
+  /** What a component that joins does; `null` when nobody was to hear of the downtime. */
+  spread: IDowntimeSpread | null;
   /** The texts. */
   told: IDowntimeTold;
 }
@@ -60,14 +63,14 @@ export class DowntimeFormService {
   async renderForm(view: IDowntimeScreenView, state: IDowntimeFormState): Promise<SafeHtml> {
     const { downtime, isFresh } = state;
     const isBegun = downtime !== null && isRunning(downtime);
-    const { newsMs, offer, told } = await this.findTelling(view, state);
+    const { newsMs, offer, spread, told } = await this.findTelling(view, state);
     const isOffered = typeof offer?.count === 'number';
     const settings = isBegun
       ? safeHtml`<div class="form-section">${this.renderSwitches(state, isBegun, isOffered)}</div>`
       : this.renderMore(view, state, isOffered);
     const audience = isBegun ? null : await this.parts.tells.findAudience(view.page.id);
     return safeHtml`${isFresh ? renderZoneMarker() : ''}<div class="columns">
-<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${renderScriptData(view, state, newsMs)}>
+<form class="panel" method="post" action="${toDowntimePath(downtime)}" autocomplete="off" data-incident data-downtime${renderZoneData(view)}${renderScriptData(view, state, newsMs, spread)}>
 ${this.renderHidden(view, state)}${renderAudience(audience)}${await this.renderPlanned(view, state)}
 <div class="form-section">${this.renderName(state)}</div>
 ${isBegun ? '' : this.renderParts(view, state)}
@@ -79,29 +82,33 @@ ${renderDowntimeEnd(view, state, told)}
 </div>`;
   }
 
-  /** @returns whom saving the form tells, and whom the clock tells later: whoever follows a component that leaves is told now alone. */
+  /** @returns whom saving the form tells, and whom the clock tells later: not always the same people. */
   private async findTelling(
     view: IDowntimeScreenView,
     state: IDowntimeFormState,
   ): Promise<IFormTelling> {
     const { tells } = this.parts;
     const { downtime, seen, values } = state;
-    const newsMs = downtime === null ? null : await tells.findNewsTime(downtime.id);
+    const [newsMs, spread] =
+      downtime === null
+        ? [null, null]
+        : await Promise.all([tells.findNewsTime(downtime.id), tells.findSpread(downtime.id)]);
     const plan = toTellPlan(view, state);
     const now = toNewsParts(values);
     const isNewsTold = downtime !== null && plan.isTelling;
-    const news = findDowntimeNews(now, isNewsTold ? toNewsParts(seen) : null);
-    const offer = await tells.findOffer(view.page.id, news.componentIds);
+    const news = findDowntimeNews(now, isNewsTold ? toNewsParts(seen) : null, spread);
+    const { hasNews, isJoining, toldComponentIds } = news;
+    const offer = await tells.findOffer(view.page.id, news.componentIds, toldComponentIds);
     const later =
-      news.componentIds.length === now.componentIds.length
+      news.componentIds.length === now.componentIds.length && toldComponentIds === null
         ? offer
-        : await tells.findOffer(view.page.id, now.componentIds);
+        : await tells.findOffer(view.page.id, now.componentIds, null);
     const told = describeDowntimeTold(
       offer,
-      { ...plan, newsMs, hasNews: news.hasNews, laterCount: later?.count ?? 0 },
+      { ...plan, newsMs, hasNews, isJoining, laterCount: later?.count ?? 0 },
       values.parts !== '',
     );
-    return { offer, newsMs, told };
+    return { offer, newsMs, spread, told };
   }
 
   /** @returns what the form sends without showing it. */
@@ -244,17 +251,19 @@ ${start}<div><p class="sub-label">${labels.atEnd}</p>${renderSwitch('isEnding')}
 
 /**
  * @returns what the script needs to know: that the downtime is new, and by which name it keeps what is typed; or when people were
- *   last told of the one there is.
+ *   last told of the one there is, and whom a component that joins tells.
  */
 function renderScriptData(
   view: IDowntimeScreenView,
   { downtime, isFresh }: IDowntimeFormState,
   newsMs: number | null,
+  spread: IDowntimeSpread | null,
 ): SafeHtml | string {
   if (downtime === null) {
     return safeHtml` data-new data-draft="${toNewDraftName(view)}"${isFresh ? ' data-draft-fresh' : ''}`;
   }
-  return newsMs === null ? '' : safeHtml` data-news="${newsMs}"`;
+  const news = newsMs === null ? '' : safeHtml` data-news="${newsMs}"`;
+  return spread === null ? news : safeHtml`${news} data-spread="${JSON.stringify(spread)}"`;
 }
 
 /** @returns what people can be told of when the form is saved. */
@@ -266,7 +275,7 @@ function toNewsParts({ message, parts }: IDowntimeValues): IDowntimeNewsParts {
 function toTellPlan(
   { nowMs }: IDowntimeScreenView,
   { check, downtime, values }: IDowntimeFormState,
-): Omit<IDowntimeTellPlan, 'hasNews' | 'newsMs'> {
+): Omit<IDowntimeTellPlan, 'hasNews' | 'isJoining' | 'newsMs'> {
   const { window } = check.reading;
   // Once it runs, a new time is all that can be said, and nobody is told of that alone.
   const isBegun = downtime !== null && isRunning(downtime);

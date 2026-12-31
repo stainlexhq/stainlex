@@ -30,6 +30,8 @@ export const tellWords = {
   },
   /** For the script, where people have chosen in too many ways to count them there. */
   uncounted: 'Whoever follows these components will be told.',
+  /** The same for a component that joins a downtime. */
+  uncountedJoining: 'Whoever follows the new component and has not heard of this yet will be told.',
   nobodyWill: 'Nobody will be told.',
   /** @returns what the screen says after the press. */
   beingTold: (count: number): string =>

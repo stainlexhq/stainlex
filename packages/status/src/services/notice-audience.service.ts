@@ -1,5 +1,6 @@
 import { countedDeliveriesSql } from '../constants/counted-deliveries.constant.js';
 import { isFromBeforeEndSql } from '../constants/ended-incident.constant.js';
+import { newestToldUpdateSql } from '../constants/newest-told-update.constant.js';
 import { newsOrderSql } from '../constants/news-order.constant.js';
 import { toReminderPastSql } from '../constants/reminder-past.constant.js';
 import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
@@ -69,13 +70,48 @@ export class NoticeAudienceService {
    *
    * @param pageId - the page.
    * @param componentIds - the components.
+   * @param toldComponentIds - of which people were told already: whoever that concerns is left out; `null` leaves nobody out.
    * @returns the statement, whose one row has `count`.
    */
-  toCount(pageId: string, componentIds: readonly string[]): IStatusStatement {
+  toCount(
+    pageId: string,
+    componentIds: readonly string[],
+    toldComponentIds: readonly string[] | null = null,
+  ): IStatusStatement {
     return {
       sql: `SELECT COUNT(*) AS count FROM subscriber
-  WHERE pageId = ?1 AND ${isReachableSql} AND state = 'active' AND ${toConcernedSql('?2')}`,
-      values: [pageId, JSON.stringify(componentIds)],
+  WHERE pageId = ?1 AND ${isReachableSql} AND state = 'active' AND ${toConcernedSql('?2')}
+    AND NOT (?3 IS NOT NULL AND ${toConcernedSql('?3')})`,
+      values: [
+        pageId,
+        JSON.stringify(componentIds),
+        toldComponentIds === null ? null : JSON.stringify(toldComponentIds),
+      ],
+    };
+  }
+
+  /**
+   * Makes the statement that finds what a component that joins a downtime does: by the conditions of
+   * `NoticeService.planSpreadNotice`, so that the form can say it before.
+   *
+   * @param incidentId - the downtime.
+   * @returns the statement. Its one row has `isWaiting`, whether the notice has gone to nobody yet, so that it also goes to those
+   *   it is for now; `componentIdsJson`, the components of that notice; and `toldComponentIdsJson`, those of which people were
+   *   told, or `null`. There is no row when nobody was to hear of the downtime: then nobody hears of the component.
+   */
+  toSpread(incidentId: string): IStatusStatement {
+    return {
+      sql: `SELECT notice.id IS NOT NULL AND notice.fannedOutAt IS NULL AS isWaiting,
+    COALESCE(notice.detailJson -> '$.componentIds', '[]') AS componentIdsJson,
+    CASE WHEN notice.id IS NOT NULL AND notice.fannedOutAt IS NULL THEN notice.detailJson -> '$.toldComponentIds'
+      ELSE (SELECT json_group_array(id) FROM (
+        SELECT componentId AS id FROM incidentComponent WHERE incidentId = incident.id
+        UNION SELECT value FROM json_each(notice.detailJson, '$.componentIds')
+        UNION SELECT value FROM json_each(notice.detailJson, '$.toldComponentIds'))) END AS toldComponentIdsJson
+  FROM incident JOIN incidentUpdate AS newest ON newest.id = ${newestToldUpdateSql}
+    LEFT JOIN notice ON notice.id = newest.id
+  WHERE incident.id = ?1`,
+      values: [incidentId],
     };
   }
 

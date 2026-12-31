@@ -1,6 +1,6 @@
 import type { IDowntime } from '@stainlex/status';
 
-import type { ITapTelling } from '../interfaces/i-downtime-telling.js';
+import type { IDowntimeSpread, ITapTelling } from '../interfaces/i-downtime-telling.js';
 import type { ITellAudience } from '../interfaces/i-tell-audience.js';
 import type { ITellOffer } from '../interfaces/i-tell-offer.js';
 import type { DeliveryCountService } from './delivery-count.service.js';
@@ -22,10 +22,20 @@ export class DowntimeTellService {
    *
    * @param pageId - the page.
    * @param componentIds - the ids of the components.
+   * @param toldComponentIds - of which people were told already, and are not told again; `null` leaves nobody out.
    * @returns how it stands; `null` when nobody can sign up.
    */
-  findOffer(pageId: string, componentIds: readonly string[]): Promise<ITellOffer | null> {
-    return this.tells.findOffer(pageId, componentIds);
+  findOffer(
+    pageId: string,
+    componentIds: readonly string[],
+    toldComponentIds: readonly string[] | null,
+  ): Promise<ITellOffer | null> {
+    return this.tells.findOffer(pageId, componentIds, toldComponentIds);
+  }
+
+  /** @returns what a component that joins does, as `TellChoiceService` finds it. */
+  findSpread(downtimeId: string): Promise<IDowntimeSpread | null> {
+    return this.tells.findSpread(downtimeId);
   }
 
   /** @returns how many people follow what, as `TellChoiceService` finds it. */
