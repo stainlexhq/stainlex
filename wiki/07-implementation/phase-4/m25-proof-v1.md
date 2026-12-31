@@ -38,6 +38,7 @@ It was written by an AI agent, and automated tests check it. No person has revie
 | One leaves by what the header of the email says: a GET changes nothing, one POST deletes the row, with no cookie and no redirect, and the note is in the private store | `leaves by one POST of a mail program, with no cookie and no redirect` |
 | Planned work is announced. The server is killed, and on again when the reminder is due: it comes once, also after another kill | `reminds once of planned work, over a restart in the middle` |
 | The provider refuses with a daily limit. Home says that emails wait, and the screen of the subscribers has the provider's words. When it takes messages again, each person has the update once, and the screen says nothing of it any more | `waits while the provider refuses, says so, and loses nobody` |
+| A backup from before the reminder is restored some minutes after it, and an owner presses the button: it does not come again | `sends no reminder twice after a restore` |
 | The backup from before the leaving is restored. No email goes and no API key works until an owner has pressed the button. Then the next update goes to the two who stayed, and not to the one who left | `sends nothing after a restore until an owner has looked, and never again to who left` |
 | No address is in a public file, in its name, or in a line of the log | `finds no address in any public file or log line` |
 
@@ -70,9 +71,8 @@ Letters as in the proof of the first release: **E** `test/e2e/`, **S** `packages
 3. **The lines 29, 30 and 32,** as above.
 4. **Linux has not run this yet:** it was built and run on Windows. The first run of CI shows it.
 5. Bounces that a provider reports later are not read; that is R2.
-6. **A reminder can come twice after a restore.** A backup from before the reminder does not know that it went out. When the owner presses
-   the button less than 15 minutes after it was due, it goes once more. The test shows it. No public file says who was reminded, so the
-   server cannot know.
+6. **What the lost server mailed while the public store took nothing** is on no page, so after a restore nobody knows of it. §6 says for each
+   kind of mail how it is held, and what that can lose.
 
 ## 5. Faults found on the way, and mended
 
@@ -83,17 +83,40 @@ Letters as in the proof of the first release: **E** `test/e2e/`, **S** `packages
 3. **`f50-hub.e2e.spec.ts` was in no shard of CI,** so it never ran there. It is in the new shard `status-mail`.
 4. **A test of the abandoned page looked for a caller's `Idempotency-Key` in the database,** which keeps a code of it since task 1795.
 
-**Found and not mended,** since others were at work in those files:
+**Found by this proof, and mended on 2026-12-31 in commits of their own:**
 
-1. **Home can go on saying that emails do not go out, after they went.** It happens when nobody of the team could be told of the trouble:
-   without `teamAlerts`, or with alerts that go through the same mail provider. `StoppedPartService.claimBack` leaves a row alone that was
-   claimed less than two minutes ago, and the first retry after a refusal comes after one minute. The sender looks only at the end of a run,
-   and no run follows once the queue is empty. So the row stays until the next email. A part of the tick is asked again each minute; the
-   sender has to be too.
-2. **With very few subscribers the screen of the subscribers says that emails go out while none does.** When the first retry fails and every
-   message has failed before, `mailPause.isForAll` becomes 0, and the screen takes that for no pause. Home says it right.
+1. **Home could go on saying that emails do not go out, after they went.** It happened when nobody of the team could be told of the trouble:
+   without `teamAlerts`, or with alerts that go through the same mail provider. The row of `stoppedPart` stayed until a message had got through or its claim had run out,
+   for every part. Now `backAt` says that a part works again, whatever the team has heard, and the sender is asked each minute as a part of
+   the tick is (`stopped-part.service.spec.ts`).
+2. **With very few subscribers the screen of the subscribers said that emails go out while none did.** When a retry fails and every
+   message has failed before, `mailPause.isForAll` becomes 0, and the screen took that for no pause. Now it goes by the row, as Home does
+   (`never says that mail goes out while the provider refuses that of … subscribers` in `subscriber-screen.service.spec.ts`).
+3. **A reminder came twice after a restore** when the owner pressed the button less than 15 minutes after it was due, and so did the email
+   about a start or an end. Now what was due before the restore is not sent (`restored-mail.spec.ts`, and `sends no reminder twice after a
+   restore` in `f50-mail.e2e.spec.ts`). The question of an import would have come twice too, and has a note in the private store now.
 
-## 6. Where it runs
+## 6. Mail after a restore: nobody gets the same one twice
+
+What was due before the restore may have gone out, and nothing that
+survives says so, but for the question of an import:
+
+| Mail | How it is held | What that can lose |
+|---|---|---|
+| Reminder of planned downtime | Not sent when its hour before came before the restore | A reminder that was due while no server ran, less than 15 minutes before the restore |
+| Start and end by the clock | The step is taken and shown on the page. Nobody is told when it was due before the restore | The same. An end that waited for checks is news whenever it comes, and is told |
+| Update of an incident | One on the page comes back as told; one that waited in the backup is ended. Home does not ask again about what was written without the admin before the backup | An update that waited when the backup was made, if the server was lost before it went out |
+| Mail to confirm, by the form | One that waited is ended. The person types their address again | A link that the lost server had not sent yet |
+| Question of an import | Before each question the private store gets the note `asked/<page id>/<hash>`; a restore reads them with the leaves, also for people the backup does not know | Up to 100 questions, when the server stopped between note and mail. Without `backupTo`: all that waited |
+
+**Downtime that the backup has keeps its switches,** also when it was changed or moved since: its reminder, start and end go out when they
+are due after the restore (`reminds of downtime that the backup has, and tells of its start and end`). One that the backup does not have
+comes back from the page with its emails off, and Home names it.
+
+**Not held:** what the lost server mailed while the public store took nothing is not on the page. If a person writes such an update again, if
+the monitor opens such an incident again, or if the clock ends downtime that had waited for checks, people hear of it again.
+
+## 7. Where it runs
 
 The shard `status-mail` of `ci.yml`. A pull request sends to the 10,000 at 50 a second, a rate that the design names; `pnpm
 benchmark:status` sends at 10, as line 24 says. The file takes 16

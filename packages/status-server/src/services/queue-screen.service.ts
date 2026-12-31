@@ -40,7 +40,8 @@ export class QueueScreenService {
   ) {}
 
   /**
-   * Reads how it stands. One message that the provider refused holds up no other, so it is no pause.
+   * Reads how it stands. While there is a row of `mailPause` the provider has taken nothing since it refused a message, and Home says
+   * so. Whether that stops messages that have not been tried yet (`isForAll`) is for the queue alone: with few people there are none.
    *
    * @param pageId - the page.
    * @returns it. A message whose place a newer update takes does not count, because it is never sent.
@@ -56,7 +57,7 @@ export class QueueScreenService {
         values: [pageId],
       }),
       this.reader.readAll<IMailQueuePause>({
-        sql: 'SELECT since, untilAt, reason FROM mailPause WHERE channel = ?1 AND isForAll = 1',
+        sql: 'SELECT since, untilAt, reason FROM mailPause WHERE channel = ?1',
         values: [SubscriberChannel.email],
       }),
     ]);

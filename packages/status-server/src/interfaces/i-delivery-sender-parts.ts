@@ -38,7 +38,7 @@ export interface IDeliverySenderParts {
   /** Stops the queue while nothing can go out. */
   pauses: Pick<MailPauseService, 'isPaused' | 'isInDoubt'>;
   /** Tells the team what is wrong. */
-  troubles: Pick<MailTroubleService, 'tellTeam'>;
+  troubles: Pick<MailTroubleService, 'hasNoted' | 'tellTeam'>;
   /** Says whether a test email has passed. Until then nothing goes out. */
   sendSwitch: Pick<SendSwitchService, 'isOn'>;
   /** Told, in one line without an address, of a message that was not sent. */

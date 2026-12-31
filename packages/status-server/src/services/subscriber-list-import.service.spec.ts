@@ -74,7 +74,7 @@ function importLines(
 function buildQuestions(): ImportQuestionPartService {
   const { clock, server } = people.access;
   return new ImportQuestionPartService({
-    ...{ store: server.store, clock, random },
+    ...{ store: server.store, files: null, clock, random },
     sendSwitch: { isOn: () => Promise.resolve(isMailOn) },
     pauses: new MailPauseService(server.store.reader, clock),
   });

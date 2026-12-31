@@ -48,7 +48,7 @@ export class MailTroubleNoteService {
     zone,
   }: Pick<IIncidentScreenView, 'nowMs' | 'zone'>): Promise<SafeHtml | string> {
     const [row] = await this.reader.readAll<Pick<IStoppedPartRow, 'stoppedAt'>>({
-      sql: 'SELECT stoppedAt FROM stoppedPart WHERE part = ?1',
+      sql: 'SELECT stoppedAt FROM stoppedPart WHERE part = ?1 AND backAt IS NULL',
       values: [pausedPart],
     });
     if (row === undefined) return '';

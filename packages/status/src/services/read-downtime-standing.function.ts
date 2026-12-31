@@ -1,3 +1,4 @@
+import { restoreActions } from '../constants/restore-actions.constant.js';
 import { DowntimeStep } from '../enums/downtime-step.enum.js';
 import { IncidentState } from '../enums/incident-state.enum.js';
 import { SignalState } from '../enums/signal-state.enum.js';
@@ -12,6 +13,7 @@ interface IStandingRow {
   isStartedByClock: 0 | 1;
   failingJson: string;
   remindersJson: string | null;
+  restoredAt: number | null;
 }
 
 /** The id of a row. */
@@ -62,19 +64,21 @@ export async function readDowntimeStanding(
   const downtime = await readDowntime(reader, pageId, downtimeId);
   const [row] = await reader.readAll<IStandingRow>({
     sql: `SELECT teamRemindersJson AS remindersJson, EXISTS (SELECT 1 FROM change WHERE id = ?2) AS isStartedByClock,
+    (SELECT max(at) FROM change WHERE pageId = incident.pageId AND at >= scheduledFor AND action = ?3) AS restoredAt,
     (SELECT json_group_array(name) FROM (SELECT component.name ${failingComponentsSql}
       ORDER BY component.position, component.id)) AS failingJson
   FROM incident WHERE id = ?1`,
-    values: [downtimeId, toClockChangeId(downtimeId, DowntimeStep.start)],
+    values: [downtimeId, toClockChangeId(downtimeId, DowntimeStep.start), restoreActions.restore],
   });
   if (downtime === null || row === undefined) return null;
-  const { remindersJson, failingJson, isStartedByClock } = row;
+  const { remindersJson, failingJson, isStartedByClock, restoredAt } = row;
   return {
     downtime,
     isStartedByClock: isStartedByClock === 1,
     failingNames: JSON.parse(failingJson) as string[],
     reminders: parseTeamReminders(remindersJson),
     remindersJson,
+    restoredAt,
   };
 }
 

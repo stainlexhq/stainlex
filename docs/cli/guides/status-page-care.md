@@ -77,7 +77,7 @@ From then on the admin makes one in every hour in which something changed, and o
 
 **Whoever can read a backup can read everything in the admin:** names, email addresses, those of your subscribers too, and unpublished drafts. So give few people access to that bucket.
 
-**Who left your emails is written there at once,** and not only with the next backup: a small file in the folder `leaves`, with no address in it, only a hash that nobody can read without your database. It keeps a restored backup from writing to somebody who has left. So keep that folder for good. If your store deletes old files by a rule, leave `leaves/` out of the rule.
+**Who left your emails is written there at once,** and not only with the next backup: a small file in the folder `leaves`, with no address in it, only a hash that nobody can read without your database. It keeps a restored backup from writing to somebody who has left. So keep that folder for good. If your store deletes old files by a rule, leave `leaves/` out of the rule. The folder `asked` is the same for people of an imported list who were asked to confirm: it keeps a restored backup from asking them twice.
 
 A backup does not hold `status.yml`, `compose.yml` and `.env`. Keep a copy of these three where you keep other secrets.
 
@@ -113,6 +113,7 @@ Do this when the database is damaged or the server is lost. Try it once on anoth
    - **People and keys.** Home lists them as the backup has them. Somebody whom you removed after the backup is back, and so is a key that you ended. Switch off and end them again before you press.
    - **Downtime.** It may have been cancelled since.
    - **Subscribers.** Whoever left after the backup is taken out by itself, before any email goes out. For that, `backupTo` must name the store that the backup is from. If it names a store that has none of the notes the backup knows of, no email goes out, and the log and your team's alerts say so. If the right store is gone for good, take `backupTo` out of `status.yml`, start the server, and confirm on Home if you have not yet: the emails go on within a minute, also to whoever left after the backup. Then write a new `backupTo`.
+   - **Components whose outages could not be taken back,** if Home lists any. Outages since the backup come back from the page, also those that you set by hand. Of a component whose uptime the page does not show, nobody can tell. If an outage is missing, add it as a past incident.
    - **Incidents that the page no longer shows,** if Home lists any. Somebody may have deleted them after the backup. Delete what should be gone. Until you press the button, nothing is published.
 
 Readers do not see the page go back in time. What was public and is not in the backup is taken back from the page's store. Drafts, notes, people and keys from after the backup are lost.

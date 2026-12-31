@@ -236,10 +236,9 @@ whether a test email has passed. A missing record is an Error and does not hold 
   not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
-  none of this. Downtime that the backup does not have comes back with its emails off, since the page does not say which were on, and
-  Home names it (2026-12-31).
+  none of this. Downtime that the backup does not have comes back with its emails off, and Home names it (2026-12-31). **What components showed comes back too**, as claims by hand for all that no public event explains, since spans are worked out from claims again; imported days come back as days. Home names a component of which this is not possible: its uptime is not on the page and it was changed since, or an incident that the backup has open was ended and deleted. What the page showed more than 90 days ago, and of a component archived since, is lost.
 - **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
-  those notices and marks their deliveries `dropped`.
+  those notices and marks their deliveries `dropped`. How [each other kind](m25-proof-v1.md) is held, so that nobody gets it twice: §6 there.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
   content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The
   admin then publishes nothing, leaves the page as it is, and says on every screen that nothing saved now is published,

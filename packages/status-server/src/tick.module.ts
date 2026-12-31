@@ -80,13 +80,14 @@ function createRetention(
 
 /** @returns what asks the people of imported lists to confirm; none while no mail can go out. */
 function createImportQuestions(
-  { store, subscriberMail = null }: ITickLoopOptions,
+  { backups, store, subscriberMail = null }: ITickLoopOptions,
   { clock, random }: Pick<IStatusServerModuleParts, 'clock' | 'random'>,
 ): readonly ImportQuestionPartService[] {
   if (subscriberMail === null) return [];
   const sendSwitch = new SendSwitchService(store.reader, subscriberMail);
   const pauses = new MailPauseService(store.reader, clock);
-  return [new ImportQuestionPartService({ store, sendSwitch, pauses, clock, random })];
+  const files = backups?.files ?? null;
+  return [new ImportQuestionPartService({ store, files, sendSwitch, pauses, clock, random })];
 }
 
 /** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */

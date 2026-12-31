@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -99,6 +99,8 @@ describe(
     let outageId: string;
     /** The backup from before anybody left. */
     let backupPath: string;
+    /** The backup from right before the reminder of planned work. */
+    let plannedBackupPath: string;
 
     /** Signs the owner in, as a person does with the link of the host. */
     async function signIn(): Promise<void> {
@@ -133,6 +135,18 @@ describe(
         email,
       );
       return row?.state;
+    }
+
+    function findNewestBackup(): string {
+      const folder = join(stage.page.hostFolder, backupFolder, seededPageId);
+      return join(folder, readdirSync(folder).toSorted().at(-1) ?? '');
+    }
+
+    /** Gets the newest backup out of the store, as an owner does. The store keeps only the newest one of each hour. */
+    function takeNewestBackup(name: string): string {
+      const path = join(stage.page.hostFolder, name);
+      copyFileSync(findNewestBackup(), path);
+      return path;
     }
 
     function readBodyText(): Promise<string> {
@@ -240,8 +254,7 @@ describe(
     it('leaves by one POST of a mail program, with no cookie and no redirect', async () => {
       await stage.waitForQueue();
       await stage.run('backup');
-      const folder = join(stage.page.hostFolder, backupFolder, seededPageId);
-      backupPath = join(folder, readdirSync(folder).toSorted().at(-1) ?? '');
+      backupPath = takeNewestBackup('before-the-leaving.sqlite');
       const mails = stage.provider.readMails();
       const { headers } = mails.findLast(({ to }) => to === people.ben) ?? { headers: new Map() };
       const leaveUrl = String(headers.get('list-unsubscribe')).slice(1, -1);
@@ -283,6 +296,8 @@ describe(
         ...[Date.now() + hourMs + 20_000, workId],
       );
       stage.page.writeRows('UPDATE notice SET createdAt = createdAt - 7200000');
+      await stage.run('backup');
+      plannedBackupPath = takeNewestBackup('before-the-reminder.sqlite');
       const remindFrom = stage.provider.takenCount;
       await stage.serve();
       await stage.waitForMail(people.cleo, 'Reminder', remindFrom);
@@ -293,6 +308,28 @@ describe(
       // The clock works once a minute, and first at the start.
       await pause(70_000);
       expect(listReaders(stage.provider.readMails(remindFrom))).toEqual([people.ada, people.cleo]);
+    });
+
+    it('sends no reminder twice after a restore', async () => {
+      const taken = stage.provider.takenCount;
+      const newestBackup = findNewestBackup();
+      await stage.page.killServer();
+      await stage.run('restore', plannedBackupPath);
+      await stage.serve();
+      await signIn();
+      await admin.submit('form.panel-footer .button');
+      expect(await readBodyText()).not.toContain('This page was restored from a backup');
+      // The backup has the planned work, so its switches are as they were.
+      expect(
+        stage.page.readRows(
+          `SELECT stepsJson -> '$.telling' AS telling FROM incident WHERE name = 'We move the queue'`,
+        ),
+      ).toEqual([{ telling: '{"isReminding":true,"isTellingStart":true,"isTellingEnd":true}' }]);
+      // It was due less than 15 minutes ago, and the clock works once a minute.
+      await pause(70_000);
+      expect(listReaders(stage.provider.readMails(taken))).toEqual([]);
+      // The restored server has cleared away no backup.
+      expect(existsSync(newestBackup)).toBe(true);
     });
 
     it('waits while the provider refuses, says so, and loses nobody', async () => {
@@ -337,12 +374,9 @@ describe(
       await stage.waitForMail(people.cleo, 'Webhooks are late', taken);
       await stage.waitForQueue();
       const mails = stage.provider.readMails(taken);
-      const news = mails.filter(({ subject }) => subject.includes('Webhooks are late'));
-      expect(listReaders(news)).toEqual([people.ada, people.cleo]);
-      // The backup does not know that the reminder of some minutes ago went out, so it goes once more.
-      const others = mails.filter((mail) => !news.includes(mail));
-      expect(listReaders(others)).toEqual([people.ada, people.cleo]);
-      expect(others.every(({ subject }) => subject.startsWith('Reminder'))).toBe(true);
+      // This backup is from before the planned work, which so comes back from the page with its emails off.
+      expect(mails.every(({ subject }) => subject.includes('Webhooks are late'))).toBe(true);
+      expect(listReaders(mails)).toEqual([people.ada, people.cleo]);
     });
 
     it('finds no address in any public file or log line', async () => {
