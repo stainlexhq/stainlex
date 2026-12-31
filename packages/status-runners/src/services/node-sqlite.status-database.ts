@@ -21,6 +21,9 @@ const minimumNodeVersion = '24.15.0';
 /** How long a statement waits for another process's write, such as a host command's, before the file counts as locked. */
 const busyTimeoutMs = 5_000;
 
+/** The `user_version` of a file that holds nothing of what 0.5.0 deleted; SQLite itself makes no use of the number, and 0 is a new file's. */
+const clearedFileVersion = 1;
+
 /**
  * The status database in one SQLite file, through Node's own `node:sqlite` (F50, design part 1 §4.1).
  *
@@ -34,6 +37,8 @@ const busyTimeoutMs = 5_000;
  * The file is in WAL mode with `synchronous = FULL`, so a committed batch survives a killed process and a power cut
  * (https://www.sqlite.org/wal.html). WAL does not work over a network file system. Several processes may have the file
  * open, a host command beside the server; each batch holds the write lock for its own length only.
+ *
+ * What is deleted is overwritten with zeros at once (`secure_delete`), since a backup copies the free pages too.
  */
 export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
   private constructor(
@@ -158,6 +163,22 @@ export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
       await chmod(copyPath, 0o600);
       await rename(copyPath, keptPath);
       return keptPath;
+    });
+  }
+
+  /**
+   * @inheritdoc
+   *
+   * @remarks
+   * Nothing else in this process runs meanwhile: 3.5 seconds for a file of 210 MB (2026-12-31).
+   */
+  clearDeletedOnce(): Promise<void> {
+    return this.attempt(() => {
+      const { user_version: version } = this.connection.prepare('PRAGMA user_version').get() ?? {};
+      if (version === clearedFileVersion) return;
+      this.connection.exec(`VACUUM; PRAGMA user_version = ${String(clearedFileVersion)}`);
+      // Until then the main file still has the old pages.
+      this.connection.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get();
     });
   }
 
@@ -376,7 +397,9 @@ function prepareConnection(connection: NodeSqlite.DatabaseSync, filePath: string
   if (journalMode !== 'wal') {
     throw new DatabaseUnusableException(filePath, 'its disk does not support WAL mode');
   }
-  connection.exec('PRAGMA synchronous = FULL');
+  // Each connection has to ask for `secure_delete`, and `FAST` would leave the free pages as they are
+  // (https://www.sqlite.org/pragma.html#pragma_secure_delete, retrieved 2026-12-30).
+  connection.exec('PRAGMA synchronous = FULL; PRAGMA secure_delete = ON');
   const damage = findDamage(connection, 'quick_check');
   if (damage !== null) {
     throw new DatabaseUnusableException(filePath, `it is damaged (${damage})`);

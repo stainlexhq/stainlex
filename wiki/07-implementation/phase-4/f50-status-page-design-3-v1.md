@@ -197,6 +197,10 @@ failed step rolls back, and the server says which version to go back to; the pag
 within a release line. The page keeps its last look until the new version's first pass, so a bad template shows in
 `doctor`'s preview first.
 
+What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file of 0.5.0 is written anew
+once (`VACUUM`), before the server listens: 3.5 seconds for 210 MB. `user_version` 1 marks it. Without room for that the server
+starts all the same, and says so in the log.
+
 ### 16.4 How long things are kept
 
 | What | Kept |

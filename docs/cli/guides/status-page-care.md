@@ -127,6 +127,8 @@ For the next version, such as `0.6`, first write it at both stainlex images in `
 
 If the new version has to change the database, it first keeps a copy beside it, such as `status.sqlite.schema-1`. If the change fails, nothing of it stays, the admin does not start, and readers keep the page as it was. The log names the version to go back to.
 
+**From 0.5.0:** that version left what was deleted readable inside the database file, and so in its backups. The first start of a newer version clears the file, in about 4 seconds for 200 MB. Older backups stay as they are. Those that the admin made are gone after 14 days. Delete the copies that you made yourself.
+
 ### Go back
 
 **The admin did not start after the upgrade.** Write the version that the log names at the images in `compose.yml`, and run `docker compose up -d`. The database is as it was.

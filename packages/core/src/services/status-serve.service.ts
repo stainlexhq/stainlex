@@ -49,8 +49,10 @@ export class StatusServeService {
     this.checkPrivateStores(request);
     const database = await runnersModule.openStatusDatabase(databasePath, 'create');
     try {
-      await new UpgradeService(new SchemaStepService(database, clock), () =>
-        database.keepCopyOfSchema(),
+      await new UpgradeService(
+        new SchemaStepService(database, clock),
+        database,
+        request.reportFailure,
       ).upgrade();
       const store = statusModule.createStore(database);
       await pageStoreService.assertFirstStoreFits(store, target, config.publishTo);
