@@ -12,8 +12,10 @@ import { createBackupService } from './backup.module.js';
 import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
+import type { ITickPart } from './interfaces/i-tick-part.js';
 import type { AdminHealthService } from './services/admin-health.service.js';
 import { BackupPartService } from './services/backup-part.service.js';
+import { ConflictTroubleService } from './services/conflict-trouble.service.js';
 import { DeliveryHoldService } from './services/delivery-hold.service.js';
 import { DeliveryLeaseService } from './services/delivery-lease.service.js';
 import { DeliveryMailService } from './services/delivery-mail.service.js';
@@ -85,19 +87,31 @@ function createHeartbeat({
     : new HeartbeatService(heartbeatUrl, httpRequester, alerts, reportFailure);
 }
 
-/** @returns what reads the listed status pages, for the tick, and what tells the team of those that give no state. */
-function createLinkedPageParts(
-  { adminUrl, alerts, guardedFetch, reportFailure, store }: ITickLoopOptions,
+/** @returns what reads the listed status pages, for the tick. */
+function createLinkedPagePart(
+  { guardedFetch, store }: ITickLoopOptions,
   { clock, statusModule }: IStatusServerModuleParts,
-): readonly [LinkedPagePartService, LinkedPageTroubleService] {
+): LinkedPagePartService {
   const { linkedPages } = statusModule.createContentServices(store);
   const pageReader = new LinkedPageReaderService(guardedFetch, clock);
+  return new LinkedPagePartService(store, linkedPages, pageReader, clock);
+}
+
+/**
+ * @returns what does nothing but tell the team: of listed status pages that give no state, and of changes made without the admin
+ *   that did not fit.
+ */
+function createMessengers(
+  { adminUrl, alerts, reportFailure, store }: ITickLoopOptions,
+  { clock, statusModule }: IStatusServerModuleParts,
+): ITickPart[] {
+  const { emergencyConflicts, linkedPages } = statusModule.createContentServices(store);
   return [
-    new LinkedPagePartService(store, linkedPages, pageReader, clock),
     new LinkedPageTroubleService({
       ...{ store, linkedPages, alerts, clock, reportFailure },
       adminUrl: adminUrl ?? null,
     }),
+    new ConflictTroubleService(emergencyConflicts, alerts),
   ];
 }
 
@@ -135,7 +149,6 @@ export function createTickLoop(
         }),
     },
     { clock, random },
-    { alerts, conflicts: statusModule.createContentServices(store).emergencyConflicts },
   );
   const feeds = new FeedPartService({
     reader: store.reader,
@@ -157,7 +170,7 @@ export function createTickLoop(
     new RetentionService(store, clock),
     clock,
   );
-  const [linkedPages, linkedPageTroubles] = createLinkedPageParts(options, parts);
+  const linkedPages = createLinkedPagePart(options, parts);
   const tickParts = [linkedPages, publishing, feeds, time, backups, retention];
   const ticks = new TickService(tickParts, {
     leases: store.leases,
@@ -167,5 +180,5 @@ export function createTickLoop(
     reportFailure,
   });
   const deliveries = createDeliverySender(options, clockServices, { clock, statusModule });
-  return new TickLoopService(ticks, publishing, deliveries, linkedPageTroubles);
+  return new TickLoopService(ticks, publishing, deliveries, createMessengers(options, parts));
 }

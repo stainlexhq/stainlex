@@ -1,18 +1,20 @@
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
+import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { DeliverySenderService } from './delivery-sender.service.js';
-import type { LinkedPageTroubleService } from './linked-page-trouble.service.js';
 import { pause } from './pause.function.js';
 import type { PublishingPartService } from './publishing-part.service.js';
 import type { TickService } from './tick.service.js';
 
 /**
  * Keeps a server at work (F50, design part 1 §1): a tick when it starts and once a minute, publishing at once after a
- * change, the emails to subscribers, and the messages to the team about listed status pages.
+ * change, the emails to subscribers, and the messages to the team that have a loop of their own.
  *
  * @remarks
  * A change is found by its revision in the database and not by a call from whoever made it. So a change of a command on
  * the host counts too, and none is forgotten when the server stops in between.
+ *
+ * Publishing waits for no message to the team, since a mail server that does not answer takes half a minute for each.
  */
 export class TickLoopService {
   private readonly stopping = new AbortController();
@@ -26,24 +28,23 @@ export class TickLoopService {
    * @param ticks - does the work.
    * @param publishing - the part that a change calls for.
    * @param deliveries - the part that sends the emails to subscribers; `null` while nobody can sign up.
-   * @param linkedPageTroubles - the part that tells the team of listed status pages without a state.
+   * @param messengers - the parts that do nothing but tell the team of something.
    */
   constructor(
     private readonly ticks: TickService,
     private readonly publishing: PublishingPartService,
     private readonly deliveries: DeliverySenderService | null,
-    private readonly linkedPageTroubles: LinkedPageTroubleService,
+    private readonly messengers: readonly ITickPart[],
   ) {}
 
   /** Starts the work; the first tick begins now. */
   start(): void {
     this.loops = Promise.all([
-      this.repeat(tickTimes.intervalMs, () => this.ticks.runTick(this.stopping.signal)),
+      this.keepTicking(),
       this.repeat(tickTimes.changePollMs, () => this.publishChange()),
-      // Beside the tick, or a message that hangs would hold up the next reading and publishing.
-      this.repeat(tickTimes.intervalMs, async () => {
-        await this.ticks.runPart(this.linkedPageTroubles);
-      }),
+      ...this.messengers.map((messenger) =>
+        this.repeat(tickTimes.intervalMs, async () => void (await this.ticks.runPart(messenger))),
+      ),
       ...(this.deliveries === null ? [] : [this.sendDeliveries(this.deliveries)]),
     ]);
   }
@@ -59,6 +60,20 @@ export class TickLoopService {
     await this.ticks.waitUntilIdle();
   }
 
+  /**
+   * Begins a tick once a minute, also while an earlier one still waits for a message to the team: else the page would wait with it.
+   * A part that is at work is not begun a second time.
+   */
+  private async keepTicking(): Promise<void> {
+    const ticks = new Set<Promise<void>>();
+    while (!this.stopping.signal.aborted) {
+      const tick = this.ticks.runTick(this.stopping.signal).finally(() => ticks.delete(tick));
+      ticks.add(tick);
+      await this.pause(tickTimes.intervalMs);
+    }
+    await Promise.all(ticks);
+  }
+
   /** Publishes a change that no run has tried yet. While another run is under way, the next poll looks again. */
   private async publishChange(): Promise<void> {
     // A database that cannot be read fails the tick too, which reports it once a minute.
@@ -66,7 +81,7 @@ export class TickLoopService {
     if (revision === null || revision === this.triedRevision) {
       return;
     }
-    if ((await this.ticks.runPart(this.publishing)) !== TickPartOutcome.heldElsewhere) {
+    if ((await this.ticks.runPartOnly(this.publishing)) !== TickPartOutcome.heldElsewhere) {
       this.triedRevision = revision;
     }
   }

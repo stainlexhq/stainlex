@@ -5,6 +5,7 @@ export const serverJobLabels: Readonly<Record<ServerJob, string>> = {
   [ServerJob.clock]: 'starting and ending downtime',
   [ServerJob.linkedPages]: 'reading the listed status pages',
   [ServerJob.linkedPageTrouble]: 'watching for listed status pages without a state',
+  [ServerJob.conflictTrouble]: 'watching for changes made without the admin that did not fit',
   [ServerJob.retention]: 'deleting old rows of the database',
 };
 

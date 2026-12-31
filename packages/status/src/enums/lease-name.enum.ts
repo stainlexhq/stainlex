@@ -10,6 +10,8 @@ export enum LeaseName {
   linkedPageLookUp = 'linkedPageLookUp',
   /** Telling the team of listed status pages that give no state. */
   linkedPageTrouble = 'linkedPageTrouble',
+  /** Telling the team of changes made without the admin that did not fit. */
+  conflictTrouble = 'conflictTrouble',
   /** Taking the steps the clock starts. */
   time = 'time',
   /** Sending email. */

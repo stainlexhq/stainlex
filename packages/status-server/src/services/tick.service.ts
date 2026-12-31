@@ -4,6 +4,7 @@ import { type ILease, type LeaseName, logLine, toSafeText } from '@stainlex/stat
 import { tickTimes } from '../constants/tick-times.constant.js';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
 import { TickPartTimedOutException } from '../exceptions/tick-part-timed-out.exception.js';
+import type { IEndedPart } from '../interfaces/i-ended-part.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { ITickServices } from '../interfaces/i-tick-services.js';
 import { describeFailure } from './describe-failure.function.js';
@@ -22,8 +23,8 @@ export class TickService {
   /** The work that is under way here, by its lease: without the messages about how it ended, which can take minutes. */
   private readonly work = new Map<LeaseName, Promise<boolean>>();
 
-  /** What a tick has begun and no longer waits for. */
-  private readonly leftBehind = new Set<Promise<TickPartOutcome>>();
+  /** What was begun and nobody waits for any more. */
+  private readonly leftBehind = new Set<Promise<unknown>>();
 
   /**
    * @param parts - the jobs.
@@ -48,7 +49,7 @@ export class TickService {
   }
 
   /**
-   * Waits for what a tick no longer waited for.
+   * Waits for what nobody waited for any more.
    *
    * @returns once nothing of it is under way; the database may be closed then.
    */
@@ -76,11 +77,16 @@ export class TickService {
    */
   private async runAgain(part: ITickPart): Promise<TickPartOutcome> {
     const run = this.waitForWork(part.leaseName).then(() => this.runPart(part));
-    this.leftBehind.add(run);
-    void run.finally(() => this.leftBehind.delete(run));
+    this.leaveBehind(run);
     return withinTime(run, tickTimes.partTimeoutMs, () => new TickPartTimedOutException()).catch(
       () => TickPartOutcome.heldElsewhere,
     );
+  }
+
+  /** Lets something get to its end alone. */
+  private leaveBehind(run: Promise<unknown>): void {
+    this.leftBehind.add(run);
+    void run.finally(() => this.leftBehind.delete(run));
   }
 
   /** Waits for the work under a lease that is under way here, however it ends. */
@@ -95,16 +101,38 @@ export class TickService {
    * @returns how it ended. The log and the team know of a failure by then.
    */
   async runPart(part: ITickPart): Promise<TickPartOutcome> {
+    const { outcome, telling } = await this.endPart(part);
+    await telling;
+    return outcome;
+  }
+
+  /**
+   * Runs one part now, as {@link runPart}, and leaves the message about it to get to its end alone.
+   *
+   * @param part - the part.
+   * @returns how it ended. The log knows of a failure by then.
+   */
+  async runPartOnly(part: ITickPart): Promise<TickPartOutcome> {
+    const { outcome, telling } = await this.endPart(part);
+    this.leaveBehind(telling);
+    return outcome;
+  }
+
+  /** Runs one part to the end of its work, unless that is under way, and begins to tell the team what it should hear of it. */
+  private async endPart(part: ITickPart): Promise<IEndedPart> {
+    const { alerts } = this.services;
     try {
       if (!(await this.runAlone(part))) {
-        return TickPartOutcome.heldElsewhere;
+        return { outcome: TickPartOutcome.heldElsewhere, telling: Promise.resolve() };
       }
     } catch (error) {
-      await this.reportFailure(part, error);
-      return TickPartOutcome.failed;
+      const reason = await this.noteFailure(part, error);
+      return {
+        outcome: TickPartOutcome.failed,
+        telling: alerts.tellStopped(part.configPart, reason),
+      };
     }
-    await this.services.alerts.tellBack(part.configPart);
-    return TickPartOutcome.done;
+    return { outcome: TickPartOutcome.done, telling: alerts.tellBack(part.configPart) };
   }
 
   /** @returns whether the part ran, which it does not while its work is under way here or elsewhere; rejects when it failed. */
@@ -151,9 +179,9 @@ export class TickService {
     await this.services.leases.giveUp(lease).catch(() => undefined);
   }
 
-  /** Writes a failure to the log, keeps it for the admin and tells the team. */
-  private async reportFailure(part: ITickPart, error: unknown): Promise<void> {
-    const { alerts, reportFailure } = this.services;
+  /** Writes a failure to the log and keeps it for the admin. @returns the reason, for the team. */
+  private async noteFailure(part: ITickPart, error: unknown): Promise<string> {
+    const { reportFailure } = this.services;
     const code = error instanceof DomainException ? error.code : 'internalFault';
     const reason = toSafeText(describeFailure(error));
     reportFailure(logLine`${code}: the part ${part.configPart} failed. ${reason}`);
@@ -164,6 +192,6 @@ export class TickService {
         logLine`That ${part.configPart} failed could not be kept. ${describeFailure(noteError)}`,
       );
     }
-    await alerts.tellStopped(part.configPart, reason);
+    return reason;
   }
 }
