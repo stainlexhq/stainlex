@@ -52,7 +52,7 @@ describe('the list of other status pages in /api/v2 (F50, task 1855)', () => {
 
   it('counts each state of a hub as the component status it is named after', () => {
     expect(readIndicator(createHub(operational, operational))).toBe('none');
-    expect(readIndicator(createHub(operational, underMaintenance))).toBe('none');
+    expect(readIndicator(createHub(operational, underMaintenance))).toBe('maintenance');
     expect(readIndicator(createHub(operational, openIncident))).toBe('minor');
     expect(readIndicator(createHub(operational, degraded))).toBe('minor');
     expect(readIndicator(createHub(operational, partialOutage))).toBe('minor');

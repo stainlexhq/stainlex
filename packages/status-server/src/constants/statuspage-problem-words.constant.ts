@@ -1,0 +1,14 @@
+import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+
+const goesOn =
+  'What was read is kept for seven days: start the import again, and it goes on from there.';
+
+/** What went wrong with reading Statuspage, and what to do next. */
+export const statuspageProblemWords: Readonly<Record<StatuspageProblem, string>> = {
+  [StatuspageProblem.keyRefused]: `Statuspage refused the API key. It may be mistyped, or have ended. Make a new one. ${goesOn}`,
+  [StatuspageProblem.pageMissing]:
+    'The account of this API key has no page with this id. Look at the id in the address of the page in Statuspage.',
+  [StatuspageProblem.tooBusy]: `Statuspage keeps saying that there are too many requests. Something else may be using a key of this account. ${goesOn}`,
+  [StatuspageProblem.noAnswer]: `Statuspage does not answer. ${goesOn}`,
+  [StatuspageProblem.answerUnknown]: `Statuspage gave an answer that this release cannot read. ${goesOn}`,
+};

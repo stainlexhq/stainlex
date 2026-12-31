@@ -1,0 +1,33 @@
+/** What a row of the import's staging table is (F50, design part 3 §13): its `kind`. */
+export enum ImportItemKind {
+  /** The import itself, by the id of the Statuspage page. It is `read` once everything is. */
+  import = 'import',
+  /** How far one list has been read, by the kind of its rows. */
+  list = 'list',
+  /** The page's settings. */
+  page = 'page',
+  /** A component. Statuspage lists each group among them too, with `group: true`. */
+  component = 'component',
+  /** A group, with the ids of its components. */
+  componentGroup = 'componentGroup',
+  /** An incident or a planned maintenance, with all its updates. */
+  incident = 'incident',
+  /** A maintenance that is not over, read by itself: the list leaves out what it does at its start and end. */
+  openMaintenance = 'openMaintenance',
+  /** A template for incidents. */
+  template = 'template',
+  /** What a metric is; its points cannot be read. */
+  metric = 'metric',
+  /** Somebody who is subscribed. */
+  activeSubscriber = 'activeSubscriber',
+  /** Somebody whose address does not work. */
+  quarantinedSubscriber = 'quarantinedSubscriber',
+  /** Somebody who has left. */
+  unsubscribed = 'unsubscribed',
+  /** How many subscribers there are, by channel and state: all that is read of those who never confirmed. */
+  subscriberCounts = 'subscriberCounts',
+  /** The downtime of a component over some days. */
+  uptime = 'uptime',
+  /** What a person answered to the one question of the preview. */
+  choice = 'choice',
+}

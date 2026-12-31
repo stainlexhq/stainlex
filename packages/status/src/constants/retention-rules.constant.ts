@@ -7,6 +7,9 @@ const dayMs = 24 * 3_600_000;
 /** How long it is known who was told what. */
 const deliveryKeptMs = 30 * dayMs;
 
+/** How long what an import read may be used. It holds people's addresses. */
+export const importKeptMs = 7 * dayMs;
+
 /**
  * The rows that go when they are old, and when (F50, design part 3 §16.4). All others stay.
  *
@@ -41,6 +44,10 @@ export const retentionRules = {
   delivery: {
     ...{ table: 'delivery', keyColumn: 'noticeId', timeColumn: 'createdAt' },
     keptMs: deliveryKeptMs,
+  },
+  /** What an import read: it goes as a whole, once its first row is so old. */
+  importItem: {
+    ...{ table: 'importItem', keyColumn: 'importId', timeColumn: 'readAt', keptMs: importKeptMs },
   },
   /** Only by `OutsideWriteService.deleteOldChanges`, which keeps the lines that something still goes by. */
   change: { table: 'change', keyColumn: 'id', timeColumn: 'at', keptMs: 400 * dayMs },

@@ -134,7 +134,7 @@ describe('NodeSqliteStatusDatabase and other processes (F50, task 1722)', () => 
       expect(await readAll("SELECT 1 FROM incident WHERE name = 'half'")).toEqual([]);
       const clock = new FakeClock(new Date('2026-12-31T10:00:00.000Z'));
       await new SchemaStepService(database, clock).applyPendingSteps();
-      expect(await readAll('SELECT version FROM schemaStep')).toHaveLength(3);
+      expect(await readAll('SELECT version FROM schemaStep')).toHaveLength(4);
       expect(await readAll('SELECT id FROM subscriber')).toEqual([]);
     } finally {
       database.close();

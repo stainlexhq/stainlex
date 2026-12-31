@@ -1,0 +1,38 @@
+{
+  "email": {
+    "active": 0,
+    "unconfirmed": 2,
+    "quarantined": 0,
+    "total": 2
+  },
+  "sms": {
+    "active": 0,
+    "unconfirmed": 0,
+    "quarantined": 0,
+    "total": 0
+  },
+  "webhook": {
+    "active": 0,
+    "unconfirmed": 0,
+    "quarantined": 0,
+    "total": 0
+  },
+  "integration_partner": {
+    "active": 0,
+    "unconfirmed": 0,
+    "quarantined": 0,
+    "total": 0
+  },
+  "slack": {
+    "active": 0,
+    "unconfirmed": 0,
+    "quarantined": 0,
+    "total": 0
+  },
+  "teams": {
+    "active": 0,
+    "unconfirmed": 0,
+    "quarantined": 0,
+    "total": 0
+  }
+}

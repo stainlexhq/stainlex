@@ -14,6 +14,8 @@ export const outsideContentTables: ReadonlySet<string> = new Set([
   'mailTest',
   // What the reads found of a linked page; the line itself is content.
   'linkedPageRead',
+  // What an import read and what it wrote: what comes of it on the page is content.
+  ...['importItem', 'importedRow'],
 ]);
 
 /**

@@ -93,6 +93,7 @@ describe('a page of Preview under this version (F50, task 1785)', () => {
       { version: 1 },
       { version: 2 },
       { version: 3 },
+      { version: 4 },
     ]);
     expect(await rowsOf('status.sqlite')).toEqual(await rowsOf('preview.sqlite'));
     expect(await readdir(folder)).toContain('status.sqlite.schema-1');
@@ -106,7 +107,12 @@ describe('a page of Preview under this version (F50, task 1785)', () => {
     await run('restore', 'preview.sqlite', '--state', 'status.sqlite');
 
     const tables = await exportTables();
-    expect(tables.schemaStep).toMatchObject([{ version: 1 }, { version: 2 }, { version: 3 }]);
+    expect(tables.schemaStep).toMatchObject([
+      { version: 1 },
+      { version: 2 },
+      { version: 3 },
+      { version: 4 },
+    ]);
     expect(tables.incident).toHaveLength(4);
     expect(tables.subscriber).toEqual([]);
     expect(await readRows('preview.sqlite', 'SELECT version FROM schemaStep')).toEqual([

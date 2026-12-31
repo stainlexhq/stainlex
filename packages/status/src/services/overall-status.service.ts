@@ -19,7 +19,7 @@ const rulesInOrder: ReadonlyArray<readonly ['all' | 'any', ComponentStatus, Over
   ['any', ComponentStatus.partialOutage, OverallStatus.minorServiceOutage],
   ['all', ComponentStatus.degradedPerformance, OverallStatus.degradedSystemService],
   ['any', ComponentStatus.degradedPerformance, OverallStatus.partiallyDegradedService],
-  ['any', ComponentStatus.underMaintenance, OverallStatus.systemUnderMaintenance],
+  ['any', ComponentStatus.underMaintenance, OverallStatus.serviceUnderMaintenance],
 ];
 
 /**
@@ -27,7 +27,7 @@ const rulesInOrder: ReadonlyArray<readonly ['all' | 'any', ComponentStatus, Over
  *
  * @remarks
  * Source: https://support.atlassian.com/statuspage/docs/top-level-status-and-incident-impact-calculations/, retrieved
- * 2026-12-28, in raw 15 §2.2. It cannot be set by hand, there as here. What Statuspage shows for a page that has an open
+ * 2026-12-28, in raw 15 §2.2; the text under maintenance is the one that was seen (raw 18 §2). It cannot be set by hand, there as here. What Statuspage shows for a page that has an open
  * incident and no component is not documented (UNCONFIRMED); here such a page is "All Systems Operational" too.
  */
 export class OverallStatusService {

@@ -1,0 +1,43 @@
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { IImportObstacle } from '../interfaces/i-import-report.js';
+import { formatCount } from './subscriber-screen-words.constant.js';
+
+/** @returns a number with its word, such as `1 template` or `1,200 templates`. */
+export function countThings(count: number, one: string, many = `${one}s`): string {
+  return `${formatCount(count)} ${count === 1 ? one : many}`;
+}
+
+/** @returns the words as a list in a sentence, such as `Name, headline and time zone`. */
+export function joinWords(words: readonly string[]): string {
+  return words.length < 2
+    ? words.join('')
+    : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
+}
+
+/** Why an account cannot be imported. */
+export const importObstacleWords: Readonly<Record<'privatePage', IImportObstacle>> = {
+  privatePage: {
+    title: 'This page is private at Statuspage, so it cannot be imported yet.',
+    text: 'Everybody could read it here: pages for some readers only come with release R5. If everybody may read it, make it public at Statuspage first, then read the account again.',
+  },
+};
+
+/** The one question of the import. */
+export const importQuestionWords = {
+  title: (count: number): string =>
+    `${countThings(count, 'person was', 'people were')} added before 29 February 2024`,
+  text: 'Until that day a team could add people without asking them, and Statuspage does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.',
+};
+
+/** What each list of an account is called, for one that Statuspage did not give. */
+export const importListNames: ReadonlyMap<ImportItemKind, string> = new Map([
+  [ImportItemKind.component, 'Components'],
+  [ImportItemKind.componentGroup, 'Groups of components'],
+  [ImportItemKind.incident, 'Incidents and maintenances'],
+  [ImportItemKind.template, 'Templates'],
+  [ImportItemKind.metric, 'Metrics'],
+  [ImportItemKind.activeSubscriber, 'Subscribers'],
+  [ImportItemKind.quarantinedSubscriber, 'Addresses that refuse email'],
+  [ImportItemKind.unsubscribed, 'People who left'],
+  [ImportItemKind.subscriberCounts, 'The number of subscribers'],
+]);

@@ -178,11 +178,13 @@ Only these fields are looked at; all others may be missing or odd. The worst lin
 | `major`, or such an incident | `partialOutage` | Partial outage |
 | `minor`, or such an incident | `degraded` | Degraded performance |
 | An open incident with another `impact`, or none | `openIncident` | Open incident, with the mark of degraded |
-| `scheduled_maintenances` has one `in_progress` or `verifying` | `underMaintenance` | Under maintenance |
+| `maintenance`, or `scheduled_maintenances` has one `in_progress` or `verifying` | `underMaintenance` | Under maintenance |
 | `none` | `operational` | Operational |
 
 - An incident is open unless its `status` is `resolved` or `postmortem`. Missing lists are empty lists: incident.io
   leaves them out.
+- `maintenance` is Statuspage's fifth value, seen on 2026-12-30 ([raw 18 §2](../../99-method/raw/18-statuspage-import-answers.md)). Their word
+  leaves out an open incident that names no component; here such an incident counts, so it stands above the maintenance.
 - The three words for outages follow our own map from a page's status to `indicator` (task 1766), read backwards.
 - **Not a state:** no JSON, no `status.indicator`, a value not in the table, HTML with 200, a hub (H4.4). That is a
   failed read.

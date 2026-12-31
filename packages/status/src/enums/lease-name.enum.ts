@@ -18,4 +18,6 @@ export enum LeaseName {
   backup = 'backup',
   /** Deleting old rows. */
   retention = 'retention',
+  /** Reading or writing an import from Statuspage. */
+  import = 'import',
 }

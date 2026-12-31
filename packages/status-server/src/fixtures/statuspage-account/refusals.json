@@ -1,0 +1,58 @@
+{
+  "badKey": {
+    "status": 401,
+    "body": {
+      "error": "Could not authenticate"
+    }
+  },
+  "noKey": {
+    "status": 401,
+    "body": {
+      "error": "Invalid authentication token."
+    }
+  },
+  "otherPage": {
+    "status": 404,
+    "body": {
+      "error": "The requested resource could not be found."
+    }
+  },
+  "uptimeHidden": {
+    "status": 422,
+    "body": {
+      "error": "Component must have uptime showcase enabled."
+    }
+  },
+  "uptimeBeforeStart": {
+    "status": 422,
+    "body": {
+      "error": [
+        "Start date and end date for the date range must occur after the start_date of the component or the component in the group with the earliest start_date."
+      ]
+    }
+  },
+  "uptimeTooLong": {
+    "status": 422,
+    "body": {
+      "error": ["Date range can't span more than six calendar months."]
+    }
+  },
+  "audienceUsers": {
+    "status": 403,
+    "body": {
+      "error": "Access to this feature requires allocation by Statuspage administrator"
+    }
+  },
+  "componentSubscribers": {
+    "status": 403,
+    "body": {
+      "error": "Component subscriptions are not enabled for your page"
+    }
+  },
+  "webhookSubscribers": {
+    "status": 422,
+    "body": {
+      "error": ["This page does not have webhook subscribers enabled"]
+    }
+  }
+}

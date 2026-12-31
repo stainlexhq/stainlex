@@ -161,6 +161,12 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     ],
     leftOut: [],
   },
+  // Read from another service for one import, with the addresses of its subscribers.
+  importItem: {
+    ...nothing,
+    leftOut: ['importId', 'kind', 'externalId', 'documentJson', 'state', 'readAt'],
+  },
+  importedRow: { columns: ['kind', 'externalId', 'at'], leftOut: ['writtenHash'] },
   lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
   stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
   session: {

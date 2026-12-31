@@ -28,7 +28,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 
 ### Task 1801: reading into staging (M)
 - **Goal.** A whole Statuspage account is read, slowly, and can stop.
-- **Files.** Create `S/constants/schema-step-3.constant.ts` (`importItem`, `importedRow`),
+- **Files.** Create `S/constants/schema-step-4.constant.ts` (step 3 is the hub's; `importItem`, `importedRow`),
   `V/services/statuspage-client.service.ts`, `import-reader.service.ts`, `V/interfaces/i-statuspage-page.ts` and its
   peers.
 - **Depends on.** 1770, 1785, 1800.
@@ -43,7 +43,7 @@ X-1 to X-11 (§8) apply to every task. Paths: **`S/`** is `packages/status/src/`
 ### Task 1802: the preview (M)
 - **Goal.** People see what will come over before anything does.
 - **Files.** Create `V/services/import-preview.service.ts`, `import-choice.service.ts`,
-  `V/interfaces/i-import-report.ts`.
+  `V/interfaces/i-import-report.ts`. Added 2026-12-30: `import-preview-content.service.ts` draws it; 1808 adds the route.
 - **Depends on.** 1801.
 - **Build.** The third point of [part 3 §13][d3]; the tables of [the move][mv].
 - **Failing tests first.** `it('writes nothing')`; `it('lists what cannot be carried')`, with `ImportIncomplete`;

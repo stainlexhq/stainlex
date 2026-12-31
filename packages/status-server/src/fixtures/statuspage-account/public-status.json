@@ -1,0 +1,13 @@
+{
+  "page": {
+    "id": "page00000001",
+    "name": "Larkmoor",
+    "url": "https://larkmoor.example.com",
+    "time_zone": "Etc/UTC",
+    "updated_at": "2026-12-30T16:26:30.584Z"
+  },
+  "status": {
+    "indicator": "minor",
+    "description": "Partially Degraded Service"
+  }
+}
