@@ -32,8 +32,9 @@ export function createOtherPage(
   name: string,
   fields: Partial<IStatuspagePage> = {},
 ): IStatuspagePage {
-  const id = name.toLowerCase().replaceAll(' ', '');
-  return { ...readRecordedAccount().page, id, name, subdomain: id, ...fields };
+  const subdomain = name.toLowerCase().replaceAll(' ', '');
+  const id = subdomain.padEnd(12, '0');
+  return { ...readRecordedAccount().page, id, name, subdomain, ...fields };
 }
 
 /** The admin with an owner, before a stand-in for Statuspage: what a person does on the screen of the import. */

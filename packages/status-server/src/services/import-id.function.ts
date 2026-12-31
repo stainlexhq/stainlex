@@ -3,8 +3,14 @@ import { statusIdPattern } from '@stainlex/status';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
+import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 
 const usableId = new RegExp(`^${statusIdPattern}$`);
+
+/** @returns whether something can keep its id here, where it becomes part of an address and the name of a file. */
+export function isUsableId(id: string): boolean {
+  return usableId.test(id);
+}
 
 /** The people who come over. The report names nobody. */
 const peopleKinds: readonly ImportItemKind[] = [
@@ -37,8 +43,8 @@ interface ISplitItems {
  * @returns both.
  */
 export function splitByIds(found: readonly IImportItem[]): ISplitItems {
-  const isUsable = ({ externalId, kind }: IImportItem): boolean =>
-    !kindsWithIds.includes(kind) || usableId.test(externalId);
+  const isUsable = (item: IImportItem): boolean =>
+    !kindsWithIds.includes(item.kind) || (isUsableId(item.externalId) && hasUsableUpdates(item));
   return {
     items: found.filter(isUsable),
     unusable: found
@@ -50,6 +56,12 @@ export function splitByIds(found: readonly IImportItem[]): ISplitItems {
         document: { kind, name: peopleKinds.includes(kind) ? 'A subscriber' : readName(document) },
       })),
   };
+}
+
+/** @returns whether every update of an incident or a maintenance can keep its id; nothing else has any. */
+function hasUsableUpdates({ document, kind }: IImportItem): boolean {
+  if (kind !== ImportItemKind.incident) return true;
+  return (document as IStatuspageIncident).incident_updates.every(({ id }) => isUsableId(id));
 }
 
 /** @returns whether a row is a group in the list of the components. It is in the list of the groups too, and is named there. */
