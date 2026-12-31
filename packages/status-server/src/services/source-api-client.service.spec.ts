@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   type IStandInAnswer,
@@ -8,7 +8,7 @@ import {
   standInKey,
   statuspageOrigin,
 } from '../test-support/statuspage-stand-in.spec-support.js';
-import { StatuspageClient } from './statuspage-client.service.js';
+import { SourceApiClient } from './source-api-client.service.js';
 
 const pagePath = '/pages/page00000001';
 
@@ -21,9 +21,9 @@ beforeEach(async () => {
 afterEach(() => world.close());
 
 /** @returns a client that nothing but Statuspage holds up. */
-function createClient(): StatuspageClient {
+function createClient(): SourceApiClient {
   const { access, pause, statuspage } = world;
-  return new StatuspageClient({
+  return new SourceApiClient({
     ...{ apiKey: standInKey, pause, clock: access.clock, httpRequester: statuspage },
     signal: new AbortController().signal,
     beforeRequest: () => Promise.resolve(),
@@ -35,7 +35,7 @@ function answerAlways(answer: IStandInAnswer): void {
   world.statuspage.answerFirst = (): IStandInAnswer => answer;
 }
 
-describe('StatuspageClient (F50, task 1801)', () => {
+describe('SourceApiClient (F50, task 1801)', () => {
   it('asks once a second and goes on after a 429', async () => {
     const { requestTimes, statuspage } = world;
     const busyStatuses = new Map([
@@ -70,7 +70,7 @@ describe('StatuspageClient (F50, task 1801)', () => {
       const location = `${elsewhere.statuspage.localOrigin}/v1${pagePath}`;
       answerAlways({ status: 302, body: '', headers: { location } });
       await expect(createClient().read(pagePath)).rejects.toMatchObject({
-        problem: StatuspageProblem.noAnswer,
+        problem: SourceProblem.noAnswer,
       });
       expect(elsewhere.statuspage.paths).toEqual([]);
     } finally {
@@ -88,21 +88,21 @@ describe('StatuspageClient (F50, task 1801)', () => {
     const { paths } = world.statuspage;
     answerAlways({ status: 429, body: '' });
     await expect(createClient().read(pagePath)).rejects.toMatchObject({
-      problem: StatuspageProblem.tooBusy,
+      problem: SourceProblem.tooBusy,
       message: expect.stringContaining(`(HTTP 429 for ${pagePath})`) as string,
     });
     expect(paths).toHaveLength(5);
 
     answerAlways({ status: 503, body: '<html>' });
     await expect(createClient().read(pagePath)).rejects.toMatchObject({
-      problem: StatuspageProblem.noAnswer,
+      problem: SourceProblem.noAnswer,
     });
     expect(paths).toHaveLength(10);
 
     const { badKey } = readRecorded<Record<string, IStandInAnswer>>('refusals');
     answerAlways(badKey ?? { status: 0, body: '' });
     await expect(createClient().read(pagePath)).rejects.toMatchObject({
-      problem: StatuspageProblem.keyRefused,
+      problem: SourceProblem.keyRefused,
     });
     expect(paths).toHaveLength(11);
   });
@@ -110,7 +110,7 @@ describe('StatuspageClient (F50, task 1801)', () => {
   it('refuses an answer that is no JSON', async () => {
     answerAlways({ status: 200, body: '<html>' });
     await expect(createClient().read(pagePath)).rejects.toMatchObject({
-      problem: StatuspageProblem.answerUnknown,
+      problem: SourceProblem.answerUnknown,
     });
   });
 });

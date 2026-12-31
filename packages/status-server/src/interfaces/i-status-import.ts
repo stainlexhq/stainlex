@@ -20,7 +20,7 @@ import type { ImportUptimeService } from '../services/import-uptime.service.js';
 import type { ImportWriteService } from '../services/import-write.service.js';
 
 /** What the import from Statuspage works with. */
-export interface IStatuspageImportParts {
+export interface IStatusImportParts {
   /** Calls Statuspage, and follows no redirect to another host. */
   httpRequester: IHttpRequester;
   /** The only source of now. */
@@ -48,7 +48,7 @@ export interface IStatuspageImportParts {
 }
 
 /** The import from Statuspage (F50, design part 3 §13). */
-export interface IStatuspageImport {
+export interface IStatusImport {
   /** Finds the page of an account, and reads it: where the screen and the command begin. */
   readings: ImportReadingService;
   /** Says how far the newest import is. */

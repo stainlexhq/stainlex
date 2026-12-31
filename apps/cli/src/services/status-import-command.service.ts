@@ -4,8 +4,8 @@ import {
   cliResultSchemaVersion,
   type IImportReport,
   type IImportResult,
-  type IStatuspageImportOutcome,
-  type IStatuspageImportRequest,
+  type IStatusImportOutcome,
+  type IStatusImportRequest,
 } from '@stainlex/core';
 import { type Command, Option } from 'commander';
 
@@ -77,7 +77,7 @@ export class StatusImportCommandService {
           const request = await this.buildRequest(options, config, commandRun);
           this.reporter.writeErr(`${words.start}\n`);
           const status = await commandRun.stainlexCore.loadStatus();
-          const outcome = await status.importStatuspage(request, commandRun.interruptSignal);
+          const outcome = await status.importPage(request, commandRun.interruptSignal);
           this.report(outcome, request, format, commandRun);
         });
       });
@@ -93,7 +93,7 @@ export class StatusImportCommandService {
     }: IStatusImportCommandOptions,
     configPath: string | undefined,
     commandRun: ICommandRun,
-  ): Promise<IStatuspageImportRequest> {
+  ): Promise<IStatusImportRequest> {
     const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
     const { publishTo } = config;
     if (publishTo === undefined) {
@@ -111,8 +111,8 @@ export class StatusImportCommandService {
 
   /** Prints how it ended: under `json` as {@link IStatusImportJsonReport}. */
   private report(
-    { report, result, text }: IStatuspageImportOutcome,
-    { isDryRun }: IStatuspageImportRequest,
+    { report, result, text }: IStatusImportOutcome,
+    { isDryRun }: IStatusImportRequest,
     format: OutputFormat,
     commandRun: ICommandRun,
   ): void {

@@ -3,9 +3,9 @@ import type { IStatusReader } from '@stainlex/status';
 import { importObstacleWords } from '../constants/import-report-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportRefusedException } from '../exceptions/import-refused.exception.js';
-import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IAccountPage, IAccountReadingRequest } from '../interfaces/i-import-run.js';
 import type { ImportReaderService } from './import-reader.service.js';
@@ -35,7 +35,7 @@ export class ImportReadingService {
    * @returns the import; `null` when nobody said which page it is, or after a stop before that.
    * @throws {ImportRefusedException} when only some people may read the page.
    * @throws {ImportUnderWayException} when another import runs.
-   * @throws {StatuspageUnreadableException} when Statuspage cannot be read, or has no such page.
+   * @throws {SourceUnreadableException} when Statuspage cannot be read, or has no such page.
    */
   async read(request: IAccountReadingRequest): Promise<IImportReading | null> {
     const { apiKey, finishedKeptMs, signal } = request;
@@ -74,11 +74,11 @@ export class ImportReadingService {
     const wanted = pages.find(({ id }) => id === wantedId);
     if (wanted !== undefined) return wanted;
     if (pageId !== null) {
-      throw new StatuspageUnreadableException(StatuspageProblem.pageMissing, '/pages', 200);
+      throw new SourceUnreadableException(SourceProblem.pageMissing, '/pages', 200);
     }
     const [first, ...others] = pages;
     if (first === undefined) {
-      throw new StatuspageUnreadableException(StatuspageProblem.accountEmpty, '/pages', 200);
+      throw new SourceUnreadableException(SourceProblem.accountEmpty, '/pages', 200);
     }
     return others.length === 0 ? first : choosePage(pages);
   }

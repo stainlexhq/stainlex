@@ -3,8 +3,10 @@ import { vi } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
+import type { IImportStanding } from '../interfaces/i-import-run.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { formTokenField } from '../services/admin-form.service.js';
+import { ImportStandingService } from '../services/import-standing.service.js';
 import { AdminAccess, type ITestRequest, type ITestServer } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import { readSentForm, readWords } from './sent-page.spec-support.js';
@@ -200,6 +202,12 @@ export class ImportScreens {
     const answer = await this.post(importForms.apply, values);
     await this.finishWork();
     return answer;
+  }
+
+  /** @returns how far the newest import is, by the database. */
+  readStanding(): Promise<IImportStanding> {
+    const { access } = this;
+    return new ImportStandingService(access.server.store.reader, access.clock).find();
   }
 
   /** @returns the rows of a query. */

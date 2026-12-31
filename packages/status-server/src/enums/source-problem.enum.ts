@@ -1,5 +1,5 @@
 /** Why Statuspage could not be read (F50, design part 3 §13). */
-export enum StatuspageProblem {
+export enum SourceProblem {
   /** The key is wrong or has ended, or may not read the page. */
   keyRefused = 'keyRefused',
   /** The key's account has no page of this id. */

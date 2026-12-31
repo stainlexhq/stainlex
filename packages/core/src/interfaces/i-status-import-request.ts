@@ -1,7 +1,7 @@
 import type { IImportReport, IImportResult, OldSubscriberChoice } from '@stainlex/status-server';
 
 /** What `status import statuspage` is asked to do (F50, design appendix §C). */
-export interface IStatuspageImportRequest {
+export interface IStatusImportRequest {
   /** The absolute path of the database, which must be there. */
   databasePath: string;
   /** The public store, which keeps the images: `publishTo` of `status.yml`. */
@@ -19,7 +19,7 @@ export interface IStatuspageImportRequest {
 }
 
 /** How `status import statuspage` ended. */
-export interface IStatuspageImportOutcome {
+export interface IStatusImportOutcome {
   /** What the import will do, as it was before it began; `null` when it was stopped before everything was read. */
   report: IImportReport | null;
   /** What it did; `null` with `--dry-run`, after a stop, and while the one question has no answer. */

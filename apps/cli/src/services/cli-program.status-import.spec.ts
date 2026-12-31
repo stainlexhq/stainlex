@@ -137,6 +137,24 @@ afterEach(async () => {
 });
 
 describe('stainlex status import statuspage (F50, task 1808)', () => {
+  it('says word for word what it said before (task 1906)', async () => {
+    const [, { stdout: help }] = await run('import', 'statuspage', '--help');
+    expect(help).toMatchSnapshot('help');
+    await statuspage.close();
+    await openAccount({ active: createPeople(2, { created_at: '2023-05-01T10:00:00Z' }) });
+    const [, asked] = await runImport();
+    expect(asked.stdout + asked.stderr).toMatchSnapshot('question');
+    const [, dry] = await runImport('--dry-run', '--format', 'json');
+    expect(dry.stdout).toMatchSnapshot('dry run as JSON');
+    const [, done] = await runImport('--old-subscribers', 'ask', '--format', 'json');
+    expect(done.stdout).toMatchSnapshot('result as JSON');
+    const [, missing] = await runImport('--page', 'zzzzzzzzzzzz');
+    expect(missing.stderr).toMatchSnapshot('missing page');
+    vi.stubEnv('STATUSPAGE_API_KEY', '');
+    const [, unset] = await runImport();
+    expect(unset.stderr).toMatchSnapshot('no key');
+  }, 120_000);
+
   it('prints the same report as the screen', async () => {
     const [exitCode, { stdout }] = await runImport('--dry-run');
     expect(exitCode).toBe(ExitCode.success);

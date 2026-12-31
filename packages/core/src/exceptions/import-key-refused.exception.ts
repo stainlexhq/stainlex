@@ -8,7 +8,7 @@ import { statuspageKeyVariable } from '../constants/statuspage-key-variable.cons
  * @remarks
  * Exit `2`. Nothing was sent. It never repeats the key.
  */
-export class StatuspageKeyRefusedException extends DomainException {
+export class ImportKeyRefusedException extends DomainException {
   readonly code = 'statuspageKeyRefused';
 
   readonly exitCode = 2;

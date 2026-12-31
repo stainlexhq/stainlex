@@ -4,23 +4,23 @@ import { importRules } from '../constants/import-rules.constant.js';
 import { statuspageApi, statuspageLists } from '../constants/statuspage-api.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
-import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { IImportItem, IImportListProgress } from '../interfaces/i-import-item.js';
 import type { IImportReading, IImportRequest, IImportRun } from '../interfaces/i-import-reading.js';
 import type {
-  IStatuspageAnswer,
-  IStatuspageClientParts,
-} from '../interfaces/i-statuspage-client-parts.js';
+  ISourceAnswer,
+  ISourceApiClientParts,
+} from '../interfaces/i-source-api-client-parts.js';
 import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
 import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import type { IStatuspageList } from '../interfaces/i-statuspage-list.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
 import type { ImportUptimeReaderService } from './import-uptime-reader.service.js';
-import { assertAnswered, requireRows } from './statuspage-answer.function.js';
-import { StatuspageClient } from './statuspage-client.service.js';
+import { assertAnswered, requireRows } from './source-answer.function.js';
+import { SourceApiClient } from './source-api-client.service.js';
 
 /** The states of a maintenance that is over. The list says `postmortem` once there is one. */
 const closedStates = ['completed', 'postmortem'];
@@ -44,7 +44,7 @@ export class ImportReaderService {
     private readonly leases: IStatusStore['leases'],
     private readonly staging: ImportStagingService,
     private readonly uptimes: ImportUptimeReaderService,
-    private readonly clientParts: Pick<IStatuspageClientParts, 'clock' | 'httpRequester' | 'pause'>,
+    private readonly clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'>,
   ) {}
 
   /**
@@ -53,7 +53,7 @@ export class ImportReaderService {
    * @param request - the page, the key and what stops the reading.
    * @returns the import, and whether everything is read.
    * @throws {ImportUnderWayException} when another import runs.
-   * @throws {StatuspageUnreadableException} when Statuspage cannot be read. What was read stays.
+   * @throws {SourceUnreadableException} when Statuspage cannot be read. What was read stays.
    */
   async read({ apiKey, finishedKeptMs, pageId, signal }: IImportRequest): Promise<IImportReading> {
     const lease = await this.leases.take(LeaseName.import);
@@ -64,7 +64,7 @@ export class ImportReaderService {
       const beforeRequest = async (): Promise<void> => {
         if (!(await this.leases.renew(lease))) throw new ImportUnderWayException();
       };
-      const client = new StatuspageClient({ ...this.clientParts, apiKey, signal, beforeRequest });
+      const client = new SourceApiClient({ ...this.clientParts, apiKey, signal, beforeRequest });
       return { importId, isComplete: await this.readRest({ importId, pageId, client }, signal) };
     } finally {
       await this.leases.giveUp(lease);
@@ -178,8 +178,8 @@ function toPagePath({ path, paging }: IStatuspageList, page: number): string {
 /** Throws when the settings of the page are refused: then there is nothing to read. */
 function assertPageIsThere(path: string, status: number): void {
   if (status !== 403 && status !== 404) return;
-  const problem = status === 403 ? StatuspageProblem.keyRefused : StatuspageProblem.pageMissing;
-  throw new StatuspageUnreadableException(problem, path, status);
+  const problem = status === 403 ? SourceProblem.keyRefused : SourceProblem.pageMissing;
+  throw new SourceUnreadableException(problem, path, status);
 }
 
 /** @returns the rows of an answer, under the page's id when it is a single object. */
@@ -187,7 +187,7 @@ function toItems(
   pageId: string,
   { kind, paging }: IStatuspageList,
   path: string,
-  answer: IStatuspageAnswer,
+  answer: ISourceAnswer,
 ): IImportItem[] {
   const found =
     paging === null

@@ -114,9 +114,9 @@ export type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcom
 export type { IStatusRestoreRequest } from './interfaces/i-status-restore-request.js';
 export type { IStatusServeRequest } from './interfaces/i-status-serve-request.js';
 export type {
-  IStatuspageImportOutcome,
-  IStatuspageImportRequest,
-} from './interfaces/i-statuspage-import-request.js';
+  IStatusImportOutcome,
+  IStatusImportRequest,
+} from './interfaces/i-status-import-request.js';
 export type { IStoreKey } from './interfaces/i-store-key.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWorkspaceStatus } from './interfaces/i-workspace-status.js';

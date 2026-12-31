@@ -27,10 +27,7 @@ import type { IStatusPublishRequest } from './i-status-publish-request.js';
 import type { IStatusRestoreOutcome } from './i-status-restore-outcome.js';
 import type { IStatusRestoreRequest } from './i-status-restore-request.js';
 import type { IStatusServeRequest } from './i-status-serve-request.js';
-import type {
-  IStatuspageImportOutcome,
-  IStatuspageImportRequest,
-} from './i-statuspage-import-request.js';
+import type { IStatusImportOutcome, IStatusImportRequest } from './i-status-import-request.js';
 
 /** The status page as the front ends reach it, what `IStainlexCore.loadStatus` gives (F50, design part 1 §3). */
 export interface IStatusCore {
@@ -127,10 +124,7 @@ export interface IStatusCore {
    * @param signal - stops it. What was read or written stays, and the next run goes on from there.
    * @returns how it ended; rejects when Statuspage cannot be read, another import runs, or the database cannot be used.
    */
-  importStatuspage(
-    request: IStatuspageImportRequest,
-    signal: AbortSignal,
-  ): Promise<IStatuspageImportOutcome>;
+  importPage(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome>;
 
   /**
    * Copies the database to the private store of `backupTo` now (`status backup`).

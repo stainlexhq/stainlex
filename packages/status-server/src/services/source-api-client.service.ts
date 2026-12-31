@@ -1,13 +1,13 @@
 import type { IMonitorHttpExchange } from '@stainlex/monitor';
 
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
-import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { JsonValue } from '../interfaces/i-json-value.js';
 import type {
-  IStatuspageAnswer,
-  IStatuspageClientParts,
-} from '../interfaces/i-statuspage-client-parts.js';
+  ISourceAnswer,
+  ISourceApiClientParts,
+} from '../interfaces/i-source-api-client-parts.js';
 
 const { baseUrl, busyStatuses, busyWaitMs, failureWaitMs, intervalMs, timeoutMs, triesAtMost } =
   statuspageApi;
@@ -23,12 +23,12 @@ const unauthorizedStatus = 401;
  * and no log, and neither is what came back, which may hold addresses. After too many requests, or a failure that may pass, it
  * waits and asks again, five times in all.
  */
-export class StatuspageClient {
+export class SourceApiClient {
   /** Before then nothing is asked. */
   private nextRequestAtMs: number;
 
   /** @param parts - the key, and what the client works with. */
-  constructor(private readonly parts: IStatuspageClientParts) {
+  constructor(private readonly parts: ISourceApiClientParts) {
     // An import that was stopped a moment ago may just have asked something.
     this.nextRequestAtMs = this.nowMs + intervalMs;
   }
@@ -38,17 +38,17 @@ export class StatuspageClient {
    *
    * @param path - what, below the address of the API. It must hold no secret.
    * @returns the answer: 200, or a refusal that is about this one thing. Rejects with the signal's reason after a stop.
-   * @throws {StatuspageUnreadableException} when the key is refused, or the trouble does not pass.
+   * @throws {SourceUnreadableException} when the key is refused, or the trouble does not pass.
    */
-  async read(path: string): Promise<IStatuspageAnswer> {
+  async read(path: string): Promise<ISourceAnswer> {
     for (let tryNumber = 1; ; tryNumber += 1) {
       const exchange = await this.request(path);
       const trouble = findPassingTrouble(exchange);
       if (trouble === null) return toAnswer(path, exchange);
       if (tryNumber === triesAtMost) {
-        throw new StatuspageUnreadableException(trouble, path, exchange.status);
+        throw new SourceUnreadableException(trouble, path, exchange.status);
       }
-      const waitMs = trouble === StatuspageProblem.tooBusy ? busyWaitMs : failureWaitMs;
+      const waitMs = trouble === SourceProblem.tooBusy ? busyWaitMs : failureWaitMs;
       this.nextRequestAtMs = this.nowMs + waitMs;
     }
   }
@@ -87,19 +87,19 @@ export class StatuspageClient {
 }
 
 /** @returns the trouble of an answer that is worth asking for again; `null` for any other. */
-function findPassingTrouble({ failure, status }: IMonitorHttpExchange): StatuspageProblem | null {
-  if (busyStatuses.includes(status)) return StatuspageProblem.tooBusy;
-  return failure !== null || status >= 500 ? StatuspageProblem.noAnswer : null;
+function findPassingTrouble({ failure, status }: IMonitorHttpExchange): SourceProblem | null {
+  if (busyStatuses.includes(status)) return SourceProblem.tooBusy;
+  return failure !== null || status >= 500 ? SourceProblem.noAnswer : null;
 }
 
 /** @returns the answer; throws when it is about the key, or no JSON. */
-function toAnswer(path: string, { body, status }: IMonitorHttpExchange): IStatuspageAnswer {
+function toAnswer(path: string, { body, status }: IMonitorHttpExchange): ISourceAnswer {
   if (status === unauthorizedStatus) {
-    throw new StatuspageUnreadableException(StatuspageProblem.keyRefused, path, status);
+    throw new SourceUnreadableException(SourceProblem.keyRefused, path, status);
   }
   try {
     return { status, document: JSON.parse(new TextDecoder().decode(body)) as JsonValue };
   } catch {
-    throw new StatuspageUnreadableException(StatuspageProblem.answerUnknown, path, status);
+    throw new SourceUnreadableException(SourceProblem.answerUnknown, path, status);
   }
 }

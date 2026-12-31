@@ -8,7 +8,7 @@ import type { IStatusServerModule } from '@stainlex/status-server';
 import { stainlexVersion } from './constants/stainlex-version.constant.js';
 import type { ICoreOptions } from './interfaces/i-core-options.js';
 import { EnvService } from './services/env.service.js';
-import { StatuspageImportService } from './services/statuspage-import.service.js';
+import { StatusImportService } from './services/status-import.service.js';
 import { createPageStoreService } from './status-store-clients.wiring.js';
 
 /**
@@ -20,14 +20,14 @@ import { createPageStoreService } from './status-store-clients.wiring.js';
  * @param serverModule - the admin, which has the import.
  * @returns the service. It is loaded only when the command runs.
  */
-export function createStatuspageImportService(
+export function createStatusImportService(
   options: ICoreOptions,
   httpRequester: IHttpRequester,
   statusModule: IStatusModule,
   serverModule: IStatusServerModule,
-): StatuspageImportService {
+): StatusImportService {
   const runnersModule = createStatusRunnersModule();
-  return new StatuspageImportService({
+  return new StatusImportService({
     ...{ statusModule, serverModule, httpRequester },
     openDatabase: (filePath) => runnersModule.openStatusDatabase(filePath),
     pageStoreService: createPageStoreService(options, httpRequester),

@@ -63,7 +63,7 @@ import { TellChoiceService } from './services/tell-choice.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
-import { createStatuspageImportTools } from './statuspage-import-tools.module.js';
+import { createStatusImportTools } from './status-import-tools.module.js';
 import {
   createSubscriberScreenRoutes,
   createSubscriberHostTools,
@@ -180,7 +180,7 @@ function createHostServices(
   | 'createDoctor'
   | 'createExportService'
   | 'createRestoreMarkService'
-  | 'createStatuspageImportTools'
+  | 'createStatusImportTools'
   | 'createSubscriberTools'
 > {
   const { clock, random, secretSource } = parts;
@@ -189,7 +189,7 @@ function createHostServices(
     createExportService: ({ reader }) => new ExportService(reader),
     createSubscriberTools: (store) =>
       createSubscriberHostTools(store, { clock, random, secretSource }),
-    createStatuspageImportTools: (options) => createStatuspageImportTools(options, parts),
+    createStatusImportTools: (options) => createStatusImportTools(options, parts),
     createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
   };

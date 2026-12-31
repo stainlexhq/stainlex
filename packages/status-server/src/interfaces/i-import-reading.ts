@@ -1,4 +1,4 @@
-import type { StatuspageClient } from '../services/statuspage-client.service.js';
+import type { SourceApiClient } from '../services/source-api-client.service.js';
 
 /** What is to be read. */
 export interface IImportRequest {
@@ -26,5 +26,5 @@ export interface IImportRun {
   /** The id of the page in Statuspage. */
   pageId: string;
   /** Asks Statuspage, with the key of this reading. */
-  client: StatuspageClient;
+  client: SourceApiClient;
 }

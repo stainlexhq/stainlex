@@ -9,9 +9,9 @@ import type {
   IStatuspageComponent,
   IStatuspageUptime,
 } from '../interfaces/i-statuspage-component.js';
-import type { IStatuspageAnswer } from '../interfaces/i-statuspage-client-parts.js';
+import type { ISourceAnswer } from '../interfaces/i-source-api-client-parts.js';
 import type { ImportStagingService } from './import-staging.service.js';
-import { assertAnswered } from './statuspage-answer.function.js';
+import { assertAnswered } from './source-answer.function.js';
 
 type UptimeItem = IImportItem<ImportItemKind.uptime | ImportItemKind.dayUnderWay>;
 
@@ -126,7 +126,7 @@ export class ImportUptimeReaderService {
 /** @returns the downtime in an answer; `null` twice when Statuspage gives none of this component. */
 function toSums(
   path: string,
-  answer: IStatuspageAnswer,
+  answer: ISourceAnswer,
 ): Pick<IImportUptime, 'majorSeconds' | 'partialSeconds'> {
   if (refusalStatuses.includes(answer.status)) return { majorSeconds: null, partialSeconds: null };
   assertAnswered(path, answer);

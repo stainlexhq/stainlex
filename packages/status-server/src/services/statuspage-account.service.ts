@@ -1,12 +1,12 @@
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
-import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { IAccountPage } from '../interfaces/i-import-run.js';
-import type { IStatuspageClientParts } from '../interfaces/i-statuspage-client-parts.js';
+import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { isPrivatePage } from './import-facts.function.js';
-import { requireRows } from './statuspage-answer.function.js';
-import { StatuspageClient } from './statuspage-client.service.js';
+import { requireRows } from './source-answer.function.js';
+import { SourceApiClient } from './source-api-client.service.js';
 
 /** The statuses that say that a key may not see the pages of its account. */
 const refusedStatuses: readonly number[] = [403, 404];
@@ -15,7 +15,7 @@ const refusedStatuses: readonly number[] = [403, 404];
 export class StatuspageAccountService {
   /** @param clientParts - what calls Statuspage. */
   constructor(
-    private readonly clientParts: Pick<IStatuspageClientParts, 'clock' | 'httpRequester' | 'pause'>,
+    private readonly clientParts: Pick<ISourceApiClientParts, 'clock' | 'httpRequester' | 'pause'>,
   ) {}
 
   /**
@@ -26,20 +26,20 @@ export class StatuspageAccountService {
    *
    * @param request - the key, and what stops the reading.
    * @returns every page of the account, in Statuspage's order; what was read by then after a stop.
-   * @throws {StatuspageUnreadableException} when the key is refused, or Statuspage cannot be read.
+   * @throws {SourceUnreadableException} when the key is refused, or Statuspage cannot be read.
    */
   async listPages({
     apiKey,
     signal,
-  }: Pick<IStatuspageClientParts, 'apiKey' | 'signal'>): Promise<readonly IAccountPage[]> {
+  }: Pick<ISourceApiClientParts, 'apiKey' | 'signal'>): Promise<readonly IAccountPage[]> {
     const beforeRequest = (): Promise<void> => Promise.resolve();
-    const client = new StatuspageClient({ ...this.clientParts, apiKey, signal, beforeRequest });
+    const client = new SourceApiClient({ ...this.clientParts, apiKey, signal, beforeRequest });
     const pages = new Map<string, IAccountPage>();
     for (let number = 1; ; number += 1) {
       const path = `/pages?per_page=${String(statuspageApi.pageSize)}&page=${String(number)}`;
       const answer = await client.read(path);
       if (refusedStatuses.includes(answer.status)) {
-        throw new StatuspageUnreadableException(StatuspageProblem.keyRefused, path, answer.status);
+        throw new SourceUnreadableException(SourceProblem.keyRefused, path, answer.status);
       }
       const rows = requireRows(path, answer).filter(({ id }) => !pages.has(id));
       if (rows.length === 0) return [...pages.values()];

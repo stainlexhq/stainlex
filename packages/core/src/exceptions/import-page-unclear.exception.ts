@@ -2,7 +2,7 @@ import { DomainException } from '@stainlex/diagnostics';
 import type { IAccountPage } from '@stainlex/status-server';
 
 /** Raised when a Statuspage account has several pages, and the command does not say which one it is (F50, design appendix §C). */
-export class StatuspagePageUnclearException extends DomainException {
+export class ImportPageUnclearException extends DomainException {
   readonly code = 'statuspagePageUnclear';
 
   readonly exitCode = 2;

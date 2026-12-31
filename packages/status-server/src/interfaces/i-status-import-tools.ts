@@ -2,11 +2,11 @@ import type { IStatusStore } from '@stainlex/status';
 
 import type { IImportReport } from './i-import-report.js';
 import type { IImportResult } from './i-import-run.js';
-import type { IStatuspageImport, IStatuspageImportParts } from './i-statuspage-import.js';
+import type { IStatusImport, IStatusImportParts } from './i-status-import.js';
 
 /** What the command that imports from Statuspage needs of its host (F50, design appendix §C). */
-export interface IStatuspageImportToolOptions extends Pick<
-  IStatuspageImportParts,
+export interface IStatusImportToolOptions extends Pick<
+  IStatusImportParts,
   'guardedFetch' | 'httpRequester' | 'publishTarget' | 'reportFailure'
 > {
   /** The store of the open status database. */
@@ -14,8 +14,8 @@ export interface IStatuspageImportToolOptions extends Pick<
 }
 
 /** What the command on the server works with. It needs no running admin, and may run beside one. */
-export interface IStatuspageImportTools extends Pick<
-  IStatuspageImport,
+export interface IStatusImportTools extends Pick<
+  IStatusImport,
   'previews' | 'readings' | 'writer'
 > {
   /** Says in one line how far the reading is; `null` before there is anything to say. */

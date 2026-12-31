@@ -1,16 +1,16 @@
 import {
   isStatuspageKey,
-  type IStatuspageImportTools,
+  type IStatusImportTools,
   OldSubscriberChoice,
 } from '@stainlex/status-server';
 
-import { StatuspageKeyRefusedException } from '../exceptions/statuspage-key-refused.exception.js';
-import { StatuspagePageUnclearException } from '../exceptions/statuspage-page-unclear.exception.js';
+import { ImportKeyRefusedException } from '../exceptions/import-key-refused.exception.js';
+import { ImportPageUnclearException } from '../exceptions/import-page-unclear.exception.js';
 import type {
-  IStatuspageImportOutcome,
-  IStatuspageImportRequest,
-} from '../interfaces/i-statuspage-import-request.js';
-import type { IStatuspageImportServiceParts } from '../interfaces/i-statuspage-import-service-parts.js';
+  IStatusImportOutcome,
+  IStatusImportRequest,
+} from '../interfaces/i-status-import-request.js';
+import type { IStatusImportServiceParts } from '../interfaces/i-status-import-service-parts.js';
 
 /** How often the command says how far it is. */
 const progressMs = 15_000;
@@ -18,12 +18,12 @@ const progressMs = 15_000;
 /** How old a finished reading may be to be used again: time enough to read the output of `--dry-run`. */
 const finishedKeptMs = 3_600_000;
 
-const stopped: IStatuspageImportOutcome = { report: null, result: null, text: '' };
+const stopped: IStatusImportOutcome = { report: null, result: null, text: '' };
 
 /** Imports a page from Atlassian Statuspage on the host, beside a running server or without one (F50, design part 3 §13). */
-export class StatuspageImportService {
+export class StatusImportService {
   /** @param parts - the admin's module and the adapters. */
-  constructor(private readonly parts: IStatuspageImportServiceParts) {}
+  constructor(private readonly parts: IStatusImportServiceParts) {}
 
   /**
    * Reads the page, and imports it unless it is a dry run.
@@ -31,21 +31,18 @@ export class StatuspageImportService {
    * @param request - which page, and where to.
    * @param signal - stops it; what was read or written stays.
    * @returns how it ended.
-   * @throws {StatuspageKeyRefusedException} when there is no key that can be sent.
-   * @throws {StatuspagePageUnclearException} when the account has several pages and none was named.
+   * @throws {ImportKeyRefusedException} when there is no key that can be sent.
+   * @throws {ImportPageUnclearException} when the account has several pages and none was named.
    */
-  async import(
-    request: IStatuspageImportRequest,
-    signal: AbortSignal,
-  ): Promise<IStatuspageImportOutcome> {
+  async import(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome> {
     const apiKey = this.parts.readKey()?.trim() ?? '';
-    if (!isStatuspageKey(apiKey)) throw new StatuspageKeyRefusedException(apiKey !== '');
+    if (!isStatuspageKey(apiKey)) throw new ImportKeyRefusedException(apiKey !== '');
     const { databasePath, directory, storeAddress } = request;
     const { guardedFetch, httpRequester, openDatabase, pageStoreService } = this.parts;
     const publishTarget = pageStoreService.open(storeAddress, directory, () => undefined);
     const database = await openDatabase(databasePath);
     try {
-      const tools = this.parts.serverModule.createStatuspageImportTools({
+      const tools = this.parts.serverModule.createStatusImportTools({
         ...{ store: this.parts.statusModule.createStore(database), publishTarget },
         ...{ guardedFetch, httpRequester },
         // An image that was not kept stands in the report.
@@ -60,9 +57,9 @@ export class StatuspageImportService {
 
   /** Reads the page, and says how far it is. @returns the import; `null` after a stop. */
   private async read(
-    { describeProgress, readings }: IStatuspageImportTools,
+    { describeProgress, readings }: IStatusImportTools,
     apiKey: string,
-    { onProgress, pageId }: IStatuspageImportRequest,
+    { onProgress, pageId }: IStatusImportRequest,
     signal: AbortSignal,
   ): Promise<string | null> {
     const tellProgress = async (): Promise<void> => {
@@ -73,7 +70,7 @@ export class StatuspageImportService {
     try {
       const reading = await readings.read({
         ...{ apiKey, pageId, signal, finishedKeptMs },
-        choosePage: (pages) => Promise.reject(new StatuspagePageUnclearException(pages)),
+        choosePage: (pages) => Promise.reject(new ImportPageUnclearException(pages)),
       });
       return reading?.isComplete === true ? reading.importId : null;
     } finally {
@@ -82,11 +79,11 @@ export class StatuspageImportService {
   }
 
   private async write(
-    { describeReport, describeResult, previews, writer }: IStatuspageImportTools,
+    { describeReport, describeResult, previews, writer }: IStatusImportTools,
     importId: string,
-    { isDryRun, oldSubscribers }: IStatuspageImportRequest,
+    { isDryRun, oldSubscribers }: IStatusImportRequest,
     signal: AbortSignal,
-  ): Promise<IStatuspageImportOutcome> {
+  ): Promise<IStatusImportOutcome> {
     const report = await previews.createReport(importId);
     if (report === null) return stopped;
     const isQuestionOpen = report.question !== null && oldSubscribers === null;

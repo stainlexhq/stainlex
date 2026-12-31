@@ -55,16 +55,13 @@ export type { IGuardedAnswer } from './interfaces/i-guarded-answer.js';
 export { GuardedFetchProblem } from './enums/guarded-fetch-problem.enum.js';
 export { GuardedFetchFailedException } from './exceptions/guarded-fetch-failed.exception.js';
 export { isStatuspageKey } from './services/is-statuspage-key.function.js';
-export { createStatuspageImport } from './statuspage-import.module.js';
+export { createStatusImport } from './status-import.module.js';
 export type { IAccountPage, IImportResult } from './interfaces/i-import-run.js';
 export type {
-  IStatuspageImportToolOptions,
-  IStatuspageImportTools,
-} from './interfaces/i-statuspage-import-tools.js';
-export type {
-  IStatuspageImport,
-  IStatuspageImportParts,
-} from './interfaces/i-statuspage-import.js';
+  IStatusImportToolOptions,
+  IStatusImportTools,
+} from './interfaces/i-status-import-tools.js';
+export type { IStatusImport, IStatusImportParts } from './interfaces/i-status-import.js';
 export type {
   IImportedPage,
   IImportProblem,

@@ -16,7 +16,7 @@ import type { IStatusCore } from './interfaces/i-status-core.js';
 import type { IStatusEmergencyPublishOutcome } from './interfaces/i-status-emergency-publish-outcome.js';
 import type { IStatusInitOutcome } from './interfaces/i-status-init-outcome.js';
 import type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
-import type { IStatuspageImportOutcome } from './interfaces/i-statuspage-import-request.js';
+import type { IStatusImportOutcome } from './interfaces/i-status-import-request.js';
 import type { StatusAdminClientService } from './services/status-admin-client.service.js';
 import type { StatusEmergencyService } from './services/status-emergency.service.js';
 import type { StatusPublishService } from './services/status-publish.service.js';
@@ -143,7 +143,7 @@ function createDatabaseCommands(
   httpRequester: IHttpRequester,
   statusModule: IStatusModule,
   loadServerModule: () => Promise<IStatusServerModule>,
-): Pick<IStatusCore, 'backUp' | 'importStatuspage' | 'restore'> {
+): Pick<IStatusCore, 'backUp' | 'importPage' | 'restore'> {
   return {
     backUp: async (request): Promise<IMadeBackup> => {
       const { createStatusBackupService } = await import('./status-backup.wiring.js');
@@ -152,10 +152,10 @@ function createDatabaseCommands(
         request,
       );
     },
-    importStatuspage: async (request, signal): Promise<IStatuspageImportOutcome> => {
-      const { createStatuspageImportService } = await import('./statuspage-import.wiring.js');
+    importPage: async (request, signal): Promise<IStatusImportOutcome> => {
+      const { createStatusImportService } = await import('./status-import.wiring.js');
       const serverModule = await loadServerModule();
-      return createStatuspageImportService(
+      return createStatusImportService(
         ...([options, httpRequester, statusModule, serverModule] as const),
       ).import(request, signal);
     },

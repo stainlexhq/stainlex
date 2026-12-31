@@ -9,12 +9,12 @@ import type { ImportResultContentService } from '../services/import-result-conte
 import type { ImportRunService } from '../services/import-run.service.js';
 import type { ImportStartContentService } from '../services/import-start-content.service.js';
 import type { SafeHtml } from '../services/safe-html.function.js';
-import type { IStatuspageImport } from './i-statuspage-import.js';
+import type { IStatusImport } from './i-status-import.js';
 
 /** What the screen of the import works with (F50, design appendix §D, screen 11). */
 export interface IImportScreenParts {
   /** Says how far the import is, and what it will do. */
-  importer: Pick<IStatuspageImport, 'choices' | 'previews' | 'standings'>;
+  importer: Pick<IStatusImport, 'choices' | 'previews' | 'standings'>;
   /** Runs it behind the answers. */
   runs: ImportRunService;
   reader: IStatusReader;

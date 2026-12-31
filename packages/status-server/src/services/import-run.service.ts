@@ -3,11 +3,11 @@ import { logLine } from '@stainlex/status';
 
 import { importRules } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
-import { statuspageProblemWords } from '../constants/statuspage-problem-words.constant.js';
+import { sourceProblemWords } from '../constants/source-problem-words.constant.js';
 import { ImportStage } from '../enums/import-stage.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
-import { StatuspageUnreadableException } from '../exceptions/statuspage-unreadable.exception.js';
+import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type {
   IAccountPage,
   IImportRunParts,
@@ -190,8 +190,8 @@ export class ImportRunService {
 
   /** @returns why the work failed, for whoever looks at the screen. What nobody foresaw goes to the log, without its text. */
   private describe(error: unknown): string {
-    if (error instanceof StatuspageUnreadableException) {
-      return statuspageProblemWords[error.problem];
+    if (error instanceof SourceUnreadableException) {
+      return sourceProblemWords[error.problem];
     }
     if (error instanceof DomainException) return error.message;
     this.parts.reportFailure(logLine`The import failed: ${describeError(error)}`);

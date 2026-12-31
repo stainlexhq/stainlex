@@ -1,7 +1,7 @@
 import { DomainException } from '@stainlex/diagnostics';
 
-import { statuspageProblemWords } from '../constants/statuspage-problem-words.constant.js';
-import type { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+import { sourceProblemWords } from '../constants/source-problem-words.constant.js';
+import type { SourceProblem } from '../enums/source-problem.enum.js';
 
 /**
  * Raised when Statuspage cannot be read (F50, design part 3 §13). What was read before stays.
@@ -9,7 +9,7 @@ import type { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
  * @remarks
  * It carries what was asked for, never the key nor what came back.
  */
-export class StatuspageUnreadableException extends DomainException {
+export class SourceUnreadableException extends DomainException {
   readonly code = 'statuspageUnreadable';
 
   readonly exitCode = 1;
@@ -20,11 +20,11 @@ export class StatuspageUnreadableException extends DomainException {
    * @param status - the HTTP status; `0` for no answer.
    */
   constructor(
-    readonly problem: StatuspageProblem,
+    readonly problem: SourceProblem,
     path: string,
     status: number,
   ) {
     const answer = status === 0 ? 'no answer' : `HTTP ${String(status)}`;
-    super(`${statuspageProblemWords[problem]} (${answer} for ${path})`);
+    super(`${sourceProblemWords[problem]} (${answer} for ${path})`);
   }
 }

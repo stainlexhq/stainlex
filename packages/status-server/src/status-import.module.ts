@@ -1,9 +1,6 @@
 import type { IStatusStore } from '@stainlex/status';
 
-import type {
-  IStatuspageImport,
-  IStatuspageImportParts,
-} from './interfaces/i-statuspage-import.js';
+import type { IStatusImport, IStatusImportParts } from './interfaces/i-status-import.js';
 import { HtmlToMarkdownService } from './services/html-to-markdown.service.js';
 import { ImageUploadService } from './services/image-upload.service.js';
 import { ImportChangeService } from './services/import-change.service.js';
@@ -35,14 +32,14 @@ import { TeamImageService } from './services/team-image.service.js';
 
 /** The services that write what was read, each its own kind. */
 type StatuspageWriters = Pick<
-  IStatuspageImport,
+  IStatusImport,
   'components' | 'downtimes' | 'incidents' | 'pages' | 'subscribers' | 'templates' | 'uptimes'
 >;
 
 /** @returns what brings the subscribers over. */
 function createSubscriberImport(
   store: IStatusStore,
-  { clock, contents, random, secretSource }: IStatuspageImportParts,
+  { clock, contents, random, secretSource }: IStatusImportParts,
   staging: ImportStagingService,
   choices: ImportChoiceService,
 ): ImportSubscriberService {
@@ -60,7 +57,7 @@ function createSubscriberImport(
 /** @returns what writes each kind of thing. */
 function createWriters(
   { reader }: IStatusStore,
-  parts: IStatuspageImportParts,
+  parts: IStatusImportParts,
   staging: ImportStagingService,
   subscribers: ImportSubscriberService,
 ): StatuspageWriters {
@@ -94,10 +91,7 @@ function createWriters(
  * @returns what reads an account, what keeps it until the import ends, what says beforehand what the import will do, and what
  *   writes it.
  */
-export function createStatuspageImport(
-  store: IStatusStore,
-  parts: IStatuspageImportParts,
-): IStatuspageImport {
+export function createStatusImport(store: IStatusStore, parts: IStatusImportParts): IStatusImport {
   const { clock, httpRequester, random } = parts;
   const { leases, reader } = store;
   const staging = new ImportStagingService(store, clock, random);

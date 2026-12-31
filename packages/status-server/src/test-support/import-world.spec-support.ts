@@ -11,8 +11,8 @@ import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { IImportProblem } from '../interfaces/i-import-writing.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
-import type { Pause } from '../interfaces/i-statuspage-client-parts.js';
-import type { IStatuspageImport } from '../interfaces/i-statuspage-import.js';
+import type { Pause } from '../interfaces/i-source-api-client-parts.js';
+import type { IStatusImport } from '../interfaces/i-status-import.js';
 import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscriber.js';
 import { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
@@ -22,7 +22,7 @@ import type { ImportSubscriberService } from '../services/import-subscriber.serv
 import { ImportUptimeReaderService } from '../services/import-uptime-reader.service.js';
 import { PublishingPartService } from '../services/publishing-part.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
-import { createStatuspageImport } from '../statuspage-import.module.js';
+import { createStatusImport } from '../status-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import {
@@ -76,7 +76,7 @@ export class ImportWorld {
   readonly contents: IStatusContentServices;
 
   /** The import as the module builds it. */
-  readonly importer: IStatuspageImport;
+  readonly importer: IStatusImport;
 
   private constructor(
     readonly access: AdminAccess,
@@ -86,7 +86,7 @@ export class ImportWorld {
     this.staging = new ImportStagingService(server.store, clock, new CountingRandom());
     this.choices = new ImportChoiceService(this.staging);
     this.contents = createStatusModule(access.parts).createContentServices(server.store);
-    this.importer = createStatuspageImport(server.store, {
+    this.importer = createStatusImport(server.store, {
       ...{ clock, contents: this.contents, httpRequester: statuspage, guardedFetch: this.images },
       ...{ publishTarget: access.publishTarget, secretSource: new WebCryptoSecretSource() },
       random: new CountingRandom(5),

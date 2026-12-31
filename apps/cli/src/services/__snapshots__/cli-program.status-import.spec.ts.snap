@@ -1,0 +1,1091 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > dry run as JSON 1`] = `
+"{
+  "schemaVersion": 8,
+  "isRecorded": false,
+  "pageName": "Larkmoor",
+  "lines": [
+    {
+      "subject": "pageSettings",
+      "outcome": "carried",
+      "code": null,
+      "count": null,
+      "title": "Name and settings",
+      "text": "Name and time zone (UTC).",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "linkColour",
+      "outcome": "carried",
+      "code": null,
+      "count": null,
+      "title": "Link colour",
+      "text": "#1868db becomes the one colour of your page: links, buttons and emails follow it.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "images",
+      "outcome": "carried",
+      "code": null,
+      "count": 0,
+      "title": "Images",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "components",
+      "outcome": "carried",
+      "code": null,
+      "count": 7,
+      "title": "7 components",
+      "text": "With their order, descriptions and start dates, and 1 group.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "uptime",
+      "outcome": "carried",
+      "code": null,
+      "count": 6,
+      "title": "Uptime of 6 components",
+      "text": "One total for each day, 2 Oct 2026 to 30 Dec 2026. Later days are worked out here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidents",
+      "outcome": "carried",
+      "code": null,
+      "count": 10,
+      "title": "10 incidents",
+      "text": "With all updates, at the same addresses. The history goes back to 5 Feb 2024. 3 are still open, and will be open here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "maintenances",
+      "outcome": "carried",
+      "code": null,
+      "count": 5,
+      "title": "5 maintenances",
+      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and will run here. Status updates about them are off until you switch them on here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "postmortems",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 postmortem",
+      "text": "Shown with the incident, as at Statuspage.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "templates",
+      "outcome": "carried",
+      "code": null,
+      "count": 3,
+      "title": "3 templates",
+      "text": "With their texts and components.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "emailSubscribers",
+      "outcome": "carried",
+      "code": null,
+      "count": 2,
+      "title": "2 email subscribers",
+      "text": "With the components they chose.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "refreshedSubscribers",
+      "outcome": "carried",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers who came before",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "refusedAddresses",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 address that refuses email",
+      "text": "Set aside here too: nothing is sent there.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleWhoLeft",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 person who left",
+      "text": "Only a code made from each address is kept, so that nobody writes to them again.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "privatePage",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "A page for some readers only",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "heldSubscribers",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers by text message, webhook or Teams",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "onlyWhenDegraded",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 component that shows only during trouble",
+      "text": "The setting is kept. Until then nothing is hidden.",
+      "names": [
+        "Batch exports"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidentMetadata",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 incident with metadata",
+      "text": "It is kept. Until then nobody sees it here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "mailLook",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Look of your emails",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "signUpSwitches",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Ways to follow that you switched off",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "templateFolders",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "0 templates in folders",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "metrics",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 metric",
+      "text": "Not kept: to be set up again then. Statuspage never gives the figures of the past.",
+      "names": [
+        "Response time"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "posts",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Posts to X",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "automationAddresses",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Email addresses that change a component",
+      "text": "They belong to Statuspage. If a tool of yours writes to one, use the API until then.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "followedCompanies",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Components that follow another company",
+      "text": "They come over as ordinary ones, since Statuspage does not say which they are. To follow a company now, add its page to the status hub.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidentFollowers",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "People who follow one incident only",
+      "text": "They are not read. They hear no more of that incident.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "audience",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Readers and groups of an audience page",
+      "text": "If each reader sees other parts of your page, stay with Statuspage until then.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "refusedLists",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "What Statuspage refused to give",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unreadSubscribers",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers more than Statuspage listed",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "timeZone",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Time zone",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "postmortemDrafts",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 1,
+      "title": "1 postmortem nobody published",
+      "text": "Drafts stay behind. Copy the text from Statuspage if you still want it.",
+      "names": [
+        "Backfilled outage"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "emptyEvents",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 incidents without an update",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "subscribeAgain",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers in Slack or Teams",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleWhoLeftHere",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 people who left here",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleAskedBefore",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 people who were asked before",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "knownSubscribers",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers who are here already",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "goneChoices",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers: what they chose is gone",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unusableAddresses",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 addresses that cannot be used",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unconfirmedSubscribers",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 2,
+      "title": "2 people who never confirmed",
+      "text": "They never said yes, so they are not read.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "hiddenUptime",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 1,
+      "title": "Uptime of 1 component",
+      "text": "Statuspage gives it only for components whose uptime is shown.",
+      "names": [
+        "Batch exports"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "lostOutages",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "An outage of 0 components",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "otherImages",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Other images",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "otherColours",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 11,
+      "title": "11 other colours",
+      "text": "For background, text, light text, green, yellow, orange, blue, red, borders, charts and days without data. Your page has its own; change them with your own CSS in the settings.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "senderAddress",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Address your emails come from",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "teamMembers",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Your team",
+      "text": "Add the people who work on your page under People and keys.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "customCode",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Your own CSS and HTML, sign-in, domain and integrations",
+      "text": "Statuspage does not give them. Copy your CSS and HTML into the settings, and set up the rest anew.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "statusChanges",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Status changes without an incident",
+      "text": "Statuspage does not list them. They count in the uptime of their day.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "updateAuthors",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Who wrote an update",
+      "text": "Statuspage does not say.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "logs",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Activity log and page views",
+      "text": "Statuspage has no way to take them out.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "shortLinks",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Short links (stspg.io)",
+      "text": "They belong to Atlassian and end with your page there.",
+      "names": [],
+      "unnamedCount": 0
+    }
+  ],
+  "added": [],
+  "refreshed": [],
+  "problems": [],
+  "otherPages": [],
+  "question": {
+    "count": 2,
+    "title": "2 people were added before 29 February 2024",
+    "text": "Until that day a team could add people without asking them, and Statuspage does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes."
+  }
+}
+"
+`;
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > help 1`] = `
+"Usage: stainlex status import statuspage [options]
+
+Import your page from Atlassian Statuspage: its settings, components, uptime,
+incidents, planned downtime, templates and subscribers. The API key comes from
+the variable STATUSPAGE_API_KEY. Nobody is sent anything. Run it again to bring
+over what is new: what you changed here stays.
+
+Options:
+  --page <id>                   the page to import, when the account has several
+  --dry-run                     say what would come over, and change nothing
+  --old-subscribers <keep|ask>  what to do with people added before 29 February
+                                2024, perhaps without being asked (choices:
+                                "keep", "ask")
+  --state <file>                the database of the status page (default:
+                                "/state/status.sqlite")
+  -h, --help                    display help for command
+"
+`;
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > missing page 1`] = `
+"Reading your page at Statuspage, about one question each second. You can stop this: the next run goes on from there.
+error: The account of this API key has no page with this id. Look at the id in the address of the page in Statuspage. (HTTP 200 for /pages)
+"
+`;
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > no key 1`] = `
+"Reading your page at Statuspage, about one question each second. You can stop this: the next run goes on from there.
+error: STATUSPAGE_API_KEY is not set. An owner of your Statuspage account makes a key there. Give it to the command in that variable, and never as an argument.
+"
+`;
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > question 1`] = `
+"Import Larkmoor from Statuspage
+
+What comes over:
+  Name and settings. Name and time zone (UTC).
+  Link colour. #1868db becomes the one colour of your page: links, buttons and emails follow it.
+  7 components. With their order, descriptions and start dates, and 1 group.
+  Uptime of 6 components. One total for each day, 2 Oct 2026 to 30 Dec 2026. Later days are worked out here.
+  10 incidents. With all updates, at the same addresses. The history goes back to 5 Feb 2024. 3 are still open, and will be open here.
+  5 maintenances. Here they are called planned downtime. 2 are going on. 1 is still to come, and will run here. Status updates about them are off until you switch them on here.
+  1 postmortem. Shown with the incident, as at Statuspage.
+  3 templates. With their texts and components.
+  2 email subscribers. With the components they chose.
+  1 address that refuses email. Set aside here too: nothing is sent there.
+  1 person who left. Only a code made from each address is kept, so that nobody writes to them again.
+
+What waits for a later release:
+  1 component that shows only during trouble (Batch exports). The setting is kept. Until then nothing is hidden.
+  1 incident with metadata. It is kept. Until then nobody sees it here.
+  1 metric (Response time). Not kept: to be set up again then. Statuspage never gives the figures of the past.
+
+What stays at Statuspage:
+  1 postmortem nobody published (Backfilled outage). Drafts stay behind. Copy the text from Statuspage if you still want it.
+  2 people who never confirmed. They never said yes, so they are not read.
+  Uptime of 1 component (Batch exports). Statuspage gives it only for components whose uptime is shown.
+  11 other colours. For background, text, light text, green, yellow, orange, blue, red, borders, charts and days without data. Your page has its own; change them with your own CSS in the settings.
+
+What no import can bring:
+  Email addresses that change a component. They belong to Statuspage. If a tool of yours writes to one, use the API until then.
+  Components that follow another company. They come over as ordinary ones, since Statuspage does not say which they are. To follow a company now, add its page to the status hub.
+  People who follow one incident only. They are not read. They hear no more of that incident.
+  Readers and groups of an audience page. If each reader sees other parts of your page, stay with Statuspage until then.
+  Your team. Add the people who work on your page under People and keys.
+  Your own CSS and HTML, sign-in, domain and integrations. Statuspage does not give them. Copy your CSS and HTML into the settings, and set up the rest anew.
+  Status changes without an incident. Statuspage does not list them. They count in the uptime of their day.
+  Who wrote an update. Statuspage does not say.
+  Activity log and page views. Statuspage has no way to take them out.
+  Short links (stspg.io). They belong to Atlassian and end with your page there.
+
+2 people were added before 29 February 2024. Until that day a team could add people without asking them, and Statuspage does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.
+Nothing was changed. Run it again with --old-subscribers keep, or with --old-subscribers ask.
+Reading your page at Statuspage, about one question each second. You can stop this: the next run goes on from there.
+"
+`;
+
+exports[`stainlex status import statuspage (F50, task 1808) > says word for word what it said before (task 1906) > result as JSON 1`] = `
+"{
+  "schemaVersion": 8,
+  "isRecorded": true,
+  "pageName": "Larkmoor",
+  "lines": [
+    {
+      "subject": "privatePage",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "A page for some readers only",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "heldSubscribers",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers by text message, webhook or Teams",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "onlyWhenDegraded",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 component that shows only during trouble",
+      "text": "The setting is kept. Until then nothing is hidden.",
+      "names": [
+        "Batch exports"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidentMetadata",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 incident with metadata",
+      "text": "It is kept. Until then nobody sees it here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "mailLook",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Look of your emails",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "signUpSwitches",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Ways to follow that you switched off",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "templateFolders",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "0 templates in folders",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "metrics",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": 1,
+      "title": "1 metric",
+      "text": "Not kept: to be set up again then. Statuspage never gives the figures of the past.",
+      "names": [
+        "Response time"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "posts",
+      "outcome": "waiting",
+      "code": null,
+      "count": 0,
+      "title": "Posts to X",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "automationAddresses",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Email addresses that change a component",
+      "text": "They belong to Statuspage. If a tool of yours writes to one, use the API until then.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "followedCompanies",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Components that follow another company",
+      "text": "They are ordinary ones here, since Statuspage does not say which they are. To follow a company now, add its page to the status hub.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidentFollowers",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "People who follow one incident only",
+      "text": "They are not read. They hear no more of that incident.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "audience",
+      "outcome": "waiting",
+      "code": "Status/NotYetHonoured",
+      "count": null,
+      "title": "Readers and groups of an audience page",
+      "text": "If each reader sees other parts of your page, stay with Statuspage until then.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "refusedLists",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "What Statuspage refused to give",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unreadSubscribers",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers more than Statuspage listed",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "timeZone",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Time zone",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "postmortemDrafts",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 1,
+      "title": "1 postmortem nobody published",
+      "text": "Drafts stay behind. Copy the text from Statuspage if you still want it.",
+      "names": [
+        "Backfilled outage"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "emptyEvents",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 incidents without an update",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "subscribeAgain",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers in Slack or Teams",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleWhoLeftHere",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 people who left here",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleAskedBefore",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 people who were asked before",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "knownSubscribers",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers who are here already",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "goneChoices",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 subscribers: what they chose is gone",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unusableAddresses",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 addresses that cannot be used",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unconfirmedSubscribers",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 2,
+      "title": "2 people who never confirmed",
+      "text": "They never said yes, so they are not read.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "hiddenUptime",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 1,
+      "title": "Uptime of 1 component",
+      "text": "Statuspage gives it only for components whose uptime is shown.",
+      "names": [
+        "Batch exports"
+      ],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "lostOutages",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "An outage of 0 components",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "otherImages",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Other images",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "otherColours",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": 11,
+      "title": "11 other colours",
+      "text": "For background, text, light text, green, yellow, orange, blue, red, borders, charts and days without data. Your page has its own; change them with your own CSS in the settings.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "senderAddress",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "Address your emails come from",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "teamMembers",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Your team",
+      "text": "Add the people who work on your page under People and keys.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "customCode",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Your own CSS and HTML, sign-in, domain and integrations",
+      "text": "Statuspage does not give them. Copy your CSS and HTML into the settings, and set up the rest anew.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "statusChanges",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Status changes without an incident",
+      "text": "Statuspage does not list them. They count in the uptime of their day.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "updateAuthors",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Who wrote an update",
+      "text": "Statuspage does not say.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "logs",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Activity log and page views",
+      "text": "Statuspage has no way to take them out.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "shortLinks",
+      "outcome": "left",
+      "code": "Status/ImportIncomplete",
+      "count": null,
+      "title": "Short links (stspg.io)",
+      "text": "They belong to Atlassian and end with your page there.",
+      "names": [],
+      "unnamedCount": 0
+    }
+  ],
+  "added": [
+    {
+      "subject": "pageSettings",
+      "outcome": "carried",
+      "code": null,
+      "count": null,
+      "title": "Name and settings",
+      "text": "Name and time zone (UTC).",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "linkColour",
+      "outcome": "carried",
+      "code": null,
+      "count": null,
+      "title": "Link colour",
+      "text": "#1868db is now the one colour of your page: links, buttons and emails follow it.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "components",
+      "outcome": "carried",
+      "code": null,
+      "count": 7,
+      "title": "7 components",
+      "text": "With their order, descriptions and start dates, and 1 group.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "uptime",
+      "outcome": "carried",
+      "code": null,
+      "count": 6,
+      "title": "Uptime of 6 components",
+      "text": "One total for each day, 2 Oct 2026 to 30 Dec 2026. Later days are worked out here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "incidents",
+      "outcome": "carried",
+      "code": null,
+      "count": 10,
+      "title": "10 incidents",
+      "text": "With all updates, at the same addresses. The history goes back to 5 Feb 2024. 3 are open here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "maintenances",
+      "outcome": "carried",
+      "code": null,
+      "count": 5,
+      "title": "5 maintenances",
+      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and planned here. Status updates about them are off until you switch them on here.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "postmortems",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 postmortem",
+      "text": "Shown with the incident, as at Statuspage.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "templates",
+      "outcome": "carried",
+      "code": null,
+      "count": 3,
+      "title": "3 templates",
+      "text": "With their texts and components.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "emailSubscribers",
+      "outcome": "carried",
+      "code": null,
+      "count": 2,
+      "title": "2 email subscribers",
+      "text": "With the components they chose.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "refusedAddresses",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 address that refuses email",
+      "text": "Set aside here too: nothing is sent there.",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "peopleWhoLeft",
+      "outcome": "carried",
+      "code": null,
+      "count": 1,
+      "title": "1 person who left",
+      "text": "Only a code made from each address is kept, so that nobody writes to them again.",
+      "names": [],
+      "unnamedCount": 0
+    }
+  ],
+  "refreshed": [],
+  "problems": [],
+  "otherPages": [],
+  "question": null
+}
+"
+`;

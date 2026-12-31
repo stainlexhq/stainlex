@@ -11,7 +11,7 @@ import { ImportResultContentService } from './services/import-result-content.ser
 import { ImportRunService } from './services/import-run.service.js';
 import { ImportScreenService } from './services/import-screen.service.js';
 import { ImportStartContentService } from './services/import-start-content.service.js';
-import { createStatuspageImport } from './statuspage-import.module.js';
+import { createStatusImport } from './status-import.module.js';
 
 /** What the screen of the import takes from the other screens. */
 interface IImportScreenTools extends Pick<IImportScreenParts, 'pages' | 'shell'> {
@@ -35,7 +35,7 @@ export async function createImportRoutes(
 ): Promise<readonly Route[]> {
   const { guardedFetch, httpRequester, publicUrl, publishTarget, reportFailure, store } = options;
   const { reader } = store;
-  const importer = createStatuspageImport(store, {
+  const importer = createStatusImport(store, {
     ...{ httpRequester, guardedFetch, publishTarget, reportFailure },
     ...{ contents: content, clock, random, secretSource },
   });

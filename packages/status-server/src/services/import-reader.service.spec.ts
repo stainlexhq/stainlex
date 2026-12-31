@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
-import { StatuspageProblem } from '../enums/statuspage-problem.enum.js';
+import { SourceProblem } from '../enums/source-problem.enum.js';
 import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
 import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
@@ -354,9 +354,9 @@ describe('ImportReaderService (F50, task 1801)', () => {
     const { signal } = new AbortController();
     await expect(
       world.createReader().read({ pageId: 'zzzzzzzzzzzz', apiKey: standInKey, signal }),
-    ).rejects.toMatchObject({ problem: StatuspageProblem.pageMissing });
+    ).rejects.toMatchObject({ problem: SourceProblem.pageMissing });
     await expect(world.read(signal, 'anotherKey')).rejects.toMatchObject({
-      problem: StatuspageProblem.keyRefused,
+      problem: SourceProblem.keyRefused,
     });
   });
 

@@ -9,8 +9,8 @@ import type { ImportPreviewService } from '../services/import-preview.service.js
 import type { ImportStagingService } from '../services/import-staging.service.js';
 import type { IImportReport, IImportReportLine } from './i-import-report.js';
 import type { IImportProblem } from './i-import-writing.js';
-import type { IStatuspageClientParts } from './i-statuspage-client-parts.js';
-import type { IStatuspageImport } from './i-statuspage-import.js';
+import type { ISourceApiClientParts } from './i-source-api-client-parts.js';
+import type { IStatusImport } from './i-status-import.js';
 
 /** A page of a Statuspage account. */
 export interface IAccountPage {
@@ -24,7 +24,7 @@ export interface IAccountPage {
 }
 
 /** Which page of an account is to be read, and how. */
-export interface IAccountReadingRequest extends Pick<IStatuspageClientParts, 'apiKey' | 'signal'> {
+export interface IAccountReadingRequest extends Pick<ISourceApiClientParts, 'apiKey' | 'signal'> {
   /** The id of the page; `null` to find it out. */
   pageId: string | null;
   /** Asks a person which of several pages it is. @returns the page; `null` when nobody said so. */
@@ -122,7 +122,7 @@ export interface IImportWriteParts {
   previews: ImportPreviewService;
   /** What writes each kind of thing. */
   writers: Pick<
-    IStatuspageImport,
+    IStatusImport,
     'components' | 'downtimes' | 'incidents' | 'pages' | 'subscribers' | 'templates' | 'uptimes'
   >;
 }
@@ -135,7 +135,7 @@ export type IsStillSignedIn = () => Promise<boolean>;
 
 /** What the service works with that runs imports for the screen. */
 export interface IImportRunParts {
-  importer: Pick<IStatuspageImport, 'readings' | 'standings' | 'writer'>;
+  importer: Pick<IStatusImport, 'readings' | 'standings' | 'writer'>;
   reader: IStatusReader;
   runInBackground: RunInBackground;
   /** Ends whatever is under way when the server stops. */

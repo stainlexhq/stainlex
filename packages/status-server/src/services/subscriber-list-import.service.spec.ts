@@ -11,7 +11,7 @@ import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-suppor
 import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
-import { createStatuspageImport } from '../statuspage-import.module.js';
+import { createStatusImport } from '../status-import.module.js';
 import { createPeople } from '../test-support/import-world.spec-support.js';
 import { SubscriberChoiceService } from './subscriber-choice.service.js';
 import { SubscriberRecordService } from './subscriber-record.service.js';
@@ -96,7 +96,7 @@ async function work(minutes = 3): Promise<void> {
 /** Imports a Statuspage account of which all that is read is that somebody has left it. */
 async function leaveStatuspage(email: string): Promise<void> {
   const { clock, server } = people.access;
-  const { staging, subscribers } = createStatuspageImport(server.store, {
+  const { staging, subscribers } = createStatusImport(server.store, {
     ...{ clock, random, secretSource: new WebCryptoSecretSource() },
     httpRequester: { send: () => Promise.reject(new Error('Nothing is asked here.')) },
     guardedFetch: new FakeGuardedFetch(),

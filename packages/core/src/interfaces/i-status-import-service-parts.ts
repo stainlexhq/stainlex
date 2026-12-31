@@ -6,7 +6,7 @@ import type { IGuardedFetch, IStatusServerModule } from '@stainlex/status-server
 import type { PageStoreService } from '../services/page-store.service.js';
 
 /** What the import on the host is built from. */
-export interface IStatuspageImportServiceParts {
+export interface IStatusImportServiceParts {
   statusModule: IStatusModule;
   serverModule: IStatusServerModule;
   /** Opens the database; it never makes one. */
