@@ -47,7 +47,7 @@ function showKeyHints(): void {
     const hint = document.createElement('span');
     hint.className = 'key-hint';
     hint.textContent = ` ${isApple ? keyHintWords.apple : keyHintWords.others}`;
-    form.querySelector('.form-send > p')?.append(hint);
+    form.querySelector('.form-send > p, .form-send-text > p')?.append(hint);
   }
 }
 
