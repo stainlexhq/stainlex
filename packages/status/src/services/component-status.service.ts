@@ -23,12 +23,16 @@ function toLastMomentSql(componentIdSql: string): string {
 /**
  * The status each component of page `?1` should show: the worst that is claimed for it.
  *
+ * The `+` keeps SQLite from looking for the components in `claimByTime`, where the closed claims of years are too: the few open ones
+ * have an index of their own, `openClaim` (https://www.sqlite.org/optoverview.html#disqualifying_where_clause_terms_using_unary_,
+ * retrieved 2026-12-31).
+ *
  * `status` is no aggregate and no group key. SQLite takes it from the row that has the minimum, which it documents:
  * https://www.sqlite.org/lang_select.html#bareagg (retrieved 2026-12-29).
  */
 const shownStatusSql = `WITH shown (componentId, status, badness) AS (
   SELECT componentId, status, MIN(${statusBadnessSql}) FROM componentClaim
-  WHERE endedAt IS NULL AND componentId IN (SELECT id FROM component WHERE pageId = ?1)
+  WHERE endedAt IS NULL AND +componentId IN (SELECT id FROM component WHERE pageId = ?1)
   GROUP BY componentId
 )`;
 
@@ -67,7 +71,7 @@ export class ComponentStatusService {
       {
         sql: `${presentClaimSql}
 UPDATE componentClaim SET endedAt = MAX(?2, ${toLastMomentSql('componentClaim.componentId')})
-WHERE endedAt IS NULL AND componentId IN (SELECT id FROM component WHERE pageId = ?1)
+WHERE endedAt IS NULL AND +componentId IN (SELECT id FROM component WHERE pageId = ?1)
   AND (componentId, claimedBy, status) NOT IN (SELECT componentId, claimedBy, status FROM claim)`,
         values: [pageId, atMs],
       },

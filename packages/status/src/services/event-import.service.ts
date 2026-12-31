@@ -1,6 +1,5 @@
 import { importActions } from '../constants/import-actions.constant.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
-import { IncidentOrigin } from '../enums/incident-origin.enum.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IImportedDowntime, IImportedIncident } from '../interfaces/i-imported-event.js';
@@ -102,14 +101,13 @@ export class EventImportService {
    * To work out the record of a component takes its whole history, so to do it with every batch would take the square of that.
    *
    * @param pageId - the page.
-   * @returns the ids of the components of which something that came over speaks, in portions that are each done in a moment.
+   * @returns the ids of all components of the page, in portions that are each done in a moment. After a second import nobody can tell
+   *   of which others an incident spoke before.
    */
   async listSpanPortions(pageId: string): Promise<string[][]> {
     const rows = await this.store.reader.readAll<IClaimCountRow>({
       sql: `SELECT componentId, COUNT(*) AS count FROM componentClaim
-  WHERE componentId IN (SELECT componentId FROM incidentComponent JOIN incident ON incident.id = incidentId
-    WHERE pageId = ?1 AND origin = '${IncidentOrigin.import}')
-  GROUP BY componentId ORDER BY componentId`,
+  WHERE componentId IN (SELECT id FROM component WHERE pageId = ?1) GROUP BY componentId ORDER BY componentId`,
       values: [pageId],
     });
     const portions: string[][] = [];

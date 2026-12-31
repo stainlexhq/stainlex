@@ -1,4 +1,6 @@
 import { silentTelling } from '../constants/silent-telling.constant.js';
+import type { IDowntimeSteps } from '../interfaces/i-downtime-steps.js';
+import type { IDowntimeWindow } from '../interfaces/i-downtime-window.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import { type EventRecord, isDowntimeRecord, toEventRecord } from './site-event-record.function.js';
@@ -35,12 +37,26 @@ export function mergePublicEvent(
     updates: mergeUpdates(published.updates, present.updates),
   };
   return isDowntimeRecord(merged) && isDowntimeRecord(present)
-    ? { ...merged, steps: present.steps }
+    ? { ...merged, steps: moveSteps(present.steps, merged) }
     : merged;
 }
 
+/** @returns the switches of a downtime with the times of its window, which may have been moved since the backup. */
+function moveSteps(
+  { claim, end, release, start, telling }: IDowntimeSteps,
+  { scheduledFor, scheduledUntil }: IDowntimeWindow,
+): IDowntimeSteps {
+  return {
+    start: { ...start, dueAt: scheduledFor },
+    claim: { ...claim, dueAt: scheduledFor },
+    end: { ...end, dueAt: scheduledUntil },
+    release: { ...release, dueAt: scheduledUntil },
+    telling,
+  };
+}
+
 /** @returns an event of which subscribers hear nothing by themselves. */
-function withoutMessages(record: EventRecord): EventRecord {
+export function withoutMessages(record: EventRecord): EventRecord {
   if (!isDowntimeRecord(record)) return record;
   return { ...record, steps: { ...record.steps, telling: silentTelling } };
 }

@@ -1,5 +1,6 @@
 import { restoreActions } from '../constants/restore-actions.constant.js';
 import { silentTelling } from '../constants/silent-telling.constant.js';
+import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IChangeDetail } from '../interfaces/i-change-detail.js';
 import type { IPublishedPage, IRestoredRow } from '../interfaces/i-restored-page.js';
@@ -143,13 +144,18 @@ export class RestoreFindingService {
     });
   }
 
-  /** Reads which downtime that is not over the restored database got from the page, and says nothing to subscribers. */
+  /**
+   * Reads whose messages the restore has switched off, and nobody has switched on again: downtime that the backup did not have. It
+   * came from the page, which the log says with the messages, or from a file that was not on the page yet.
+   */
   private async readSilentDowntimes(pageId: string, restoredAt: number): Promise<IVanishedThing[]> {
     const rows = await this.reader.readAll<IVanishedThing>({
       sql: `SELECT id, name FROM incident
   WHERE pageId = ?1 AND kind = 'maintenance' AND state IN ('scheduled', 'in_progress', 'verifying')
     AND stepsJson -> '$.telling' = ?3
-    AND EXISTS (SELECT 1 FROM change WHERE targetId = incident.id AND action = '${restoreActions.takeBack}' AND at >= ?2)
+    AND EXISTS (SELECT 1 FROM change WHERE targetId = incident.id AND at >= ?2 AND (
+      (actorKind = '${ChangeActorKind.emergency}' AND action = 'create') OR (action = '${restoreActions.takeBack}'
+        AND EXISTS (SELECT 1 FROM json_each(detailJson, '$.writtenTexts') WHERE value ->> 'name' = 'isReminding'))))
   ORDER BY scheduledFor, id`,
       values: [pageId, restoredAt, JSON.stringify(silentTelling)],
     });
