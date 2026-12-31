@@ -24,6 +24,8 @@ If your page has no components of its own, its headline is about the list: "All 
 3. Change the names, and give the pages a group if you like. For a page without a state, tick **Add it as a link only**.
 4. Press **Add**. Readers see them in about a minute.
 
+**If you moved from Atlassian Statuspage** and your account there has more pages, the last screen of the [import](../quickstarts/migrate-from-statuspage.md) offers to look them up for you.
+
 Under **Title of the list** you say what readers see above it, such as Products. Until then it says "Status pages". Open a line to give it a logo, another name or another address, or to remove it. **Change the order** moves pages and groups.
 
 ## Set it up from the terminal
@@ -97,17 +99,18 @@ Your admin reads each page once a minute and repeats the state it gives. It copi
 
 If a listed page gives no state for 30 minutes, your [`teamAlerts`](status-page-hosting.md#hear-of-trouble-yourself) hear of it once, and Home in the admin shows it.
 
-People who sign up for emails get the news of your page only, and the form says so. For news of one product they sign up on its page.
+People who [sign up for emails](status-page-email.md) get the news of your page only, and the form says so. For news of one product they sign up on its page. Status updates about the listed pages are planned, and not there yet.
 
 ## Limits
 
 - 100 pages on the list. From 31 on, groups start closed, but for those with news.
 - A listed page is a whole host, such as `status.example.com`. A path after it is dropped.
 - A page behind a login gives no state. List it as a link.
+- **Every admin is one page.** Each page has a server, a database and people of its own. Several pages in one admin are planned, and not there yet.
 - An API key may make 60 calls a minute, so add 50 addresses at a time at most from the terminal.
 
 ## See also
 
-- [Host your status page](status-page-hosting.md)
+- [Host your status page](status-page-hosting.md): also what holds until an outside person has reviewed the security
 - [`status hub add`](../commands/status-hub-add.md), [`status hub list`](../commands/status-hub-list.md) and [`status hub remove`](../commands/status-hub-remove.md): every rule
 - [The status page API](status-page-api.md)

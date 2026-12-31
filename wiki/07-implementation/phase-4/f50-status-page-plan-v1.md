@@ -57,7 +57,7 @@ those tasks go first (§3).
 | M23 store, rules, page, publishing | 1720–1743 | 1700 only, not the rest of M22 | A page kept up without an admin, in CI |
 | M24 admin, sign-in, monitor link, API | 1745–1783, 1815–1817 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gate G2; the review G3 follows it (D270) |
 | M25 email subscribers | 1785–1799 | 1770, so before the Preview gate closes | Mail through a crash and a store outage |
-| M26 the move, the hub, load | 1800–1814, 1851–1859 | M25 for people; 1766 for postmortems; 1785 for the hub | **Core**, after gates G4 and G5 |
+| M26 the move, the hub, load | 1800–1814, 1851–1859 | M25 for people; 1766 for postmortems; 1785 for the hub | **Core**, after gate G5; the review G4 follows (D271) |
 | M27, M28 | 1820–1850 | Core | **R2** |
 | M29 | 1860–1873 | R2 | **R3** |
 | M30 | 1880–1889 | R3 | **R4** |
@@ -259,7 +259,7 @@ The hub leaves it at 25. Its own longest way through Core has 23: the same as fa
 | G2 | 1778 | **A real outage drill,** below. Held 2026-12-30 in a short version, [passed](preview-drill-v1.md); not signed | The user and an agent together |
 | G3 | 1779 | **Security review of the admin, after the release,** against design part 3 §15. It no longer holds the release back (D270, 2026-12-30). Findings lead to a fix release | A named person, never an agent (D260) |
 | Preview | 1780 | Acceptance 1 to 22 of [F50][f50], the part of 22 that needs a person left out (D270) | The user releases |
-| G4 | 1813 | **Second review before Core:** sign-up, the queue, the import, the hub's reads of other hosts | A named person |
+| G4 | 1813 | **Second review, after the release of Core** (D271, 2026-12-31; it was to come before): sign-up, the queue, the import, the hub's reads of other hosts | A named person |
 | G5 | 1812 | The drill again, with subscribers | The user and an agent |
 | Core | 1814 | Acceptance 1 to 40 | The user releases |
 | Later | 1840, 1873, 1889, 1904 | A person reviews outgoing webhooks, the alerts door, custom JavaScript, and viewer sign-in with SAML | A named person |
@@ -330,7 +330,7 @@ them on 2026-12-28 ([D262][dl]). The design and the tasks are corrected, and **n
 | **A stranger gets into the admin** (1746, 1756) | A refusal test for each rule, the route walk, a person's review, after the release (D270); until then the guides say that there was none, and what to do |
 | **Mail is lost, doubled or sent to someone who left** (1790, 1806) | The kill test with 10,000 rows, invariants, sending off by default, the second review |
 | The drafts are noisy and people stop believing them (1764) | Recorded feeds from real outages; the user's own monitor runs beside Preview for a while before 1780 |
-| No reviewer in time (1779, 1813) | Ask at the end of M23. The release of the status page does not wait (D270). Core still waits for 1813 |
+| No reviewer in time (1779, 1813) | Ask at the end of M23. The release of the status page does not wait (D270). Core does not wait for 1813 either (D271) |
 | `node:sqlite` changes before it is stable | One adapter file; the contract suite; `better-sqlite3` behind the same port |
 | Upgrading the monitor's history loses a user's days (1709) | New files first, old field dropped after; a stopped conversion runs again; G1 tries a real history |
 | Late tasks touch many files (1796) | It runs alone in its lane |

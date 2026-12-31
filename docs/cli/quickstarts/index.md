@@ -1,6 +1,6 @@
 ---
 title: stainlex quickstarts
-description: "Four short walk-throughs: monitor an API, set up a status page, move from Runscope, move from Stainless."
+description: "Five short walk-throughs: monitor an API, set up a status page, and move from Statuspage, Runscope or Stainless."
 order: 2
 group: Quickstarts
 ---
@@ -13,6 +13,7 @@ Each quickstart is a few numbered steps. Every step is one command and what it p
 |---|---|
 | [API monitoring CLI quickstart](monitor.md) | Write checks, run them, and run them on a schedule. |
 | [Status page quickstart](status-page.md) | Try a status page on your laptop, then put it online. |
+| [Move from Atlassian Statuspage](migrate-from-statuspage.md) | Import your page with its history and subscribers, compare, and switch your domain. |
 | [Migrate Runscope tests to stainlex monitor](migrate-from-runscope.md) | Import your Runscope tests and run them in CI. |
 | [Stainless SDK migration guide](migrate-from-stainless.md) | Move `stainless.yml` to `stainlex.yml` with one command, build, and adopt the existing repository. |
 

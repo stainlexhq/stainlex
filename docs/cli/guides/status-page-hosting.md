@@ -27,7 +27,11 @@ The same goes for the admin, so that you can write during an outage.
 
 ## Before you put the admin on the internet
 
-AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it. If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
+AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it.
+
+**From version 0.6 on, the server also stores the addresses of your subscribers,** if you [set up emails](status-page-email.md) or [import your page from Statuspage](../quickstarts/migrate-from-statuspage.md). Its backups hold them too, for up to 14 days after somebody has left. The port where people confirm and leave must be open to the internet, also when the admin is not. If you do not want that before a review, leave `subscriberUrl` out and import nothing: readers can follow the page by RSS and Atom. [What is kept of whom](status-page-privacy.md).
+
+If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
 ## Choose a store
 
@@ -195,6 +199,8 @@ Planned downtime starts and ends by itself at its planned times, unless you swit
 
 ## Let readers sign up for status updates
 
+[Status updates by email](status-page-email.md) has all the steps, from the records in your DNS to what happens when an address refuses. This part is about the server.
+
 The page is only files, so the form on it posts to your server, at an address of its own. Give `subscriberUrl` a host that is neither the page's nor the admin's:
 
 ```yaml
@@ -213,7 +219,7 @@ https://status-mail.example.net {
 - The form is under **Get updates** while both `subscriberUrl` and `email` are set and [a test email has passed](#switch-the-emails-on). A reader chooses the whole page or some components.
 - Everybody gets the same answer, "Check your email", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
 - Whoever has confirmed and signs up again gets a mail with the link to their own page. There they change what they hear of, see and download what you keep about them, and leave.
-- Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in your privacy notice.
+- Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in [your privacy notice](status-page-privacy.md#for-your-privacy-notice).
 - **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.
 - With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
 - Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours, and one network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
@@ -252,6 +258,8 @@ $ docker compose exec status stainlex status doctor
 
 ## See also
 
+- [Status updates by email](status-page-email.md), and [what your status page keeps about people](status-page-privacy.md)
+- [Move from Atlassian Statuspage](../quickstarts/migrate-from-statuspage.md)
 - [List other status pages on yours](status-page-hub.md): one page for many products
 - [From a failing check to an incident](status-page-monitor.md): connect your monitor
 - [Sign in to the status page admin](status-page-sign-in.md)

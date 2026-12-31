@@ -126,6 +126,7 @@ Open the link, name the page and its components, and press **Publish**. In about
 ## Next steps
 
 - [Let your team sign in](../guides/status-page-sign-in.md) with Google, GitHub, Microsoft, Okta or a link by email.
+- [Move from Atlassian Statuspage](migrate-from-statuspage.md), if your page is there today.
 - Add a second owner under **People and keys**, so that you are not the only one who can let people in.
 - Add your logo under **Look and settings**. It takes PNG, JPEG and WebP. If your logo is an SVG, open it in your drawing program and export a PNG at twice the size. There is also a place for your own CSS, header and footer.
 - [Connect your monitor](../guides/status-page-monitor.md), so that a failing check prepares an incident.
@@ -136,4 +137,4 @@ Open the link, name the page and its components, and press **Publish**. In about
 - When something is wrong, run [`status doctor`](../commands/status-doctor.md) first.
 - [`status init`](../commands/status-init.md) and [`status serve`](../commands/status-serve.md): every option and rule.
 
-No email about an incident goes to readers. They can follow the page by RSS or Atom, under **Get updates**.
+Readers can follow the page by RSS or Atom, under **Get updates**. They get no emails until you [set that up](../guides/status-page-email.md).
