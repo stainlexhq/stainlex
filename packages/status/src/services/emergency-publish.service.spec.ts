@@ -121,6 +121,34 @@ describe('writing without the admin (F50, task 1738)', () => {
     ]);
   });
 
+  it('lets an imported day win over an outage from before the import, as the admin will', async () => {
+    const model = createBrokenDayModel();
+    // From the day before the first of the model, which is over by the time of the command.
+    const run = { day: '2026-10-01', dayCount: 80, majorSeconds: 0, partialSeconds: 0 };
+    const store = await EmergencyStore.open({
+      ...model,
+      components: model.components.map((component) =>
+        component.uptime === null || component.id !== 'webhooks0001'
+          ? component
+          : { ...component, uptime: { ...component.uptime, importedDays: [run] } },
+      ),
+    });
+    store.clock.nowMs += 86_400_000;
+
+    const { change, incidentId } = openRequest;
+    const fields = { ...change.fields, startedAt: '2026-12-18T00:00:00.000Z' };
+    await store.createPublisher().write({
+      incidentId,
+      change: { action: EmergencyAction.openIncident, fields } as IEmergencyRequest['change'],
+    });
+
+    const { components } = await store.readModel();
+    const uptime = components.find(({ id }) => id === 'webhooks0001')?.uptime;
+    // Its first day has left the 90 days. 1 October and 79 days after it end on 19 December.
+    expect(uptime?.importedDays).toEqual([{ ...run, day: '2026-10-02', dayCount: 79 }]);
+    expect(uptime?.runs).toEqual([{ firstDay: '2026-12-20', dayCount: 11, status: majorOutage }]);
+  });
+
   it('goes on when somebody records a change after its commit', async () => {
     const store = await EmergencyStore.open();
     const laptop = store.target.openWriter();

@@ -52,8 +52,10 @@ function buildRandomSpans(roll: (bound: number) => number, now: number): IUptime
 function countMinutes(spans: readonly IUptimeSpan[], zoneId: string, now: number): IUptimeDay[] {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone: zoneId, dateStyle: 'short' });
   const minutesByDate = new Map<string, Array<ComponentStatus | null>>();
-  for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now; at += MINUTE) {
+  const today = format.format(now - MINUTE);
+  for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now + 2 * DAY_MINUTES * MINUTE; at += MINUTE) {
     const date = format.format(at);
+    if (date > today) break;
     const span = spans.find((one) => one.startedAt <= at && at < (one.endedAt ?? now));
     minutesByDate.set(date, [...(minutesByDate.get(date) ?? []), span?.status ?? null]);
   }

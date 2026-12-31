@@ -6,6 +6,7 @@ import { ComponentService } from './services/component.service.js';
 import { ComponentCheckService } from './services/component-check.service.js';
 import { ComponentGroupService } from './services/component-group.service.js';
 import { ComponentHistoryService } from './services/component-history.service.js';
+import { ComponentImportService } from './services/component-import.service.js';
 import { ComponentOrderService } from './services/component-order.service.js';
 import { ComponentStartDateService } from './services/component-start-date.service.js';
 import { ComponentStatusService } from './services/component-status.service.js';
@@ -37,7 +38,8 @@ export function createStatusContentServices(
 ): IStatusContentServices {
   const statuses = new ComponentStatusService(random);
   const history = new ComponentHistoryService(random);
-  const startDates = new ComponentStartDateService(new LocalTimeService(clock), history);
+  const localTimes = new LocalTimeService(clock);
+  const startDates = new ComponentStartDateService(localTimes, history);
   const records = new IncidentRecordService(new IncidentImpactService(), history, statuses);
   const notices = new NoticeService();
   return {
@@ -46,6 +48,7 @@ export function createStatusContentServices(
     componentChecks: new ComponentCheckService(store),
     componentGroups: new ComponentGroupService(store, random),
     componentOrder: new ComponentOrderService(store),
+    componentImports: new ComponentImportService(store, statuses, history, localTimes),
     incidents: new IncidentService(store, records, notices, random),
     postmortems: new PostmortemService(store),
     incidentChecks: new IncidentCheckReadingService(store.reader),

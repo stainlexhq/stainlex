@@ -61,6 +61,26 @@ export class ImageUploadService {
     }
   }
 
+  /**
+   * Stores an image that nobody has looked at yet.
+   *
+   * @param bytes - the whole file, no larger than an image may be.
+   * @param slot - which image it is to be.
+   * @param chosenKey - the image that stays when this one cannot be taken; `null` for none.
+   * @returns its key, or what is wrong with it.
+   */
+  async takeBytes(
+    bytes: Uint8Array<ArrayBuffer>,
+    slot: Pick<IImageField, 'kinds'>,
+    chosenKey: string | null,
+  ): Promise<IImageReading> {
+    const kind = this.kinds.resolveKind(bytes);
+    if (kind === null || !slot.kinds.includes(kind)) {
+      return { key: chosenKey, error: this.describeWrongKind(bytes, kind, slot) };
+    }
+    return this.store(bytes, kind, chosenKey);
+  }
+
   /** Stores a new file, or says why not; then the image chosen before it stays. */
   private async takeFile(
     file: File,
@@ -70,12 +90,7 @@ export class ImageUploadService {
     if (file.size > settingsLimits.imageBytes) {
       return { key: chosenKey, error: words.tooLarge(toMegabytes(file.size)) };
     }
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const kind = this.kinds.resolveKind(bytes);
-    if (kind === null || !slot.kinds.includes(kind)) {
-      return { key: chosenKey, error: this.describeWrongKind(bytes, kind, slot) };
-    }
-    return this.store(bytes, kind, chosenKey);
+    return this.takeBytes(new Uint8Array(await file.arrayBuffer()), slot, chosenKey);
   }
 
   private async store(
@@ -95,7 +110,7 @@ export class ImageUploadService {
   private describeWrongKind(
     bytes: Uint8Array,
     kind: ImageKind | null,
-    { kinds }: IImageField,
+    { kinds }: Pick<IImageField, 'kinds'>,
   ): string {
     if (kind === ImageKind.icon) {
       return words.isForTab;

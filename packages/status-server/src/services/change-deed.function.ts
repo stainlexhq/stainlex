@@ -3,6 +3,7 @@ import {
   type ComponentStatus,
   ConflictDecision,
   type IChangeRecord,
+  importActions,
   IncidentState,
   pageWords,
   restoreActions,
@@ -47,6 +48,9 @@ const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IC
 const pageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
   ['create', words.setUp],
   ['order', words.ordered],
+  [importActions.groups, words.importedGroups],
+  [importActions.components, words.importedComponents],
+  [importActions.days, words.importedDays],
   ['orderLinkedPages', words.orderedHubPages],
   ['renameLinkedPageGroup', words.renamedHubGroup],
   [restoreActions.restore, words.restored],

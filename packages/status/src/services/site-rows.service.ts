@@ -5,6 +5,7 @@ import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
 import type { ISiteEventComponentRow } from '../interfaces/i-site-event-component-row.js';
 import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteGroup } from '../interfaces/i-site-group.js';
+import type { IImportedDaysRow } from '../interfaces/i-imported-days-row.js';
 import type { ISiteImportedDayRow } from '../interfaces/i-site-imported-day-row.js';
 import type { ISiteLinkedPageRow } from '../interfaces/i-site-linked-page-row.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
@@ -13,6 +14,7 @@ import type { ISiteSpanRow } from '../interfaces/i-site-span-row.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { joinImportedDays } from './join-imported-days.function.js';
 
 /** How often the rows are read before giving up on a page that changes during every read. */
 const maximumReads = 5;
@@ -191,18 +193,19 @@ export class SiteRowsService {
     });
   }
 
-  /** Reads the imported days of the components on the page. */
-  private readImportedDays(
+  /** Reads the imported days of the components on the page, those next to each other with the same downtime as one. */
+  private async readImportedDays(
     pageId: string,
     { firstDay, lastDay }: ISiteWindow,
   ): Promise<ISiteImportedDayRow[]> {
-    return this.reader.readAll<ISiteImportedDayRow>({
-      sql: `SELECT imported.componentId, imported.day, imported.majorSeconds, imported.partialSeconds
+    const rows = await this.reader.readAll<IImportedDaysRow>({
+      sql: `SELECT imported.componentId, group_concat(day || ' ' || majorSeconds || ' ' || partialSeconds) AS daysText
   FROM componentDay AS imported JOIN component ON component.id = imported.componentId
   WHERE component.pageId = ?1 AND component.archivedAt IS NULL AND imported.day BETWEEN ?2 AND ?3
-  ORDER BY imported.componentId, imported.day`,
+  GROUP BY imported.componentId ORDER BY imported.componentId`,
       values: [pageId, firstDay, lastDay],
     });
+    return rows.flatMap(joinImportedDays);
   }
 
   /** Reads the events that are open or planned, those that reach into the 90 days, and the newest of all. */

@@ -1,4 +1,9 @@
-import { ComponentStatus, ChangeActorKind, IncidentState } from '@stainlex/status';
+import {
+  ChangeActorKind,
+  ComponentStatus,
+  type IContentRequest,
+  IncidentState,
+} from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -51,6 +56,23 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
       /14:17 The editor posted an update to Some card payments are failing \(Monitoring\) .*14:17 The owner reported Some card payments are failing .*14:12 The editor set Webhooks from Operational to Partial outage/,
     );
     expect(words).toContain('Today');
+  });
+
+  it('says what an import brought over', async () => {
+    const { componentImports } = screens.content;
+    const { change } = screens.asMember('owner');
+    const actor = { kind: ChangeActorKind.import, id: null };
+    const request = (id: string): IContentRequest => ({
+      seenRevision: null,
+      change: { ...change, id, actor },
+    });
+    await componentImports.writeGroups(request('groups'), []);
+    await componentImports.writeComponents(request('components'), []);
+    await componentImports.writeDays(request('days'), []);
+
+    expect(await readLog()).toMatch(
+      /The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
+    );
   });
 
   it('keeps the old text of an edited update, and of a deleted incident', async () => {

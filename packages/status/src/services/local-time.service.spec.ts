@@ -206,8 +206,14 @@ describe('LocalTimeService', () => {
           date: '2025-06-10',
           startsAt: Date.parse('2025-06-09T15:00Z'),
           endsAt: Date.parse('2025-06-10T15:00Z'),
+          lengthMs: 86_400_000,
         },
-        { date: '2025-06-11', startsAt: Date.parse('2025-06-10T15:00Z'), endsAt: now },
+        {
+          date: '2025-06-11',
+          startsAt: Date.parse('2025-06-10T15:00Z'),
+          endsAt: now,
+          lengthMs: 86_400_000,
+        },
       ]);
     });
 

@@ -8,7 +8,11 @@ import {
   defineUptimeTests,
 } from './site-model-contents.spec-support.js';
 import { buildDatabases } from './site-model-fixture.spec-support.js';
-import { definePrivacyTests, defineSelectionTests } from './site-model-rows.spec-support.js';
+import {
+  defineImportedDayTests,
+  definePrivacyTests,
+  defineSelectionTests,
+} from './site-model-rows.spec-support.js';
 
 /**
  * What the public model must be on every database (F50, design part 1 §5.3): the same tests run on `node:sqlite` and on
@@ -27,6 +31,7 @@ export function describeSiteModelContract(
     defineSelectionTests(databases);
     definePageTests(databases);
     defineUptimeTests(databases);
+    defineImportedDayTests(databases);
     defineEventTests(databases);
     defineLinkedPageTests(databases);
   });

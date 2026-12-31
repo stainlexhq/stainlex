@@ -76,6 +76,8 @@ export interface IImportFacts {
   /** How many more people Statuspage counts than its lists had. */
   unreadCount: number;
   uptime: IImportUptimeFacts;
+  /** Outages of the day of the reading that belong to no incident and are over, by component and day. */
+  lostOutages: INamedThings;
   /** The lists that Statuspage did not give to this key or this plan. */
   refusedLists: readonly ImportItemKind[];
 }
