@@ -45,8 +45,14 @@ interface IComingPass {
   run: IArrivalRun;
   /** What was answered about those who may never have been asked; `null` for nothing. */
   choice: OldSubscriberChoice | null;
-  /** The components and groups that are here, or come over with the same import. */
-  partIds: ReadonlySet<string>;
+  /** The components and groups that are here, or come over with the same import, each with the group it has at Statuspage. */
+  partIds: ReadonlyMap<string, string | null>;
+}
+
+/** A component or a group. */
+interface IPartRow extends Pick<IImportItem, 'externalId'> {
+  /** The group it has at Statuspage; `null` without one, and for what is only here. */
+  groupId: string | null;
 }
 
 /** A row of the lists. */
@@ -138,13 +144,16 @@ export class ImportSubscriberService {
     const [run, choice, parts] = await Promise.all([
       arrivals.open(beforeWrite !== null),
       choices.find(importId),
-      store.reader.readAll<Pick<IImportItem, 'externalId'>>({
-        sql: `SELECT externalId FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
-  UNION SELECT id FROM component UNION SELECT id FROM componentGroup`,
+      store.reader.readAll<IPartRow>({
+        sql: `SELECT externalId, documentJson ->> 'group_id' AS groupId FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
+  UNION ALL SELECT id, NULL FROM component UNION ALL SELECT id, NULL FROM componentGroup`,
         values: [importId],
       }),
     ]);
-    const partIds = new Set(parts.map(({ externalId }) => externalId));
+    const partIds = new Map<string, string | null>();
+    for (const { externalId, groupId } of parts) {
+      partIds.set(externalId, groupId ?? partIds.get(externalId) ?? null);
+    }
     return { importId, beforeWrite, run, choice, partIds };
   }
 
@@ -238,12 +247,14 @@ export class ImportSubscriberService {
  */
 function readScope(
   { components }: Pick<IStatuspageSubscriber, 'components'>,
-  partIds: ReadonlySet<string>,
+  partIds: ReadonlyMap<string, string | null>,
 ): Pick<ComingPlace, 'componentIds' | 'isWholePage'> {
   const isWholePage = components === undefined || components === null;
   // The reference calls it a text, which would be the id of nothing.
-  const componentIds = [components ?? []].flat().filter((id) => partIds.has(id));
-  return { componentIds, isWholePage };
+  const chosenIds = [components ?? []].flat().filter((id) => partIds.has(id));
+  // A group with a component of its own beside it stands for nothing more, also when the team has moved that one here.
+  const namedGroupIds = new Set(chosenIds.map((id) => partIds.get(id)));
+  return { componentIds: chosenIds.filter((id) => !namedGroupIds.has(id)), isWholePage };
 }
 
 /** @returns a time as Statuspage writes it, or another one when it does not say. */
