@@ -1,0 +1,236 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
+import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import type { JsonValue } from '../interfaces/i-json-value.js';
+import {
+  findLine,
+  instatusPageId,
+  InstatusPeopleWorld,
+  instatusPerson as person,
+  type IInstatusPersonRow,
+  type IPeopleAnswer,
+  listPeople,
+  roleRefusal,
+} from '../test-support/instatus-people-world.spec-support.js';
+import { describeImportReport } from './describe-import.function.js';
+
+const { ask, keep } = OldSubscriberChoice;
+
+let world: InstatusPeopleWorld;
+
+beforeEach(async () => {
+  world = await InstatusPeopleWorld.open();
+});
+afterEach(() => world.close());
+
+/** @returns somebody who chose something. */
+function chooser(name: string, components: ReadonlyArray<string | object>): IInstatusPersonRow {
+  return person(name, { all: false, components });
+}
+
+describe('the people of Instatus: who comes over (F50, task 1909)', () => {
+  it('asks about everybody whom Instatus calls confirmed', async () => {
+    world.people = [person('ada'), person('bob')];
+    const { importId, report } = await world.preview();
+    expect(report.question).toMatchObject({
+      ...{ count: 2, title: '2 people are confirmed at Instatus' },
+    });
+    expect(report.question?.text).toContain('Instatus does not say who was');
+    await expect(world.importer.subscribers.write(importId)).rejects.toMatchObject({
+      code: 'importQuestionOpen',
+    });
+    expect(await world.listSubscribers()).toEqual([]);
+
+    await world.importPeople(keep);
+    const rows = await world.listSubscribers();
+    expect(rows.map(({ id, state }) => [id, state])).toEqual([
+      ['ada', 'active'],
+      ['bob', 'active'],
+    ]);
+    const proof = JSON.parse(rows[0]?.consentJson ?? '') as Record<string, string | number>;
+    expect(proof).toMatchObject({ importSource: 'instatus', importPageId: instatusPageId });
+    expect(proof.text).toMatch(
+      /^Marked as confirmed at Instatus on \d+ \w+ \d{4}\. The team chose to keep them\.$/,
+    );
+    // The day of the reading, since Instatus gives no other.
+    const now = world.access.clock.now().getTime();
+    expect(now - Number(proof.at)).toBeLessThan(60_000);
+  });
+
+  it('asks each once, and mails nobody by itself', async () => {
+    world.people = [person('ada')];
+    await world.importPeople(ask);
+    expect(await world.listSubscribers()).toMatchObject([{ id: 'ada', state: 'unconfirmed' }]);
+    expect(
+      await world.query("SELECT kind, externalId FROM importedRow WHERE kind <> 'subscriber'"),
+    ).toEqual([{ kind: 'waitingQuestion', externalId: 'ada' }]);
+    expect(await world.query('SELECT 1 FROM notice')).toEqual([]);
+    expect(world.subscribers.mailer.mails).toEqual([]);
+
+    await world.write("UPDATE importedRow SET kind = 'askedQuestion'");
+    await world.write('DELETE FROM subscriber');
+    expect((await world.preview()).report.question).toBeNull();
+    expect((await world.importPeople(ask)).counts).toMatchObject({ asked: 0, askedBefore: 1 });
+  });
+
+  it('reads nobody who has not confirmed', async () => {
+    // A list that does not go by what it was asked for.
+    world.people = [
+      person('ada'),
+      person('bob', { confirmed: false }),
+      person('cyd', { approved: false }),
+    ];
+    const { report } = await world.preview();
+    expect(world.paths.every((path) => path.includes('status=confirmed'))).toBe(true);
+    expect(report.question?.count).toBe(1);
+    expect(JSON.stringify(await world.query('SELECT * FROM importItem'))).not.toMatch(/bob|cyd/);
+    await world.importPeople(keep);
+    expect(await world.listNames()).toEqual(['ada']);
+  });
+
+  it('holds who is told by text message or webhook, and sends them nothing', async () => {
+    const hook = 'https://hooks.example.com/x';
+    world.people = [
+      person('ada', { phone: '5417543010' }),
+      person('bob', { email: null, phone: '+44 20 7946 0000' }),
+      person('cyd', { email: null, webhook: hook, webhookEmail: 'keeper@example.com' }),
+      // Such as in Slack: no address is given.
+      person('dan', { email: null }),
+    ];
+    const { counts } = await world.importPeople(keep);
+    expect(counts).toMatchObject({ added: 1, held: 3 });
+    const rows = await world.listSubscribers();
+    expect(rows.map(({ address, id, state }) => [id, state, address])).toEqual([
+      ['ada', 'active', 'ada@example.com'],
+      ['adasms', 'held', '5417543010'],
+      ['bobsms', 'held', '+442079460000'],
+      ['cydwebhook', 'held', hook],
+    ]);
+    expect(await world.query('SELECT 1 FROM notice')).toEqual([]);
+  });
+
+  it('gives no wider choice when all chosen components are gone', async () => {
+    world.people = [
+      chooser('ada', ['stayedThere']),
+      chooser('bob', ['c-one', 'stayedThere']),
+      chooser('cyd', [{ id: 'c-two', name: 'Two' }]),
+      chooser('dan', []),
+      person('eli', { all: true, components: ['c-one'] }),
+      chooser('fay', ['group1']),
+      // Of the group one component was chosen, and just that one is gone.
+      chooser('gus', ['group1', 'stayedThere']),
+    ];
+    const { choiceGoneCount } = await world.importPeople(keep);
+    const rows = await world.listSubscribers();
+    expect(rows.map(({ isWholePage }) => isWholePage)).toEqual(Array.from(rows, () => 0));
+    const chosen = await world.query<{ line: string }>(
+      "SELECT subscriberId || ' ' || componentId AS line FROM subscriberComponent ORDER BY 1",
+    );
+    expect(chosen.map(({ line }) => line)).toEqual([
+      ...['bob c-one', 'cyd c-two', 'eli c-one', 'fay c-in-1', 'fay c-in-2'],
+    ]);
+    expect(choiceGoneCount).toBe(3);
+  });
+
+  it('follows whoever chose something else there and nothing here, without asking again', async () => {
+    world.people = [person('ada'), person('bob')];
+    await world.importPeople(keep);
+    await world.makeOwn('bob');
+    world.people = [chooser('ada', ['c-one']), chooser('bob', ['c-one'])];
+    // Nobody is new, so nothing is asked.
+    expect((await world.importPeople()).counts).toMatchObject({ refreshed: 1, known: 1 });
+    expect(await world.listSubscribers()).toMatchObject([
+      { id: 'ada', state: 'active', isWholePage: 0 },
+      { id: 'bob', state: 'active', isWholePage: 1 },
+    ]);
+    const before = await world.readAll();
+    world.access.clock.advance(86_400_000);
+    await world.importPeople();
+    expect(await world.readAll()).toEqual(before);
+  });
+});
+
+describe('the people of Instatus: the key and the answers (F50, task 1909)', () => {
+  it('says that a key may not read subscribers, and what to do', async () => {
+    world.answerFirst = (): IPeopleAnswer => roleRefusal;
+    const { importId, report } = await world.preview();
+    // It is asked first, with one row, and once.
+    expect(world.paths).toEqual([
+      `/v2/${instatusPageId}/subscribers?status=confirmed&per_page=1&page=1`,
+    ]);
+    expect(findLine(report, ImportSubject.refusedSubscribers)).toMatchObject({
+      title: 'Your subscribers stay at Instatus',
+      text: 'This key may not read them. Make a key with the role Member there and import again; what is already here stays.',
+    });
+    // The rest goes on.
+    expect(findLine(report, ImportSubject.components)).toMatchObject({ count: 4 });
+    expect(await world.importer.subscribers.write(importId)).toMatchObject({ takenOutCount: 0 });
+  });
+
+  it('never says 0 subscribers for a refused list', async () => {
+    world.answerFirst = (): IPeopleAnswer => roleRefusal;
+    const { report } = await world.preview();
+    expect(report.question).toBeNull();
+    expect(JSON.stringify(report)).not.toMatch(/\b0 [^"]*(?:subscriber|people|address)/);
+    expect(describeImportReport(report)).not.toMatch(/\b0 /);
+  });
+
+  it('reads them once another key may, also in an import that was refused before', async () => {
+    world.people = [person('ada')];
+    // The role is taken away after the first page: nobody is kept of whom it was read.
+    world.answerFirst = (path): IPeopleAnswer | null =>
+      path.endsWith('per_page=100&page=2') ? roleRefusal : null;
+    const { importId } = await world.read();
+    const { activeSubscriber } = ImportItemKind;
+    expect(await world.staging.list(importId, activeSubscriber, '', 10)).toEqual([]);
+    // Stopped before its end, so that the next reading goes on with it.
+    await world.write("UPDATE importItem SET state = 'waiting' WHERE kind = 'import'");
+    world.answerFirst = (): null => null;
+    expect((await world.read()).importId).toBe(importId);
+    expect(await world.staging.list(importId, activeSubscriber, '', 10)).toHaveLength(1);
+  });
+
+  it('refuses a row that is not as documented, before anything takes long, and names nobody', async () => {
+    const good = person('ada');
+    const strange: ReadonlyArray<Record<string, JsonValue | undefined>> = [
+      { confirmed: undefined },
+      { confirmed: 'true' },
+      { all: undefined },
+      { components: undefined },
+      { components: [{ name: 'no id' }] },
+      { email: 7 },
+      { approved: null },
+    ];
+    for (const fields of strange) {
+      world.answerFirst = (): IPeopleAnswer => ({ status: 200, body: [{ ...good, ...fields }] });
+      const message = await world.read().then(
+        () => 'It was read.',
+        (error: unknown) => String(error),
+      );
+      expect(message).toContain('gave an answer that this release cannot read');
+      expect(message).not.toMatch(/ada@|example|sentinel/);
+    }
+    expect(world.paths.every((path) => path.includes('per_page=1&'))).toBe(true);
+    expect(await world.query("SELECT 1 FROM importItem WHERE kind LIKE '%ubscriber'")).toEqual([]);
+  });
+
+  it('refuses a list that never ends', async () => {
+    world.people = listPeople(3);
+    world.answerFirst = (): IPeopleAnswer => ({ status: 200, body: world.people });
+    await expect(world.read()).rejects.toMatchObject({ code: 'instatusUnreadable' });
+  });
+
+  it('has no address in a report, a log, an address or a line of the change log', async () => {
+    world.people = [person('ada'), person('bob')];
+    await world.importPeople(keep);
+    world.people = [person('ada')];
+    const { importId, report } = await world.preview();
+    await world.importer.subscribers.write(importId);
+    const changes = await world.query('SELECT * FROM change');
+    expect(changes.length).toBeGreaterThan(0);
+    const said = JSON.stringify([report, changes, world.paths, world.subscribers.logLines]);
+    expect(said).not.toMatch(/@example\.com|sentinelKey/);
+  });
+});

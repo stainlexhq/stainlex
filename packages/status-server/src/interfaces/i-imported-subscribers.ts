@@ -7,6 +7,7 @@ import type { ImportLeaseService } from '../services/import-lease.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
 import type { SubscriberArrivalService } from '../services/subscriber-arrival.service.js';
 import type { SubscriberArrivalCounts } from './i-arriving-subscriber.js';
+import type { IMissingDoubt } from './i-missing-people.js';
 
 /** What becomes of the subscribers of a Statuspage account. */
 export interface IImportedSubscribers {
@@ -18,6 +19,8 @@ export interface IImportedSubscribers {
   unusableCount: number;
   /** Those who are here because an import brought them, and are taken out since they left Statuspage. */
   takenOutCount: number;
+  /** Why nobody who is missing in the list is taken out; `null` when nothing speaks against it, or the service says who has left. */
+  doubt: IMissingDoubt | null;
   /**
    * Those who get email from now on, and may have been added without being asked: whom the question of the preview is about. Whoever
    * is here already is not among them.

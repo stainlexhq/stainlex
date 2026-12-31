@@ -48,6 +48,8 @@ interface IMailHoldRow {
  * - **A store that has none of the notes the backup knows of is another store,** and reading it counts for nothing.
  * - **Whoever signed up again on purpose stays.** They confirmed after the time in the note. The database puts the two times in
  *   their order even when its clock was set back.
+ * - **Whoever an import brought from a service that gives no day of a yes goes, whatever the time in their proof:** that is the day of
+ *   the reading, which can come after they left here.
  * - **After `status restore` it reads at the same time who was asked to confirm after an import,** and nobody is asked twice. An
  *   ordinary start does not: a server that stopped right after such a note has asked nobody. Without a private store nobody who
  *   waited in the backup is asked.
@@ -218,7 +220,7 @@ function toTakeOut(notes: readonly ILeaveNote[], nowMs: number): IStatusStatemen
     })),
     ...toSubscriberDeletion({
       sql: `SELECT subscriber.id FROM subscriber JOIN suppression ON suppression.addressHash = subscriber.addressHash
-  WHERE COALESCE(confirmedAt, createdAt) <= suppression.at`,
+  WHERE COALESCE(confirmedAt, createdAt) <= suppression.at OR consentJson ->> 'importSource' IS NOT NULL`,
       values: [],
     }),
     {

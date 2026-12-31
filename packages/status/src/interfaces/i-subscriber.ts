@@ -14,6 +14,13 @@ export interface ISubscriberConsent {
    * `SubscriberRecordService.change` write it. An import never does, whatever its file says, and nothing goes by the words instead.
    */
   isOwn?: true;
+  /**
+   * The service whose import brought them, when it says nowhere who has left: whoever is missing in its list later is told by this.
+   * {@link at} is then the day of the reading, and says nothing of when they agreed. Their own yes takes its place.
+   */
+  importSource?: string;
+  /** The id of the page there. */
+  importPageId?: string;
 }
 
 /**

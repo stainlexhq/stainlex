@@ -1,6 +1,7 @@
 import type { ISubscriberConsent } from '@stainlex/status';
 
 import { importConsentWords as words } from '../constants/import-consent-words.constant.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IOwnerProof } from '../interfaces/i-owner-proof.js';
 import { formatDay } from './format-day.function.js';
 
@@ -31,6 +32,24 @@ export class ImportConsentService {
       at: createdAt,
       text: isKept ? words.statuspageKept : words.statuspage,
       source: words.statuspageSource(formatDay(createdAt, 'UTC')),
+    };
+  }
+
+  /**
+   * Makes the proof of somebody who is confirmed at Instatus. It names the page there, by which whoever is missing later is told.
+   *
+   * @param readAt - when the list was read, in milliseconds since 1970: Instatus does not say when they came.
+   * @param isKept - whether they may have been added without being asked, and the team keeps them.
+   * @param importPageId - the id of the page there.
+   * @returns the proof.
+   */
+  createInstatusProof(readAt: number, isKept: boolean, importPageId: string): ISubscriberConsent {
+    const day = formatDay(readAt, 'UTC');
+    return {
+      at: readAt,
+      text: isKept ? words.instatusKept(day) : words.instatus(day),
+      source: words.instatusSource(day),
+      ...{ importSource: ImportSource.instatus, importPageId },
     };
   }
 

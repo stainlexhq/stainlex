@@ -162,6 +162,26 @@ export class ImportStagingService {
   }
 
   /**
+   * Deletes some lists with how far they were read, so that they are read from their beginning.
+   *
+   * @param importId - the import.
+   * @param kinds - what is in them.
+   */
+  async forgetLists(importId: string, kinds: readonly ImportItemKind[]): Promise<void> {
+    const values = [importId, JSON.stringify(kinds)];
+    await this.store.outsideWrites.write([
+      {
+        sql: 'DELETE FROM importItem WHERE importId = ?1 AND kind IN (SELECT value FROM json_each(?2))',
+        values,
+      },
+      {
+        sql: `DELETE FROM importItem WHERE importId = ?1 AND kind = '${ImportItemKind.list}' AND externalId IN (SELECT value FROM json_each(?2))`,
+        values,
+      },
+    ]);
+  }
+
+  /**
    * Finds the components whose uptime was read, or is being read, up to a day, and forgets that of the others up to another one.
    *
    * @param importId - the import.

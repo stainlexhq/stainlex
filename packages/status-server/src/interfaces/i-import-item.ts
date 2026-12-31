@@ -59,6 +59,7 @@ export interface IImportDocuments {
   [ImportItemKind.template]: IStagedTemplate;
   [ImportItemKind.metric]: StagedMetric;
   [ImportItemKind.activeSubscriber]: StagedSubscriber;
+  [ImportItemKind.recountedSubscriber]: StagedSubscriber;
   [ImportItemKind.quarantinedSubscriber]: StagedSubscriber;
   [ImportItemKind.unsubscribed]: StagedSubscriber;
   [ImportItemKind.subscriberCounts]: StatuspageSubscriberCounts;

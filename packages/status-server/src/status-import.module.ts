@@ -13,6 +13,7 @@ import { ImportIncidentService } from './services/import-incident.service.js';
 import { ImportConsentService } from './services/import-consent.service.js';
 import { ImportLeaseService } from './services/import-lease.service.js';
 import { ImportLeaverService } from './services/import-leaver.service.js';
+import { ImportMissingService } from './services/import-missing.service.js';
 import { ImportPageService } from './services/import-page.service.js';
 import { ImportPreviewService } from './services/import-preview.service.js';
 import { ImportReaderService } from './services/import-reader.service.js';
@@ -52,6 +53,7 @@ function createSubscriberImport(
       importLease: new ImportLeaseService(store.leases),
     },
     new ImportLeaverService(store, staging, clock),
+    new ImportMissingService(store, staging, clock),
   );
 }
 
