@@ -129,6 +129,15 @@ maintenance" is claimed by a maintenance alone. What nobody claims is the compon
 tags become Markdown: Statuspage's list, paragraphs, lists and `code`; an image is a link. Any other tag stays as text. The
 postmortem of a maintenance stays behind and is named. A template that ends an incident starts at "Monitoring", and is named.
 
+Importing again as built (task 1807, 2026-12-31): one function, `resolveImportDecision`, compares what is here, what the last import wrote
+and what comes, in the write itself; the note of what was written is in the same batch, so a stop parts nothing, and the same import can go
+on after one. A batch that changes nothing writes nothing. **What counts as one row:** each setting of the page; of a component its texts and
+switches, its place, and its status, so one that was renamed here still shows an outage; an incident or downtime with its updates and
+postmortem; a template. A new status starts when Statuspage set it, and what was recorded before stays. **A downtime that began or ended here
+at its time counts as changed here:** it stays, and is named. What was set on the page here before the first import stays too. A past day has
+no note, since only an import stores one; a day on which something was down here by the record made here, by hand or by an incident of this page,
+keeps that record and is named. What was deleted here stays away without a word.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

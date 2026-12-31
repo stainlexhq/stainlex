@@ -23,6 +23,7 @@ import type {
   IStatuspageComponentGroup,
 } from '../interfaces/i-statuspage-component.js';
 import { toImportRequest } from './import-request.function.js';
+import { toKeptProblems } from './kept-problems.function.js';
 
 const { underMaintenance } = ComponentStatus;
 
@@ -54,7 +55,7 @@ export class ImportComponentService {
    * Writes them, the groups first.
    *
    * @param target - the import, and the page here.
-   * @returns the descriptions that are too long for the forms here and stay behind.
+   * @returns the descriptions that are too long for the forms here and stay behind, and what stays because it was changed here.
    */
   async write(target: IImportTarget): Promise<IImportProblem[]> {
     const problems = await this.writeGroups(target);
@@ -68,12 +69,13 @@ export class ImportComponentService {
       if (documents.length === 0) continue;
       problems.push(...findLongDescriptions(documents));
       const rows = documents.map((document) => toImportedComponent(document, namedIds));
-      await componentImports.writeComponents(toImportRequest(random, pageId), rows);
+      const kept = await componentImports.writeComponents(toImportRequest(random, pageId), rows);
+      problems.push(...toKeptProblems(kept, rows));
     }
     return problems;
   }
 
-  /** Writes the groups. @returns the descriptions that stay behind. */
+  /** Writes the groups. @returns as {@link write}. */
   private async writeGroups({ importId, pageId }: IImportTarget): Promise<IImportProblem[]> {
     const { componentImports, random, staging } = this.parts;
     const problems: IImportProblem[] = [];
@@ -82,7 +84,8 @@ export class ImportComponentService {
       const documents = batch.map(({ document }) => document);
       problems.push(...findLongDescriptions(documents));
       const rows = documents.map(toImportedPart);
-      await componentImports.writeGroups(toImportRequest(random, pageId), rows);
+      const kept = await componentImports.writeGroups(toImportRequest(random, pageId), rows);
+      problems.push(...toKeptProblems(kept, rows));
     }
     return problems;
   }

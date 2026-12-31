@@ -142,12 +142,29 @@ export class ImportWorld {
     return importId;
   }
 
+  /** Imports the whole account as it is now, from the first question to the last row. @returns what must be done by hand. */
+  async importAll(): Promise<readonly IImportProblem[]> {
+    const { importId } = await this.read();
+    const { pageId, problems } = await this.importer.pages.write(importId);
+    const target = { importId, pageId };
+    const all = [
+      ...problems,
+      ...(await this.importer.components.write(target)),
+      ...(await this.importer.uptimes.write(target)),
+      ...(await this.bringEventsOver(importId)),
+    ];
+    await this.staging.discard(importId);
+    return all;
+  }
+
   /** Brings what was read of downtime, incidents and templates over. @returns what must be done by hand. */
   async bringEventsOver(importId: string): Promise<readonly IImportProblem[]> {
     const target = { importId, pageId: this.statuspage.account.page.id };
-    const problems = await this.importer.downtimes.write(target);
-    await this.importer.incidents.write(target);
-    return [...problems, ...(await this.importer.templates.write(target))];
+    return [
+      ...(await this.importer.downtimes.write(target)),
+      ...(await this.importer.incidents.write(target)),
+      ...(await this.importer.templates.write(target)),
+    ];
   }
 
   /** @returns what readers get now. */

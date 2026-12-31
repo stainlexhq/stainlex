@@ -1,48 +1,84 @@
 import { claimedByHand } from '../constants/component-statuses.constant.js';
 import { importActions } from '../constants/import-actions.constant.js';
-import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
-import type { IChangeRecord } from '../interfaces/i-change-record.js';
-import type { IChangeText } from '../interfaces/i-change-text.js';
+import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
+import type { IComponentImportRow, IGroupImportRow } from '../interfaces/i-component-import-row.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
-import type { IContentWrite } from '../interfaces/i-content-write.js';
-import type {
-  IImportedComponent,
-  IImportedComponentDay,
-  ImportedGroup,
-} from '../interfaces/i-imported-component.js';
-import type { IPageTimeZoneRow } from '../interfaces/i-page-time-zone-row.js';
+import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
+import type { IImportPlan, IImportSorting, IKeptRow } from '../interfaces/i-import-merge.js';
+import type { IImportedComponent, ImportedGroup } from '../interfaces/i-imported-component.js';
+import type { IRecordStart } from '../interfaces/i-record-start.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
-import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentHistoryService } from './component-history.service.js';
+import {
+  componentParts,
+  componentStatusPart,
+  groupParts,
+  type IImportPart,
+  readPresentComponents,
+  readPresentGroups,
+  toComponentRow,
+  toComponentsInsert,
+  toGroupRow,
+  toGroupsInsert,
+  toPartText,
+  toPartUpdate,
+} from './component-import-parts.function.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import type { ImportMergeService } from './import-merge.service.js';
 import type { LocalTimeService } from './local-time.service.js';
+import { readPageTimeZone } from './read-page-time-zone.function.js';
 
-/** A description of the JSON list; an empty one is none, and none never clears the one that is here. */
-const descriptionSql = "NULLIF(TRIM(value ->> 'description'), '')";
+/** What keeps the record of what components showed. */
+interface IRecordServices {
+  /** Keeps the record of what each component shows. */
+  statuses: ComponentStatusService;
+  /** Works that record out again. */
+  history: ComponentHistoryService;
+  /** Finds the moment a day starts in the page's zone. */
+  localTimes: LocalTimeService;
+}
+
+/** One part of some rows, with what becomes of each. */
+interface ISortedPart<TRow> {
+  part: IImportPart<TRow>;
+  sorting: IImportSorting;
+}
+
+/** A component as it comes, as it is to be, and as it is here. */
+interface IComponentPair {
+  component: IImportedComponent;
+  row: IComponentImportRow;
+  present: IComponentImportRow | undefined;
+}
+
+/** The components whose record changes. */
+interface IRecordChanges {
+  /** The new ones. */
+  added: readonly IComponentPair[];
+  /** Those with another first day. */
+  redated: readonly IComponentPair[];
+  /** Those with another status. */
+  refreshed: readonly IComponentPair[];
+}
 
 /**
- * Writes the components of another status page under the ids, the places and the dates they had there (F50, design part 3 §13;
- * part 2 §8.4).
+ * Writes the components of another status page under the ids, the places and the dates they had there (F50, design part 3 §13).
  *
  * @remarks
- * Each call is one batch and one row of the change log, however many rows it brings. A row that is there already is written
- * over, so that a batch can come twice. What an import may write over is for its caller to know.
+ * Each call is one batch and one row of the change log, however many rows it brings. It adds what is missing, refreshes what nobody
+ * has changed here, and touches nothing else ({@link ImportMergeService}).
  */
 export class ComponentImportService {
   /**
-   * @param store - writes the page.
-   * @param statuses - keeps the record of what each component shows.
-   * @param history - works that record out again.
-   * @param localTimes - finds the moment a day starts in the page's zone, and which day it is there.
+   * @param merges - lets the import run again.
+   * @param records - keep what the components showed.
    */
   constructor(
-    private readonly store: Pick<IStatusStore, 'contentWrites'>,
-    private readonly statuses: ComponentStatusService,
-    private readonly history: ComponentHistoryService,
-    private readonly localTimes: LocalTimeService,
+    private readonly merges: ImportMergeService,
+    private readonly records: IRecordServices,
   ) {}
 
   /**
@@ -50,106 +86,135 @@ export class ComponentImportService {
    *
    * @param request - for whom.
    * @param groups - the groups.
-   * @returns the change as logged.
+   * @returns what somebody changed here, so that it stays.
    */
-  writeGroups(request: IContentRequest, groups: readonly ImportedGroup[]): Promise<IChangeRecord> {
-    const text = { name: 'groups', text: joinNames(groups) };
-    return this.write(request, importActions.groups, text, () =>
-      Promise.resolve({
+  writeGroups(
+    request: IContentRequest,
+    groups: readonly ImportedGroup[],
+  ): Promise<readonly IKeptRow[]> {
+    return this.merges.write(request, importActions.groups, async (context) => {
+      const ids = groups.map(({ id }) => id);
+      const presents = await readPresentGroups(context.reader, ids);
+      const rows = groups.map((group) => toGroupRow(group, presents.get(group.id)));
+      const sorted = await this.sortParts(context, groupParts, rows, presents);
+      return {
+        ...describeParts('groups', rows, sorted),
         statements: [
-          {
-            sql: `INSERT INTO componentGroup (id, pageId, name, description, position, createdAt, updatedAt)
-  SELECT value ->> 'id', ?1, value ->> 'name', ${descriptionSql}, value ->> 'position', value ->> 'createdAtMs',
-    value ->> 'updatedAtMs'
-  FROM json_each(?2) WHERE TRUE
-  ON CONFLICT (id) DO UPDATE SET name = excluded.name, position = excluded.position,
-    description = COALESCE(excluded.description, componentGroup.description), createdAt = excluded.createdAt, updatedAt = excluded.updatedAt`,
-            values: [request.change.pageId, JSON.stringify(groups)],
-          },
+          ...toGroupsInsert(request.change.pageId, listAdded(rows, presents, sorted)),
+          ...sorted.flatMap(({ part, sorting }) =>
+            toPartUpdate('componentGroup', part, listRefreshed(rows, presents, sorting)),
+          ),
         ],
-        replacedTexts: [],
-      }),
-    );
+      };
+    });
   }
 
   /**
-   * Writes components, each with its record: it worked from its first day until it got the status it has now. When the old page
+   * Writes components, each new one with its record: it worked from its first day until it got the status it has now. When the old page
    * hides its uptime, nobody knows what was before the import, and the record begins there.
    *
    * @param request - for whom.
    * @param components - the components.
-   * @returns the change as logged.
+   * @returns as {@link writeGroups}.
    */
   writeComponents(
     request: IContentRequest,
     components: readonly IImportedComponent[],
-  ): Promise<IChangeRecord> {
+  ): Promise<readonly IKeptRow[]> {
     const { pageId } = request.change;
-    const text = { name: 'components', text: joinNames(components) };
-    return this.write(request, importActions.components, text, async ({ reader, atMs }) => {
-      const timeZone = await readTimeZone(reader, pageId);
-      const claims = components.flatMap((component) => this.toClaims(component, timeZone, atMs));
-      const starts = components.map(({ id }) => ({ componentId: id, startMs: 0 }));
-      return {
-        statements: [
-          toComponentsInsert(pageId, components),
-          ...toClaimStatements(claims, components),
-          ...(await this.history.planSpans(reader, starts)),
-          ...this.statuses.toSpanStatements(pageId, atMs),
-        ],
-        replacedTexts: [],
-      };
+    return this.merges.write(request, importActions.components, async (context) => {
+      const { reader } = context;
+      const [presents, groupIds] = await Promise.all([
+        readPresentComponents(
+          reader,
+          components.map(({ id }) => id),
+        ),
+        readGroupIds(reader, pageId),
+      ]);
+      const pairs = components.map((component) => {
+        const present = presents.get(component.id);
+        return { component, present, row: toComponentRow(component, present, groupIds) };
+      });
+      const rows = pairs.map(({ row }) => row);
+      const parts = [...componentParts, componentStatusPart];
+      const sorted = await this.sortParts(context, parts, rows, presents);
+      const added = listAdded(rows, presents, sorted);
+      const inserts = toComponentsInsert(pageId, added);
+      const updates = sorted.flatMap(({ part, sorting }) =>
+        toPartUpdate('component', part, listRefreshed(rows, presents, sorting)),
+      );
+      const plan = describeParts('components', rows, sorted);
+      if (inserts.length + updates.length === 0) return { ...plan, statements: [] };
+      const isRefreshed = (kind: ImportedRowKind, { present, row }: IComponentPair): boolean =>
+        present !== undefined &&
+        sorted.some(({ part, sorting }) => part.kind === kind && sorting.dueIds.has(row.id));
+      const records = await this.planRecords(context, pageId, {
+        added: pairs.filter(({ row }) => added.includes(row)),
+        redated: pairs.filter(
+          (pair) =>
+            isRefreshed(ImportedRowKind.component, pair) &&
+            pair.component.isUptimeShown &&
+            pair.row.startDate !== pair.present?.startDate,
+        ),
+        refreshed: pairs.filter((pair) => isRefreshed(ImportedRowKind.componentStatus, pair)),
+      });
+      return { ...plan, statements: [...inserts, ...updates, ...records] };
     });
   }
 
-  /**
-   * Writes the downtime of whole past days, which counts in place of what the record says of them. A day without downtime is
-   * written too, because an incident that was typed in afterwards takes nothing off at Statuspage. **Today is left out:** a
-   * stored day would hide what still happens on it.
-   *
-   * @param request - for whom.
-   * @param days - the days, of components that are on the page.
-   * @returns the change as logged.
-   */
-  writeDays(
-    request: IContentRequest,
-    days: readonly IImportedComponentDay[],
-  ): Promise<IChangeRecord> {
-    const text = { name: 'days', text: String(days.length) };
-    return this.write(request, importActions.days, text, async ({ reader, atMs }) => {
-      const timeZone = await readTimeZone(reader, request.change.pageId);
-      const today = this.localTimes.cutLatestDays(1, atMs, timeZone)[0]?.date ?? '';
-      return {
-        statements: [
-          {
-            sql: `INSERT INTO componentDay (componentId, day, majorSeconds, partialSeconds)
-  SELECT component.id, value ->> 'day', value ->> 'majorSeconds', value ->> 'partialSeconds'
-  FROM json_each(?2) JOIN component ON component.id = value ->> 'componentId'
-  WHERE component.pageId = ?1 AND value ->> 'day' < ?3
-  ON CONFLICT (componentId, day) DO UPDATE SET majorSeconds = excluded.majorSeconds,
-    partialSeconds = excluded.partialSeconds`,
-            values: [request.change.pageId, JSON.stringify(days), today],
-          },
-        ],
-        replacedTexts: [],
-      };
-    });
+  /** Decides what becomes of each part of some rows. */
+  private async sortParts<TRow extends IGroupImportRow>(
+    context: IContentWriteContext,
+    parts: ReadonlyArray<IImportPart<TRow>>,
+    rows: readonly TRow[],
+    presents: ReadonlyMap<string, TRow>,
+  ): Promise<Array<ISortedPart<TRow>>> {
+    return Promise.all(
+      parts.map(async (part) => {
+        const candidates = rows.map((row) => {
+          const present = presents.get(row.id);
+          return {
+            id: row.id,
+            present: present === undefined ? null : toPartText(present, part),
+            incoming: toPartText(row, part),
+          };
+        });
+        return { part, sorting: await this.merges.sort(context, part.kind, candidates) };
+      }),
+    );
   }
 
-  /** Writes one batch, logged as a change of the page. */
-  private write(
-    request: IContentRequest,
-    action: string,
-    writtenText: IChangeText,
-    plan: IContentWrite['plan'],
-  ): Promise<IChangeRecord> {
-    const { change, seenRevision } = request;
-    const target = { kind: ChangeTargetKind.page, id: change.pageId };
-    return this.store.contentWrites.write({
-      seenRevision,
-      change: { ...change, action, target, writtenTexts: [writtenText] },
-      plan,
-    });
+  /** @returns the statements that put on record what new components showed, and since when others have another status. */
+  private async planRecords(
+    { atMs, reader }: IContentWriteContext,
+    pageId: string,
+    { added, redated, refreshed }: IRecordChanges,
+  ): Promise<IStatusStatement[]> {
+    const { history, statuses } = this.records;
+    const timeZone = await readPageTimeZone(reader, pageId);
+    const claims = added.flatMap(({ component }) => this.toClaims(component, timeZone, atMs));
+    const starts = added.map(({ row }) => ({ componentId: row.id, startMs: 0 }));
+    const earlierStarts = redated.map(({ component }) => ({
+      ...{ componentId: component.id, startMs: this.findBeginning(component, timeZone, atMs) },
+    }));
+    const changes = await Promise.all(
+      refreshed.map(({ component: { id, ownStatus, ownStatusSinceMs } }) =>
+        // What was recorded before stays: only from then on it is another one.
+        history.planHandStatus(reader, {
+          ...{ componentId: id, status: ownStatus, startedAt: Math.min(ownStatusSinceMs, atMs) },
+        }),
+      ),
+    );
+    return [
+      ...(claims.length === 0
+        ? []
+        : [toClaimsInsert(claims), ...(await history.planSpans(reader, starts))]),
+      ...(earlierStarts.length === 0
+        ? []
+        : [toEarlierStarts(earlierStarts), ...(await history.planSpans(reader, earlierStarts))]),
+      ...changes.flatMap(({ statements }) => statements),
+      ...statuses.toSpanStatements(pageId, atMs),
+    ];
   }
 
   /** @returns what a component had by itself: working from its first day, and its present status since it got that. */
@@ -158,11 +223,8 @@ export class ComponentImportService {
     timeZone: string,
     atMs: number,
   ): IComponentClaim[] {
-    const { createdAtMs, id, isUptimeShown, ownStatus, ownStatusSinceMs, startDate } = component;
-    const { moment } = this.localTimes.readTime(`${startDate ?? ''}T00:00`, timeZone);
-    // A day of another zone may begin only later here, and nothing is on record before its time.
-    const beganMs = Math.min(moment === null ? createdAtMs : Date.parse(moment), atMs);
-    const firstMs = isUptimeShown ? beganMs : atMs;
+    const { id, isUptimeShown, ownStatus, ownStatusSinceMs } = component;
+    const firstMs = isUptimeShown ? this.findBeginning(component, timeZone, atMs) : atMs;
     const operational = { componentId: id, status: ComponentStatus.operational };
     if (ownStatus === ComponentStatus.operational) {
       return [{ ...operational, startedAt: firstMs, endedAt: null }];
@@ -173,58 +235,82 @@ export class ComponentImportService {
       ? [present]
       : [{ ...operational, startedAt: firstMs, endedAt: sinceMs }, present];
   }
+
+  /** @returns when a component began to count: with its first day, or when it was made. */
+  private findBeginning(
+    { createdAtMs, startDate }: IImportedComponent,
+    timeZone: string,
+    atMs: number,
+  ): number {
+    const { moment } = this.records.localTimes.readTime(`${startDate ?? ''}T00:00`, timeZone);
+    // A day of another zone may begin only later here, and nothing is on record before its time.
+    return Math.min(moment === null ? createdAtMs : Date.parse(moment), atMs);
+  }
 }
 
-/** @returns the names, each on a line of its own, as the change log keeps them. */
-function joinNames(parts: readonly ImportedGroup[]): string {
-  return parts.map(({ name }) => name).join('\n');
-}
-
-/** @returns the zone the page's days are cut in. */
-async function readTimeZone(reader: IStatusReader, pageId: string): Promise<string> {
-  const [page] = await reader.readAll<IPageTimeZoneRow>({
-    sql: 'SELECT timeZone FROM page WHERE id = ?1',
-    values: [pageId],
-  });
-  return page?.timeZone ?? 'UTC';
-}
-
-/** @returns the statement that writes the components, whatever only this page knows of them left alone. */
-function toComponentsInsert(
-  pageId: string,
-  components: readonly IImportedComponent[],
-): IStatusStatement {
+/** @returns what a batch notes, logs and leaves; the log names each row of which something is written. */
+function describeParts<TRow extends IGroupImportRow>(
+  name: string,
+  rows: readonly TRow[],
+  sorted: ReadonlyArray<ISortedPart<TRow>>,
+): Omit<IImportPlan, 'statements'> {
+  const isDue = ({ id }: TRow): boolean => sorted.some(({ sorting }) => sorting.dueIds.has(id));
+  const names = rows.filter(isDue).map((row) => row.name);
   return {
-    sql: `INSERT INTO component (id, pageId, groupId, name, description, position, startDate, ownStatus, isUptimeShown,
-    isShownOnlyWhenDegraded, createdAt, updatedAt)
-  SELECT value ->> 'id', ?1, (SELECT id FROM componentGroup WHERE id = value ->> 'groupId'), value ->> 'name',
-    ${descriptionSql}, value ->> 'position', value ->> 'startDate', value ->> 'ownStatus', value ->> 'isUptimeShown',
-    value ->> 'isShownOnlyWhenDegraded', value ->> 'createdAtMs', value ->> 'updatedAtMs'
-  FROM json_each(?2) WHERE TRUE
-  ON CONFLICT (id) DO UPDATE SET groupId = excluded.groupId, name = excluded.name,
-    description = COALESCE(excluded.description, component.description), position = excluded.position, startDate = excluded.startDate, ownStatus = excluded.ownStatus,
-    isUptimeShown = excluded.isUptimeShown, isShownOnlyWhenDegraded = excluded.isShownOnlyWhenDegraded,
-    createdAt = excluded.createdAt, updatedAt = excluded.updatedAt`,
-    values: [pageId, JSON.stringify(components)],
+    notes: sorted.flatMap(({ sorting }) => sorting.notes),
+    writtenTexts: [{ name, text: names.join('\n') }],
+    kept: sorted.flatMap(({ part: { kind }, sorting }) =>
+      sorting.keptIds.map((id) => ({ kind, id })),
+    ),
   };
 }
 
-/** @returns the statements that put what the components had by themselves in place of what was on record. */
-function toClaimStatements(
-  claims: readonly IComponentClaim[],
-  components: readonly IImportedComponent[],
-): IStatusStatement[] {
-  return [
-    {
-      sql: `DELETE FROM componentClaim WHERE claimedBy = '${claimedByHand}'
-  AND componentId IN (SELECT value FROM json_each(?1))`,
-      values: [JSON.stringify(components.map(({ id }) => id))],
-    },
-    {
-      sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
+/** @returns the rows that are not here and are to come. */
+function listAdded<TRow extends IGroupImportRow>(
+  rows: readonly TRow[],
+  presents: ReadonlyMap<string, TRow>,
+  sorted: ReadonlyArray<ISortedPart<TRow>>,
+): TRow[] {
+  return rows.filter(
+    ({ id }) => !presents.has(id) && sorted.every(({ sorting }) => sorting.dueIds.has(id)),
+  );
+}
+
+/** @returns the rows that are here and of which a part is refreshed. */
+function listRefreshed<TRow extends IGroupImportRow>(
+  rows: readonly TRow[],
+  presents: ReadonlyMap<string, TRow>,
+  { dueIds }: IImportSorting,
+): TRow[] {
+  return rows.filter(({ id }) => presents.has(id) && dueIds.has(id));
+}
+
+/** @returns the ids of the groups on the page. */
+async function readGroupIds(reader: IStatusReader, pageId: string): Promise<ReadonlySet<string>> {
+  const rows = await reader.readAll<Pick<IGroupImportRow, 'id'>>({
+    sql: 'SELECT id FROM componentGroup WHERE pageId = ?1',
+    values: [pageId],
+  });
+  return new Set(rows.map(({ id }) => id));
+}
+
+/** @returns the statement that records what new components had by themselves. */
+function toClaimsInsert(claims: readonly IComponentClaim[]): IStatusStatement {
+  return {
+    sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt)
   SELECT value ->> 'componentId', '${claimedByHand}', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt'
   FROM json_each(?1)`,
-      values: [JSON.stringify(claims)],
-    },
-  ];
+    values: [JSON.stringify(claims)],
+  };
+}
+
+/** @returns the statement that lets the record of components begin earlier, when they worked at its beginning. A later first day changes no record. */
+function toEarlierStarts(starts: readonly IRecordStart[]): IStatusStatement {
+  return {
+    sql: `UPDATE componentClaim SET startedAt = part.value ->> 'startMs' FROM json_each(?1) AS part
+  WHERE componentClaim.rowid = (SELECT rowid FROM componentClaim AS earliest WHERE earliest.componentId = part.value ->> 'componentId'
+      AND earliest.claimedBy = '${claimedByHand}' ORDER BY earliest.startedAt, earliest.rowid LIMIT 1)
+    AND status = '${ComponentStatus.operational}' AND startedAt > part.value ->> 'startMs'`,
+    values: [JSON.stringify(starts)],
+  };
 }

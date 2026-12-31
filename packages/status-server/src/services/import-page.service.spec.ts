@@ -90,7 +90,7 @@ describe('ImportPageService (F50, task 1803)', () => {
     ]);
   });
 
-  it('writes to the page that is there, and clears nothing on it', async () => {
+  it('writes to the page that is there, and changes nothing that was set on it', async () => {
     const { importId } = await world.read();
     const { pageId } = await world.importer.pages.write(importId);
     const actor = { kind: ChangeActorKind.member, id: 'anna' };
@@ -101,9 +101,12 @@ describe('ImportPageService (F50, task 1803)', () => {
 
     const again = await world.importer.pages.write(importId);
 
-    expect(again.pageId).toBe(pageId);
+    expect(again).toEqual({
+      pageId,
+      problems: [{ name: 'Time zone', text: 'It was set here, so it stays as it is.' }],
+    });
     expect(await world.contents.pageSettings.read(pageId)).toMatchObject({
-      ...{ headline: 'Typed here', timeZone: 'UTC' },
+      ...{ headline: 'Typed here', timeZone: 'Europe/London' },
     });
   });
 

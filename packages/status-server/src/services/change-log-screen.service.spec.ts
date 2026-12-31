@@ -2,7 +2,9 @@ import {
   ChangeActorKind,
   ComponentStatus,
   type IContentRequest,
+  IncidentImpact,
   IncidentState,
+  TemplateKind,
 } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -59,19 +61,57 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
   });
 
   it('says what an import brought over', async () => {
-    const { componentImports, eventImports, templates } = screens.content;
+    const { componentDayImports, componentImports, eventImports, templateImports } =
+      screens.content;
     const { change } = screens.asMember('owner');
     const actor = { kind: ChangeActorKind.import, id: null };
     const request = (id: string): IContentRequest => ({
       seenRevision: null,
       change: { ...change, id, actor },
     });
-    await componentImports.writeGroups(request('groups'), []);
-    await componentImports.writeComponents(request('components'), []);
-    await componentImports.writeDays(request('days'), []);
-    await eventImports.writeDowntimes(request('downtimes'), []);
-    await eventImports.writeIncidents(request('incidents'), []);
-    await templates.writeImported(request('templates'), []);
+    const part = { description: null, position: 90, createdAtMs: 0, updatedAtMs: 0 };
+    await componentImports.writeGroups(request('groups'), [
+      { ...part, id: 'group0000001', name: 'Apps' },
+    ]);
+    await componentImports.writeComponents(request('components'), [
+      {
+        ...{ ...part, id: 'component001', name: 'App', groupId: null, startDate: null },
+        ...{ ownStatus: ComponentStatus.operational, ownStatusSinceMs: 0 },
+        ...{ isUptimeShown: true, isShownOnlyWhenDegraded: false },
+      },
+    ]);
+    await componentDayImports.write(request('days'), [
+      { componentId: 'component001', day: '2020-01-01', majorSeconds: 0, partialSeconds: 0 },
+    ]);
+    const event = {
+      ...{ name: 'Old', impact: IncidentImpact.none, impactOverride: null, metadataJson: null },
+      ...{ createdAt: 1, updatedAt: 1 },
+      updates: [
+        {
+          ...{ id: 'update000001', state: IncidentState.resolved, body: 'Over.', components: [] },
+          ...{ displayAt: 1, createdAt: 1 },
+        },
+      ],
+    };
+    await eventImports.writeDowntimes(request('downtimes'), [
+      {
+        ...{ ...event, id: 'downtime0001', scheduledFor: 1, scheduledUntil: 2 },
+        updates: event.updates.map((update) => ({
+          ...{ ...update, id: 'update000002', state: IncidentState.completed },
+        })),
+        ...{ componentIds: [], claimedIds: [], isReleasingComponents: true },
+        ...{ isStartAutomatic: false, isEndAutomatic: false },
+      },
+    ]);
+    await eventImports.writeIncidents(request('incidents'), [
+      { ...event, id: 'incident0001', startedAt: 1, postmortem: null },
+    ]);
+    await templateImports.write(request('templates'), [
+      {
+        ...{ id: 'template0001', name: 'Usual', title: 'Usual', body: 'Text.', isTold: true },
+        ...{ kind: TemplateKind.incident, state: IncidentState.investigating, componentIds: [] },
+      },
+    ]);
 
     expect(await readLog()).toMatch(
       /The import brought over templates .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,

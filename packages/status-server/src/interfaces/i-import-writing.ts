@@ -1,9 +1,11 @@
 import type {
+  ComponentDayImportService,
   ComponentImportService,
   EventImportService,
   IStatusReader,
+  PageImportService,
   PageSettingsService,
-  TemplateService,
+  TemplateImportService,
 } from '@stainlex/status';
 import type { IRandom } from '@stainlex/writer-kit';
 
@@ -44,6 +46,11 @@ export interface IImportComponentParts {
   random: IRandom;
 }
 
+/** What the service works with that brings the uptime over. */
+export interface IImportUptimeParts extends Pick<IImportComponentParts, 'staging' | 'random'> {
+  dayImports: ComponentDayImportService;
+}
+
 /** What the services work with that bring incidents and maintenances over. */
 export interface IImportEventParts {
   staging: ImportStagingService;
@@ -59,14 +66,17 @@ export interface IImportTemplateParts extends Pick<
   IImportEventParts,
   'staging' | 'texts' | 'random'
 > {
-  templates: TemplateService;
+  templateImports: TemplateImportService;
 }
 
 /** What the service works with that brings the settings of the page over. */
 export interface IImportPageParts {
   reader: IStatusReader;
   staging: ImportStagingService;
+  /** Makes the page. */
   pageSettings: PageSettingsService;
+  /** Writes what an import brings of its settings. */
+  pageImports: PageImportService;
   images: ImportImageService;
   secretSource: ISecretSource;
   /** As in {@link IImportComponentParts}. */

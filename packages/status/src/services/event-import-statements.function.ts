@@ -8,7 +8,7 @@ import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 const maximumListLength = 500_000;
 
 /** The columns of `incident` that an import fills, but for its page. Each has the name of its key in the list. */
-const eventColumns = [
+export const eventColumns = [
   ...['id', 'kind', 'state', 'name', 'impact', 'impactOverride', 'origin', 'isAutomatic'],
   ...['isBackfilled', 'startedAt', 'createdAt', 'updatedAt', 'publishedAt', 'monitoringAt'],
   ...['resolvedAt', 'scheduledFor', 'scheduledUntil', 'stepsJson', 'postmortemText'],
@@ -16,7 +16,7 @@ const eventColumns = [
 ];
 
 /** The columns of `incidentUpdate`, in the same way. */
-const updateColumns = [
+export const updateColumns = [
   ...['id', 'incidentId', 'state', 'body', 'displayAt', 'createdAt', 'editedAt', 'isPublic'],
   ...['isTellingWanted', 'isTold', 'componentsJson'],
 ];
@@ -34,9 +34,7 @@ export function toEventStatements(
   records: readonly IImportedEventRecord[],
 ): IStatusStatement[] {
   const idsJson = JSON.stringify(records.map(({ event }) => event.id));
-  const components = records.flatMap(({ event }) =>
-    event.components.map(({ id, status }) => ({ incidentId: event.id, componentId: id, status })),
-  );
+  const components = records.flatMap(toComponentRows);
   return [
     ...toJsonLists(records.map(toEventRow)).map((listJson) => ({
       sql: `INSERT INTO incident (pageId, ${eventColumns.join(', ')})
@@ -95,7 +93,7 @@ function toValues(columns: readonly string[]): string {
 }
 
 /** @returns the row of an incident or a downtime itself. */
-function toEventRow({ event, kind, postmortem, reminders }: IImportedEventRecord): object {
+export function toEventRow({ event, kind, postmortem, reminders }: IImportedEventRecord): object {
   const { components: _components, steps, updates: _updates, ...columns } = event;
   return {
     ...{ ...columns, kind },
@@ -107,10 +105,17 @@ function toEventRow({ event, kind, postmortem, reminders }: IImportedEventRecord
 }
 
 /** @returns the rows of its updates. Whoever was to be told of them was told by the old page. */
-function toUpdateRows({ event }: IImportedEventRecord): object[] {
+export function toUpdateRows({ event }: IImportedEventRecord): object[] {
   return event.updates.map(({ components, ...columns }) => ({
     ...{ ...columns, incidentId: event.id, isTold: true },
     componentsJson: JSON.stringify(components),
+  }));
+}
+
+/** @returns the rows of what it claims for its components. */
+export function toComponentRows({ event }: IImportedEventRecord): object[] {
+  return event.components.map(({ id, status }) => ({
+    ...{ incidentId: event.id, componentId: id, status },
   }));
 }
 

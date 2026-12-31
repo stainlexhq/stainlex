@@ -54,6 +54,12 @@ export type { IContentRequest } from './interfaces/i-content-request.js';
 export type { ComponentService } from './services/component.service.js';
 export type { ComponentGroupService } from './services/component-group.service.js';
 export type { ComponentImportService } from './services/component-import.service.js';
+export type { ComponentDayImportService } from './services/component-day-import.service.js';
+export type { PageImportService } from './services/page-import.service.js';
+export type { TemplateImportService } from './services/template-import.service.js';
+export type { ImportMergeService } from './services/import-merge.service.js';
+export type { IImportCandidate, IImportSorting, IKeptRow } from './interfaces/i-import-merge.js';
+export { ImportedRowKind } from './enums/imported-row-kind.enum.js';
 export { importActions } from './constants/import-actions.constant.js';
 export type {
   IImportedComponent,

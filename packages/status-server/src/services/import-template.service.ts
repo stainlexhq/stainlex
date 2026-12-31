@@ -11,6 +11,7 @@ import type {
 import type { IStatuspageTemplate } from '../interfaces/i-statuspage-template.js';
 import { toImportRequest } from './import-request.function.js';
 import { toImportedState } from './imported-event-parts.function.js';
+import { toKeptProblems } from './kept-problems.function.js';
 
 const { investigating, monitoring, resolved, scheduled } = IncidentState;
 
@@ -23,10 +24,10 @@ export class ImportTemplateService {
    * Writes the templates.
    *
    * @param target - the import, and the page here.
-   * @returns the templates that start in another state here.
+   * @returns the templates that start in another state here, and those that stay because somebody changed them here.
    */
   async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
-    const { random, staging, templates: ownTemplates, texts } = this.parts;
+    const { random, staging, templateImports, texts } = this.parts;
     const problems: IImportProblem[] = [];
     const { template: kind } = ImportItemKind;
     for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
@@ -35,8 +36,9 @@ export class ImportTemplateService {
         ...toTemplate(document),
         body: texts.convert(document.body),
       }));
-      await ownTemplates.writeImported(toImportRequest(random, pageId), templates);
+      const kept = await templateImports.write(toImportRequest(random, pageId), templates);
       problems.push(
+        ...toKeptProblems(kept, templates),
         ...documents
           .filter(({ update_status }) => update_status === String(resolved))
           .map(({ name }) => ({ name, text: importProblemWords.templateEnds })),

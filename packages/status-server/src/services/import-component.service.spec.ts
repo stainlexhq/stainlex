@@ -97,7 +97,8 @@ describe('ImportComponentService (F50, task 1803)', () => {
     expect(statuses).toContainEqual(['component003', ComponentStatus.majorOutage]);
   });
 
-  it.each(['investigating', 'identified', 'monitoring', 'verifying'])(
+  // Only a maintenance is "verifying", and it says nothing of an outage.
+  it.each(['investigating', 'identified', 'monitoring'])(
     'leaves the status to an incident that is %s',
     async (status) => {
       const account = readRecordedAccount();

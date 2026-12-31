@@ -16,6 +16,7 @@ import {
   toImportedState,
   toImportedUpdates,
 } from './imported-event-parts.function.js';
+import { toKeptProblems } from './kept-problems.function.js';
 
 const { cancelled, completed, inProgress, scheduled, verifying } = IncidentState;
 
@@ -37,7 +38,7 @@ export class ImportDowntimeService {
    * Writes the downtime, after the components.
    *
    * @param target - the import, and the page here.
-   * @returns the maintenances of which something stays behind.
+   * @returns the maintenances of which something stays behind, and those that stay as they are here.
    */
   async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { eventImports, random, staging } = this.parts;
@@ -47,8 +48,9 @@ export class ImportDowntimeService {
       const maintenances = batch.map(({ document }) => document).filter(isMaintenance);
       if (maintenances.length === 0) continue;
       const downtimes = maintenances.map((maintenance) => this.toDowntime(maintenance));
-      await eventImports.writeDowntimes(toImportRequest(random, pageId), downtimes);
+      const kept = await eventImports.writeDowntimes(toImportRequest(random, pageId), downtimes);
       problems.push(
+        ...toKeptProblems(kept, downtimes, importProblemWords.keptDowntime),
         ...maintenances
           .filter(({ postmortem_published_at }) => postmortem_published_at !== null)
           .map(({ name }) => ({ name, text: importProblemWords.postmortemOfDowntime })),

@@ -154,14 +154,14 @@ export function defineComponentImportLimitTests(databases: IStatusStoreDatabases
 export function defineComponentDayImportTests(databases: IStatusStoreDatabases): void {
   it('writes a day again when the old page has corrected it', async () => {
     const { first, firstContent } = await openComponentServers(databases);
-    const { componentImports } = firstContent;
+    const { componentDayImports, componentImports } = firstContent;
     const day = { componentId: 'component001', day: '2026-12-20' };
     await componentImports.writeComponents(describeRequest('i1'), [describeImported()]);
 
-    await componentImports.writeDays(describeRequest('i2'), [
+    await componentDayImports.write(describeRequest('i2'), [
       { ...day, majorSeconds: 600, partialSeconds: 0 },
     ]);
-    await componentImports.writeDays(describeRequest('i3'), [
+    await componentDayImports.write(describeRequest('i3'), [
       { ...day, majorSeconds: 60, partialSeconds: 5 },
     ]);
 

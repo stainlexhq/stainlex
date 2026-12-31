@@ -1,6 +1,5 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { importActions } from '../constants/import-actions.constant.js';
 import { templateStates } from '../constants/template-states.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
@@ -116,44 +115,6 @@ export class TemplateService {
           replacedTexts: [],
         };
       },
-    });
-  }
-
-  /**
-   * Writes the templates of another status page under the ids they had there (F50, design part 3 §13), in one batch and one row of
-   * the change log. One that is there already is written over.
-   *
-   * @param request - who asks.
-   * @param templates - the templates. A component that is not on the page is not used when a form is filled.
-   * @returns the change as logged.
-   */
-  writeImported(
-    { change, seenRevision }: IContentRequest,
-    templates: readonly ITemplate[],
-  ): Promise<IChangeRecord> {
-    const { pageId } = change;
-    return this.store.contentWrites.write({
-      seenRevision,
-      change: {
-        ...{ ...change, action: importActions.templates },
-        target: { kind: ChangeTargetKind.page, id: pageId },
-        writtenTexts: [{ name: 'templates', text: templates.map(({ name }) => name).join('\n') }],
-      },
-      plan: () =>
-        Promise.resolve({
-          statements: templates.map((template) => ({
-            sql: `INSERT INTO template (id, pageId, name, kind, title, body, state, componentIdsJson, isTold)
-  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-  ON CONFLICT (id) DO UPDATE SET name = excluded.name, kind = excluded.kind, title = excluded.title, body = excluded.body,
-    state = excluded.state, componentIdsJson = excluded.componentIdsJson, isTold = excluded.isTold`,
-            values: [
-              ...[template.id, pageId, template.name, template.kind, template.title],
-              ...[template.body, template.state, JSON.stringify(template.componentIds)],
-              Number(template.isTold),
-            ],
-          })),
-          replacedTexts: [],
-        }),
     });
   }
 

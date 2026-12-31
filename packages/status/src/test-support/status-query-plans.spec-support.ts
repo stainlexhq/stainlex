@@ -1,8 +1,12 @@
 import { expect, it } from 'vitest';
 
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
+import { ComponentStatus } from '../enums/component-status.enum.js';
+import { IncidentImpact } from '../enums/incident-impact.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import { SignalState } from '../enums/signal-state.enum.js';
+import { TemplateKind } from '../enums/template-kind.enum.js';
+import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IStatusClockServices } from '../interfaces/i-status-clock-services.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
@@ -31,7 +35,7 @@ interface IPlanRow {
  */
 const readWhole: ReadonlySet<string> = new Set([
   ...['json_each', 'place', 'CONSTANT', 'component', 'componentGroup', 'page', 'signal'],
-  ...['part', 'event', 'total', 'step', 'rebuilt', 'claim', 'shown'],
+  ...['part', 'brought', 'event', 'total', 'step', 'rebuilt', 'claim', 'shown'],
 ]);
 
 /** The indexes that hold only what is open now, so reading one whole is cheap. */
@@ -167,6 +171,65 @@ async function useClock(
   await noticeRelease.releaseDue('page');
 }
 
+/** Imports something of every kind twice, the second time with other texts. */
+async function useImports({
+  componentDayImports,
+  componentImports,
+  eventImports,
+  pageImports,
+  templateImports,
+}: IStatusContentServices): Promise<void> {
+  for (const [run, name] of ['Before', 'After'].entries()) {
+    const ask = (part: string): IContentRequest => describeRequest(`${part}${String(run)}`);
+    const times = { createdAtMs: 1, updatedAtMs: 1, position: run, description: null };
+    await pageImports.write(ask('ip'), { headline: name });
+    await componentImports.writeGroups(ask('ig'), [{ ...times, id: 'group0000001', name }]);
+    await componentImports.writeComponents(ask('ic'), [
+      {
+        ...{ ...times, id: 'component001', name, groupId: 'group0000001' },
+        ...{ startDate: run === 0 ? '2026-12-02' : '2026-12-01', ownStatusSinceMs: startMs },
+        ownStatus: run === 0 ? ComponentStatus.operational : ComponentStatus.majorOutage,
+        ...{ isUptimeShown: true, isShownOnlyWhenDegraded: false },
+      },
+    ]);
+    await componentDayImports.write(ask('id'), [
+      { componentId: 'component001', day: '2026-12-10', majorSeconds: run, partialSeconds: 0 },
+    ]);
+    const { majorOutage: newStatus, operational: oldStatus } = ComponentStatus;
+    const components = [{ id: 'component001', oldStatus, newStatus, isSaid: true }];
+    const event = {
+      ...{ name, impact: IncidentImpact.none, impactOverride: null, metadataJson: null },
+      ...{ createdAt: 1, updatedAt: 1 },
+    };
+    const update = { body: name, displayAt: 1, createdAt: 1, components };
+    await eventImports.writeIncidents(ask('ii'), [
+      {
+        ...{ ...event, id: 'imported0001', startedAt: 1, postmortem: null },
+        updates: [{ ...update, id: 'importedupd1', state: 'investigating' as IncidentState }],
+      },
+    ]);
+    await templateImports.write(ask('it'), [
+      {
+        ...{ id: 'template0001', name, title: name, body: name, isTold: true, componentIds: [] },
+        ...{ kind: TemplateKind.incident, state: 'investigating' as IncidentState },
+      },
+    ]);
+  }
+}
+
+/** Uses every method that reads or writes what the page shows. */
+async function useEverything(
+  store: IStatusStore,
+  content: IStatusContentServices,
+  parts: IStatusModuleParts,
+): Promise<void> {
+  const componentId = await useComponents(content);
+  await useIncidents(content, componentId);
+  await useDowntime(content, componentId);
+  await useClock(store, content, parts, componentId);
+  await useImports(content);
+}
+
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
 async function findCostlyScans(database: IStatusDatabase, sql: string): Promise<string[]> {
   const placeholders = [...sql.matchAll(/\?(\d+)/g)].map(([, number]) => Number(number));
@@ -196,10 +259,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
     const texts = new Set<string>();
     const store = createStatusStore(recordStatements(database, texts), parts);
     const content = createStatusContentServices(store, parts);
-    const componentId = await useComponents(content);
-    await useIncidents(content, componentId);
-    await useDowntime(content, componentId);
-    await useClock(store, content, parts, componentId);
+    await useEverything(store, content, parts);
 
     const scans: string[] = [];
     for (const sql of texts) {

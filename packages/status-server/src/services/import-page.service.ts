@@ -16,6 +16,7 @@ import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { isPrivatePage } from './import-facts.function.js';
 import { toImportRequest } from './import-request.function.js';
 import { resolveImportZone } from './import-time-zone.function.js';
+import { toKeptSettings } from './kept-problems.function.js';
 import { readPage } from './read-page.function.js';
 import { toWholeAddress } from './whole-address.function.js';
 
@@ -32,7 +33,8 @@ interface ISettingsPart {
  * Brings the name, the look and the links of the page over (F50, design part 3 §13).
  *
  * @remarks
- * Only what somebody has set at Statuspage is written: an empty text there never clears one here. The link colour is kept as it
+ * Only what somebody has set at Statuspage is written: an empty text there never clears one here. What somebody set here stays, and
+ * is named. The link colour is kept as it
  * is; whatever draws it finds the shade that can be read (`resolveReadableAccent`), so no colour is refused.
  */
 export class ImportPageService {
@@ -47,7 +49,7 @@ export class ImportPageService {
    * @throws {ImportRefusedException} when only some people may read the page: here everybody could.
    */
   async write(importId: string): Promise<IImportedPage> {
-    const { pageSettings, random, reader, staging } = this.parts;
+    const { pageImports, random, reader, staging } = this.parts;
     const [item] = await staging.list(importId, ImportItemKind.page, '', 1);
     if (item === undefined) throw new RangeError('There is no page among what was read.');
     const { document } = item;
@@ -60,8 +62,9 @@ export class ImportPageService {
       (all, part) => ({ ...all, ...part.fields }),
       {},
     );
-    await pageSettings.change(toImportRequest(random, pageId), fields);
-    return { pageId, problems: parts.flatMap(({ problems }) => problems) };
+    const kept = await pageImports.write(toImportRequest(random, pageId), fields);
+    const problems = parts.flatMap((part) => part.problems);
+    return { pageId, problems: [...problems, ...toKeptSettings(kept)] };
   }
 
   /** Makes the page, without components: they come next. @returns its id. */
@@ -111,7 +114,7 @@ function readWords(page: IStatuspagePage): ISettingsPart {
       ...description.fields,
       ...(zoneId === null ? {} : { timeZone: zoneId }),
       ...(usableLinks.length === 0 ? {} : { links: usableLinks }),
-      ...(page.hidden_from_search ? { isHiddenFromSearch: true } : {}),
+      isHiddenFromSearch: page.hidden_from_search,
     },
     problems: [
       ...headline.problems,

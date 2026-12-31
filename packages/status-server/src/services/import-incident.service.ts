@@ -3,7 +3,11 @@ import { type IImportedIncident, IncidentState, type IStatusReader } from '@stai
 import { importRules } from '../constants/import-rules.constant.js';
 import { openIncidentStatesSql } from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import type { IImportEventParts, IImportTarget } from '../interfaces/i-import-writing.js';
+import type {
+  IImportEventParts,
+  IImportProblem,
+  IImportTarget,
+} from '../interfaces/i-import-writing.js';
 import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import { toImportRequest } from './import-request.function.js';
 import {
@@ -13,6 +17,7 @@ import {
   toImportedUpdates,
 } from './imported-event-parts.function.js';
 import { withStatuses } from './imported-statuses.function.js';
+import { toKeptProblems } from './kept-problems.function.js';
 
 /** A component whose status an incident has set. */
 interface IExplainedRow {
@@ -40,9 +45,11 @@ export class ImportIncidentService {
    * Writes the incidents, after the components.
    *
    * @param target - the import, and the page here.
+   * @returns the incidents that stay because somebody changed them here.
    */
-  async write({ importId, pageId }: IImportTarget): Promise<void> {
+  async write({ importId, pageId }: IImportTarget): Promise<readonly IImportProblem[]> {
     const { eventImports, random, staging } = this.parts;
+    const problems: IImportProblem[] = [];
     const explainedIds = await this.readExplainedIds(importId);
     const { incident: kind } = ImportItemKind;
     for await (const batch of staging.readBatches(importId, kind, importRules.batchSize)) {
@@ -50,8 +57,10 @@ export class ImportIncidentService {
         .filter(({ document }) => !isMaintenance(document))
         .map(({ document }) => this.toIncident(document, explainedIds));
       if (incidents.length === 0) continue;
-      await eventImports.writeIncidents(toImportRequest(random, pageId), incidents);
+      const kept = await eventImports.writeIncidents(toImportRequest(random, pageId), incidents);
+      problems.push(...toKeptProblems(kept, incidents));
     }
+    return problems;
   }
 
   /** @returns an incident as our page has it. */
