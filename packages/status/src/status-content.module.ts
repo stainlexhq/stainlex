@@ -60,7 +60,7 @@ export function createStatusContentServices(
     componentOrder: new ComponentOrderService(store),
     componentImports: new ComponentImportService(merges, { statuses, history, localTimes }),
     componentDayImports: new ComponentDayImportService(merges, localTimes),
-    eventImports: new EventImportService(merges, { statuses, history }, impacts),
+    eventImports: new EventImportService(store, merges, { statuses, history }, impacts),
     incidents: new IncidentService(store, records, notices, random),
     postmortems: new PostmortemService(store),
     incidentChecks: new IncidentCheckReadingService(store.reader),

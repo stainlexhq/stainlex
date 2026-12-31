@@ -52,6 +52,15 @@ export const importLeftRules: readonly IImportReportRule[] = [
     names: ({ drafts }) => drafts.names,
   },
   {
+    subject: ImportSubject.emptyEvents,
+    count: ({ emptyEvents }) => emptyEvents.count,
+    title: (count) =>
+      countThings(count, 'incident without an update', 'incidents without an update'),
+    text: () =>
+      'Here the updates say how an incident stands, so one without any stays behind. Write an update at Statuspage if you want it.',
+    names: ({ emptyEvents }) => emptyEvents.names,
+  },
+  {
     subject: ImportSubject.subscribeAgain,
     count: countLostPeople,
     title: (count) => `${countThings(count, 'subscriber')} in Slack or Teams`,

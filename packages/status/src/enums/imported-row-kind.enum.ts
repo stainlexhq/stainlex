@@ -22,6 +22,8 @@ export enum ImportedRowKind {
   componentDay = 'componentDay',
   /** An incident or a planned downtime, with its updates and its postmortem. */
   incident = 'incident',
+  /** A component whose record is to be worked out again from its claims. The row goes once that is done. */
+  staleRecord = 'staleRecord',
   /** A template. */
   template = 'template',
   /** What somebody is subscribed to; `externalId` is their id at Statuspage. Its hash is made without the address. */

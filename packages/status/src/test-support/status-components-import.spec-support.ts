@@ -7,6 +7,7 @@ import {
   openComponentServers,
   readSpans,
 } from './status-components-fixture.spec-support.js';
+import { describeOpening } from './status-incidents-fixture.spec-support.js';
 import { type IStatusStoreDatabases, startMs } from './status-store-fixture.spec-support.js';
 
 const dayMs = 86_400_000;
@@ -123,6 +124,34 @@ export function defineComponentImportLimitTests(databases: IStatusStoreDatabases
 
     expect(await componentGroups.list('page')).toMatchObject([{ description }]);
     expect(await components.list('page')).toMatchObject([{ description }]);
+  });
+
+  it('takes an earlier first day and a new status in one import, though a longer outage is on record (task 1807)', async () => {
+    const { first, firstClock, firstContent } = await openComponentServers(databases);
+    const { componentImports, incidents } = firstContent;
+    await componentImports.writeComponents(describeRequest('i1'), [
+      describeImported({ startDate: '2026-12-10' }),
+    ]);
+    const down = { id: 'component001', status: ComponentStatus.majorOutage };
+    // It began before the component has a record.
+    await incidents.open(
+      describeRequest('o1'),
+      describeOpening('investigating', { startedAt: Date.UTC(2026, 11, 2), components: [down] }),
+    );
+    firstClock.nowMs += dayMs;
+
+    await componentImports.writeComponents(describeRequest('i2'), [
+      describeImported({
+        ...{ startDate: '2026-12-01', ownStatus: ComponentStatus.majorOutage },
+        ownStatusSinceMs: startMs,
+      }),
+    ]);
+
+    const spans = await readSpans(first, 'component001');
+    expect(spans.map(({ startedAt, status }) => [status, startedAt])).toEqual([
+      ['operational', Date.UTC(2026, 11, 1)],
+      ['major_outage', Date.UTC(2026, 11, 2)],
+    ]);
   });
 
   it('knows nothing of a component before the import when the old page hides its uptime', async () => {

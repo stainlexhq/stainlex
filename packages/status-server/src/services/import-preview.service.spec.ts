@@ -61,7 +61,10 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
   ['Third-party components', [ImportSubject.followedCompanies]],
   [
     'Incidents, updates, impact, metadata, postmortems',
-    [ImportSubject.incidents, ImportSubject.incidentMetadata, ImportSubject.postmortems],
+    [
+      ...[ImportSubject.incidents, ImportSubject.incidentMetadata, ImportSubject.postmortems],
+      ImportSubject.emptyEvents,
+    ],
   ],
   ['Maintenance and its switches', [ImportSubject.maintenances]],
   ['Who wrote each update', [ImportSubject.updateAuthors]],

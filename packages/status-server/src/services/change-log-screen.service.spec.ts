@@ -106,6 +106,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     await eventImports.writeIncidents(request('incidents'), [
       { ...event, id: 'incident0001', startedAt: 1, postmortem: null },
     ]);
+    await eventImports.rebuildSpans(request('spans'), []);
     await templateImports.write(request('templates'), [
       {
         ...{ id: 'template0001', name: 'Usual', title: 'Usual', body: 'Text.', isTold: true },
@@ -114,7 +115,7 @@ describe('ChangeLogScreenService (F50, task 1768)', () => {
     ]);
 
     expect(await readLog()).toMatch(
-      /The import brought over templates .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
+      /The import brought over templates .*The import brought over what components showed .*The import brought over incidents .*The import brought over planned downtime .*The import brought over the uptime of past days .*The import brought over components .*The import brought over groups of components/,
     );
   });
 

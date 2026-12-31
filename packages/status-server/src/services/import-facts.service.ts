@@ -1,6 +1,10 @@
 import type { IStatusStore } from '@stainlex/status';
 
 import { importRules } from '../constants/import-rules.constant.js';
+import {
+  hasUpdatesSql,
+  runningMaintenanceStatesSql,
+} from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type {
@@ -134,6 +138,7 @@ export class ImportFactsService {
       components,
       events,
       draftNames,
+      emptyNames,
       templates,
       metrics,
       people,
@@ -145,6 +150,7 @@ export class ImportFactsService {
       this.readComponents(importId),
       this.readEvents(importId),
       this.readNames(importId, ImportItemKind.incident, `AND ${isDraft}`),
+      this.readNames(importId, ImportItemKind.incident, `AND NOT ${hasUpdatesSql}`),
       this.readTemplates(importId),
       this.readNames(importId, ImportItemKind.metric),
       this.readPeople(importId),
@@ -160,6 +166,7 @@ export class ImportFactsService {
       ...{ components, events, templates, people, arrivals, uptime },
       lostOutages: toLostOutages(outages, resolveImportZone(page.document.time_zone)),
       drafts: toNamedThings(draftNames),
+      emptyEvents: toNamedThings(emptyNames),
       metrics: toNamedThings(metrics),
       unconfirmedCount: countUnconfirmed(counted),
       unreadCount: countUnread(counted, people),
@@ -199,13 +206,13 @@ export class ImportFactsService {
     SELECT documentJson ->> 'status' AS status, documentJson ->> 'scheduled_for' AS plannedAt,
       documentJson ->> 'created_at' AS createdAt, documentJson ->> 'postmortem_published_at' AS publishedAt,
       COALESCE(documentJson ->> 'metadata', '{}') <> '{}' AS hasMetadata
-    FROM importItem WHERE importId = ?1 AND kind = ?2
+    FROM importItem WHERE importId = ?1 AND kind = ?2 AND ${hasUpdatesSql}
   )
   SELECT COUNT(*) - COUNT(plannedAt) AS incidentCount,
     COUNT(CASE WHEN plannedAt IS NULL AND status NOT IN ('resolved', 'postmortem') THEN 1 END) AS openIncidentCount,
     COUNT(plannedAt) AS maintenanceCount,
     COUNT(CASE WHEN plannedAt IS NOT NULL AND status = 'scheduled' THEN 1 END) AS plannedCount,
-    COUNT(CASE WHEN plannedAt IS NOT NULL AND status IN ('in_progress', 'verifying') THEN 1 END) AS runningCount,
+    COUNT(CASE WHEN plannedAt IS NOT NULL AND status IN (${runningMaintenanceStatesSql}) THEN 1 END) AS runningCount,
     COUNT(CASE WHEN plannedAt IS NULL THEN publishedAt END) AS postmortemCount, COUNT(CASE WHEN hasMetadata THEN 1 END) AS metadataCount,
     MIN(COALESCE(plannedAt, createdAt)) AS oldestAt
   FROM event`,

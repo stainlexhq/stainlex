@@ -11,6 +11,7 @@ import type { IImportedComponent, ImportedGroup } from '../interfaces/i-imported
 import type { IRecordStart } from '../interfaces/i-record-start.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { toClaimsInsert } from './claims-insert.function.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import {
   componentParts,
@@ -205,6 +206,7 @@ export class ComponentImportService {
     const earlierStarts = redated.map(({ component }) => ({
       ...{ componentId: component.id, startMs: this.findBeginning(component, timeZone, atMs) },
     }));
+    const redatedStarts = redated.map(({ row }) => ({ componentId: row.id, startMs: 0 }));
     const changes = await Promise.all(
       refreshed.map(({ component: { id, ownStatus, ownStatusSinceMs } }) =>
         // What was recorded before stays: only from then on it is another one.
@@ -218,11 +220,17 @@ export class ComponentImportService {
     return [
       ...(claims.length === 0
         ? []
-        : [toClaimsInsert(claims), ...(await history.planSpans(reader, starts))]),
+        : [
+            toClaimsInsert(
+              JSON.stringify(claims.map((claim) => ({ ...claim, claimedBy: claimedByHand }))),
+            ),
+            ...(await history.planSpans(reader, starts)),
+          ]),
+      ...changes.flatMap(({ statements }) => statements),
+      // Last, and from the beginning: what else changed the record of the same component is then in it.
       ...(earlierStarts.length === 0
         ? []
-        : [toEarlierStarts(earlierStarts), ...(await history.planSpans(reader, earlierStarts))]),
-      ...changes.flatMap(({ statements }) => statements),
+        : [toEarlierStarts(earlierStarts), ...(await history.planSpans(reader, redatedStarts))]),
       ...statuses.toSpanStatements(pageId, atMs),
       ...toImportedMark(refreshed.map(({ row }) => row.id)),
     ];
@@ -315,16 +323,6 @@ function toImportedMark(componentIds: readonly string[]): IStatusStatement[] {
       values: [JSON.stringify(componentIds)],
     },
   ];
-}
-
-/** @returns the statement that records what new components had by themselves. */
-function toClaimsInsert(claims: readonly IComponentClaim[]): IStatusStatement {
-  return {
-    sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt, isImported)
-  SELECT value ->> 'componentId', '${claimedByHand}', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt', 1
-  FROM json_each(?1)`,
-    values: [JSON.stringify(claims)],
-  };
 }
 
 /** @returns the statement that lets the record of components begin earlier, when they worked at its beginning. A later first day changes no record. */

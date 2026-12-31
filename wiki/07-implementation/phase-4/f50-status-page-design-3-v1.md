@@ -119,15 +119,16 @@ trial page equalled ours to the last digit. For that, **today counts as a whole 
 Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals. UNCONFIRMED: how Statuspage counts a day
 of 23 or 25 hours.
 
-Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 100, each one row of the change
-log. **Nobody is told, also not later:** updates count as told, the three messages of a downtime are off, and the team gets no reminder of
+Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 50, each one row of the change
+log. What the components showed is worked out once, after the last batch, so a stop before that is made good by running again. **Nobody is told, also not later:** updates count as told, the three messages of a downtime are off, and the team gets no reminder of
 what came over; only when checks here still fail at a downtime's end is the team asked. A state here follows from the updates, so an
 update dated after the one that decides gets that one's time: the example incident of every new page would be open again. A maintenance
 that was completed before it could begin is `cancelled`. **What a component shows is what Statuspage shows:** each open incident claims
 what its updates said, never worse than the component is now; when no incident explains its status, each open one that names it claims it. "Under
 maintenance" is claimed by a maintenance alone. What nobody claims is the component's own. Incidents typed in afterwards claim nothing. HTML
 tags become Markdown: Statuspage's list, paragraphs, lists and `code`; an image is a link. Any other tag stays as text. The
-postmortem of a maintenance stays behind and is named. A template that ends an incident starts at "Monitoring", and is named.
+postmortem of a maintenance stays behind and is named. A template that ends an incident starts at "Monitoring", and is named. An incident
+without an update stays behind, and the preview names it.
 
 Importing again as built (task 1807, 2026-12-31): one function, `resolveImportDecision`, compares what is here, what the last import wrote
 and what comes, in the write itself; the note of what was written is in the same batch, so a stop parts nothing, and the same import can go
@@ -140,7 +141,9 @@ keeps that record and is named. What was deleted here stays away without a word.
 itself (`componentClaim.isImported`): every other claim was recorded here, whenever that was. An imported incident counts as recorded here once
 it was changed after its note. A description typed here stays when Statuspage has none, and when it has one later. **People go by the same rule** when they come from
 Statuspage: whoever chose something else there since, and nothing here, gets that; whoever confirmed or chose here stays as they are; whoever is
-gone stays away, with a hash or without. A list from a file only adds, since its rows have no lasting id.
+gone stays away, with a hash or without. A list from a file only adds, since its rows have no lasting id. Each batch of incidents notes the
+components whose record is to be worked out again (`staleRecord` in `importedRow`), and the rebuild takes the note away: a stop leaves it for the
+next run, and a third run rebuilds nothing.
 
 Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the
 date of the list, or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them;
@@ -246,7 +249,8 @@ whether a test email has passed. A missing record is an Error and does not hold 
   not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
-  none of this.
+  none of this. Downtime that the backup does not have comes back with its emails off, since the page does not say which were on, and
+  Home names it (2026-12-31).
 - **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
   those notices and marks their deliveries `dropped`.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last

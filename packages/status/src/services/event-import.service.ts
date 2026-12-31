@@ -1,12 +1,13 @@
 import { importActions } from '../constants/import-actions.constant.js';
+import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
+import type { IChangeRecord } from '../interfaces/i-change-record.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IKeptRow } from '../interfaces/i-import-merge.js';
 import type { IImportedDowntime, IImportedIncident } from '../interfaces/i-imported-event.js';
 import type { IImportedEventRecord } from '../interfaces/i-imported-event-record.js';
-import type { IRecordStart } from '../interfaces/i-record-start.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
-import type { IStatusReader } from '../ports/status-reader.port.js';
+import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { ComponentHistoryService } from './component-history.service.js';
 import type { ComponentStatusService } from './component-status.service.js';
 import { readPresentEvents, toEventText } from './event-import-content.function.js';
@@ -19,6 +20,15 @@ import type { IncidentImpactService } from './incident-impact.service.js';
 interface IComponentIdRow {
   id: string;
 }
+
+/** How many claims there are for a component. */
+interface IClaimCountRow {
+  componentId: string;
+  count: number;
+}
+
+/** How many claims one write goes through at the most, unless a single component has more. */
+const claimsOfPortion = 1_000;
 
 /** The services that keep what the components showed. */
 interface IComponentServices {
@@ -40,16 +50,19 @@ interface IComponentServices {
  * **Nobody is told of any, neither now nor later.** No notice is made, each update counts as told, and downtime that is still to
  * come has every message switched off. What a person writes here afterwards is told as usual.
  *
- * The components show what the incidents claim: open ones now, those of the past in the record. All of it is worked out from
+ * The components show what the open incidents claim at once. What they showed in the past is in their record after
+ * {@link EventImportService.rebuildSpans}, which comes last. All of it is worked out from
  * the updates by the rules of `IncidentService`, so a later change here finds nothing that contradicts itself.
  */
 export class EventImportService {
   /**
+   * @param store - reads the claims, and writes what follows from them.
    * @param merges - lets the import run again.
    * @param components - keep what the components showed.
    * @param impacts - works out how bad an incident is.
    */
   constructor(
+    private readonly store: Pick<IStatusStore, 'contentWrites' | 'reader'>,
     private readonly merges: ImportMergeService,
     private readonly components: IComponentServices,
     private readonly impacts: IncidentImpactService,
@@ -87,6 +100,66 @@ export class EventImportService {
     );
   }
 
+  /**
+   * Lists the components whose record {@link rebuildSpans} has to work out again, once every incident and downtime is written.
+   *
+   * @remarks
+   * To work out the record of a component takes its whole history, so to do it with every batch would take the square of that.
+   *
+   * @returns the ids of the components of which something was written since their record was worked out last, also by an import that
+   *   was stopped, in portions that are each done in a moment.
+   */
+  async listSpanPortions(): Promise<string[][]> {
+    const rows = await this.store.reader.readAll<IClaimCountRow>({
+      sql: `SELECT componentId, COUNT(*) AS count FROM componentClaim
+  WHERE componentId IN (SELECT externalId FROM importedRow WHERE kind = '${ImportedRowKind.staleRecord}')
+  GROUP BY componentId ORDER BY componentId`,
+      values: [],
+    });
+    const portions: string[][] = [];
+    let claimCount = Infinity;
+    for (const { componentId, count } of rows) {
+      claimCount += count;
+      if (claimCount > claimsOfPortion) {
+        portions.push([]);
+        claimCount = count;
+      }
+      portions.at(-1)?.push(componentId);
+    }
+    return portions;
+  }
+
+  /**
+   * Works out from all claims what some components showed since the beginning. It gives the same however often it runs, so an import
+   * that was stopped before is made good by the next one.
+   *
+   * @param request - for whom.
+   * @param componentIds - the components.
+   * @returns the change as logged.
+   */
+  rebuildSpans(request: IContentRequest, componentIds: readonly string[]): Promise<IChangeRecord> {
+    const { change, seenRevision } = request;
+    const starts = componentIds.map((componentId) => ({ componentId, startMs: 0 }));
+    return this.store.contentWrites.write({
+      seenRevision,
+      change: {
+        ...{ ...change, action: importActions.spans, writtenTexts: [] },
+        target: { kind: ChangeTargetKind.page, id: change.pageId },
+      },
+      plan: async ({ reader }) => ({
+        statements: [
+          ...(await this.components.history.planSpans(reader, starts)),
+          {
+            sql: `DELETE FROM importedRow WHERE kind = '${ImportedRowKind.staleRecord}'
+  AND externalId IN (SELECT value FROM json_each(?1))`,
+            values: [JSON.stringify(componentIds)],
+          },
+        ],
+        replacedTexts: [],
+      }),
+    });
+  }
+
   /** Writes one batch, logged as a change of the page. */
   private write(
     request: IContentRequest,
@@ -114,8 +187,7 @@ export class EventImportService {
       const dueRecords = records.filter(({ event }) => dueIds.has(event.id));
       const names = dueRecords.map(({ event }) => event.name);
       return {
-        statements:
-          dueRecords.length === 0 ? [] : await this.planRecords(reader, pageId, dueRecords, atMs),
+        statements: dueRecords.length === 0 ? [] : this.planRecords(pageId, dueRecords, atMs),
         ...{ notes, writtenTexts: [{ name: 'events', text: names.join('\n') }] },
         kept: keptIds.map((id) => ({ kind, id })),
       };
@@ -123,38 +195,32 @@ export class EventImportService {
   }
 
   /** @returns the statements that write some incidents or downtimes, and what their components showed. */
-  private async planRecords(
-    reader: IStatusReader,
+  private planRecords(
     pageId: string,
     records: readonly IImportedEventRecord[],
     atMs: number,
-  ): Promise<IStatusStatement[]> {
+  ): IStatusStatement[] {
+    const marks = toStaleMarks(
+      records.map(({ event }) => event.id),
+      atMs,
+    );
     return [
       ...toEventStatements(pageId, records),
+      // Both the components that these claimed before, and those that they claim now.
+      marks,
       ...toClaimStatements(records),
-      ...(await this.planSpans(reader, records)),
+      marks,
       ...this.components.statuses.toSpanStatements(pageId, atMs),
     ];
   }
+}
 
-  /** Works out again what the components showed, each from the first moment that the batch changes. */
-  private async planSpans(
-    reader: IStatusReader,
-    records: readonly IImportedEventRecord[],
-  ): Promise<IStatusStatement[]> {
-    const present = await reader.readAll<IRecordStart>({
-      sql: `SELECT componentId, MIN(startedAt) AS startMs FROM componentClaim
-  WHERE claimedBy IN (SELECT value FROM json_each(?1)) GROUP BY componentId`,
-      values: [JSON.stringify(records.map(({ event }) => event.id))],
-    });
-    const starts = new Map(present.map(({ componentId, startMs }) => [componentId, startMs]));
-    for (const { componentId, startedAt } of records.flatMap(({ claims }) => claims)) {
-      starts.set(componentId, Math.min(startedAt, starts.get(componentId) ?? Infinity));
-    }
-    if (starts.size === 0) return [];
-    return this.components.history.planSpans(
-      reader,
-      [...starts].map(([componentId, startMs]) => ({ componentId, startMs })),
-    );
-  }
+/** @returns the statement that notes the components of which some incidents or downtimes claim something: their record is to be rebuilt. */
+function toStaleMarks(eventIds: readonly string[], atMs: number): IStatusStatement {
+  return {
+    sql: `INSERT INTO importedRow (kind, externalId, writtenHash, at)
+  SELECT DISTINCT '${ImportedRowKind.staleRecord}', componentId, '', ?2 FROM componentClaim
+  WHERE claimedBy IN (SELECT value FROM json_each(?1)) ON CONFLICT DO NOTHING`,
+    values: [JSON.stringify(eventIds), atMs],
+  };
 }

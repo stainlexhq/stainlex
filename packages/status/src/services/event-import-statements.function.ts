@@ -1,5 +1,6 @@
 import type { IImportedEventRecord } from '../interfaces/i-imported-event-record.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
+import { toClaimsInsert } from './claims-insert.function.js';
 
 /**
  * The longest text of one list, in characters. D1 takes at most 2 MB in a value, and a character has up to three bytes
@@ -78,12 +79,7 @@ export function toClaimStatements(records: readonly IImportedEventRecord[]): ISt
       sql: 'DELETE FROM componentClaim WHERE claimedBy IN (SELECT value FROM json_each(?1))',
       values: [JSON.stringify(records.map(({ event }) => event.id))],
     },
-    ...toJsonLists(claims).map((listJson) => ({
-      sql: `INSERT INTO componentClaim (componentId, claimedBy, status, startedAt, endedAt, isImported)
-  SELECT value ->> 'componentId', value ->> 'claimedBy', value ->> 'status', value ->> 'startedAt', value ->> 'endedAt', 1
-  FROM json_each(?1) ORDER BY key`,
-      values: [listJson],
-    })),
+    ...toJsonLists(claims).map(toClaimsInsert),
   ];
 }
 

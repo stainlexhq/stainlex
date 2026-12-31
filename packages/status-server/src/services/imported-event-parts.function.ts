@@ -34,6 +34,11 @@ export function isMaintenance({ scheduled_for }: IStatuspageIncident): boolean {
   return scheduled_for !== null;
 }
 
+/** @returns whether anything was ever said about an incident, besides a postmortem. Here its state follows from that. */
+export function hasUpdates({ incident_updates }: IStatuspageIncident): boolean {
+  return incident_updates.some(({ status }) => status !== 'postmortem');
+}
+
 /** @returns a state by its name at Statuspage; another one when nobody here knows the name. */
 export function toImportedState(name: string, otherwise: IncidentState): IncidentState {
   return states.get(name) ?? otherwise;
@@ -54,7 +59,7 @@ export function toImportedParts({
   name,
   updated_at,
 }: IStatuspageIncident): Omit<IImportedIncident, 'updates' | 'startedAt' | 'postmortem'> {
-  const metadataJson = JSON.stringify(metadata);
+  const metadataJson = JSON.stringify(metadata ?? {});
   return {
     ...{ id, name, createdAt: Date.parse(created_at), updatedAt: Date.parse(updated_at) },
     impact: impacts.get(impact) ?? IncidentImpact.none,

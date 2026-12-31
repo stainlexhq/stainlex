@@ -11,6 +11,8 @@ export const importRules = {
   imageTimeoutMs: 10_000,
   /** How many rows of the staging table one content write brings over. */
   batchSize: 100,
+  /** The same of incidents and maintenances, which have long texts: while one write lasts, the server answers nobody. */
+  eventBatchSize: 50,
 } as const;
 
 /** The screen of the import (F50, design appendix §D, screen 11). */

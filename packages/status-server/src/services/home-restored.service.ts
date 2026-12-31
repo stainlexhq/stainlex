@@ -15,6 +15,12 @@ import { formatDayAndClock } from './incident-time.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
+/** A thing with the screen where somebody can change it. */
+interface IScreenLink {
+  name: string;
+  path: string;
+}
+
 /** What of Home the panel needs. */
 type RestoredParts = Pick<
   IHomeScreenParts,
@@ -139,6 +145,11 @@ function renderLine(text: string): SafeHtml {
 `;
 }
 
+function renderLink({ name, path }: IScreenLink): SafeHtml {
+  return safeHtml`<li><a class="row-title" href="${path}">${name}</a></li>
+`;
+}
+
 /** @returns somebody or something of the backup, with the screen where it can be ended. */
 function renderAccessRow(path: string, name: string, text: string): SafeHtml {
   return safeHtml`<li><div><a class="row-title" href="${path}">${name}</a><p>${text}</p></div></li>
@@ -152,6 +163,7 @@ function listFindings({
   incidents,
   linkedPages,
   ownChanges,
+  silentDowntimes,
   unknownPageCount,
 }: IRestoreFindings): readonly SafeHtml[] {
   const links = [
@@ -165,11 +177,10 @@ function listFindings({
   ];
   return [
     ...(links.length === 0 ? [] : [renderLine(words.vanished)]),
-    ...links.map(
-      ({ name, path }) => safeHtml`<li><a class="row-title" href="${path}">${name}</a></li>
-`,
-    ),
+    ...links.map(renderLink),
     ...(unknownPageCount === 0 ? [] : [renderLine(words.unknownPages(unknownPageCount))]),
+    ...(silentDowntimes.length === 0 ? [] : [renderLine(words.silentDowntimes)]),
+    ...silentDowntimes.map((one) => renderLink({ name: one.name, path: toDowntimePath(one) })),
     ...listOwnChanges(ownChanges),
   ];
 }

@@ -613,6 +613,31 @@ describe('importing again what was changed here (F50, task 1807)', () => {
     });
   });
 
+  it('keeps an outage recorded here in the record of the component when that is worked out again', async () => {
+    await world.importAll();
+    const { clock } = world.access;
+    const { components } = world.contents;
+    const { account } = world.statuspage;
+    // Of this one an open incident speaks, so each change of that has its record worked out.
+    const id = 'component007';
+    const downAtMs = clock.now().getTime();
+    await components.change(ask('down'), id, { ownStatus: ComponentStatus.majorOutage });
+    clock.advance(hourMs);
+    await components.change(ask('up'), id, { ownStatus: ComponentStatus.operational });
+    clock.advance(hourMs);
+    changeAtStatuspage(account);
+
+    await world.importAll();
+
+    const lines = (await readTables(['change'])).change ?? [];
+    expect(lines.filter((line) => line.includes('importSpans')).length).toBeGreaterThan(1);
+    const spans = await getReader().readAll<object>({
+      sql: `SELECT startedAt, endedAt FROM componentStatusSpan WHERE componentId = ?1 AND status = 'major_outage'`,
+      values: [id],
+    });
+    expect(spans).toEqual([{ startedAt: downAtMs, endedAt: downAtMs + hourMs }]);
+  });
+
   describe('an outage recorded here', () => {
     beforeEach(async () => {
       const account = readRecordedAccount();

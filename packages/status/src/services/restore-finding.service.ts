@@ -1,4 +1,5 @@
 import { restoreActions } from '../constants/restore-actions.constant.js';
+import { silentTelling } from '../constants/silent-telling.constant.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IChangeDetail } from '../interfaces/i-change-detail.js';
 import type { IPublishedPage, IRestoredRow } from '../interfaces/i-restored-page.js';
@@ -14,7 +15,7 @@ import { readRecordId } from './publish-key.function.js';
 /** What a store that holds no page lacks: nothing that anybody deleted. */
 const nothingFound: IRestoreFindings = {
   ...{ incidents: [], groups: [], components: [], linkedPages: [] },
-  ...{ unknownPageCount: 0, ownChanges: [] },
+  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [] },
 };
 
 /** The fields of a change that somebody has written for readers. */
@@ -82,7 +83,7 @@ export class RestoreFindingService {
     const toValues = (ids: ReadonlyArray<string | null>): Array<string | number | null> => [
       ...[pageId, JSON.stringify(ids), restoredAt, editionRevision],
     ];
-    const [incidents, groups, components, linkedPages, unknownPages, ownChanges] =
+    const [incidents, groups, components, linkedPages, unknownPages, ownChanges, silentDowntimes] =
       await Promise.all([
         this.reader.readAll<IVanishedEventRow>({
           sql: `SELECT id, name, kind FROM incident AS known
@@ -108,15 +109,9 @@ export class RestoreFindingService {
           values: toValues(model.components.map(({ id }) => id)),
         }),
         this.readVanishedLinkedPages(pageId, published, restoredAt),
-        this.reader.readAll({
-          // What somebody has deleted here is in the change log. It was deleted in an old copy when it is of the copy's own changes.
-          sql: `SELECT value FROM json_each(?1) WHERE value NOT IN (SELECT id FROM incident)
-    AND (value NOT IN (SELECT targetId FROM change WHERE targetId IS NOT NULL)
-      OR EXISTS (SELECT 1 FROM change WHERE targetId = value AND action = 'delete' AND at <= ?2
-        AND json_extract(detailJson, '$.revision') > ?3))`,
-          values: [JSON.stringify(pageIds), restoredAt, ownAfterRevision],
-        }),
+        this.readUnknownPages(pageIds, restored),
         this.readOwnChanges(pageId, model, restored),
+        this.readSilentDowntimes(pageId, restoredAt),
       ]);
     return {
       incidents: incidents.map(({ id, kind, name }) => {
@@ -127,7 +122,38 @@ export class RestoreFindingService {
       linkedPages: linkedPages.map(({ id, name }) => ({ id, name })),
       unknownPageCount: unknownPages.length,
       ownChanges,
+      silentDowntimes,
     };
+  }
+
+  /**
+   * Reads the pages of incidents that this database knows nothing of. What somebody has deleted here is in the change log. It was
+   * deleted in an old copy when it is of the copy's own changes.
+   */
+  private readUnknownPages(
+    pageIds: ReadonlyArray<string | null>,
+    { ownAfterRevision, restoredAt }: Pick<IRestoredRow, 'restoredAt' | 'ownAfterRevision'>,
+  ): Promise<object[]> {
+    return this.reader.readAll<object>({
+      sql: `SELECT value FROM json_each(?1) WHERE value NOT IN (SELECT id FROM incident)
+    AND (value NOT IN (SELECT targetId FROM change WHERE targetId IS NOT NULL)
+      OR EXISTS (SELECT 1 FROM change WHERE targetId = value AND action = 'delete' AND at <= ?2
+        AND json_extract(detailJson, '$.revision') > ?3))`,
+      values: [JSON.stringify(pageIds), restoredAt, ownAfterRevision],
+    });
+  }
+
+  /** Reads which downtime that is not over the restored database got from the page, and says nothing to subscribers. */
+  private async readSilentDowntimes(pageId: string, restoredAt: number): Promise<IVanishedThing[]> {
+    const rows = await this.reader.readAll<IVanishedThing>({
+      sql: `SELECT id, name FROM incident
+  WHERE pageId = ?1 AND kind = 'maintenance' AND state IN ('scheduled', 'in_progress', 'verifying')
+    AND stepsJson -> '$.telling' = ?3
+    AND EXISTS (SELECT 1 FROM change WHERE targetId = incident.id AND action = '${restoreActions.takeBack}' AND at >= ?2)
+  ORDER BY scheduledFor, id`,
+      values: [pageId, restoredAt, JSON.stringify(silentTelling)],
+    });
+    return rows.map(({ id, name }) => ({ id, name }));
   }
 
   /**

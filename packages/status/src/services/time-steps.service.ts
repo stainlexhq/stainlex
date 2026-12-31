@@ -5,6 +5,7 @@ import { IncidentState } from '../enums/incident-state.enum.js';
 import { EditedMeanwhileException } from '../exceptions/edited-meanwhile.exception.js';
 import { StepNotDueException } from '../exceptions/step-not-due.exception.js';
 import { TargetMissingException } from '../exceptions/target-missing.exception.js';
+import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeStanding } from '../interfaces/i-downtime-standing.js';
 import type { ITimeStepParts } from '../interfaces/i-time-step-parts.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
@@ -42,32 +43,58 @@ export class TimeStepsService {
    * Takes every step that is due.
    *
    * @param pageId - the page.
-   * @returns once each downtime was looked at. When one of them failed, the others are done first, and then it rejects.
+   * @returns the ids of the downtime that a step on record has not moved, once each was looked at: only a person can put it right.
+   *   When one of them failed, the others are done first, and then it rejects.
    */
-  async takeDueSteps(pageId: string): Promise<void> {
+  async takeDueSteps(pageId: string): Promise<readonly string[]> {
     const failures: unknown[] = [];
+    const unmovedIds: string[] = [];
     for (const standing of await readBegunStandings(this.reader, pageId, this.readNow())) {
       try {
-        await this.takeStepsOf(pageId, standing);
+        if (!(await this.takeStepsOf(pageId, standing))) unmovedIds.push(standing.downtime.id);
       } catch (error) {
         failures.push(error);
       }
     }
     if (failures.length > 0) throw failures[0];
+    return unmovedIds;
   }
 
-  /** Takes the steps of one downtime until none is due. */
-  private async takeStepsOf(pageId: string, first: IDowntimeStanding): Promise<void> {
-    const { plans, reminders, gate } = this.parts;
+  /**
+   * Takes the steps of one downtime until none is due.
+   *
+   * @remarks
+   * Each step is made once in the life of a downtime. When something has put the downtime back since, the step counts as taken and
+   * is due again: without the look at the state this would never end.
+   *
+   * @returns whether each step moved it.
+   */
+  private async takeStepsOf(pageId: string, first: IDowntimeStanding): Promise<boolean> {
     const { id } = first.downtime;
     let standing: IDowntimeStanding | null = first;
     while (standing !== null) {
-      const due = plans.findDueStep(standing, this.readNow());
-      if (due?.isHeld === true) await reminders.noteEndHeld(standing, due.dueAt);
-      if (due === null || due.isHeld || !(await gate.isCaughtUp(pageId))) return;
-      if (!(await this.takeStep(pageId, id, due.step))) return;
+      const step = await this.findStep(pageId, standing);
+      if (step === null || !(await this.takeStep(pageId, id, step))) return true;
+      const { state }: IDowntime = standing.downtime;
       standing = await readDowntimeStanding(this.reader, pageId, id);
+      if (standing?.downtime.state === state) return false;
     }
+    return true;
+  }
+
+  /** @returns the step to take now; `null` when none is due, or the clock may not take it yet. */
+  private async findStep(
+    pageId: string,
+    standing: IDowntimeStanding,
+  ): Promise<DowntimeStep | null> {
+    const { plans, reminders, gate } = this.parts;
+    const due = plans.findDueStep(standing, this.readNow());
+    if (due === null) return null;
+    if (due.isHeld) {
+      await reminders.noteEndHeld(standing, due.dueAt);
+      return null;
+    }
+    return (await gate.isCaughtUp(pageId)) ? due.step : null;
   }
 
   /** @returns whether the step is on record; not when something else came first, which the next run looks at. */

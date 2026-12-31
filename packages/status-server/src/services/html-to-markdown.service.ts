@@ -1,10 +1,19 @@
 import { isSafeLink } from '@stainlex/status';
 
-/** Stands where a paragraph ends, while a text is turned. Both are characters that Unicode gives no meaning. */
+/** Stands where a paragraph ends, while a text is turned. All marks here are characters that Unicode gives no meaning. */
 const paragraphMark = '\uE000';
 
 /** Stands where a line ends within a paragraph. */
 const breakMark = '\uE001';
+
+/** Stand where a text begins and ends to be bold, until all that is beside them is known. */
+const strongMarks: readonly [string, string] = ['\uE002', '\uE003'];
+
+/** The same of slanted text. */
+const slantedMarks: readonly [string, string] = ['\uE004', '\uE005'];
+
+/** Every mark of ours. */
+const marks = /[\uE000-\uE005]/g;
 
 /** An element that is open. */
 interface IOpenElement {
@@ -24,11 +33,11 @@ interface IOpenElement {
 const pieces = /```[^]*?```|`[^`\n]+`|<\/?([a-z][a-z0-9]*)([\s/][^<>]*)?>/gi;
 
 /** The signs around a text that stands out. */
-const emphasisSigns: ReadonlyMap<string, string> = new Map([
-  ['b', '**'],
-  ['strong', '**'],
-  ['i', '*'],
-  ['em', '*'],
+const emphasisSigns: ReadonlyMap<string, readonly [string, string]> = new Map([
+  ['b', strongMarks],
+  ['strong', strongMarks],
+  ['i', slantedMarks],
+  ['em', slantedMarks],
 ]);
 
 /** The elements that end by themselves where the next one of their kind begins, or the text does. */
@@ -80,7 +89,7 @@ export class HtmlToMarkdownService {
    * @returns the text in Markdown.
    */
   convert(text: string): string {
-    const source = text.replaceAll(paragraphMark, '').replaceAll(breakMark, '');
+    const source = text.replaceAll(marks, '');
     const root = createElement('', '');
     const open = [root];
     let end = 0;
@@ -94,7 +103,7 @@ export class HtmlToMarkdownService {
     if (end === 0) return text;
     addText(open, source.slice(end));
     while (open.length > 1) endElement(open, false);
-    return toParagraphs(root.text);
+    return drawSigns(toParagraphs(root.text));
   }
 }
 
@@ -151,9 +160,14 @@ function drawElement({ items, opening, tag, text }: IOpenElement): string {
   if (sign !== undefined) return drawEmphasis(text, sign);
   if (tag === 'a') return drawLink(text, opening);
   if (codeTags.has(tag)) return drawCode(text);
-  if (headingTag.test(tag)) return toBlock(`${'#'.repeat(Number(tag[1]))} ${toOneLine(text)}`);
+  if (headingTag.test(tag)) return drawHeading(text, Number(tag[1]));
   // Markdown has no smaller or bigger text.
   return looseTags.has(tag) ? drawBlock(tag, text, items) : text;
+}
+
+function drawHeading(text: string, level: number): string {
+  const words = toOneLine(text);
+  return toBlock(words === '' ? '' : `${'#'.repeat(level)} ${words}`);
 }
 
 /** @returns a paragraph, a list, or an item that stands in none. */
@@ -171,16 +185,17 @@ function drawSingleTag(tag: string, piece: string): string {
   return toLink(toOneLine(readAttribute(piece, 'alt')), address);
 }
 
-/** @returns a text between signs, the white space at its ends outside of them; several paragraphs cannot stand out together. */
-function drawEmphasis(text: string, sign: string): string {
+/** @returns a text between marks, the white space at its ends outside of them; several paragraphs cannot stand out together. */
+function drawEmphasis(text: string, [begin, finish]: readonly [string, string]): string {
   const isEdge = (character = ''): boolean =>
     character === breakMark || (character !== '' && character.trim() === '');
   let [start, end] = [0, text.length];
   while (isEdge(text[start])) start += 1;
   while (end > start && isEdge(text[end - 1])) end -= 1;
-  const words = text.slice(start, end);
+  // What stands out in the same way already does not stand out twice.
+  const words = text.slice(start, end).replaceAll(begin, '').replaceAll(finish, '');
   if (words === '' || words.includes(paragraphMark)) return text;
-  return `${text.slice(0, start)}${sign}${words}${sign}${text.slice(end)}`;
+  return `${text.slice(0, start)}${begin}${words}${finish}${text.slice(end)}`;
 }
 
 /** @returns a link; the text as it was typed when a reader could not open the address. */
@@ -213,10 +228,80 @@ function readAttribute(piece: string, name: 'href' | 'src' | 'alt'): string {
   return (match?.[2] ?? match?.[3] ?? match?.[4] ?? '').trim();
 }
 
+/** The sign of each mark, whether it begins, and a text that stands out. */
+interface IEmphasis {
+  sign: string;
+  /** Where its first mark is. */
+  start: number;
+  /** The character that is not a mark before it; empty at the beginning. */
+  before: string;
+  /** The first one in it; empty while there is none. */
+  first: string;
+}
+
+const signs: ReadonlyMap<string, string> = new Map([
+  [strongMarks[0], '**'],
+  [slantedMarks[0], '*'],
+]);
+
+/**
+ * Puts the signs of Markdown where the marks are.
+ *
+ * @remarks
+ * In Markdown a sign counts only when the text at its inner side touches it, and a punctuation mark there has no letter at the outer
+ * side (https://spec.commonmark.org/0.31.2/#left-flanking-delimiter-run, retrieved 2026-12-31): readers would see the stars of
+ * `**Note:**We`. So such a mark goes out of the bold text, and where that does not do, the text does not stand out.
+ */
+function drawSigns(text: string): string {
+  const characters = Array.from(
+    text
+      // Two bold texts that touch are one.
+      .replaceAll(/\uE003\uE002|\uE005\uE004/g, '')
+      .replaceAll(/([.,:;!?…]{1,3})([\uE003\uE005]+)(?=[\uE002-\uE005]*[\p{L}\p{N}])/gu, '$2$1'),
+  );
+  const drawn = [...characters];
+  const open: IEmphasis[] = [];
+  let last = '';
+  characters.forEach((character, place) => {
+    if (!isSignMark(character)) {
+      for (const one of open.filter(({ first }) => first === '')) one.first = character;
+      last = character;
+      return;
+    }
+    drawn[place] = '';
+    const sign = signs.get(character);
+    if (sign !== undefined) {
+      open.push({ sign, start: place, before: last, first: '' });
+      return;
+    }
+    const emphasis = open.pop();
+    const after = characters.slice(place, place + maximumDepth * 2).find((one) => !isSignMark(one));
+    if (emphasis === undefined || !isDrawable(emphasis, last, after ?? '')) return;
+    drawn[emphasis.start] = emphasis.sign;
+    drawn[place] = emphasis.sign;
+  });
+  return drawn.join('');
+}
+
+function isSignMark(character: string): boolean {
+  return character >= '\uE002' && character <= '\uE005';
+}
+
+/** @returns whether Markdown takes both signs of a text for what they are. */
+function isDrawable({ before, first }: IEmphasis, last: string, after: string): boolean {
+  return first !== '' && isTouching(before, first) && isTouching(after, last);
+}
+
+/** @returns whether a sign between two characters belongs to the inner one. */
+function isTouching(outer: string, inner: string): boolean {
+  const isLoose = /^$|[\s\p{P}\p{S}]/u.test(outer);
+  return !/\s/.test(inner) && (isLoose || !/[\p{P}\p{S}]/u.test(inner));
+}
+
 function drawCode(text: string): string {
   const words = characterNames.reduce(
     (code, [name, character]) => code.replaceAll(name, character),
-    toOneLine(text),
+    toOneLine(text.replaceAll(/[\uE002-\uE005]/g, '')),
   );
   return words === '' || words.includes('`') ? text : `\`${words}\``;
 }

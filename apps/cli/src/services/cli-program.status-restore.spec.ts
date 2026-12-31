@@ -166,6 +166,7 @@ describe('stainlex status restore (F50, task 1769)', () => {
     const keptName = 'status.sqlite.before-restore-2026-12-30T09-00-00Z';
     expect(exitCode).toBe(ExitCode.success);
     expect(stdout).toContain(keptName);
+    expect(stdout).toContain('comes back from the public page with its emails switched off');
     expect((await exportTables(keptName)).page?.[0]?.name).toBe('Newer');
     expect((await exportTables('status.sqlite')).page?.[0]?.name).not.toBe('Newer');
   });
