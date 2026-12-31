@@ -2,6 +2,7 @@ import type { IStatusMail, IStatusMailOutcome } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { accepted, DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
+import { until } from '../test-support/tick-world.spec-support.js';
 
 /** What the sender puts in a mail from the database (F50, tasks 1790 and 1792). How it looks is `SubscriberMailService`'s. */
 
@@ -33,8 +34,9 @@ async function sendOne(): Promise<IStatusMail> {
 function oneAtATime(): { waitForTurn: () => Promise<void> } {
   return {
     waitForTurn: async (): Promise<void> => {
-      await vi.waitFor(async () => {
-        expect(await world.read("SELECT 1 FROM delivery WHERE state = 'sending'")).toEqual([]);
+      await until(async () => {
+        const sending = await world.read("SELECT 1 FROM delivery WHERE state = 'sending'");
+        return sending.length === 0;
       });
     },
   };

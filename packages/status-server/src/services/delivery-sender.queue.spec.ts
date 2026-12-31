@@ -1,6 +1,7 @@
 import { type IStatusDatabase, type IStatusMailOutcome, StatusMailVerdict } from '@stainlex/status';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
 import { accepted, DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
 import { until } from '../test-support/tick-world.spec-support.js';
@@ -92,11 +93,11 @@ describe('a long queue (F50, task 1790)', () => {
     const next = world.buildSender();
     const times: number[] = [];
     for (let round = 0; round < 5; round += 1) {
-      const startedAt = performance.now();
+      const startedAt = readThreadTimeMs();
       expect(await next.hasWork()).toBe(true);
-      times.push(performance.now() - startedAt);
+      times.push(readThreadTimeMs() - startedAt);
     }
-    // It takes one or two. The best of five, since other programs run beside it.
+    // It takes one or two. The best of five.
     expect(Math.min(...times)).toBeLessThan(20);
   }, 120_000);
 

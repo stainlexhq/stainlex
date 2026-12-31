@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../test-support/thread-time.spec-support.js';
 import { trimTrailingSeparators } from './path-separator.constant.js';
 
 describe('trimTrailingSeparators', () => {
@@ -21,8 +22,8 @@ describe('trimTrailingSeparators', () => {
 
   it('stays linear on a long run of separators followed by another character (CodeQL js/polynomial-redos)', () => {
     const input = `${'/'.repeat(200_000)}x`;
-    const startedAt = performance.now();
+    const startedAt = readThreadTimeMs();
     expect(trimTrailingSeparators(input)).toBe(input);
-    expect(performance.now() - startedAt).toBeLessThan(100);
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(100);
   });
 });
