@@ -43,6 +43,7 @@ import { SendSwitchService } from './services/send-switch.service.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
+import { WatchedPublishTarget } from './services/watched.publish-target.js';
 
 /** @returns what sends the emails to subscribers; `null` while nobody can sign up. */
 function createDeliverySender(
@@ -162,9 +163,10 @@ export function createTickLoop(
     store,
     {
       catchUp: options.restoreCatchUp,
-      createPass: (pageId): PublishPassService =>
+      createPass: (pageId, noteAnswer): PublishPassService =>
         statusModule.createPublishPass({
-          ...{ store, target, isEmergencyFile },
+          ...{ store, isEmergencyFile },
+          target: new WatchedPublishTarget(target, noteAnswer),
           settings: { pageId, publicUrl, signUp: findSignUp(options), generator },
         }),
     },

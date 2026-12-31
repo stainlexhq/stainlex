@@ -65,11 +65,10 @@ there. Windows counts what processes share too, and the budget is for the image,
 
 ## 4. What does not hold, or is not known
 
-1. **The store was near.** Tried once on Windows with 0.4 s added to every call of the store, which is slow: an update was public after 7 s.
+1. **The store was near.** Tried once, before what §5 says was mended, on Windows with 0.4 s added to every call of the store, which is slow: an update was public after 7 s.
    **The first publishing of the whole page, 3,240 files, took 4 minutes and 9 seconds,** 8 files at a time. The server gives a part two
-   minutes, so the team is told that publishing failed, although it goes on and ends well. The same is to be expected after an import of years
-   of incidents, or when the store has lost its files. Nobody has decided what to do: a longer time for a pass that still writes, or more files
-   at a time. With the near store it took 15 s here, and 2 minutes in the small container.
+   minutes, so the team was told that publishing failed, although it went on and ended well. The same was to be expected after an import of years
+   of incidents, or when the store has lost its files. With the near store it took 15 s here, and 2 minutes in the small container.
 2. **An open incident wrote a new edition each minute** (mended, see §5). While a component is down, its uptime falls, and with it changes the model: about 10
    writes a minute instead of 1, and one more `site/<hash>.json` of 0.6 MB, which stays for a day. The run by hand had 34 more of them than the
    ten updates, one a minute, and 42 MB of public files at its end. An incident that is open for a whole day then has 14,000 writes and 0.9 GB in the store. §18 counts neither. It
@@ -84,6 +83,11 @@ there. Windows counts what processes share too, and the budget is for the image,
 8. **CI has not run it yet.** It runs the command line file by file and not as one bundle, which may need some more memory.
 
 ## 5. Found and mended
+
+**The first publishing to a slow store took four minutes, with a false alarm** (2026-12-31). Now 32 files are written at a time, and the next
+one begins as soon as one is done: 70 s from the start of the server until all is public, with the same 0.4 s for each call, instead of 249 s. And the server calls a pass
+failed when the store has given no answer for two minutes, no longer when the pass as a whole takes that long. A tick goes on
+without a pass that is at work, so `/healthz` stays well.
 
 **The emails had hardly any room left on the small machine.** For every person the server read the incident and all 1,103 components again. It
 sent about 14 emails a second there at best, in the same ten minutes of updates. Now it reads them once for each edition of the content:

@@ -14,8 +14,8 @@ import { readPage } from './read-page.function.js';
 
 /** What the part publishes with. */
 interface IPublishers {
-  /** Makes the publisher of a page. */
-  createPass: (pageId: string) => Pick<PublishPassService, 'publish'>;
+  /** Makes the publisher of a page, which calls `noteAnswer` each time the store has answered. */
+  createPass: (pageId: string, noteAnswer: () => void) => Pick<PublishPassService, 'publish'>;
   /** Catches a restored database up first. */
   catchUp: Pick<RestoreCatchUpService, 'prepare'>;
 }
@@ -31,6 +31,9 @@ export class PublishingPartService implements ITickPart {
 
   private pass: Pick<PublishPassService, 'publish'> | null = null;
 
+  /** Says that the present run goes on. */
+  private noteProgress: (() => void) | null = null;
+
   /**
    * @param store - the store of the open database.
    * @param publishers - make the publisher of a page, once its id is known, and what comes before its pass.
@@ -42,13 +45,21 @@ export class PublishingPartService implements ITickPart {
     private readonly parts: IStatusModuleParts,
   ) {}
 
-  /** Runs one pass, and notes that publishing works. Before the set-up there is no page, and nothing to do. */
-  async run(): Promise<void> {
+  /**
+   * Runs one pass, and notes that publishing works. Before the set-up there is no page, and nothing to do.
+   *
+   * @param noteProgress - called with each answer of the store: the first pass of a large page writes thousands of files.
+   */
+  async run(noteProgress: () => void): Promise<void> {
+    this.noteProgress = noteProgress;
     const page = await readPage(this.store.reader);
     if (page === null) return;
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
     if (!(await this.publishers.catchUp.prepare(page.id))) return;
-    this.pass ??= this.publishers.createPass(page.id);
+    noteProgress();
+    this.pass ??= this.publishers.createPass(page.id, () => {
+      this.noteProgress?.();
+    });
     await this.pass.publish();
     await this.store.outsideWrites.write([
       {

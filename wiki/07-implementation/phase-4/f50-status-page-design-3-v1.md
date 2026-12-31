@@ -200,7 +200,8 @@ JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, n
 ### 16.1 Every day: nothing
 
 One tick a minute does it all: publish, read the monitor, time steps, queue, backup, clean-up. `/healthz` is true only
-if a tick finished in the last three minutes. `heartbeatUrl` is called after each good tick, so an outside service
+if a tick finished in the last three minutes. A part fails when it gives no sign for two minutes that it goes on; a publishing pass gives one
+with each answer of the store, and a tick does not wait longer than 130 seconds for it. `heartbeatUrl` is called after each good tick, so an outside service
 notices silence; the same idea as the monitor's. `status init` also writes a monitor check for the page's own address:
 **watch the page too.**
 
@@ -296,7 +297,7 @@ ten minutes.
 
 | Question | Sum | Answer |
 |---|---|---|
-| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 8 at a time: a few seconds at worst |
+| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 32 at a time: a few seconds at worst |
 | Writes when nothing happens | 1 `live.json` and 1 list a minute; a list has 1,000 files a page, so 3 at 2,500 files | 86,400 a month, or 172,800; the R2 store's free part is 1 million (raw 12 G9) |
 | From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; an open page within a minute of the CDN having it |
 | Sign-ups in a rush | 500 confirmations an hour at most (§10.1), none of which touches the page's revision | Incident posts are not slowed |

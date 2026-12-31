@@ -127,6 +127,28 @@ describe('TickLoopService (F50, task 1748)', () => {
     expect(world.logLines.join('\n')).toContain('Status/PublishFailed');
   });
 
+  it('tells nobody that publishing failed while a slow store answers one call after the other', async () => {
+    const { loop, target } = await world.buildServer({ teamAlerts: { slackWebhook } });
+    const writes: Array<() => void> = [];
+    let heldCount = 0;
+    target.beforeCall = ({ operation }): Promise<void> => {
+      if (operation !== 'write' || heldCount === 3) return Promise.resolve();
+      heldCount += 1;
+      return new Promise((resolve) => writes.push(resolve));
+    };
+    start(loop);
+    // Two and a half minutes in all, longer than a part may stand still.
+    for (let answerCount = 0; answerCount < 3; answerCount += 1) {
+      await until(() => writes.length > 0);
+      await passTime(50_000);
+      writes.shift()?.();
+    }
+    await until(() => world.isPublished());
+
+    expect(world.logLines).toEqual([]);
+    expect(world.httpRequester.count(slackWebhook)).toBe(0);
+  });
+
   it('publishes while a message about a change that did not fit is still on its way', async () => {
     await addConflict();
     holdMessages();
