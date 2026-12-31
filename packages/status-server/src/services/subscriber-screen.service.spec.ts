@@ -176,7 +176,7 @@ describe('the subscribers screen (F50, task 1794)', () => {
     const lines = (await file.text()).split('\n');
 
     expect(lines[0]).toBe(
-      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at',
+      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at,whole_page',
     );
     expect(starts.map((start) => lines.some((line) => line.startsWith(`'${start}1@`)))).toEqual([
       ...[true, true, true],

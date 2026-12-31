@@ -80,6 +80,13 @@ export const importLeftRules: readonly IImportReportRule[] = [
     text: () => 'They stay as they are here, with what they chose here.',
   },
   {
+    subject: ImportSubject.goneChoices,
+    count: ({ arrivals }) => arrivals.choiceGoneCount,
+    title: (count) => `${countThings(count, 'subscriber')}: what they chose is gone`,
+    text: () =>
+      'Statuspage names no component for them that is still there. They get nothing until they choose anew on your page.',
+  },
+  {
     subject: ImportSubject.unusableAddresses,
     count: ({ arrivals }) => arrivals.unusableCount,
     title: (count) => `${countThings(count, 'address', 'addresses')} that cannot be used`,

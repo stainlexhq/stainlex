@@ -7,6 +7,7 @@ import type { Route } from './interfaces/i-route.js';
 import type { ISubscriberHostTools } from './interfaces/i-subscriber-host-tools.js';
 import type { ISecretSource } from './ports/secret-source.port.js';
 import { ImportConsentService } from './services/import-consent.service.js';
+import { ImportLeaseService } from './services/import-lease.service.js';
 import { QueueScreenService } from './services/queue-screen.service.js';
 import type { SendSwitchService } from './services/send-switch.service.js';
 import { SubscriberArrivalService } from './services/subscriber-arrival.service.js';
@@ -67,6 +68,7 @@ export function createSubscriberHostTools(
     imports: new SubscriberListImportService({
       ...{ store, clock, random },
       arrivals: new SubscriberArrivalService(store, clock, secretSource),
+      importLease: new ImportLeaseService(store.leases),
       lists: new SubscriberCsvService({ consents: new ImportConsentService(), clock, random }),
     }),
   };

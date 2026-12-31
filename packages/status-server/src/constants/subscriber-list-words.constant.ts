@@ -35,6 +35,7 @@ export const subscriberListWords = {
     channel: 'Its "channel" is none of email, sms, webhook, slack and teams.',
     tooLong: 'Its proof has more than 1,000 characters.',
     component: 'It names a component that is not on this page.',
+    wholePage: 'Its "whole_page" is neither yes nor no.',
     refusesUnproved:
       'Its address refuses email, and nothing shows that the person agreed, so they cannot be asked.',
     otherUnproved: 'Nothing shows that the person agreed, and only an email address can be asked.',

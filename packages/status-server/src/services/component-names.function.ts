@@ -1,3 +1,5 @@
+import type { IComponentNames } from '../interfaces/i-subscriber-list.js';
+
 /** What stands between two names. */
 const joint = '; ';
 
@@ -14,17 +16,16 @@ function toNameKey(text: string): string {
  * itself, so of several ways to read it the longest name counts.
  *
  * @param text - the cell.
- * @param idsByName - the components of the page, by their names, each as {@link indexComponentNames} has it.
+ * @param names - the components of the page, as {@link indexComponentNames} gives them.
  * @returns the ids; `null` when a name is none of them.
  */
 export function readComponentNames(
   text: string,
-  idsByName: ReadonlyMap<string, string>,
+  { idsByName, longestName }: IComponentNames,
 ): string[] | null {
   const parts = toNameKey(text)
     .split(joint)
     .filter((part) => part !== '');
-  const longestName = Math.max(1, ...[...idsByName.keys()].map((name) => name.split(joint).length));
   const ids: string[] = [];
   for (let first = 0; first < parts.length;) {
     let count = Math.min(longestName, parts.length - first);
@@ -44,10 +45,12 @@ export function readComponentNames(
  * Sorts components by their names, for {@link readComponentNames}.
  *
  * @param labels - the name of each, by its id. Of two with one name the later one counts.
- * @returns the ids by the names.
+ * @returns the names.
  */
 export function indexComponentNames(
   labels: ReadonlyArray<readonly [string, string]>,
-): ReadonlyMap<string, string> {
-  return new Map(labels.map(([id, name]) => [toNameKey(name), id]));
+): IComponentNames {
+  const idsByName = new Map(labels.map(([id, name]) => [toNameKey(name), id]));
+  const lengths = [...idsByName.keys()].map((name) => name.split(joint).length);
+  return { idsByName, longestName: Math.max(1, ...lengths) };
 }

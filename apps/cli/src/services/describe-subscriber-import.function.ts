@@ -20,7 +20,7 @@ function withHeading(heading: string, lines: readonly string[]): string[] {
 }
 
 /** @returns who comes over. */
-function describeArriving({ counts }: ISubscriberListImport): string[] {
+function describeArriving({ choiceGoneCount, counts }: ISubscriberListImport): string[] {
   return toLines([
     {
       count: counts.added,
@@ -47,6 +47,13 @@ function describeArriving({ counts }: ISubscriberListImport): string[] {
         'wait for a later version: this one sends email only.',
       ],
     },
+    {
+      count: choiceGoneCount - counts.nothingToAsk,
+      words: [
+        'of these hears of nothing until they choose anew: what they chose is gone.',
+        'of these hear of nothing until they choose anew: what they chose is gone.',
+      ],
+    },
   ]);
 }
 
@@ -69,6 +76,13 @@ function describeStaying({ counts, problemCount }: ISubscriberListImport): strin
       words: [
         'was asked before and has not said yes. Nobody is asked twice.',
         'were asked before and have not said yes. Nobody is asked twice.',
+      ],
+    },
+    {
+      count: counts.nothingToAsk,
+      words: [
+        'has nothing left of what they chose, so there is nothing to ask. They can sign up on your page.',
+        'have nothing left of what they chose, so there is nothing to ask. They can sign up on your page.',
       ],
     },
     {

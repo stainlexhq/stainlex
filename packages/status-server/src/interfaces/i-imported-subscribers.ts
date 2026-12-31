@@ -3,6 +3,7 @@ import type { IClock, IRandom } from '@stainlex/writer-kit';
 
 import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportConsentService } from '../services/import-consent.service.js';
+import type { ImportLeaseService } from '../services/import-lease.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
 import type { SubscriberArrivalService } from '../services/subscriber-arrival.service.js';
 import type { SubscriberArrivalCounts } from './i-arriving-subscriber.js';
@@ -11,6 +12,8 @@ import type { SubscriberArrivalCounts } from './i-arriving-subscriber.js';
 export interface IImportedSubscribers {
   /** Of everybody whose address can be used. */
   counts: SubscriberArrivalCounts;
+  /** Those of the new ones who have nothing left of what they chose. They hear of nothing until they choose anew. */
+  choiceGoneCount: number;
   /** Those with an address that no email can reach. */
   unusableCount: number;
   /**
@@ -27,6 +30,8 @@ export interface IImportSubscriberParts {
   /** Knows what was answered about people who may never have been asked. */
   choices: Pick<ImportChoiceService, 'find'>;
   arrivals: SubscriberArrivalService;
+  /** Keeps imports apart. */
+  importLease: ImportLeaseService;
   consents: ImportConsentService;
   /** The only source of now. */
   clock: IClock;

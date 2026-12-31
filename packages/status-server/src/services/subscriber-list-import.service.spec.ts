@@ -1,4 +1,6 @@
-import { ChangeActorKind } from '@stainlex/status';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
+import { ChangeActorKind, type ILease, LeaseName } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
@@ -6,8 +8,13 @@ import type { IOwnerWords, ISubscriberListImport } from '../interfaces/i-subscri
 import type { ISubscriberHostTools } from '../interfaces/i-subscriber-host-tools.js';
 import { DeliveryWorld } from '../test-support/delivery-world.spec-support.js';
 import { SubscriberWorld } from '../test-support/subscriber-world.spec-support.js';
+import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { createStatuspageImport } from '../statuspage-import.module.js';
+import { createPeople } from '../test-support/import-world.spec-support.js';
 import { ImportQuestionPartService } from './import-question-part.service.js';
 import { MailPauseService } from './mail-pause.service.js';
+import { WebCryptoSecretSource } from './web-crypto.secret-source.js';
 
 const hostActor = { kind: ChangeActorKind.host, id: null };
 const ada = 'ada@example.com';
@@ -81,6 +88,24 @@ async function work(minutes = 3): Promise<void> {
     await sender.run();
     people.access.clock.advance(60_000);
   }
+}
+
+/** Imports a Statuspage account of which all that is read is that somebody has left it. */
+async function leaveStatuspage(email: string): Promise<void> {
+  const { clock, server } = people.access;
+  const { staging, subscribers } = createStatuspageImport(server.store, {
+    ...{ clock, random, secretSource: new WebCryptoSecretSource() },
+    httpRequester: { send: () => Promise.reject(new Error('Nothing is asked here.')) },
+  });
+  const importId = await staging.open('page');
+  await staging.save(
+    importId,
+    createPeople(1, { email }).map((document) => ({
+      ...{ kind: ImportItemKind.unsubscribed, externalId: document.id, document },
+      state: ImportItemState.read,
+    })),
+  );
+  await subscribers.write(importId);
 }
 
 /** @returns to whom something was sent, and what it was about. */
@@ -173,23 +198,169 @@ describe('SubscriberListImportService (F50, task 1806)', () => {
     expect(new Set(listSent()).size).toBe(250);
   });
 
-  it('writes thousands of people in small pieces, so that the server goes on answering', async () => {
+  it('asks nobody who has left Statuspage since they came by a list', async () => {
+    const list = [header, `${ada},,,`, `${bob},,,`, `${cyd},,,`];
+    await importLines(list);
+    await buildQuestions().run();
+    // Bob's question is in the queue already, and has not gone.
+    await leaveStatuspage(bob);
+    await work();
+    expect(listSent().map((line) => line.split(':')[0])).toEqual([ada, cyd]);
+    expect((await people.listSubscribers()).map(({ address }) => address)).toEqual([ada, cyd]);
+  });
+
+  it('asks nobody whose hash is there, whoever put it there and when', async () => {
+    await importLines([header, `${ada},,,`, `${bob},,,`]);
+    const leave = async (address: string): Promise<void> =>
+      people.write(
+        `INSERT INTO suppression (addressHash, at, reason) VALUES ('${await people.hash(address)}', 1, 'left')`,
+      );
+    await leave(ada);
+    // Bob leaves between the look and the writing.
     const { outsideWrites } = people.access.server.store;
     const write = outsideWrites.write.bind(outsideWrites);
-    const sizes: number[] = [];
+    outsideWrites.write = async (statements): Promise<number[]> => {
+      if (statements.some(({ sql }) => sql.includes('INTO notice'))) {
+        outsideWrites.write = write;
+        await leave(bob);
+      }
+      return write(statements);
+    };
+    await work();
+    expect(listSent()).toEqual([]);
+    expect(await people.read('SELECT 1 FROM notice')).toEqual([]);
+  });
+
+  it('asks nobody about a choice that is gone', async () => {
+    await importLines([header, `${ada},Webhooks,,`, `${bob},Payments API,,`]);
+    await people.access.server.database.writeBatch([
+      { sql: "UPDATE component SET archivedAt = 1 WHERE id = 'webhooks0001'", values: [] },
+    ]);
+    await work();
+    expect(listSent()).toEqual([`${bob}: Confirm your status updates about Acme`]);
+  });
+
+  it('keeps a choice that is gone from becoming the whole page, by the export and the import', async () => {
+    await people.subscribe(ada, ['webhooks0001']);
+    await people.subscribe(bob);
+    await people.write('DELETE FROM subscriberComponent');
+    const file = await tools.exports.exportCsv(hostActor);
+    await people.write('DELETE FROM subscriber');
+    const { choiceGoneCount } = await importLines([file]);
+
+    const rows = await people.listSubscribers();
+    expect(rows.map(({ address, isWholePage }) => [address, isWholePage])).toEqual([
+      ...[
+        [ada, 0],
+        [bob, 1],
+      ],
+    ]);
+    expect(choiceGoneCount).toBe(1);
+  });
+
+  it('takes the word of whole_page, and guesses nothing without it', async () => {
+    const proof = '2025-05-01,The form';
+    const { problems } = await importLines([
+      `${header},whole_page`,
+      `${ada},,${proof},no`,
+      `${bob},,${proof},yes`,
+      `${cyd},,${proof},perhaps`,
+      `dan@example.com,,${proof},`,
+    ]);
+    expect((await people.listSubscribers()).map((one) => [one.address, one.isWholePage])).toEqual([
+      ...[
+        [ada, 0],
+        [bob, 1],
+      ],
+    ]);
+    expect(problems.map(({ line }) => line)).toEqual([4, 5]);
+
+    await people.write('DELETE FROM subscriber');
+    const others = await importLines([header, `${ada},;,${proof}`, `${bob},,${proof}`]);
+    expect(others.problems.map(({ line }) => line)).toEqual([2]);
+    expect(await people.readSubscriber()).toMatchObject({ address: bob, isWholePage: 1 });
+  });
+
+  it('lets one import write at a time, and logs it once', async () => {
+    const list = [header, `${ada},,2025-05-01,The form`];
+    const both = await Promise.allSettled([importLines(list), importLines(list)]);
+    expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await people.read('SELECT 1 FROM change')).toHaveLength(1);
+
+    // A second one that waited for the first has nothing to write, and says so.
+    await importLines(list);
+    expect(await people.read('SELECT 1 FROM change')).toHaveLength(1);
+
+    await people.access.server.store.leases.take(LeaseName.import);
+    await expect(importLines([header, `${bob},,2025-05-01,The form`])).rejects.toMatchObject({
+      code: 'importUnderWay',
+    });
+    expect(await people.listSubscribers()).toHaveLength(1);
+  });
+
+  it('looks again once it may write: another import may have been first', async () => {
+    const list = [header, `${ada},,2025-05-01,The form`];
+    const { leases } = people.access.server.store;
+    const take = leases.take.bind(leases);
+    leases.take = async (name): Promise<ILease | null> => {
+      leases.take = take;
+      await importLines(list);
+      return take(name);
+    };
+    expect((await importLines(list)).counts).toMatchObject({ known: 1, added: 0 });
+    expect(await people.read('SELECT 1 FROM change')).toHaveLength(1);
+  });
+
+  it('stops when another import has taken its lease', async () => {
+    const { outsideWrites } = people.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    outsideWrites.write = async (statements): Promise<number[]> => {
+      const counts = await write(statements);
+      if (statements.length > 50) {
+        await write([{ sql: "UPDATE lease SET holder = 'another'", values: [] }]);
+      }
+      return counts;
+    };
+    const many = Array.from(
+      { length: 150 },
+      (_one, place) => `p${String(place)}@example.com,,2025-05-01,The form`,
+    );
+    await expect(importLines([header, ...many])).rejects.toMatchObject({ code: 'importUnderWay' });
+    expect(await people.listSubscribers()).toHaveLength(100);
+    expect(await people.read('SELECT holder FROM lease')).toEqual([{ holder: 'another' }]);
+  });
+
+  it('goes on answering readers while thousands come over', async () => {
+    const { outsideWrites } = people.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    let writtenSinceAnswer = 0;
     outsideWrites.write = (statements): Promise<number[]> => {
-      sizes.push(statements.length);
+      writtenSinceAnswer += statements.length;
       return write(statements);
     };
     const many = Array.from(
       { length: 3_000 },
       (_one, place) => `p${String(place)}@example.com,Webhooks,2025-05-01,The form`,
     );
-    expect((await importLines([header, ...many])).counts.added).toBe(3_000);
-    expect(await people.read('SELECT COUNT(*) AS count FROM subscriber')).toEqual([
-      { count: 3_000 },
-    ]);
-    expect(Math.max(...sizes)).toBeLessThanOrEqual(200);
+    const importing = importLines([header, ...many]);
+    const progress = { isOver: false };
+    void importing.finally(() => {
+      progress.isOver = true;
+    });
+    // One reader after the other opens a page of the same server, and waits for it.
+    const waits: number[] = [];
+    while (!progress.isOver) {
+      writtenSinceAnswer = 0;
+      const answer = await people.send({ path: '/healthz' });
+      await answer.text();
+      await nextTurn();
+      waits.push(writtenSinceAnswer);
+    }
+
+    expect((await importing).counts.added).toBe(3_000);
+    // Nobody waits for more than a few hundred people, whatever the length of the list.
+    expect(waits.length).toBeGreaterThan(15);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(600);
   });
 
   it('keeps the words of the owner as the proof for a whole file', async () => {

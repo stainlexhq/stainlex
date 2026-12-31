@@ -25,6 +25,15 @@ function toMailSql(statesSql: string): string {
     WHERE delivery.subscriberId = importedRow.externalId AND notice.kind = '${NoticeKind.confirm}' AND delivery.state ${statesSql})`;
 }
 
+/**
+ * SQL for whether somebody may be asked now: they have neither confirmed nor left, and something of what they chose is on the page, or
+ * the link in the mail would lead nowhere.
+ */
+const isAskableSql = `subscriber.state = '${SubscriberState.unconfirmed}'
+    AND NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = subscriber.addressHash)
+    AND (subscriber.isWholePage = 1 OR EXISTS (SELECT 1 FROM subscriberComponent JOIN component ON component.id = componentId
+      WHERE subscriberId = subscriber.id AND archivedAt IS NULL))`;
+
 /** Somebody who is to be asked. */
 interface IUnaskedRow {
   subscriberId: string;
@@ -39,6 +48,7 @@ interface IUnaskedRow {
  *   an hour, and what the provider does not take within four hours expires.
  * - **It waits until mail goes out.** An import is often made before the test email. Whoever cannot be asked within seven days is
  *   forgotten, as anybody who never confirmed, and the next import has them again.
+ * - **Whoever has left is not asked,** also when that came after the import: the statement that queues the mail looks again.
  * - **Whoever was asked is never asked again,** by no later import: `importedRow` keeps the hash. A mail that expired before the
  *   provider took it has asked nobody. A person who signed up by the form meanwhile has such a mail already.
  */
@@ -89,8 +99,9 @@ export class ImportQuestionPartService implements ITickPart {
   private listUnasked(pageId: string): Promise<IUnaskedRow[]> {
     const isUnderWaySql = toMailSql(`IN ('${waiting}', '${sending}')`);
     return this.parts.store.reader.readAll<IUnaskedRow>({
-      sql: `SELECT externalId AS subscriberId FROM importedRow, (SELECT ?1 AS pageId) AS notice
-  WHERE importedRow.kind = '${waitingQuestion}' AND ${isPageSendingSql} AND NOT ${isUnderWaySql}
+      sql: `SELECT externalId AS subscriberId FROM importedRow JOIN subscriber ON subscriber.id = externalId,
+    (SELECT ?1 AS pageId) AS notice
+  WHERE importedRow.kind = '${waitingQuestion}' AND ${isAskableSql} AND ${isPageSendingSql} AND NOT ${isUnderWaySql}
   ORDER BY at, externalId
   LIMIT max(0, ?2 - (SELECT COUNT(*) FROM importedRow WHERE kind = '${waitingQuestion}' AND ${isUnderWaySql}))`,
       values: [pageId, questionsAtOnce],
@@ -105,7 +116,7 @@ export class ImportQuestionPartService implements ITickPart {
       {
         sql: `INSERT INTO notice (id, pageId, subjectKind, subjectId, kind, occasion, isByPerson, detailJson, createdAt, fannedOutAt)
   SELECT ?1, ?2, '${NoticeSubjectKind.subscriber}', id, '${NoticeKind.confirm}', ?1, 1, '{}', ?4, ?4 FROM subscriber
-  WHERE id = ?3 AND state = '${SubscriberState.unconfirmed}'`,
+  WHERE id = ?3 AND ${isAskableSql}`,
         values: [noticeId, pageId, subscriberId, nowMs],
       },
       {

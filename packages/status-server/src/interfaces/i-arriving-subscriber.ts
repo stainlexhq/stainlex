@@ -24,8 +24,10 @@ export interface IArrivalRun {
   page: IArrivalPage | null;
   /** Whether people are written, or only counted. */
   isWritten: boolean;
-  /** The hashes that came by: all that a pass remembers of a person. */
+  /** The hashes that came by, each with its channel: all that a pass remembers of a person. */
   seenHashes: Set<string>;
   /** How many became what so far. */
   counts: SubscriberArrivalCounts;
+  /** How many of those who are new have nothing left of what they chose, and hear of nothing until they choose anew. */
+  choiceGoneCount: number;
 }

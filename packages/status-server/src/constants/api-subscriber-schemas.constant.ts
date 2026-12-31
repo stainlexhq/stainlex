@@ -41,7 +41,7 @@ export const apiSubscriberSchema = describeWhole('Somebody who gets status updat
   components: {
     type: 'array',
     description:
-      'The ids of the components they chose. An empty list means everything on the page.',
+      'The ids of the components they chose. An empty list alone does not mean everything on the page: see `whole_page`.',
     items: { type: 'string' },
     examples: [['COMPONENT_ID']],
   },
@@ -49,6 +49,12 @@ export const apiSubscriberSchema = describeWhole('Somebody who gets status updat
   created_at: {
     ...{ type: 'string', ...dateTime, description: 'When they were asked for.' },
     examples: ['2027-01-10T22:00:00.000Z'],
+  },
+  whole_page: {
+    type: 'boolean',
+    description:
+      'Whether they get everything on the page. `false` with no components: nothing is left of what they chose, and they get nothing. Statuspage does not have this key.',
+    examples: [false],
   },
   state: {
     ...{ type: 'string', enum: Object.values(SubscriberState) },

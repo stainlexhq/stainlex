@@ -2,6 +2,7 @@ import type { ISubscriberConsent } from '@stainlex/status';
 
 import { importConsentWords as words } from '../constants/import-consent-words.constant.js';
 import type { IOwnerProof } from '../interfaces/i-owner-proof.js';
+import { formatDay } from './format-day.function.js';
 
 /** The proof as a row of a list has it. */
 interface IRowProof {
@@ -29,7 +30,7 @@ export class ImportConsentService {
     return {
       at: createdAt,
       text: isKept ? words.statuspageKept : words.statuspage,
-      source: words.statuspageSource(toDay(createdAt)),
+      source: words.statuspageSource(formatDay(createdAt, 'UTC')),
     };
   }
 
@@ -61,9 +62,4 @@ export class ImportConsentService {
       ? null
       : { at, text: owner.text, source: words.ownerSource(owner.ownerId) };
   }
-}
-
-/** @returns the day of a time, in UTC. */
-function toDay(atMs: number): string {
-  return new Date(atMs).toISOString().slice(0, 10);
 }

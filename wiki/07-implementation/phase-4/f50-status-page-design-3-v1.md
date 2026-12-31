@@ -115,6 +115,11 @@ import, so it also names who left here, who is here already and who was asked be
 that means two days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by
 `--owner`, `--consent` and `--confirmed-at` together: a date too, since a restore compares it with the leaves.
 
+Since the review (2026-12-31): the mail that asks looks for the hash once more, and a leaver at Statuspage takes a waiting question along. Nobody's
+choice widens: the export has `whole_page`, the API too, and whoever has nothing left of a choice hears of nothing and is named in the report. Whoever
+came back at Statuspage under a new id has not left. Every import holds the lease `import` and looks at the database only under it;
+`ImportSubscriberService.write` takes the lease of a caller who holds it. The preview counts with the answer that was given.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

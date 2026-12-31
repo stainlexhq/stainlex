@@ -88,10 +88,10 @@ describe('stainlex status subscribers (F50, task 1794)', () => {
     const [exitCode, { stderr, stdout }] = await run('export');
     expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
     expect(stdout.split('\n')).toEqual([
-      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at',
-      'ada@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,active,email,,1970-01-01T00:00:01.000Z',
-      "'=1+1@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,quarantined,email,,1970-01-01T00:00:01.000Z",
-      ",,1970-01-01T00:00:02.000Z,The form,Send me updates.,held,sms,'+442079460000,1970-01-01T00:00:01.000Z",
+      'email,components,confirmed_at,consent_source,consent_text,state,channel,other_address,signed_up_at,whole_page',
+      'ada@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,active,email,,1970-01-01T00:00:01.000Z,yes',
+      "'=1+1@example.com,,1970-01-01T00:00:02.000Z,The form,Send me updates.,quarantined,email,,1970-01-01T00:00:01.000Z,yes",
+      ",,1970-01-01T00:00:02.000Z,The form,Send me updates.,held,sms,'+442079460000,1970-01-01T00:00:01.000Z,yes",
       '',
     ]);
 

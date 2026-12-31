@@ -7,6 +7,7 @@ import type {
 import { ImportChoiceService } from './services/import-choice.service.js';
 import { ImportConsentService } from './services/import-consent.service.js';
 import { ImportFactsService } from './services/import-facts.service.js';
+import { ImportLeaseService } from './services/import-lease.service.js';
 import { ImportLeaverService } from './services/import-leaver.service.js';
 import { ImportPreviewService } from './services/import-preview.service.js';
 import { ImportReaderService } from './services/import-reader.service.js';
@@ -38,6 +39,7 @@ export function createStatuspageImport(
     {
       ...{ store, staging, choices, clock, random, consents: new ImportConsentService() },
       arrivals: new SubscriberArrivalService(store, clock, secretSource),
+      importLease: new ImportLeaseService(store.leases),
     },
     new ImportLeaverService(store, staging, clock),
   );

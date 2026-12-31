@@ -29,6 +29,7 @@ export enum ImportSubject {
   peopleWhoLeftHere = 'peopleWhoLeftHere',
   peopleAskedBefore = 'peopleAskedBefore',
   knownSubscribers = 'knownSubscribers',
+  goneChoices = 'goneChoices',
   unusableAddresses = 'unusableAddresses',
   unconfirmedSubscribers = 'unconfirmedSubscribers',
   hiddenUptime = 'hiddenUptime',

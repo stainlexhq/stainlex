@@ -32,7 +32,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 ## Rules
 
 - It prints everybody, also those who have not confirmed yet and those whose address refused an email. The column `state` tells them apart: `unconfirmed`, `active`, `quarantined`, or `held` for somebody who waits for a version that has their channel.
-- `components` is empty for somebody who gets everything. Otherwise it has the names of the components they chose, with `; ` between them.
+- `whole_page` is `yes` for somebody who gets everything, and then `components` is empty. With `no` and no component, nothing is left of what they chose, and they get nothing. Otherwise it has the names of the components they chose, with `; ` between them.
 - `confirmed_at`, `consent_source` and `consent_text` are your proof: when, where and to which words the person agreed.
 - An address that is not for email, such as a phone number, stands in `other_address`, and `channel` says what it is for.
 - A cell that begins with `=`, `+`, `-` or `@` gets an apostrophe before it, so that a spreadsheet shows it as text and does not run it as a formula.

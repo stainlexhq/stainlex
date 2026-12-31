@@ -2,7 +2,7 @@ import type { SubscriberChannel, SubscriberState } from '@stainlex/status';
 
 /**
  * A subscriber as the API gives them: `Subscriber` of the [REST API reference](https://developer.statuspage.io/) (version
- * 1.0.0, retrieved 2026-12-30), and `state`, which it lacks.
+ * 1.0.0, retrieved 2026-12-30), and `state` and `whole_page`, which it lacks.
  *
  * @remarks
  * Personal data: only a key with the scope `admin` gets it. The reference marks no key as one that can be `null`. That those
@@ -34,10 +34,12 @@ export interface IApiSubscriber {
   /** When somebody whose address refuses our messages is deleted. */
   purge_at: string | null;
   /**
-   * The ids of the components they chose; none for somebody who gets everything. The reference calls it a string, but its
+   * The ids of the components they chose; none for somebody who gets everything, and when nothing is left of the choice. The reference calls it a string, but its
    * example is a list of ids.
    */
   components: readonly string[];
+  /** Whether they get everything. Without it a script would take a choice that is gone for the whole page. */
+  whole_page: boolean;
   /** There are no pages with a sign-in yet, so it is always `null`. */
   page_access_user_id: null;
   /** When they asked. */

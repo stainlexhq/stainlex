@@ -10,6 +10,7 @@ import { SubscriberListRefusedException } from '../exceptions/subscriber-list-re
 import type { IArrivingSubscriber } from '../interfaces/i-arriving-subscriber.js';
 import type { ICsvRecord } from '../interfaces/i-csv-record.js';
 import type {
+  IComponentNames,
   IOpenSubscriberList,
   ISubscriberCsvParts,
   ISubscriberListReading,
@@ -23,10 +24,19 @@ import { toSubscriberAddress } from './subscriber-address.function.js';
 
 const { file: fileWords, row: words } = subscriberListWords;
 
+/** The column that says whether somebody hears of everything. Only our own export has it. */
+const wholePageColumn = 'whole_page';
+
 /** The columns that are read: those of `status subscribers export`. */
 const knownColumns: ReadonlySet<string> = new Set([
   ...['email', 'components', 'confirmed_at', 'consent_source', 'consent_text', 'state'],
-  ...['channel', 'other_address', 'signed_up_at'],
+  ...['channel', 'other_address', 'signed_up_at', wholePageColumn],
+]);
+
+/** What stands in it. */
+const wholePageWords: ReadonlyMap<string, boolean> = new Map([
+  ['yes', true],
+  ['no', false],
 ]);
 
 /** The most characters of a proof. */
@@ -118,7 +128,7 @@ export class SubscriberCsvService {
     }
     const read: ReadCell = (column) => readCsvCell(cells[places.get(column) ?? -1] ?? '').trim();
     const nowMs = this.parts.clock.now().getTime();
-    const basics = readBasics(read, reading);
+    const basics = readBasics(read, reading, places.has(wholePageColumn));
     if (basics instanceof RowProblem) return basics;
     const dates = readDates(read, nowMs);
     if (dates instanceof RowProblem) return dates;
@@ -214,7 +224,8 @@ function findWord<TWord extends string>(
 
 function readBasics(
   read: ReadCell,
-  { componentIds: idsByName }: ISubscriberListReading,
+  { components }: ISubscriberListReading,
+  hasWholePageColumn: boolean,
 ): IRowBasics | RowProblem {
   const typedChannel = read('channel');
   const channel =
@@ -225,9 +236,29 @@ function readBasics(
   if (state === undefined) return new RowProblem(words.state);
   const address = readAddress(read, channel);
   if (address instanceof RowProblem) return address;
-  const componentIds = readComponentNames(read('components'), idsByName);
-  if (componentIds === null) return new RowProblem(words.component);
-  return { channel, state, address, componentIds, isWholePage: componentIds.length === 0 };
+  const choice = readChoice(read, components, hasWholePageColumn);
+  return choice instanceof RowProblem ? choice : { channel, state, address, ...choice };
+}
+
+/**
+ * @returns what somebody hears of. Where the file says whether it is everything, that holds; in the file of another program an empty
+ *   cell means everything, and one that names nothing means nobody knows what.
+ */
+function readChoice(
+  read: ReadCell,
+  components: IComponentNames,
+  hasWholePageColumn: boolean,
+): Pick<IRowBasics, 'componentIds' | 'isWholePage'> | RowProblem {
+  const typed = read('components');
+  const isWholePage = hasWholePageColumn
+    ? wholePageWords.get(read(wholePageColumn).toLowerCase())
+    : typed === '';
+  if (isWholePage === undefined) return new RowProblem(words.wholePage);
+  if (isWholePage) return { componentIds: [], isWholePage };
+  const componentIds = readComponentNames(typed, components);
+  const isNameMissing = componentIds?.length === 0 && !hasWholePageColumn;
+  if (componentIds === null || isNameMissing) return new RowProblem(words.component);
+  return { componentIds, isWholePage };
 }
 
 function readAddress(read: ReadCell, channel: SubscriberChannel): string | RowProblem {

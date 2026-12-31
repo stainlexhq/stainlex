@@ -7,6 +7,7 @@ import type { IStatuspageSubscriber } from '../interfaces/i-statuspage-subscribe
 import { ImportChoiceService } from '../services/import-choice.service.js';
 import { ImportConsentService } from '../services/import-consent.service.js';
 import { ImportFactsService } from '../services/import-facts.service.js';
+import { ImportLeaseService } from '../services/import-lease.service.js';
 import { ImportLeaverService } from '../services/import-leaver.service.js';
 import { ImportPreviewService } from '../services/import-preview.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
@@ -72,6 +73,7 @@ export class ImportWorld {
         ...{ store: server.store, staging: this.staging, choices: this.choices, clock },
         ...{ random: new CountingRandom(7), consents: new ImportConsentService() },
         arrivals: new SubscriberArrivalService(server.store, clock, new WebCryptoSecretSource()),
+        importLease: new ImportLeaseService(server.store.leases),
       },
       new ImportLeaverService(server.store, this.staging, clock),
     );

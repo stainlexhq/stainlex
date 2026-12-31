@@ -1,19 +1,14 @@
-import {
-  type IChangeActor,
-  type ILease,
-  labelComponents,
-  LeaseName,
-  SubscriberState,
-} from '@stainlex/status';
+import { type IChangeActor, labelComponents, SubscriberState } from '@stainlex/status';
 
 import { subscribersAtOnce } from '../constants/import-rules.constant.js';
 import { subscriberListWords as words } from '../constants/subscriber-list-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
-import { ImportUnderWayException } from '../exceptions/import-under-way.exception.js';
 import { SubscriberListRefusedException } from '../exceptions/subscriber-list-refused.exception.js';
 import type { IArrivingSubscriber, IArrivalRun } from '../interfaces/i-arriving-subscriber.js';
+import type { IComponentNameRow, INamedRow } from '../interfaces/i-named-row.js';
 import type { IOwnerProof } from '../interfaces/i-owner-proof.js';
 import type {
+  IComponentNames,
   IOpenSubscriberList,
   IOwnerWords,
   ISubscriberListImport,
@@ -30,17 +25,6 @@ import { countArriving, toSubscriberImportLine } from './subscriber-import-line.
 
 /** How many rows that stay behind are named; the others are a number. */
 const problemsNamed = 50;
-
-/** A component or a group, as far as it takes to name it. */
-interface INamedRow {
-  id: string;
-  name: string;
-}
-
-/** A component with its group. */
-interface IComponentNameRow extends INamedRow {
-  groupId: string | null;
-}
 
 /** One pass over a list. */
 interface IListPass {
@@ -76,33 +60,49 @@ export class SubscriberListImportService {
   ): Promise<ISubscriberListImport> {
     const list = this.parts.lists.open(bytes);
     const reading: ISubscriberListReading = {
-      componentIds: await this.readComponents(),
+      components: await this.readComponents(),
       owner: ownerWords === null ? null : await this.readOwner(ownerWords),
     };
-    const planned = await this.pass(list, reading, null);
-    const { page } = planned.run;
-    if (page === null) throw new SubscriberListRefusedException(words.noPage);
-    const isNews = countArriving(planned.run.counts) > 0;
-    if (isDryRun || !isNews) return toResult(list, planned, !isDryRun);
-    return this.withLease(async (lease) => {
-      const line = toSubscriberImportLine(this.parts.random, page.id, actor, planned.run.counts);
+    if (isDryRun) return toResult(list, await this.plan(list, reading), false);
+    return this.parts.importLease.hold(null, async (beforeWrite) => {
+      const planned = await this.plan(list, reading);
+      const { counts, page } = planned.run;
+      if (page === null || countArriving(counts) === 0) return toResult(list, planned, true);
+      const line = toSubscriberImportLine(this.parts.random, page.id, actor, counts);
+      await beforeWrite();
       await this.parts.store.outsideWrites.writeLogged(line, []);
-      return toResult(list, await this.pass(list, reading, lease), true);
+      return toResult(list, await this.pass(list, reading, beforeWrite), true);
     });
   }
 
-  /** Goes through the whole list: first those with a proof, then those who are asked. With a lease it writes them. */
+  /** Counts what would become of the list. */
+  private async plan(
+    list: IOpenSubscriberList,
+    reading: ISubscriberListReading,
+  ): Promise<IListPass> {
+    const planned = await this.pass(list, reading, null);
+    if (planned.run.page === null) throw new SubscriberListRefusedException(words.noPage);
+    return planned;
+  }
+
+  /**
+   * Goes through the whole list: first those with a proof, then those who are asked. It writes them when there is something to call
+   * before each piece.
+   */
   private async pass(
     list: IOpenSubscriberList,
     reading: ISubscriberListReading,
-    lease: ILease | null,
+    beforeWrite: (() => Promise<void>) | null,
   ): Promise<IListPass> {
-    const run = await this.parts.arrivals.open(lease !== null);
+    const run = await this.parts.arrivals.open(beforeWrite !== null);
     const pass: IListPass = { run, problemCount: 0, problems: [] };
     for (const isAsking of [false, true]) {
       const rows = this.parts.lists.readRows(list, reading);
       const people = this.pickPeople(rows, isAsking, isAsking ? null : pass);
-      for (const batch of toBatches(people)) await this.takeBatch(run, batch, lease);
+      for (const batch of toBatches(people)) {
+        await beforeWrite?.();
+        await this.parts.arrivals.take(run, batch);
+      }
     }
     return pass;
   }
@@ -122,30 +122,8 @@ export class SubscriberListImportService {
     }
   }
 
-  private async takeBatch(
-    run: IArrivalRun,
-    batch: readonly IArrivingSubscriber[],
-    lease: ILease | null,
-  ): Promise<void> {
-    if (lease !== null && !(await this.parts.store.leases.renew(lease))) {
-      throw new ImportUnderWayException();
-    }
-    await this.parts.arrivals.take(run, batch);
-  }
-
-  private async withLease<TResult>(work: (lease: ILease) => Promise<TResult>): Promise<TResult> {
-    const { leases } = this.parts.store;
-    const lease = await leases.take(LeaseName.import);
-    if (lease === null) throw new ImportUnderWayException();
-    try {
-      return await work(lease);
-    } finally {
-      await leases.giveUp(lease);
-    }
-  }
-
   /** @returns every component by the name that the export gives it; of two with one name the one that is on the page. */
-  private async readComponents(): Promise<ReadonlyMap<string, string>> {
+  private async readComponents(): Promise<IComponentNames> {
     const { reader } = this.parts.store;
     const [components, groups] = await Promise.all([
       reader.readAll<IComponentNameRow>({
@@ -201,5 +179,6 @@ function toResult(
   { problemCount, problems, run }: IListPass,
   isRecorded: boolean,
 ): ISubscriberListImport {
-  return { isRecorded, counts: run.counts, problemCount, problems, ignoredColumns };
+  const { choiceGoneCount, counts } = run;
+  return { isRecorded, counts, choiceGoneCount, problemCount, problems, ignoredColumns };
 }

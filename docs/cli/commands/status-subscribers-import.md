@@ -56,11 +56,11 @@ The first line names the columns. Only `email` is needed:
 | Column | What stands in it |
 |---|---|
 | `email` | the address |
-| `components` | the names of the components the person chose, with `; ` between them; empty for the whole page |
+| `components` | the names of the components the person chose, with `; ` between them; empty for the whole page, unless the file has `whole_page` |
 | `confirmed_at` | when the person agreed, such as `2024-05-01` or `2024-05-01T10:00:00Z` |
 | `consent_source` | where or how they agreed, such as `The form on our website` |
 
-It also reads the other columns of [`status subscribers export`](status-subscribers-export.md): `consent_text`, `state`, `channel`, `other_address` and `signed_up_at`. It names every column that it does not read.
+It also reads the other columns of [`status subscribers export`](status-subscribers-export.md): `consent_text`, `state`, `channel`, `other_address`, `signed_up_at` and `whole_page`. It names every column that it does not read.
 
 A comma, a semicolon or a tab may stand between the cells, and the text may be UTF-8 or UTF-16, so a file from Excel can be read as it is. Of the types in Excel's "Save as", take "CSV UTF-8 (Comma delimited)": the plain "CSV" loses letters, and an `.xlsx` is not read.
 
@@ -72,6 +72,7 @@ A comma, a semicolon or a tab may stand between the cells, and the text may be U
 - **Whoever left, or was deleted here, never comes back,** whatever the list says. They can sign up again themselves.
 - **Whoever is here already stays as they are.** The same list a second time changes nothing.
 - **For a list you can vouch for,** such as your own staff, an owner stands for all rows without a proof: `--owner`, `--consent` and `--confirmed-at` belong together. The words and the id of the owner are kept as the proof. A row whose `state` is `unconfirmed` is asked all the same.
+- **Nobody hears of more than they chose.** In a file with the column `whole_page`, as our own export has it, `yes` and `no` decide. `no` without a component is somebody whose choice is gone: they come over and get nothing until they choose anew on your page.
 - **A row that cannot be read stays behind,** and the output names its line. A date such as `05/01/2024` is one of them, since it means two days. The other rows come over.
 - The change log has a line with how many came over, and no address. The output has no address either.
 - The file can have 32 MB. It holds personal data: delete it when you are done.
@@ -113,7 +114,7 @@ $ stainlex status subscribers import staff.csv --owner ann@example.com --consent
 
 ## JSON output
 
-`--format json` prints `{schemaVersion, isRecorded, counts, problemCount, problems, ignoredColumns}`. `isRecorded` is `false` with `--dry-run`. `counts` has `added`, `asked`, `setAside` (their address refuses email), `held` (their channel comes in a later version), `known`, `left`, `askedBefore` and `repeated`. `problems` has the first 50 rows that stay behind, each with `line` and `text`. When the command does not do it, the document is `{schemaVersion, error}`. There is no published schema.
+`--format json` prints `{schemaVersion, isRecorded, counts, choiceGoneCount, problemCount, problems, ignoredColumns}`. `isRecorded` is `false` with `--dry-run`. `counts` has `added`, `asked`, `setAside` (their address refuses email), `held` (their channel comes in a later version), `known`, `left`, `askedBefore`, `nothingToAsk` and `repeated`. `choiceGoneCount` is how many of the new ones have nothing left of what they chose. `problems` has the first 50 rows that stay behind, each with `line` and `text`. When the command does not do it, the document is `{schemaVersion, error}`. There is no published schema.
 
 ## See also
 

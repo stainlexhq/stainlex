@@ -14,6 +14,8 @@ export enum SubscriberArrival {
   left = 'left',
   /** An earlier import had them asked, and they have not said yes. */
   askedBefore = 'askedBefore',
+  /** They would have to be asked, and nothing of what they chose is there to ask about. */
+  nothingToAsk = 'nothingToAsk',
   /** Their address stood in the list before. */
   repeated = 'repeated',
 }

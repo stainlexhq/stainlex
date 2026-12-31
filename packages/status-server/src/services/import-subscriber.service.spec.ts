@@ -1,4 +1,4 @@
-import { hashSubscriberAddress } from '@stainlex/status';
+import { hashSubscriberAddress, LeaseName } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
@@ -168,7 +168,7 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     expect(JSON.parse(rows[0]?.consentJson ?? '')).toEqual({
       at: createdMs,
       text: 'Confirmed in Atlassian Statuspage.',
-      source: 'Imported from Statuspage, created on 2025-05-01',
+      source: 'Imported from Statuspage, created on 1 May 2025',
     });
     expect(rows.at(-1)).toMatchObject({
       ...{ id: 'fay', state: 'quarantined', quarantinedAt: Date.parse('2026-12-01T00:00:00Z') },
@@ -322,6 +322,144 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     expect(new Set(hashes.map(({ addressHash }) => addressHash))).toEqual(
       new Set([await hash('ada'), await hash('eli')]),
     );
+  });
+
+  it('keeps whoever left there and came back under a new id, on the first import and on the second', async () => {
+    const back = person('new-id', { email: 'cyd@example.com' });
+    const before = person('old-id', { email: 'cyd@example.com' });
+    await reopenWith({ active: [back], unsubscribed: [before] });
+    // Cyd typed the address into the form here, and has not confirmed it.
+    await run(
+      `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+        VALUES ('form1', 'page', 'email', 'cyd@example.com', '${await hash('cyd')}', 'unconfirmed', 1, 'form1', 1,
+          '{"source":"The form on https://status.example.com"}')`,
+    );
+    expect((await importAll()).counts).toMatchObject({ added: 1 });
+    expect(await listSubscribers()).toMatchObject([{ id: 'form1', state: 'active' }]);
+    expect(await read('SELECT * FROM suppression')).toEqual([]);
+
+    // Somebody the first import brought, who has another id there since.
+    await run('DELETE FROM subscriber');
+    world.statuspage.account.unsubscribed = [];
+    world.statuspage.account.active = [before];
+    await importAll();
+    world.statuspage.account.unsubscribed = [before];
+    world.statuspage.account.active = [back];
+    await importAll();
+    expect(await listSubscribers()).toMatchObject([{ address: 'cyd@example.com' }]);
+    expect(await read('SELECT * FROM suppression')).toEqual([]);
+  });
+
+  it('lets one import write at a time, and logs it once', async () => {
+    await reopenWith({ active: [person('ada')] });
+    const { importId } = await world.read();
+    const both = await Promise.allSettled([
+      world.subscribers.write(importId),
+      world.subscribers.write(importId),
+    ]);
+
+    expect(both.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(both.find(({ status }) => status === 'rejected')).toMatchObject({
+      reason: { code: 'importUnderWay' },
+    });
+    expect(await read("SELECT 1 FROM change WHERE actorKind = 'import'")).toHaveLength(1);
+    expect(await read('SELECT * FROM lease')).toEqual([]);
+  });
+
+  it('writes under the lease of a caller who holds it, and leaves it to them', async () => {
+    await reopenWith({ active: [person('ada')] });
+    const { importId } = await world.read();
+    const { leases } = world.access.server.store;
+    const lease = await leases.take(LeaseName.import);
+    await expect(world.subscribers.write(importId)).rejects.toMatchObject({
+      code: 'importUnderWay',
+    });
+    expect(await listSubscribers()).toEqual([]);
+
+    await world.subscribers.write(importId, lease);
+    expect(await listSubscribers()).toHaveLength(1);
+    expect(await read('SELECT id FROM lease')).toEqual([{ id: 'import' }]);
+  });
+
+  it('stops when another import has taken its lease', async () => {
+    await reopenWith({ active: createPeople(150, { created_at: createdAt }) });
+    const { importId } = await world.read();
+    const { outsideWrites } = world.access.server.store;
+    const write = outsideWrites.write.bind(outsideWrites);
+    outsideWrites.write = async (statements): Promise<number[]> => {
+      const counts = await write(statements);
+      // Right after the first people another server takes over.
+      if (statements.length > 50) {
+        await write([{ sql: "UPDATE lease SET holder = 'another'", values: [] }]);
+      }
+      return counts;
+    };
+    await expect(world.subscribers.write(importId)).rejects.toMatchObject({
+      code: 'importUnderWay',
+    });
+    expect(await listSubscribers()).toHaveLength(100);
+    expect(await read('SELECT holder FROM lease')).toEqual([{ holder: 'another' }]);
+  });
+
+  it('previews with the answer that was given', async () => {
+    await reopenWith({
+      active: [
+        person('old', { created_at: '2023-05-01T10:00:00Z' }),
+        person('waits', { created_at: '2023-05-01T10:00:00Z' }),
+      ],
+    });
+    // One of them was to be asked by an earlier import, and still waits here.
+    await run(
+      `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+        VALUES ('waits', 'page', 'email', 'waits@example.com', '${await hash('waits')}', 'unconfirmed', 1, 'waits', 1,
+          '{"source":"Imported from Statuspage, created on 1 May 2023"}')`,
+    );
+    const { importId } = await world.read();
+    await world.choices.save(importId, OldSubscriberChoice.keep);
+    const report = await world.previews.createReport(importId);
+    const line = report?.lines.find(({ subject }) => subject === ImportSubject.emailSubscribers);
+    const { counts } = await world.subscribers.write(importId);
+
+    expect(counts.added).toBe(2);
+    expect(line?.count).toBe(2);
+  });
+
+  it('asks about whoever came before that day by the clock, however the time is written', async () => {
+    await reopenWith({
+      active: [
+        person('tokyo', { created_at: '2024-02-29T05:00:00+09:00' }),
+        person('sydney', { created_at: '2024-02-29T06:00:00+11:00' }),
+        person('after', { created_at: '2024-02-28T23:00:00-05:00' }),
+      ],
+    });
+    const { importId } = await world.read();
+    expect((await world.previews.createReport(importId))?.question).toMatchObject({ count: 2 });
+  });
+
+  it('widens nobody whose choice is empty or gone, and names how many there are', async () => {
+    await reopenWith({
+      active: [
+        person('ada'),
+        person('empty', { components: [] }),
+        person('gone', { components: ['goneForGood1'] }),
+        // Nothing is left to ask this one about, and the link in the mail would lead nowhere.
+        person('old', { components: [], created_at: '2023-05-01T10:00:00Z' }),
+      ],
+    });
+    const { importId } = await world.read();
+    const report = await world.previews.createReport(importId);
+    await world.subscribers.write(importId);
+
+    expect(await listSubscribers()).toMatchObject([
+      ...[
+        { id: 'ada', isWholePage: 1 },
+        { id: 'empty', isWholePage: 0 },
+      ],
+      { id: 'gone', isWholePage: 0 },
+    ]);
+    expect(report?.question).toBeNull();
+    const line = report?.lines.find(({ title }) => title.includes('they chose is gone'));
+    expect(line).toMatchObject({ count: 3, code: 'Status/ImportIncomplete' });
   });
 
   it('counts an address that nothing can be sent to', async () => {

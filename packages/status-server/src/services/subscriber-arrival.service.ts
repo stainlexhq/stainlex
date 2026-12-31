@@ -15,6 +15,7 @@ import type {
   IArrivalRun,
 } from '../interfaces/i-arriving-subscriber.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
+import { toSeenHash } from './seen-hash.function.js';
 
 /** What the database knows of an address. */
 interface IKnownArrivalRow {
@@ -37,6 +38,19 @@ const writtenArrivals: ReadonlySet<SubscriberArrival> = new Set([
   ...[SubscriberArrival.added, SubscriberArrival.setAside],
   ...[SubscriberArrival.held, SubscriberArrival.asked],
 ]);
+
+/** What becomes of somebody of whom it is told that their choice is gone. */
+const choiceGoneArrivals: ReadonlySet<SubscriberArrival> = new Set([
+  ...writtenArrivals,
+  SubscriberArrival.nothingToAsk,
+]);
+
+/** @returns whether somebody chose components, and none of them is left. */
+function hasNothingChosen(
+  person: Pick<IArrivingSubscriber, 'componentIds' | 'isWholePage'> | undefined,
+): boolean {
+  return person?.isWholePage === false && person.componentIds.length === 0;
+}
 
 /** SQL for whether the address with the hash `?2` has not left. It stands in the very statement that writes the person. */
 const hasNotLeftSql = 'NOT EXISTS (SELECT 1 FROM suppression WHERE addressHash = ?2)';
@@ -82,12 +96,17 @@ export class SubscriberArrivalService {
       sql: 'SELECT id, suppressionKey FROM page ORDER BY id LIMIT 1',
       values: [],
     });
-    const { added, setAside, held, asked, known, left, askedBefore, repeated } = SubscriberArrival;
+    const { added, setAside, held, asked, known, left, askedBefore, nothingToAsk, repeated } =
+      SubscriberArrival;
     const counts = {
       ...{ [added]: 0, [setAside]: 0, [held]: 0, [asked]: 0 },
       ...{ [known]: 0, [left]: 0, [askedBefore]: 0, [repeated]: 0 },
+      [nothingToAsk]: 0,
     };
-    return { page, isWritten: isWritten && page !== null, seenHashes: new Set(), counts };
+    return {
+      ...{ page, isWritten: isWritten && page !== null, seenHashes: new Set<string>() },
+      ...{ counts, choiceGoneCount: 0 },
+    };
   }
 
   /**
@@ -104,7 +123,12 @@ export class SubscriberArrivalService {
     const arrivals = await this.look(run, people);
     const planned = arrivals.map((arrival) => resolveArrival(run.seenHashes, arrival));
     const outcomes = run.isWritten ? await this.write(run, arrivals, planned) : planned;
-    for (const outcome of outcomes) run.counts[outcome] += 1;
+    outcomes.forEach((outcome, place) => {
+      run.counts[outcome] += 1;
+      if (choiceGoneArrivals.has(outcome) && hasNothingChosen(people[place])) {
+        run.choiceGoneCount += 1;
+      }
+    });
     return outcomes;
   }
 
@@ -205,7 +229,7 @@ function resolveArrival(
   seenHashes: Set<string>,
   { addressHash, known, person }: IKnownArrival,
 ): SubscriberArrival {
-  const seenKey = `${person.channel} ${addressHash}`;
+  const seenKey = toSeenHash(person.channel, addressHash);
   if (seenHashes.has(seenKey)) return SubscriberArrival.repeated;
   seenHashes.add(seenKey);
   if (known.isLeft === 1) return SubscriberArrival.left;
@@ -222,8 +246,11 @@ function isOpenFor({ id, state }: IKnownArrivalRow, isUnproved: boolean): boolea
 }
 
 /** @returns what somebody is here who comes over. */
-function resolveWritten({ channel, state }: IArrivingSubscriber): SubscriberArrival {
-  if (state === SubscriberState.unconfirmed) return SubscriberArrival.asked;
+function resolveWritten(person: IArrivingSubscriber): SubscriberArrival {
+  const { channel, state } = person;
+  if (state === SubscriberState.unconfirmed) {
+    return hasNothingChosen(person) ? SubscriberArrival.nothingToAsk : SubscriberArrival.asked;
+  }
   if (channel !== SubscriberChannel.email) return SubscriberArrival.held;
   return state === SubscriberState.quarantined
     ? SubscriberArrival.setAside
