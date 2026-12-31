@@ -22,6 +22,7 @@ import type {
 import { ImageUploadService } from './image-upload.service.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 import { listTimeZones } from './time-zones.function.js';
+import { toWholeAddress } from './whole-address.function.js';
 
 const { custom: customWords, errors: words } = settingsWords;
 
@@ -153,14 +154,6 @@ function readLinks(form: FormData): PageFields['links'] {
     .slice(0, settingsLimits.links)
     .map((label, place) => ({ label, url: toWholeAddress(urls[place] ?? '') }))
     .filter(({ label, url }) => label !== '' || url !== '');
-}
-
-/** @returns an address as a link needs it: one typed without its beginning gets `https://`, or `mailto:` for an email. */
-function toWholeAddress(text: string): string {
-  if (text === '' || /^[a-z][a-z\d+.-]*:/i.test(text)) {
-    return text;
-  }
-  return /^[^\s/@]+@[^\s/@]+$/.test(text) ? `mailto:${text}` : `https://${text}`;
 }
 
 function checkTexts({ name, headline, description }: PageFields, errors: Errors): void {

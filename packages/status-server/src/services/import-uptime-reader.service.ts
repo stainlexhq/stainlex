@@ -1,4 +1,4 @@
-import { LocalTimeProblem, LocalTimeService, uptimeDayCount } from '@stainlex/status';
+import { LocalTimeService, uptimeDayCount } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
@@ -50,10 +50,10 @@ export class ImportUptimeReaderService {
    * Lists what is to be asked for some components: the days that the page can show, today left out.
    *
    * @param components - the components.
-   * @param zoneId - the page's time zone, as Statuspage names it.
+   * @param zoneId - the page's time zone, as IANA names it; `null` when nobody knows it.
    * @returns one row for each component that shows its uptime and is older than today.
    */
-  plan(components: readonly IStatuspageComponent[], zoneId: string): UptimeItem[] {
+  plan(components: readonly IStatuspageComponent[], zoneId: string | null): UptimeItem[] {
     const [firstDay = '', lastDay = ''] = this.findDays(zoneId);
     return components
       .filter(({ group, showcase }) => showcase && !group)
@@ -88,11 +88,11 @@ export class ImportUptimeReaderService {
   }
 
   /** @returns the first and the last of the days that are over in the page's zone, or everywhere when nobody knows the zone. */
-  private findDays(zoneId: string): [string | undefined, string | undefined] {
-    const { problem } = this.localTimes.readTime('2000-01-01T00:00', zoneId);
-    const knownZone = problem === LocalTimeProblem.invalidZone ? lastZone : zoneId;
+  private findDays(zoneId: string | null): [string | undefined, string | undefined] {
     const nowMs = this.clock.now().getTime();
-    const days = this.localTimes.cutLatestDays(uptimeDayCount + 1, nowMs, knownZone).slice(0, -1);
+    const days = this.localTimes
+      .cutLatestDays(uptimeDayCount + 1, nowMs, zoneId ?? lastZone)
+      .slice(0, -1);
     return [days.at(0)?.date, days.at(-1)?.date];
   }
 }

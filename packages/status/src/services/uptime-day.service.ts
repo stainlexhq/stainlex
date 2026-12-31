@@ -39,7 +39,7 @@ export class UptimeDayService {
 
   /** @returns the day a stored row describes; its outages are never longer than the day, which may have 23 hours. */
   private toStoredDay(day: ILocalDay, stored: IUptimeStoredDay): IUptimeDay {
-    const countedMs = day.endsAt - day.startsAt;
+    const countedMs = day.lengthMs;
     const majorMs = Math.min(stored.majorSeconds * MS_PER_SECOND, countedMs);
     const partialMs = Math.min(stored.partialSeconds * MS_PER_SECOND, countedMs - majorMs);
     const outage = partialMs > 0 ? ComponentStatus.partialOutage : ComponentStatus.operational;
@@ -61,7 +61,7 @@ export class UptimeDayService {
     return {
       date: day.date,
       state: worst ?? ComponentStatus.operational,
-      countedMs: day.endsAt - day.startsAt,
+      countedMs: day.lengthMs,
       majorMs: shownMs.get(ComponentStatus.majorOutage) ?? 0,
       partialMs: shownMs.get(ComponentStatus.partialOutage) ?? 0,
     };

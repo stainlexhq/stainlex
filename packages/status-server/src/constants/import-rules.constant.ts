@@ -7,6 +7,10 @@ export const importRules = {
   everybodyAskedSince: '2024-02-29',
   /** How many things a line of the report names; the others are a number. */
   namedAtMost: 5,
+  /** How long one image of the old page may take in all (F50, design part 3 §15). */
+  imageTimeoutMs: 10_000,
+  /** How many rows of the staging table one content write brings over. */
+  batchSize: 100,
 } as const;
 
 /** The screen of the import (F50, design appendix §D, screen 11). */

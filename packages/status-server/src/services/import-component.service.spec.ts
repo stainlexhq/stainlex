@@ -1,0 +1,104 @@
+import { ComponentStatus } from '@stainlex/status';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.js';
+import { ImportWorld } from '../test-support/import-world.spec-support.js';
+import {
+  type IStandInAccount,
+  readRecordedAccount,
+} from '../test-support/statuspage-stand-in.spec-support.js';
+
+let world: ImportWorld;
+
+beforeEach(async () => {
+  world = await ImportWorld.open();
+});
+
+afterEach(() => world.close());
+
+/** Starts again with an empty database and another account. */
+async function openWith(account: IStandInAccount): Promise<void> {
+  await world.close();
+  world = await ImportWorld.open(account);
+}
+
+/** @returns the component of an account that has this id. */
+function find({ components }: IStandInAccount, id: string): IStatuspageComponent {
+  const component = components.find((one) => one.id === id);
+  if (component === undefined) throw new Error(`The account has no ${id}.`);
+  return component;
+}
+
+describe('ImportComponentService (F50, task 1803)', () => {
+  it('keeps ids, order, dates and switches', async () => {
+    const { components, groups, page } = world.statuspage.account;
+
+    await world.bringOver();
+
+    const present = await world.contents.components.list(page.id);
+    expect(present.map(({ id }) => id)).toEqual([
+      ...['component001', 'component003', 'component005', 'component006', 'component007'],
+      // The group stands last, and its components in their own order.
+      ...['component002', 'component004'],
+    ]);
+    for (const component of present) {
+      const old = components.find(({ id }) => id === component.id);
+      expect(component).toMatchObject({
+        ...{ name: old?.name, description: old?.description, position: old?.position },
+        ...{ groupId: old?.group_id, startDate: old?.start_date, archivedAt: null },
+        ...{ createdAt: Date.parse(old?.created_at ?? '') },
+        ...{ updatedAt: Date.parse(old?.updated_at ?? '') },
+        ...{ isUptimeShown: old?.showcase, isShownOnlyWhenDegraded: old?.only_show_if_degraded },
+        ...{ isAutomatic: false, isAutomaticTold: false },
+      });
+    }
+    const [group] = groups;
+    expect(await world.contents.componentGroups.list(page.id)).toEqual([
+      {
+        ...{ id: group?.id, name: group?.name, description: null, position: group?.position },
+        createdAt: Date.parse(group?.created_at ?? ''),
+        updatedAt: Date.parse(group?.updated_at ?? ''),
+      },
+    ]);
+    expect(JSON.stringify(await world.readPublicModel())).not.toContain('automation');
+  });
+
+  it('takes the status of a component for its own only while no open incident names it', async () => {
+    const account = readRecordedAccount();
+    const down = { status: 'major_outage' };
+    const open = account.incidents.find(({ status }) => status === 'in_progress');
+    if (open === undefined) throw new Error('The account has no running maintenance.');
+    const named = { ...find(account, 'component004'), ...down };
+    account.components = account.components.map((one) =>
+      ['component001', 'component004'].includes(one.id) ? { ...one, ...down } : one,
+    );
+    account.incidents = [{ ...open, components: [named] }];
+    await openWith(account);
+
+    await world.bringOver();
+
+    const statuses = (await world.contents.components.list(account.page.id)).map(
+      ({ id, ownStatus }) => [id, ownStatus],
+    );
+    expect(statuses).toContainEqual(['component001', ComponentStatus.majorOutage]);
+    expect(statuses).toContainEqual(['component004', ComponentStatus.operational]);
+  });
+
+  it('brings over more components than one batch holds, and the same again', async () => {
+    const account = readRecordedAccount();
+    const model = find(account, 'component001');
+    account.components = Array.from({ length: 230 }, (_value, place) => ({
+      ...model,
+      ...{ id: `many${String(place).padStart(8, '0')}`, position: 230 - place },
+    }));
+    await openWith(account);
+
+    const importId = await world.bringOver();
+    const once = await world.contents.components.list(account.page.id);
+    await world.importer.components.write({ importId, pageId: account.page.id });
+
+    expect(once).toHaveLength(230);
+    expect(once.map(({ position }) => position)).toEqual(once.map((_one, place) => place + 1));
+    expect(await world.contents.components.list(account.page.id)).toEqual(once);
+  });
+});

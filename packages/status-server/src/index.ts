@@ -59,6 +59,11 @@ export type {
   IStatuspageImport,
   IStatuspageImportParts,
 } from './interfaces/i-statuspage-import.js';
+export type {
+  IImportedPage,
+  IImportProblem,
+  IImportTarget,
+} from './interfaces/i-import-writing.js';
 export type { IImportReading, IImportRequest } from './interfaces/i-import-reading.js';
 export type {
   IImportObstacle,

@@ -115,7 +115,8 @@ describe('UptimeService', () => {
         '2025-06-10T12:00Z',
       );
 
-      expect(uptime.workOutPercent(workOutLatest(history, 90))).toBe(0);
+      // Today is not over, so an outage has not filled it yet.
+      expect(uptime.workOutPercent(workOutLatest(history, 91).slice(0, -1))).toBe(0);
     });
   });
 
@@ -165,7 +166,7 @@ describe('UptimeService', () => {
       expect(uptime.workOutPercent(days.slice(0, 1))).toBeNull();
     });
 
-    it('counts today up to now', () => {
+    it('counts what happened today up to now, against the whole day', () => {
       const history: IUptimeHistory = {
         startDate: null,
         storedDays: [],
@@ -179,7 +180,7 @@ describe('UptimeService', () => {
         {
           date: '2025-06-10',
           state: ComponentStatus.majorOutage,
-          countedMs: 12 * HOUR,
+          countedMs: DAY,
           majorMs: 6 * HOUR,
           partialMs: 0,
         },

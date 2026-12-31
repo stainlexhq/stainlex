@@ -106,6 +106,16 @@ of. It names things, never people. The one question, about email subscribers fro
 answer is kept with the staging rows. **A page that only some people may read is not imported** before R5, since everybody could read it here.
 Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one the page keeps its own.
 
+Settings, components and uptime as built (task 1803, 2026-12-31): the page comes first, then groups, components and days, in batches of
+100, each one row of the change log. Without a page here, one is made under its Statuspage id. An empty text there clears none here. The
+link colour is kept as it is; links get a shade that can be read when they are drawn. An image that cannot be fetched stops nothing and is
+named with its reason. **A component's status is its own only while no open incident or running maintenance names it,** since theirs
+comes with them. One that is its own counts from the component's last change, so an outage set by hand counts on the day of the import.
+Days without downtime are stored too: an incident typed in afterwards takes nothing off at Statuspage. On 2026-12-31 each figure of the
+trial page equalled ours to the last digit. For that, **today counts as a whole day in every uptime figure** (changed 2026-12-31): at
+Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals. UNCONFIRMED: how Statuspage counts a day
+of 23 or 25 hours.
+
 ## 14. Integrations in later releases
 
 One idea keeps these small. **R3 has one door in:** `POST /v1/pages/{page_id}/alerts`, a signed or keyed call that says

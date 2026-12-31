@@ -1,6 +1,7 @@
 import type { ChangeLogService } from '../services/change-log.service.js';
 import type { ComponentService } from '../services/component.service.js';
 import type { ComponentCheckService } from '../services/component-check.service.js';
+import type { ComponentImportService } from '../services/component-import.service.js';
 import type { ComponentGroupService } from '../services/component-group.service.js';
 import type { ComponentOrderService } from '../services/component-order.service.js';
 import type { DowntimeService } from '../services/downtime.service.js';
@@ -26,6 +27,8 @@ export interface IStatusContentServices {
   readonly componentGroups: ComponentGroupService;
   /** The order of both. */
   readonly componentOrder: ComponentOrderService;
+  /** What an import from another status page brings of them. */
+  readonly componentImports: ComponentImportService;
   /** The incidents, drafts and past ones included. */
   readonly incidents: IncidentService;
   /** What the team wrote about them afterwards. */

@@ -53,6 +53,13 @@ export type { IStatusContentServices } from './interfaces/i-status-content-servi
 export type { IContentRequest } from './interfaces/i-content-request.js';
 export type { ComponentService } from './services/component.service.js';
 export type { ComponentGroupService } from './services/component-group.service.js';
+export type { ComponentImportService } from './services/component-import.service.js';
+export { importActions } from './constants/import-actions.constant.js';
+export type {
+  IImportedComponent,
+  IImportedComponentDay,
+  ImportedGroup,
+} from './interfaces/i-imported-component.js';
 export type { ComponentOrderService } from './services/component-order.service.js';
 export type { LinkedPageService } from './services/linked-page.service.js';
 export { LinkedPageState } from './enums/linked-page-state.enum.js';

@@ -16,6 +16,7 @@ import type { IStatuspageComponent } from '../interfaces/i-statuspage-component.
 import type { IStatuspageIncident } from '../interfaces/i-statuspage-incident.js';
 import type { IStatuspageList } from '../interfaces/i-statuspage-list.js';
 import type { ImportStagingService } from './import-staging.service.js';
+import { resolveImportZone } from './import-time-zone.function.js';
 import type { ImportUptimeReaderService } from './import-uptime-reader.service.js';
 import { assertAnswered, requireRows } from './statuspage-answer.function.js';
 import { StatuspageClient } from './statuspage-client.service.js';
@@ -125,7 +126,7 @@ export class ImportReaderService {
     if (kind !== ImportItemKind.component) return [];
     const page = await this.staging.find(importId, ImportItemKind.page, pageId);
     const components = items.map(({ document }) => document as IStatuspageComponent);
-    return this.uptimes.plan(components, page?.document.time_zone ?? '');
+    return this.uptimes.plan(components, resolveImportZone(page?.document.time_zone ?? ''));
   }
 
   /** Reads each maintenance that is not over by itself. One that was deleted meanwhile stays `null`. */

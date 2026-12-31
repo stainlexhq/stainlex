@@ -49,7 +49,12 @@ function defineBackfillTests(databases: IStatusStoreDatabases): void {
     expect(await countRows(first, 'incidentUpdate', 'isTold = 1')).toBe(0);
     // Three of the day's 24 hours at 30%.
     const history = { startDate: null, spans: await readSpans(first, api), storedDays: [] };
-    const day = { date: '2026-12-29', startsAt: hour(0), endsAt: hour(24) };
+    const day = {
+      date: '2026-12-29',
+      startsAt: hour(0),
+      endsAt: hour(24),
+      lengthMs: hour(24) - hour(0),
+    };
     const days = new UptimeDayService().workOutDays(history, [day]);
     expect(new UptimeService().workOutPercent(days)).toBe(96.25);
 

@@ -245,7 +245,7 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **From public statuses,** as Statuspage does, not from checks. Publishing a draft sets its start to the first failure,
   so the outage counts from when it began. A dismissed draft counts for nothing. The admin shows the checks' own figure
   beside the public one, so a page that is too kind to itself is visible to its owners.
-- **Days are cut in the page's time zone.** Days before a component's start date, and days with no information, are
+- **Days are cut in the page's time zone.** Today counts as a whole day ([part 3 §13](f50-status-page-design-3-v1.md)). Days before a component's start date, and days with no information, are
   grey.
 - **Imported days** are whole days only. The day of the import is worked out from the imported incidents, never stored
   as a total, because a stored day wins over what happens later that day and would hide it.

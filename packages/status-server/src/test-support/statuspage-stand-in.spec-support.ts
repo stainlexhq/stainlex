@@ -49,6 +49,8 @@ export interface IStandInAccount {
   counts: StatuspageSubscriberCounts;
   /** The seconds of major outage of a component on a day, by `<component>/<day>`. */
   downtime: Map<string, number>;
+  /** The same of partial outage. */
+  partialDowntime: Map<string, number>;
 }
 
 /** @returns the account of the recorded trial page. */
@@ -69,6 +71,7 @@ export function readRecordedAccount(): IStandInAccount {
     unsubscribed: readRecorded('subscribers-unsubscribed'),
     counts: readRecorded('subscriber-counts'),
     downtime: new Map(),
+    partialDowntime: new Map(),
   };
 }
 
@@ -222,14 +225,22 @@ export class StatuspageStandIn implements IHttpRequester {
     if (end < String(component.start_date)) return uptimeBeforeStart;
     const recorded = readRecorded<object>('uptime-one-day-short');
     const range = { range_start: start, range_end: end };
-    const major_outage = this.countSeconds(id, start, end);
-    return { status: 200, body: { ...recorded, ...range, id, major_outage } };
+    const outages = {
+      major_outage: countSeconds(this.account.downtime, id, start, end),
+      partial_outage: countSeconds(this.account.partialDowntime, id, start, end),
+    };
+    return { status: 200, body: { ...recorded, ...range, ...outages, id } };
   }
+}
 
-  /** @returns the seconds that a component was down on some days. */
-  private countSeconds(id: string, start: string, end: string): number {
-    return [...this.account.downtime]
-      .filter(([key]) => key >= `${id}/${start}` && key <= `${id}/${end}`)
-      .reduce((sum, [, seconds]) => sum + seconds, 0);
-  }
+/** @returns the seconds that a component was down on some days. */
+function countSeconds(
+  downtime: ReadonlyMap<string, number>,
+  id: string,
+  start: string,
+  end: string,
+): number {
+  return [...downtime]
+    .filter(([key]) => key >= `${id}/${start}` && key <= `${id}/${end}`)
+    .reduce((sum, [, seconds]) => sum + seconds, 0);
 }

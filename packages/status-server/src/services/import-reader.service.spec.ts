@@ -287,7 +287,7 @@ describe('ImportReaderService (F50, task 1801)', () => {
 
   it('takes only days that are over everywhere when it does not know the time zone', async () => {
     const account = readRecordedAccount();
-    account.page.time_zone = 'Eastern Time (US & Canada)';
+    account.page.time_zone = 'A zone that nobody knows';
     await openWith(account);
     const readLastDays = async (): Promise<string[]> => {
       const { importId } = await world.read();
