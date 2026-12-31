@@ -29,7 +29,7 @@ The same goes for the admin, so that you can write during an outage.
 
 AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it.
 
-**From version 0.6 on, the server also stores the addresses of your subscribers,** if you [set up emails](status-page-email.md) or [import your page from Statuspage](../quickstarts/migrate-from-statuspage.md). Its backups hold them too, for up to 14 days after somebody has left. The port where people confirm and leave must be open to the internet, also when the admin is not. If you do not want that before a review, leave `subscriberUrl` out and import nothing: readers can follow the page by RSS and Atom. [What is kept of whom](status-page-privacy.md).
+**From version 0.6 on, the server also stores the addresses of your subscribers,** if you [set up emails](status-page-email.md) or import your page from [Statuspage](../quickstarts/migrate-from-statuspage.md) or [Instatus](../quickstarts/migrate-from-instatus.md). Its backups hold them too, for up to 14 days after somebody has left. The port where people confirm and leave must be open to the internet, also when the admin is not. If you do not want that before a review, leave `subscriberUrl` out and import nothing: readers can follow the page by RSS and Atom. [What is kept of whom](status-page-privacy.md).
 
 If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
@@ -244,7 +244,7 @@ The admin has them under **Subscribers**. Everybody on your team sees how many t
 - put back an address that refused an email, once it works again;
 - download everybody as CSV or JSON.
 
-For all of this an owner must have signed in within the last hour. When your email provider takes nothing, the screen says since when, why, and when the server tries again. On the server, [`status subscribers`](../commands/status-subscribers.md) exports and deletes too, and [imports a list](../commands/status-subscribers-import.md) from another program. A whole page comes over from Atlassian Statuspage under **Import** in the admin, or with [`status import statuspage`](../commands/status-import-statuspage.md). The [API](status-page-api.md) lists, adds, changes and deletes subscribers, for a key with the scope Admin; whoever it adds is asked to confirm.
+For all of this an owner must have signed in within the last hour. When your email provider takes nothing, the screen says since when, why, and when the server tries again. On the server, [`status subscribers`](../commands/status-subscribers.md) exports and deletes too, and [imports a list](../commands/status-subscribers-import.md) from another program. A whole page comes over from Atlassian Statuspage under **Import** in the admin, or with [`status import statuspage`](../commands/status-import-statuspage.md); from Instatus with [`status import instatus`](../commands/status-import-instatus.md). The [API](status-page-api.md) lists, adds, changes and deletes subscribers, for a key with the scope Admin; whoever it adds is asked to confirm.
 
 ## When something is wrong
 
@@ -259,7 +259,7 @@ $ docker compose exec status stainlex status doctor
 ## See also
 
 - [Status updates by email](status-page-email.md), and [what your status page keeps about people](status-page-privacy.md)
-- [Move from Atlassian Statuspage](../quickstarts/migrate-from-statuspage.md)
+- [Move from Atlassian Statuspage](../quickstarts/migrate-from-statuspage.md), or [from Instatus](../quickstarts/migrate-from-instatus.md)
 - [List other status pages on yours](status-page-hub.md): one page for many products
 - [From a failing check to an incident](status-page-monitor.md): connect your monitor
 - [Sign in to the status page admin](status-page-sign-in.md)

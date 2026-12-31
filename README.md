@@ -178,6 +178,9 @@ keys, and `stainlex adopt` takes over your SDK repositories with their custom co
 incidents, templates and email subscribers. Nobody is sent anything by the move. Our page writes the same public JSON files, so tools
 that read them at your own domain keep working. See [what is missing](https://stainlex.dev/statuspage-alternative) first.
 
+**On Instatus?** [Move your page](docs/cli/quickstarts/migrate-from-instatus.md). Only what your public page shows comes over. Instatus does
+not say who was added without being asked, so you decide whether your subscribers are kept or asked first.
+
 ## Comparison
 
 From each tool's own pages, read on 28 December 2026. "Not listed" means that we did not find it there.

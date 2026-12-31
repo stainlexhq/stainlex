@@ -24,7 +24,7 @@ If your page has no components of its own, its headline is about the list: "All 
 3. Change the names, and give the pages a group if you like. For a page without a state, tick **Add it as a link only**.
 4. Press **Add**. Readers see them in about a minute.
 
-**If you moved from Atlassian Statuspage** and your account there has more pages, the last screen of the [import](../quickstarts/migrate-from-statuspage.md) offers to look them up for you.
+**If you moved from Atlassian Statuspage or Instatus** and your key there opens more pages, the last screen of the import ([Statuspage](../quickstarts/migrate-from-statuspage.md), [Instatus](../quickstarts/migrate-from-instatus.md)) offers to look them up for you.
 
 Under **Title of the list** you say what readers see above it, such as Products. Until then it says "Status pages". Open a line to give it a logo, another name or another address, or to remove it. **Change the order** moves pages and groups.
 
