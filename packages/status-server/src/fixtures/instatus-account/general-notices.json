@@ -1,0 +1,30 @@
+[
+  {
+    "name": "The harbour has new hours",
+    "message": "From spring on.",
+    "messageHtml": "From spring on.",
+    "id": "cm0notice0000000000000000",
+    "notify": false,
+    "createdAt": "2026-12-03T13:03:00.509Z",
+    "updatedAt": "2026-12-03T13:03:00.509Z",
+    "siteId": "cm0larkmoorpage0000000000",
+    "isCollapsed": false,
+    "isHidden": false,
+    "importedFrom": null,
+    "editedAt": null,
+    "notifiedAt": null,
+    "notifiedById": null,
+    "notifiedCount": null,
+    "translations": {
+      "name": {
+        "en": "The harbour has new hours"
+      },
+      "message": {
+        "en": "From spring on."
+      },
+      "messageHtml": {
+        "en": "From spring on."
+      }
+    }
+  }
+]

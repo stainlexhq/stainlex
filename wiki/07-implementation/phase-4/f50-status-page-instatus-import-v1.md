@@ -73,6 +73,15 @@ this release cannot read".
 - `updates` come in no order: sort them by `started`, then `createdAt`. An update may have an empty text. Its `duration` is in seconds, not minutes.
 - `messageHtml` may be without any tag.
 - **Postmortems come over after all:** a published one is an update with the status `POSTMORTEM`, while the incident stays `RESOLVED`. The line on postmortems in §2 no longer holds.
+
+**Correction of 2026-12-31, from the filled page** ([raw 21][r21]). It goes before the table and the lines above:
+- **Components:** children are only in the `children` of their group's row, without `groupId`. Position: the order of the list, then of `children`.
+- **An incident's components come from the updates, not from outages:** each update has `statuses` with the state of each component. `components[].status` is today's state and is not used for the past.
+- **Text is always `messageHtml`** through `HtmlToMarkdownService`, whose result escapes signs of Markdown. `message` only when `messageHtml` is missing.
+- **Maintenances:** the list has everything, so nothing is asked for one alone. `end` is the planned end, `resolved` the real one; `resolved` before `start` is one called off. The state is the maintenance's own, never that of its last update.
+  A start in the past with `NOTSTARTEDYET` stays planned, as Instatus shows it.
+- **Outages:** names are objects with `default`. An outage of a maintenance has no `incident`.
+- `isHidden` of a general notice is there: the report names only those that are shown.
 - `impact` is in the list of incidents. Its `description` is a text that the public page does not show: never stage it.
 
 **Asking.** No limit is documented, so it asks as slowly as Statuspage: one question each 1.1 seconds, a minute's wait after a 429 or
@@ -137,6 +146,9 @@ Everything else follows today's rule: what is new is added, what nobody changed 
 - **Added 2026-12-31:** a field was found, `visibilityState`, `PUBLISHED` on a public incident ([raw 20 §5][r20]). Only `PUBLISHED` comes over; any other value, or none, stays behind and is counted. Its value for a private
   incident is not seen yet, so asking the public page stays planned until it is. There, `/<id>` has to be asked, not `/incident/<id>`, which leads on for an unknown id as well. A page has `pageType`: only `PUBLIC` is read, and neither
   `private` nor `secureLink` was in the list.
+- **Settled 2026-12-31** ([raw 21 §1][r21]): a private incident **is in the list**, as `UNPUBLISHED`, and so are its outages. The field decides; the public page is not asked, which saves a request for each incident. IN-4 stands by itself with it.
+  A private incident is counted in the report, never named: "4 incidents that your page does not show stayed at Instatus".
+- Every incident, update and maintenance holds addresses (`user`, `uniqueEmail`) and a `description` that Instatus wrote by itself. The reader copies named fields into the staging, never a whole answer.
 
 ### 5.4 Uptime
 - Nothing has to be asked day by day: outages come a hundred at a time, and the days are worked out here.
@@ -144,6 +156,8 @@ Everything else follows today's rule: what is new is added, what nobody changed 
   again, which works all days out anew.
 - An outage of today that is over and has no incident is lost until the next import, which brings it. For Statuspage it stays lost; the sentence differs.
 - Where an incident has `customImpactPercentage`, our figure differs a little: named.
+- **Added 2026-12-31** ([raw 21 §7][r21]): Instatus counts in whole minutes, the minute of the end included; we count to the second. Over 90 days the digits were the same, over two days 98.06 against 98.09. We keep the seconds, since they are what
+  happened. The percentage of its own is in the update's `statuses`, so the report can name the incidents that have one. Instatus draws its bars on days of UTC.
 
 ### 5.5 Addresses
 | Old address | Kept? |
@@ -193,7 +207,8 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 - **Files.** `wiki/99-method/raw/20-instatus-import-answers.md` (or the next free number), `V/fixtures/instatus-account/`.
 - **Build.** Fill the account by its API with a second key that may change things; read it with a view-only key. Invent ids in the fixtures, leave out names, addresses and keys.
 - **Failing tests first.** None: a spike. **Done when.** Each gap of §3 and §5 is closed, or this plan has a v2.
-- **State on 2026-12-31: the first part is done, on a nearly empty page** ([raw 20][r20]), with first fixtures. Open: filling the page, a key that can only view with the role Member, and reading again.
+- **State on 2026-12-31: the first part is done, on a nearly empty page** ([raw 20][r20]), with first fixtures. The second part, the filled page, too ([raw 21][r21]), with the
+  fixtures of a whole account. The page stays as it is for 1912. Open: subscribers (a key with the role Member, best one that can only view), a hidden component, a private page.
 
 ### Task 1906: an import knows its service (M)
 - **Goal.** §4 without any change that a user of Statuspage can see. **Depends on.** Release 0.6 being cut.
@@ -245,15 +260,23 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 
 ### Task 1912: the real import (S, gate)
 - **Goal.** What only a real account proves (§7). **Depends on.** 1905, 1911, and a clear review of 1906 to 1910.
-- **Done when.** Every figure of uptime equals Instatus's own to its last digit or has a named reason; a private incident stayed behind; a second run was right; nobody got an email. The key is revoked.
+- **Done when.** Every figure of uptime equals Instatus's own to its last digit or has a named reason (since 2026-12-31: the staged outages, counted by the rule of [raw 21 §7][r21], must give it exactly); a private incident stayed behind; a second run was right; nobody got an email. The key is revoked.
 
 ### What 1906 to 1909 must know (added 2026-12-31, from [raw 20][r20])
 
 - **1906.** The waits of `SourceApiClient` are by address and follow the headers, not one constant for a service. Which answer is final is a rule of the service too: Instatus answers 500 for a thing that is not there, and 403 for a page that is not there.
   It never logs headers: they hold the name that the owner gave the key.
 - **1907.** The ids seen have 25 characters. The three old forms of address are right as planned.
-- **1908.** The corrections in §3 and §5.3. The stand-in begins with the fixtures in `V/fixtures/instatus-account/`; whatever it adds to them (groups, outages, maintenances, private incidents) is documented and not seen, and says so.
-- **1909.** A key whose role may not read subscribers gets `role_not_allowed`. That is a refused list: nobody is taken out, and the report must say that the people did not come, and which role the key needs.
+- **1908.** The corrections in §3, §5.3 and §5.4. The fixtures in `V/fixtures/instatus-account/` are a whole real account, cleaned. Not seen, so marked in the stand-in: a hidden component, a group without components, a repeated maintenance, one that says
+  `INPROGRESS`, a private page. `it('leaves behind what the public page does not show')` uses the two `UNPUBLISHED` incidents and their outages; the check by the public page falls away. A new test: `it('takes the state of a component from the update, not
+  from today')`.
+- **1909.** A key whose role may not read subscribers gets `role_not_allowed`. It is a refusal, not an empty list:
+  - It is asked for **first**, one row, before anything else is read, so that the preview says it before anything happens.
+  - The preview, the report, the screen and the command say one sentence, and **never "0 subscribers":** "Your subscribers stay at Instatus: this key may not read them. Make a key with the role *Member* there and import again; what is already here stays."
+    That the role Member is enough is not seen yet.
+  - Everything else may be imported without them. On a second run nobody is taken for missing (§5.2). The JSON has `"subscribers": "refused"`, not a number.
+  - Tests: `it('says that a key may not read subscribers, and what to do')`; `it('never says 0 subscribers for a refused list')`.
+  - What a subscriber looks like, and what is said of somebody who left, is **still not seen**. 1909 can be built on the documentation, but is not done before a key could read them.
 
 ## 9. When: in 0.6, or right after?
 
@@ -300,3 +323,4 @@ IN-1 to IN-4 are for the owner. The others stand as recommended unless he object
 [pl]: f50-status-page-plan-v1.md
 [r19]: ../../99-method/raw/19-instatus-import.md
 [r20]: ../../99-method/raw/20-instatus-import-answers.md
+[r21]: ../../99-method/raw/21-instatus-import-answers-2.md

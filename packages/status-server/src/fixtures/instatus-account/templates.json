@@ -1,0 +1,72 @@
+[
+  {
+    "name": "Yearly paint",
+    "message": "We paint.",
+    "messageHtml": "<p>We paint.</p>",
+    "id": "cm0templatemaintenance000",
+    "type": "MAINTENANCE",
+    "label": null,
+    "status": "NOTSTARTEDYET",
+    "notify": false,
+    "maintenanceSettings": null,
+    "createdAt": "2026-12-03T13:02:58.831Z",
+    "siteId": "cm0larkmoorpage0000000000",
+    "importedFrom": null,
+    "deletedAt": null,
+    "origin": "MANUAL",
+    "usageCount": 0,
+    "lastUsedAt": null,
+    "components": [],
+    "translations": {
+      "name": {
+        "en": "Yearly paint"
+      },
+      "message": {
+        "en": "We paint."
+      },
+      "messageHtml": {
+        "en": "<p>We paint.</p>"
+      }
+    }
+  },
+  {
+    "name": "Gate stuck",
+    "message": "We look at the gate.",
+    "messageHtml": "<p>We look at the gate.</p>",
+    "id": "cm0templateincident000000",
+    "type": "INCIDENT",
+    "label": null,
+    "status": "INVESTIGATING",
+    "notify": false,
+    "maintenanceSettings": null,
+    "createdAt": "2026-12-03T13:02:57.160Z",
+    "siteId": "cm0larkmoorpage0000000000",
+    "importedFrom": null,
+    "deletedAt": null,
+    "origin": "MANUAL",
+    "usageCount": 0,
+    "lastUsedAt": null,
+    "components": [
+      {
+        "id": "cm0other02900000000000000",
+        "status": "PARTIALOUTAGE",
+        "isCustomPercentage": true,
+        "customImpactPercentage": 40,
+        "componentId": "cm0harbour000000000000000",
+        "templateId": "cm0templateincident000000",
+        "importedFrom": null
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Gate stuck"
+      },
+      "message": {
+        "en": "We look at the gate."
+      },
+      "messageHtml": {
+        "en": "<p>We look at the gate.</p>"
+      }
+    }
+  }
+]

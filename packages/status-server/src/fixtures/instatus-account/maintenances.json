@@ -1,0 +1,506 @@
+[
+  {
+    "name": "Repainting the pier",
+    "id": "cm0maintpast0000000000000",
+    "start": "2026-11-28T02:00:00.000Z",
+    "duration": 60,
+    "end": "2026-11-28T03:00:00.000Z",
+    "notifyStart": false,
+    "notifyEnd": false,
+    "createdAt": "2026-12-03T13:02:45.016Z",
+    "updatedAt": "2026-12-03T13:02:48.548Z",
+    "resolved": "2026-11-28T03:30:00.000Z",
+    "status": "COMPLETED",
+    "notify": false,
+    "impact": "UNDERMAINTENANCE",
+    "siteId": "cm0larkmoorpage0000000000",
+    "notifyEarly": false,
+    "notifyMinutes": null,
+    "reminderMinutes": [],
+    "autoStart": false,
+    "autoEnd": false,
+    "notifyEarlySent": false,
+    "importedFrom": null,
+    "thirdPartyMaintenanceId": null,
+    "isCollapsed": false,
+    "expandAt": null,
+    "recurrence": null,
+    "recurringGroupId": null,
+    "slackAnnouncementMessageId": null,
+    "slackAnnouncementChannelId": null,
+    "updates": [
+      {
+        "message": "Painting.",
+        "messageHtml": "Painting.",
+        "id": "cm0update0220000000000000",
+        "status": "INPROGRESS",
+        "notify": false,
+        "started": "2026-11-28T02:00:00.000Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-03T13:02:46.814Z",
+        "updatedAt": "2026-12-03T13:02:46.814Z",
+        "maintenanceId": "cm0maintpast0000000000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "Painting."
+          },
+          "messageHtml": {
+            "en": "Painting."
+          }
+        }
+      },
+      {
+        "message": "An invented maintenance.",
+        "messageHtml": "An invented maintenance.",
+        "id": "cm0update0230000000000000",
+        "status": "NOTSTARTEDYET",
+        "notify": false,
+        "started": "2026-12-03T13:02:45.041Z",
+        "ended": null,
+        "duration": -7773,
+        "createdAt": "2026-12-03T13:02:45.043Z",
+        "updatedAt": "2026-12-03T13:02:48.541Z",
+        "maintenanceId": "cm0maintpast0000000000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "An invented maintenance."
+          },
+          "messageHtml": {
+            "en": "An invented maintenance."
+          }
+        }
+      },
+      {
+        "message": "Half an hour later than planned.",
+        "messageHtml": "Half an hour later than planned.",
+        "id": "cm0update0240000000000000",
+        "status": "COMPLETED",
+        "notify": false,
+        "started": "2026-11-28T03:30:00.000Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-03T13:02:48.563Z",
+        "updatedAt": "2026-12-03T13:02:48.563Z",
+        "maintenanceId": "cm0maintpast0000000000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "Half an hour later than planned."
+          },
+          "messageHtml": {
+            "en": "Half an hour later than planned."
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "name": "North Mooring",
+        "description": "",
+        "nameHtml": "<p>North Mooring</p>",
+        "descriptionHtml": "",
+        "id": "cm0north00000000000000000",
+        "status": "OPERATIONAL",
+        "internalStatus": "OPERATIONAL",
+        "order": 5,
+        "showUptime": true,
+        "createdAt": "2026-12-03T13:02:08.110Z",
+        "updatedAt": "2026-12-03T13:02:48.534Z",
+        "archivedAt": null,
+        "siteId": "cm0larkmoorpage0000000000",
+        "uniqueEmail": "north-mooring@automation.example.com",
+        "oldGroup": null,
+        "groupId": "cm0group00000000000000000",
+        "isParent": false,
+        "isCollapsed": true,
+        "thirdPartyMonitorId": null,
+        "isThirdParty": false,
+        "thirdPartyStatus": null,
+        "thirdPartyComponentId": null,
+        "thirdPartyComponentServiceId": null,
+        "dataToSync": "OUTAGES_ONLY",
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "thirdPartyShouldPublish": true,
+        "thirdPartyNotifySubscribers": false,
+        "importedFrom": null,
+        "startDate": null,
+        "translations": {
+          "name": {
+            "en": "North Mooring"
+          },
+          "description": {
+            "en": ""
+          },
+          "nameHtml": {
+            "en": "<p>North Mooring</p>"
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Repainting the pier"
+      }
+    }
+  },
+  {
+    "name": "Oiling the winch",
+    "id": "cm0maintrunning0000000000",
+    "start": "2026-12-03T12:31:43.719Z",
+    "duration": 4350,
+    "end": "2026-12-06T13:01:43.719Z",
+    "notifyStart": false,
+    "notifyEnd": false,
+    "createdAt": "2026-12-03T13:02:50.264Z",
+    "updatedAt": "2026-12-03T13:02:50.264Z",
+    "resolved": null,
+    "status": "NOTSTARTEDYET",
+    "notify": false,
+    "impact": "UNDERMAINTENANCE",
+    "siteId": "cm0larkmoorpage0000000000",
+    "notifyEarly": false,
+    "notifyMinutes": null,
+    "reminderMinutes": [],
+    "autoStart": false,
+    "autoEnd": false,
+    "notifyEarlySent": false,
+    "importedFrom": null,
+    "thirdPartyMaintenanceId": null,
+    "isCollapsed": false,
+    "expandAt": null,
+    "recurrence": null,
+    "recurringGroupId": null,
+    "slackAnnouncementMessageId": null,
+    "slackAnnouncementChannelId": null,
+    "updates": [
+      {
+        "message": "An invented maintenance.",
+        "messageHtml": "An invented maintenance.",
+        "id": "cm0update0250000000000000",
+        "status": "NOTSTARTEDYET",
+        "notify": false,
+        "started": "2026-12-03T13:02:50.270Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-03T13:02:50.271Z",
+        "updatedAt": "2026-12-03T13:02:50.271Z",
+        "maintenanceId": "cm0maintrunning0000000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "An invented maintenance."
+          },
+          "messageHtml": {
+            "en": "An invented maintenance."
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "name": "North Mooring",
+        "description": "",
+        "nameHtml": "<p>North Mooring</p>",
+        "descriptionHtml": "",
+        "id": "cm0north00000000000000000",
+        "status": "OPERATIONAL",
+        "internalStatus": "OPERATIONAL",
+        "order": 5,
+        "showUptime": true,
+        "createdAt": "2026-12-03T13:02:08.110Z",
+        "updatedAt": "2026-12-03T13:02:48.534Z",
+        "archivedAt": null,
+        "siteId": "cm0larkmoorpage0000000000",
+        "uniqueEmail": "north-mooring@automation.example.com",
+        "oldGroup": null,
+        "groupId": "cm0group00000000000000000",
+        "isParent": false,
+        "isCollapsed": true,
+        "thirdPartyMonitorId": null,
+        "isThirdParty": false,
+        "thirdPartyStatus": null,
+        "thirdPartyComponentId": null,
+        "thirdPartyComponentServiceId": null,
+        "dataToSync": "OUTAGES_ONLY",
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "thirdPartyShouldPublish": true,
+        "thirdPartyNotifySubscribers": false,
+        "importedFrom": null,
+        "startDate": null,
+        "translations": {
+          "name": {
+            "en": "North Mooring"
+          },
+          "description": {
+            "en": ""
+          },
+          "nameHtml": {
+            "en": "<p>North Mooring</p>"
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Oiling the winch"
+      }
+    }
+  },
+  {
+    "name": "Changing the lamp",
+    "id": "cm0maintcoming00000000000",
+    "start": "2027-01-02T13:01:43.719Z",
+    "duration": 60,
+    "end": "2027-01-02T14:01:43.719Z",
+    "notifyStart": false,
+    "notifyEnd": false,
+    "createdAt": "2026-12-03T13:02:51.984Z",
+    "updatedAt": "2026-12-03T13:02:51.984Z",
+    "resolved": null,
+    "status": "NOTSTARTEDYET",
+    "notify": false,
+    "impact": "UNDERMAINTENANCE",
+    "siteId": "cm0larkmoorpage0000000000",
+    "notifyEarly": false,
+    "notifyMinutes": null,
+    "reminderMinutes": [],
+    "autoStart": false,
+    "autoEnd": false,
+    "notifyEarlySent": false,
+    "importedFrom": null,
+    "thirdPartyMaintenanceId": null,
+    "isCollapsed": false,
+    "expandAt": null,
+    "recurrence": null,
+    "recurringGroupId": null,
+    "slackAnnouncementMessageId": null,
+    "slackAnnouncementChannelId": null,
+    "updates": [
+      {
+        "message": "An invented maintenance.",
+        "messageHtml": "An invented maintenance.",
+        "id": "cm0update0260000000000000",
+        "status": "NOTSTARTEDYET",
+        "notify": false,
+        "started": "2026-12-03T13:02:51.996Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-03T13:02:51.998Z",
+        "updatedAt": "2026-12-03T13:02:51.998Z",
+        "maintenanceId": "cm0maintcoming00000000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "An invented maintenance."
+          },
+          "messageHtml": {
+            "en": "An invented maintenance."
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "name": "Lantern Web",
+        "description": "",
+        "nameHtml": "<p>Lantern Web</p>",
+        "descriptionHtml": "",
+        "id": "cm0lantern000000000000000",
+        "status": "DEGRADEDPERFORMANCE",
+        "internalStatus": "DEGRADEDPERFORMANCE",
+        "order": 3,
+        "showUptime": true,
+        "createdAt": "2026-12-03T13:02:04.699Z",
+        "updatedAt": "2026-12-03T13:02:38.051Z",
+        "archivedAt": null,
+        "siteId": "cm0larkmoorpage0000000000",
+        "uniqueEmail": "lantern-web@automation.example.com",
+        "oldGroup": null,
+        "groupId": null,
+        "isParent": false,
+        "isCollapsed": true,
+        "thirdPartyMonitorId": null,
+        "isThirdParty": false,
+        "thirdPartyStatus": null,
+        "thirdPartyComponentId": null,
+        "thirdPartyComponentServiceId": null,
+        "dataToSync": "OUTAGES_ONLY",
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "thirdPartyShouldPublish": true,
+        "thirdPartyNotifySubscribers": false,
+        "importedFrom": null,
+        "startDate": null,
+        "translations": {
+          "name": {
+            "en": "Lantern Web"
+          },
+          "description": {
+            "en": ""
+          },
+          "nameHtml": {
+            "en": "<p>Lantern Web</p>"
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Changing the lamp"
+      }
+    }
+  },
+  {
+    "name": "Moving the buoy",
+    "id": "cm0maintcancelled00000000",
+    "start": "2027-01-12T13:01:43.719Z",
+    "duration": 60,
+    "end": "2027-01-12T14:01:43.719Z",
+    "notifyStart": false,
+    "notifyEnd": false,
+    "createdAt": "2026-12-03T13:02:53.738Z",
+    "updatedAt": "2026-12-03T13:02:55.468Z",
+    "resolved": "2026-12-03T12:41:43.719Z",
+    "status": "COMPLETED",
+    "notify": false,
+    "impact": "UNDERMAINTENANCE",
+    "siteId": "cm0larkmoorpage0000000000",
+    "notifyEarly": false,
+    "notifyMinutes": null,
+    "reminderMinutes": [],
+    "autoStart": false,
+    "autoEnd": false,
+    "notifyEarlySent": false,
+    "importedFrom": null,
+    "thirdPartyMaintenanceId": null,
+    "isCollapsed": false,
+    "expandAt": null,
+    "recurrence": null,
+    "recurringGroupId": null,
+    "slackAnnouncementMessageId": null,
+    "slackAnnouncementChannelId": null,
+    "updates": [
+      {
+        "message": "An invented maintenance.",
+        "messageHtml": "An invented maintenance.",
+        "id": "cm0update0270000000000000",
+        "status": "NOTSTARTEDYET",
+        "notify": false,
+        "started": "2026-12-03T13:02:53.748Z",
+        "ended": null,
+        "duration": -21,
+        "createdAt": "2026-12-03T13:02:53.749Z",
+        "updatedAt": "2026-12-03T13:02:55.462Z",
+        "maintenanceId": "cm0maintcancelled00000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "An invented maintenance."
+          },
+          "messageHtml": {
+            "en": "An invented maintenance."
+          }
+        }
+      },
+      {
+        "message": "It will not happen.",
+        "messageHtml": "It will not happen.",
+        "id": "cm0update0280000000000000",
+        "status": "COMPLETED",
+        "notify": false,
+        "started": "2026-12-03T12:41:43.719Z",
+        "ended": null,
+        "duration": null,
+        "createdAt": "2026-12-03T13:02:55.476Z",
+        "updatedAt": "2026-12-03T13:02:55.476Z",
+        "maintenanceId": "cm0maintcancelled00000000",
+        "importedFrom": null,
+        "thirdPartyMaintenanceUpdateId": null,
+        "attachments": [],
+        "translations": {
+          "message": {
+            "en": "It will not happen."
+          },
+          "messageHtml": {
+            "en": "It will not happen."
+          }
+        }
+      }
+    ],
+    "components": [
+      {
+        "name": "Quiet Buoy",
+        "description": "",
+        "nameHtml": "<p>Quiet Buoy</p>",
+        "descriptionHtml": "",
+        "id": "cm0quiet00000000000000000",
+        "status": "OPERATIONAL",
+        "internalStatus": "OPERATIONAL",
+        "order": 7,
+        "showUptime": false,
+        "createdAt": "2026-12-03T13:02:11.491Z",
+        "updatedAt": "2026-12-03T13:02:55.458Z",
+        "archivedAt": null,
+        "siteId": "cm0larkmoorpage0000000000",
+        "uniqueEmail": "quiet-buoy@automation.example.com",
+        "oldGroup": null,
+        "groupId": null,
+        "isParent": false,
+        "isCollapsed": true,
+        "thirdPartyMonitorId": null,
+        "isThirdParty": false,
+        "thirdPartyStatus": null,
+        "thirdPartyComponentId": null,
+        "thirdPartyComponentServiceId": null,
+        "dataToSync": "OUTAGES_ONLY",
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "thirdPartyShouldPublish": true,
+        "thirdPartyNotifySubscribers": false,
+        "importedFrom": null,
+        "startDate": null,
+        "translations": {
+          "name": {
+            "en": "Quiet Buoy"
+          },
+          "description": {
+            "en": ""
+          },
+          "nameHtml": {
+            "en": "<p>Quiet Buoy</p>"
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Moving the buoy"
+      }
+    }
+  }
+]

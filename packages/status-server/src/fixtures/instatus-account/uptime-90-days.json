@@ -1,0 +1,64 @@
+{
+  "start": "2026-09-04T13:04:01.005Z",
+  "end": "2026-12-03T13:04:01.006Z",
+  "uptime": 99.98,
+  "components": [
+    {
+      "id": "cm0cardpayments0000000000",
+      "name": "Card payments",
+      "uptime": 100,
+      "isParent": false,
+      "children": []
+    },
+    {
+      "id": "cm0harbour000000000000000",
+      "name": "Harbour API",
+      "uptime": 99.96,
+      "isParent": false,
+      "children": []
+    },
+    {
+      "id": "cm0lantern000000000000000",
+      "name": "Lantern Web",
+      "uptime": 99.96,
+      "isParent": false,
+      "children": []
+    },
+    {
+      "id": "cm0group00000000000000000",
+      "name": "Moorings",
+      "uptime": 99.99,
+      "isParent": true,
+      "children": [
+        {
+          "id": "cm0north00000000000000000",
+          "name": "North Mooring",
+          "uptime": 100,
+          "isParent": false,
+          "children": []
+        },
+        {
+          "id": "cm0south00000000000000000",
+          "name": "South Mooring",
+          "uptime": 99.98,
+          "isParent": false,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "cm0quiet00000000000000000",
+      "name": "Quiet Buoy",
+      "uptime": 100,
+      "isParent": false,
+      "children": []
+    },
+    {
+      "id": "cm0fog0000000000000000000",
+      "name": "Fog Relay",
+      "uptime": 99.96,
+      "isParent": false,
+      "children": []
+    }
+  ]
+}

@@ -4,16 +4,16 @@
     "description": "",
     "nameHtml": "<p>Card payments</p>",
     "descriptionHtml": "",
-    "id": "cm0larkmoorcomponent00001",
+    "id": "cm0cardpayments0000000000",
     "status": "OPERATIONAL",
     "internalStatus": "OPERATIONAL",
     "order": 1,
     "showUptime": true,
-    "createdAt": "2026-12-31T09:00:36.603Z",
-    "updatedAt": "2026-12-31T09:00:36.603Z",
+    "createdAt": "2026-12-03T12:30:09.752Z",
+    "updatedAt": "2026-12-03T12:30:09.752Z",
     "archivedAt": null,
-    "siteId": "cm0larkmoorpage0000000001",
-    "uniqueEmail": "larkmoor-card-payments@automation.example.com",
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "card-payments@automation.example.com",
     "oldGroup": null,
     "groupId": null,
     "isParent": false,
@@ -36,6 +36,303 @@
       },
       "nameHtml": {
         "en": "<p>Card payments</p>"
+      }
+    }
+  },
+  {
+    "name": "Harbour API",
+    "description": "Invented for a test",
+    "nameHtml": "<p>Harbour API</p>",
+    "descriptionHtml": "<p>Invented for a test</p>",
+    "id": "cm0harbour000000000000000",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 1,
+    "showUptime": true,
+    "createdAt": "2026-12-03T13:02:02.996Z",
+    "updatedAt": "2026-12-03T13:02:25.853Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "harbour-api@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": false,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": "2026-08-25T00:00:00.000Z",
+    "children": [],
+    "translations": {
+      "name": {
+        "en": "Harbour API"
+      },
+      "description": {
+        "en": "Invented for a test"
+      },
+      "nameHtml": {
+        "en": "<p>Harbour API</p>"
+      },
+      "descriptionHtml": {
+        "en": "<p>Invented for a test</p>"
+      }
+    }
+  },
+  {
+    "name": "Lantern Web",
+    "description": "",
+    "nameHtml": "<p>Lantern Web</p>",
+    "descriptionHtml": "",
+    "id": "cm0lantern000000000000000",
+    "status": "DEGRADEDPERFORMANCE",
+    "internalStatus": "DEGRADEDPERFORMANCE",
+    "order": 3,
+    "showUptime": true,
+    "createdAt": "2026-12-03T13:02:04.699Z",
+    "updatedAt": "2026-12-03T13:02:38.051Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "lantern-web@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": false,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "children": [],
+    "translations": {
+      "name": {
+        "en": "Lantern Web"
+      },
+      "description": {
+        "en": ""
+      },
+      "nameHtml": {
+        "en": "<p>Lantern Web</p>"
+      },
+      "descriptionHtml": {
+        "en": ""
+      }
+    }
+  },
+  {
+    "name": "Moorings",
+    "description": "An invented group",
+    "nameHtml": "<p>Moorings</p>",
+    "descriptionHtml": "<p>An invented group</p>",
+    "id": "cm0group00000000000000000",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 4,
+    "showUptime": true,
+    "createdAt": "2026-12-03T13:02:06.390Z",
+    "updatedAt": "2026-12-03T13:02:09.792Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "moorings@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": true,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "children": [
+      {
+        "name": "North Mooring",
+        "nameHtml": "<p>North Mooring</p>",
+        "description": "",
+        "descriptionHtml": "",
+        "id": "cm0north00000000000000000",
+        "isCollapsed": true,
+        "order": 5,
+        "showUptime": true,
+        "status": "OPERATIONAL",
+        "archivedAt": null,
+        "isThirdParty": false,
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "isParent": false,
+        "startDate": null,
+        "thirdPartyComponentService": null,
+        "metrics": [],
+        "children": [],
+        "translations": {
+          "name": {
+            "en": "North Mooring"
+          },
+          "nameHtml": {
+            "en": "<p>North Mooring</p>"
+          },
+          "description": {
+            "en": ""
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      },
+      {
+        "name": "South Mooring",
+        "nameHtml": "<p>South Mooring</p>",
+        "description": "",
+        "descriptionHtml": "",
+        "id": "cm0south00000000000000000",
+        "isCollapsed": true,
+        "order": 6,
+        "showUptime": true,
+        "status": "PARTIALOUTAGE",
+        "archivedAt": null,
+        "isThirdParty": false,
+        "thirdPartyLinkVisibility": "VISIBLE",
+        "isParent": false,
+        "startDate": null,
+        "thirdPartyComponentService": null,
+        "metrics": [],
+        "children": [],
+        "translations": {
+          "name": {
+            "en": "South Mooring"
+          },
+          "nameHtml": {
+            "en": "<p>South Mooring</p>"
+          },
+          "description": {
+            "en": ""
+          },
+          "descriptionHtml": {
+            "en": ""
+          }
+        }
+      }
+    ],
+    "translations": {
+      "name": {
+        "en": "Moorings"
+      },
+      "description": {
+        "en": "An invented group"
+      },
+      "nameHtml": {
+        "en": "<p>Moorings</p>"
+      },
+      "descriptionHtml": {
+        "en": "<p>An invented group</p>"
+      }
+    }
+  },
+  {
+    "name": "Quiet Buoy",
+    "description": "",
+    "nameHtml": "<p>Quiet Buoy</p>",
+    "descriptionHtml": "",
+    "id": "cm0quiet00000000000000000",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 7,
+    "showUptime": false,
+    "createdAt": "2026-12-03T13:02:11.491Z",
+    "updatedAt": "2026-12-03T13:02:55.458Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "quiet-buoy@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": false,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "children": [],
+    "translations": {
+      "name": {
+        "en": "Quiet Buoy"
+      },
+      "description": {
+        "en": ""
+      },
+      "nameHtml": {
+        "en": "<p>Quiet Buoy</p>"
+      },
+      "descriptionHtml": {
+        "en": ""
+      }
+    }
+  },
+  {
+    "name": "Fog Relay",
+    "description": "",
+    "nameHtml": "<p>Fog Relay</p>",
+    "descriptionHtml": "",
+    "id": "cm0fog0000000000000000000",
+    "status": "OPERATIONAL",
+    "internalStatus": "OPERATIONAL",
+    "order": 8,
+    "showUptime": true,
+    "createdAt": "2026-12-03T13:02:13.200Z",
+    "updatedAt": "2026-12-03T13:02:22.399Z",
+    "archivedAt": null,
+    "siteId": "cm0larkmoorpage0000000000",
+    "uniqueEmail": "fog-relay@automation.example.com",
+    "oldGroup": null,
+    "groupId": null,
+    "isParent": false,
+    "isCollapsed": true,
+    "thirdPartyMonitorId": null,
+    "isThirdParty": false,
+    "thirdPartyStatus": null,
+    "thirdPartyComponentId": null,
+    "thirdPartyComponentServiceId": null,
+    "dataToSync": "OUTAGES_ONLY",
+    "thirdPartyLinkVisibility": "VISIBLE",
+    "thirdPartyShouldPublish": true,
+    "thirdPartyNotifySubscribers": false,
+    "importedFrom": null,
+    "startDate": null,
+    "children": [],
+    "translations": {
+      "name": {
+        "en": "Fog Relay"
+      },
+      "description": {
+        "en": ""
+      },
+      "nameHtml": {
+        "en": "<p>Fog Relay</p>"
+      },
+      "descriptionHtml": {
+        "en": ""
       }
     }
   }
