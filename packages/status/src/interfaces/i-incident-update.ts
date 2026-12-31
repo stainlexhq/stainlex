@@ -18,7 +18,7 @@ export interface IIncidentUpdateComponent {
 
 /** One entry of an incident's timeline (F50, SP-31, appendix §A, table `incidentUpdate`). */
 export interface IIncidentUpdate {
-  /** Its public id, 12 characters as in Statuspage. */
+  /** Its public id: 12 characters, or up to 40 when it was imported. */
   id: string;
   /** The state of the incident from this update on. */
   state: IncidentState;

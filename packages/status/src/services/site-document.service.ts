@@ -25,7 +25,7 @@ const monthPrefix = 'history/';
 export class SiteDocumentService implements ISiteDocumentSource {
   /**
    * @param pages - draws the pages and the files they load.
-   * @param scripts - gives the script that keeps an open page up to date.
+   * @param scripts - gives the scripts of the pages.
    */
   constructor(
     private readonly pages: IStatusPageServices,
@@ -38,9 +38,18 @@ export class SiteDocumentService implements ISiteDocumentSource {
       model.page,
     );
     const script = await this.scripts.createPageScript();
+    const notFoundScript = await this.scripts.createNotFoundScript();
+    const assets = { styleKey, customStyleKey, iconKey, scriptKey: script.key };
+    const notFoundAssets = { ...assets, scriptKey: notFoundScript.key };
+    const { notFoundPage } = this.pages;
     const texts = [
-      { key: script.key, stage: PublishStage.assets, text: script.text },
-      ...this.drawTexts(model, { styleKey, customStyleKey, iconKey, scriptKey: script.key }),
+      ...[script, notFoundScript].map((file) => ({ ...file, stage: PublishStage.assets })),
+      ...this.drawTexts(model, assets),
+      {
+        key: '404.html',
+        stage: PublishStage.pages,
+        text: notFoundPage.renderNotFoundPage(model, notFoundAssets).toString(),
+      },
     ];
     return [
       ...files.map(({ body, key }) => ({ key, body, stage: PublishStage.assets })),
@@ -80,9 +89,9 @@ export class SiteDocumentService implements ISiteDocumentSource {
     ];
   }
 
-  /** Draws every page that can change without a new name. */
+  /** Draws every page that can change without a new name, but `404.html`, which has a script of its own. */
   private drawTexts(model: ISiteModel, assets: IPageAssetKeys): ITextDocument[] {
-    const { frontPage, historyPage, notFoundPage, uptimePage } = this.pages;
+    const { frontPage, historyPage, uptimePage } = this.pages;
     const { front, pages } = PublishStage;
     const history = historyPage.renderHistoryPage(model, assets).toString();
     return [
@@ -94,11 +103,6 @@ export class SiteDocumentService implements ISiteDocumentSource {
       })),
       { key: 'history', stage: pages, text: history },
       { key: 'uptime', stage: pages, text: uptimePage.renderUptimePage(model, assets).toString() },
-      {
-        key: '404.html',
-        stage: pages,
-        text: notFoundPage.renderNotFoundPage(model, assets).toString(),
-      },
       {
         key: 'index.html',
         stage: front,

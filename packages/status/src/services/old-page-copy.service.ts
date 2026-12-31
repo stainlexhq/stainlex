@@ -1,3 +1,4 @@
+import { statusIdPattern } from '../constants/status-id-pattern.constant.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import type { IOldPageCopy } from '../interfaces/i-old-page-copy.js';
 import type { IOldPageCopyRequest } from '../interfaces/i-old-page-copy-request.js';
@@ -19,7 +20,7 @@ import { readPageFields } from './read-page-fields.function.js';
 import { assetFolder } from './to-asset-key.function.js';
 
 /** The part of a page that names an incident's own page. */
-const incidentLinkPattern = /incidents\/([a-z0-9]{12})/g;
+const incidentLinkPattern = new RegExp(`incidents/(${statusIdPattern})`, 'g');
 
 /** The part of a page that names a style, a script or an image. */
 const assetLinkPattern = /assets\/[\da-f]{32}\.[a-z\d]+/g;

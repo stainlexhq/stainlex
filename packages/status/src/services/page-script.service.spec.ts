@@ -18,4 +18,15 @@ describe('PageScriptService (F50, task 1737)', () => {
     expect(gzipSync(text).length).toBeLessThan(6 * 1024);
     expect(text).not.toMatch(/\beval\(|\bnew Function\b|\bimport\(|innerHTML|https?:/);
   });
+
+  it('gives 404.html a small script of its own, so that no other page changes with it (task 1907)', async () => {
+    const scripts = new PageScriptService();
+    const { key, text } = await scripts.createNotFoundScript();
+
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    expect(key).toBe(`assets/${Buffer.from(digest).toString('hex').slice(0, 32)}.js`);
+    expect(key).not.toBe((await scripts.createPageScript()).key);
+    expect(text.length).toBeLessThan(1024);
+    expect(text).not.toMatch(/\beval\(|\bnew Function\b|\bimport\(|innerHTML|https?:/);
+  });
 });
