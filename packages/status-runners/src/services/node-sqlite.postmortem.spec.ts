@@ -22,6 +22,7 @@ import {
 } from '@stainlex/status/test-support/publish-pass-fixture';
 import { requestAs } from '@stainlex/status/test-support/status-incidents-fixture';
 import { CountingRandom } from '@stainlex/status/test-support/status-store-fixture';
+import { listUnsafeMarkup } from '@stainlex/status/test-support/unsafe-markup';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
@@ -273,6 +274,11 @@ describe('PostmortemService (F50, task 1804)', () => {
     // The postmortem, then the update with the same text.
     expect(drawn[0]).toBe(drawn[1]);
     expect(drawn[0]).toContain('&lt;script&gt;');
-    expect(page).not.toMatch(/<script>|<img|<a [^>]*(?:javascript:|onclick)/);
+    expect(listUnsafeMarkup(page)).toEqual([]);
+    const markup = page.toLowerCase();
+    expect(markup).not.toContain('<img');
+    const links = markup.split('<a ').slice(1);
+    const linkTags = links.map((rest) => rest.slice(0, rest.indexOf('>')));
+    expect(linkTags.join('\n')).not.toMatch(/javascript:|onclick/);
   });
 });

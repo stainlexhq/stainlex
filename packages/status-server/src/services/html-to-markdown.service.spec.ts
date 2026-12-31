@@ -1,4 +1,5 @@
 import { drawMarkdown } from '../../../status/src/services/draw-markdown.function.js';
+import { toPlainText } from '../../../status/src/test-support/plain-text.spec-support.js';
 import { describe, expect, it } from 'vitest';
 
 import { HtmlToMarkdownService } from './html-to-markdown.service.js';
@@ -116,10 +117,7 @@ describe('HtmlToMarkdownService (F50, task 1805)', () => {
     ];
     const afters = ['', 'b', ' ', ' b', ',', '.b', '<i>y</i>', '<b>y</b>', '<b>"y"</b>', '<br>b'];
     const toText = (markup: string): string =>
-      markup
-        .replaceAll(/<[^>]*>/g, '')
-        .replaceAll('&quot;', '"')
-        .replaceAll(/\s+/g, '');
+      toPlainText(markup).replaceAll('&quot;', '"').replaceAll(/\s+/g, '');
     for (const tag of ['b', 'i']) {
       for (const before of befores) {
         for (const inner of inners) {

@@ -32,8 +32,7 @@ lists the differences.
   Cloudflare answers for the page, `doctor` says to switch it off until the user confirms it once.
 - **Uptime bars are cheap to draw.** A component's 90 days are one small SVG: one shape for the good days and one only
   for each other kind of day. Ninety elements each for 1,100 components would be 99,000. Each bar has a text form, and
-  days link to their incidents. With more than 100 components, groups start closed; a group with trouble opens by
-  itself.
+  days link to their incidents. With more than 100 components, groups start closed; one with trouble is open.
 - **JSON.** The eight documented `/api/v2` files and the two undocumented ones per incident and component, with every
   key the live Statuspage files have ([raw 15 §9](../../99-method/raw/15-statuspage-atlassian-research.md)). Fields we
   do not have, such as `tweet_id`, are `null`. Feeds keep their addresses. All open to other sites

@@ -55,6 +55,14 @@ function listDeclared(
   });
 }
 
+/** @returns the colours of one opening tag, each with the roles of its classes. */
+function listTagColours(tag: string): Array<Omit<IMailColour, 'theme'>> {
+  const classes = (/ class="([^"]*)"/.exec(tag)?.[1] ?? '').split(' ');
+  const [, style = ''] = / style="([^"]*)"/.exec(tag) ?? [];
+  const [, ground = ''] = / bgcolor="([^"]*)"/.exec(tag) ?? [];
+  return listDeclared(classes, `${style};background-color:${ground}`);
+}
+
 /**
  * Finds every colour in the HTML of a mail and says what each is for (F50, task 1798).
  *
@@ -65,22 +73,22 @@ function listDeclared(
 export function listMailColours(html: string): IMailColour[] {
   const ownHtml = html.replaceAll(/src="data:[^"]*"/g, '').replaceAll(/&#\d+;/g, '');
   const colours: IMailColour[] = [];
-  const withoutTags = ownHtml.replaceAll(/<[a-z][^>]*>/g, (tag) => {
-    const classes = (/ class="([^"]*)"/.exec(tag)?.[1] ?? '').split(' ');
-    const [, style = ''] = / style="([^"]*)"/.exec(tag) ?? [];
-    const [, ground = ''] = / bgcolor="([^"]*)"/.exec(tag) ?? [];
-    const found = listDeclared(classes, `${style};background-color:${ground}`);
+  const [before = '', ...pieces] = ownHtml.split('<');
+  const texts = pieces.map((piece) => {
+    const end = piece.indexOf('>');
+    // What is no whole opening tag stays, with any colour in it.
+    if (end === -1 || !/^[a-z]/.test(piece)) return `<${piece}`;
+    const found = listTagColours(piece.slice(0, end));
     colours.push(...found.map((colour) => ({ theme: 'light' as const, ...colour })));
-    return '';
+    return piece.slice(end + 1);
   });
-  const rest = withoutTags.replaceAll(
-    /\.(m-[\w-]+) \{([^}]*)\}/g,
-    (_, name: string, style: string) => {
+  const rest = [before, ...texts]
+    .join('')
+    .replaceAll(/\.(m-[\w-]+) \{([^}]*)\}/g, (_, name: string, style: string) => {
       const found = listDeclared([name], style);
       colours.push(...found.map((colour) => ({ theme: 'dark' as const, ...colour })));
       return '';
-    },
-  );
+    });
   const strays = rest.match(colourPattern) ?? [];
   if (strays.length > 0) throw new Error(`Colours without a place: ${strays.join(', ')}`);
   return colours;

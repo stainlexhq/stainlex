@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   statusDefaultAdminPort,
+  statusDefaultSubscriberPort,
   statusDefaultStatePath,
 } from '../apps/cli/src/constants/status-command-defaults.constant.ts';
 import { localTryUrls } from '../packages/status/src/constants/status-init-files.constant.ts';
@@ -80,7 +81,9 @@ describe('the status page image files (F50, task 1773)', () => {
     expect(runtimeStage).toMatch(/^VOLUME \/state$/mu);
     expect(composeTemplate).toContain('status-state:/state');
     expect(statusDefaultStatePath).toMatch(/^\/state\//u);
-    expect(runtimeStage).toContain(`EXPOSE ${String(statusDefaultAdminPort)}\n`);
+    expect(runtimeStage).toContain(
+      `EXPOSE ${String(statusDefaultAdminPort)} ${String(statusDefaultSubscriberPort)}\n`,
+    );
   });
 
   it('limits the heap and what the allocator keeps, for a budget of 256 MB', () => {

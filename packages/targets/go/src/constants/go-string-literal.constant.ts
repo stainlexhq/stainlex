@@ -88,3 +88,34 @@ export function toGoStringLiteral(text: string): string {
 export function toGoStructTag(tag: string): string {
   return tag.includes('`') ? toGoStringLiteral(tag) : `\`${tag}\``;
 }
+
+/**
+ * Removes the double-quoted string literals of some Go code, whose text names no package.
+ *
+ * @param code - the code.
+ * @returns the code without them; a literal that never ends stays.
+ */
+export function removeGoStringLiterals(code: string): string {
+  const pieces: string[] = [];
+  let start = 0;
+  let opening = code.indexOf('"');
+  while (opening !== -1) {
+    const closing = findClosingQuote(code, opening);
+    if (closing === -1) {
+      break;
+    }
+    pieces.push(code.slice(start, opening));
+    start = closing + 1;
+    opening = code.indexOf('"', start);
+  }
+  return [...pieces, code.slice(start)].join('');
+}
+
+/** Finds the quote that ends the literal a quote opens, or `-1`; each character is read once. */
+function findClosingQuote(code: string, opening: number): number {
+  let index = opening + 1;
+  while (index < code.length && code[index] !== '"') {
+    index += code[index] === '\\' ? 2 : 1;
+  }
+  return index < code.length ? index : -1;
+}
