@@ -490,8 +490,8 @@ importers:
         specifier: ^8.20.0
         version: 8.20.0
       croner:
-        specifier: 11.1.0
-        version: 11.1.0
+        specifier: 11.2.0
+        version: 11.2.0
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
@@ -3120,8 +3120,8 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  croner@11.1.0:
-    resolution: {integrity: sha512-M22AqGQpnUb35pzV2lu0VNH4M0DzUrcqzkI71K8u6OtbVmkIWH4Jkb+2jwqi1kAooaNezm5AbErJizspj6k4qw==}
+  croner@11.2.0:
+    resolution: {integrity: sha512-+Aq6/3KuXdJLKVS7sjykUMyqgfIOogCJwcaqhB/6QU/toTrOnEWNhr5EPblhms5Wx+rlOr63N9m7al6lQR0NrQ==}
     engines: {node: '>=18.0'}
 
   cross-fetch@3.2.0:
@@ -8424,7 +8424,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  croner@11.1.0: {}
+  croner@11.2.0: {}
 
   cross-fetch@3.2.0:
     dependencies:

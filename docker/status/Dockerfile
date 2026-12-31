@@ -28,7 +28,7 @@
 # /state holds the database, and /work is where `status.yml` and a page's folder are mounted. As in /tmp, every user may
 # write there, so the image also runs as another user (`docker run --user`): `status init` writes into a folder of
 # whoever runs it. A new volume on /state inherits this.
-FROM --platform=$BUILDPLATFORM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS install
+FROM --platform=$BUILDPLATFORM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS install
 ARG TARGETARCH
 RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
     mkdir -p /image/opt/stainlex/cli /image/opt/stainlex/bin \
@@ -40,7 +40,7 @@ RUN --mount=type=bind,source=stainlex-cli.tgz,target=/tmp/stainlex-cli.tgz \
     && install -d -m 1777 /image/state /image/work
 
 # --- Runtime: the released CLI and nothing else --------------------------------------------------------------------
-FROM node:26.15.0-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 
 # The OCI labels. The release workflow passes VERSION (the npm version, such as 0.5.0) and REVISION (the commit the
 # tarball was packed from); a hand build should pass both too, or the two labels are empty.
