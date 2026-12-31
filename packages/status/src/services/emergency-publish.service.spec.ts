@@ -83,8 +83,12 @@ describe('writing without the admin (F50, task 1738)', () => {
     const before = await readManifest(store.target);
     // A page that left the model long ago, which only the admin can draw.
     const oldFile = { sha256: 'a'.repeat(64), entityTag: '"old"' };
+    // One of them has an id as Instatus makes them.
+    const longId = 'cl9x2m1q8zp0000k3j9xabcde1';
+    const longKeys = [`incidents/${longId}`, `api/v2/incidents/${longId}.json`];
     const files = {
       ...before.files,
+      ...Object.fromEntries(longKeys.map((key) => [key, oldFile])),
       'incidents/oldincident1': oldFile,
       'history/2025-01': oldFile,
     };
@@ -106,6 +110,7 @@ describe('writing without the admin (F50, task 1738)', () => {
       adminChangeMark: 'lastchange01',
     });
     expect(after.files['incidents/oldincident1']).toEqual(oldFile);
+    for (const key of longKeys) expect(after.files[key], key).toEqual(oldFile);
     expect(after.files['history/2025-01']).toEqual(oldFile);
     expect(after.dropped).toHaveProperty([`site/${before.site}.json`]);
     expect(await readLive(store.target)).toMatchObject({ serial: after.serial, writer: 'cli' });

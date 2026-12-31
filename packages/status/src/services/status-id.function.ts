@@ -1,5 +1,6 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
+import { newStatusIdPattern } from '../constants/status-id-pattern.constant.js';
 import { ChangeRefusal } from '../enums/change-refusal.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
@@ -7,7 +8,7 @@ import type { IStatusReader } from '../ports/status-reader.port.js';
 /** The characters of an id, as in Statuspage's. */
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
 
-/** An id's length, as in Statuspage's, so that imported ids fit. */
+/** The length of an id made here, as in Statuspage's. An imported one may be longer. */
 const idLength = 12;
 
 /**
@@ -35,7 +36,7 @@ export function createStatusId(random: IRandom): string {
  * @throws {ChangeRefusedException} when one is not 12 lower-case letters and digits, or is in use.
  */
 export async function assertIdsFree(reader: IStatusReader, ids: readonly string[]): Promise<void> {
-  const isReadable = ids.every((id) => /^[a-z0-9]{12}$/.test(id));
+  const isReadable = ids.every((id) => newStatusIdPattern.test(id));
   if (!isReadable) throw new ChangeRefusedException(ChangeRefusal.idUnreadable);
   const takenIds = await reader.readAll<object>({
     sql: `SELECT id FROM incident WHERE id IN (SELECT value FROM json_each(?1))

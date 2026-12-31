@@ -16,6 +16,8 @@ export enum ImportItemKind {
   openMaintenance = 'openMaintenance',
   /** A template for incidents. */
   template = 'template',
+  /** Something whose id cannot be one here, by the kind it would have been and that id. It stays behind, and is only named. */
+  unusableId = 'unusableId',
   /** What a metric is; its points cannot be read. */
   metric = 'metric',
   /** Somebody who is subscribed. */

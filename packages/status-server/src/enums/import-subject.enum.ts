@@ -28,6 +28,7 @@ export enum ImportSubject {
   timeZone = 'timeZone',
   postmortemDrafts = 'postmortemDrafts',
   emptyEvents = 'emptyEvents',
+  unusableIds = 'unusableIds',
   unreadSubscribers = 'unreadSubscribers',
   subscribeAgain = 'subscribeAgain',
   peopleWhoLeftHere = 'peopleWhoLeftHere',

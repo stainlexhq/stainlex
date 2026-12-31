@@ -1,20 +1,18 @@
 import { emergencyLimits } from '../constants/emergency-limits.constant.js';
+import { newStatusIdPattern, statusIdPattern } from '../constants/status-id-pattern.constant.js';
 import type { IListedFile } from '../interfaces/i-listed-file.js';
 
-/** The id of an incident or a component. */
-const id = '[a-z0-9]{12}';
-
-/** The changes made without the admin. */
-const emergencyKeyPattern = new RegExp(`^emergency/(${id})\\.json$`);
+/** The files in the folder of the changes made without the admin. */
+const emergencyKeyPattern = /^emergency\/(.+)\.json$/;
 
 /** The files of one incident or component: they are deleted with it, at once. */
 const recordKeyPattern = new RegExp(
-  `^(?:incidents/(${id})|api/v2/(?:incidents|components)/(${id})\\.json)$`,
+  `^(?:incidents/(${statusIdPattern})|api/v2/(?:incidents|components)/(${statusIdPattern})\\.json)$`,
 );
 
 /** The pages of incidents and months, and the files of incidents: their addresses outlive the public model. */
 const oldKeyPattern = new RegExp(
-  `^(?:incidents/${id}|api/v2/incidents/${id}\\.json|history/\\d{4}-\\d{2})$`,
+  `^(?:incidents/${statusIdPattern}|api/v2/incidents/${statusIdPattern}\\.json|history/\\d{4}-\\d{2})$`,
 );
 
 /** Files named by their hash, which copies of the page still load after it has changed. */
@@ -62,7 +60,8 @@ export function toEmergencyKey(id: string): string {
  * @returns the id of the change made without the admin whose file it is; `null` for a file with any other name.
  */
 export function readEmergencyId(key: string): string | null {
-  return emergencyKeyPattern.exec(key)?.[1] ?? null;
+  const id = emergencyKeyPattern.exec(key)?.[1];
+  return id !== undefined && newStatusIdPattern.test(id) ? id : null;
 }
 
 /**

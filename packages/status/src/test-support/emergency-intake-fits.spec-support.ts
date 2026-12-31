@@ -18,12 +18,43 @@ import { toFileRequest } from './emergency-page.spec-support.js';
 
 const { majorOutage, partialOutage } = ComponentStatus;
 
+/** Defines the test of a file about an incident that came from another status page (F50, task 1907). */
+function defineImportedIncidentTest(openDatabase: OpenDatabase): void {
+  it('takes an update without the admin on a long id', async () => {
+    const world = await IntakeWorld.open(await openDatabase());
+    // As an import from Instatus brings it.
+    const id = 'cl9x2m1q8zp0000k3j9xabcde1';
+    const { nowMs } = world.page.clock;
+    await world.page.database.writeBatch([
+      {
+        sql: `INSERT INTO incident (id, pageId, kind, state, name, impact, origin, startedAt, createdAt, updatedAt, publishedAt)
+  VALUES (?1, 'page', 'incident', 'investigating', 'Exports are late', 'minor', 'import', ?2, ?2, ?2, ?2)`,
+        values: [id, nowMs],
+      },
+      { sql: 'UPDATE page SET revision = revision + 1', values: [] },
+    ]);
+    await world.publish();
+    world.wait(minuteMs);
+    const text = await world.write(say(id, 'Still looking.'));
+    world.wait(minuteMs);
+    const end = await world.write(say(id, 'It is over.', true));
+    expect((await readEvent(world, id)).state).toBe('resolved');
+
+    await world.publish();
+    expect((await world.readEntries()).map(({ state }) => state)).toEqual(['takenIn', 'takenIn']);
+    const incident = await world.page.services.incidents.read('page', id);
+    expect(incident?.updates.map((update) => update.id)).toEqual([text.id, end.id]);
+  });
+}
+
 /**
  * Defines the tests of files that fit.
  *
  * @param openDatabase - opens a new database.
  */
 export function defineFitTests(openDatabase: OpenDatabase): void {
+  defineImportedIncidentTest(openDatabase);
+
   it('publishes once for a file, and not again when the file is gone', async () => {
     const world = await IntakeWorld.open(await openDatabase());
     // While a component is down its uptime falls, which is news every minute.
