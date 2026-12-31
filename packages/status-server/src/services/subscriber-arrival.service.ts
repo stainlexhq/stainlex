@@ -45,11 +45,12 @@ const choiceGoneArrivals: ReadonlySet<SubscriberArrival> = new Set([
   SubscriberArrival.nothingToAsk,
 ]);
 
-/** @returns whether somebody chose components, and none of them is left. */
+/** @returns whether somebody chose components, and none of them is left on the page. */
 function hasNothingChosen(
+  archivedIds: IArrivalRun['archivedIds'],
   person: Pick<IArrivingSubscriber, 'componentIds' | 'isWholePage'> | undefined,
 ): boolean {
-  return person?.isWholePage === false && person.componentIds.length === 0;
+  return person?.isWholePage === false && person.componentIds.every((id) => archivedIds.has(id));
 }
 
 /** SQL for whether the address with the hash `?2` has not left. It stands in the very statement that writes the person. */
@@ -96,6 +97,11 @@ export class SubscriberArrivalService {
       sql: 'SELECT id, suppressionKey FROM page ORDER BY id LIMIT 1',
       values: [],
     });
+    const archived = await this.store.reader.readAll<Pick<IArrivalPage, 'id'>>({
+      sql: `SELECT id FROM component WHERE archivedAt IS NOT NULL
+  UNION SELECT groupId FROM component WHERE groupId IS NOT NULL GROUP BY groupId HAVING COUNT(archivedAt) = COUNT(*)`,
+      values: [],
+    });
     const { added, setAside, held, asked, known, left, askedBefore, nothingToAsk, repeated } =
       SubscriberArrival;
     const counts = {
@@ -105,7 +111,7 @@ export class SubscriberArrivalService {
     };
     return {
       ...{ page, isWritten: isWritten && page !== null, seenHashes: new Set<string>() },
-      ...{ counts, choiceGoneCount: 0 },
+      ...{ counts, choiceGoneCount: 0, archivedIds: new Set(archived.map(({ id }) => id)) },
     };
   }
 
@@ -121,11 +127,11 @@ export class SubscriberArrivalService {
     people: readonly IArrivingSubscriber[],
   ): Promise<SubscriberArrival[]> {
     const arrivals = await this.look(run, people);
-    const planned = arrivals.map((arrival) => resolveArrival(run.seenHashes, arrival));
+    const planned = arrivals.map((arrival) => resolveArrival(run, arrival));
     const outcomes = run.isWritten ? await this.write(run, arrivals, planned) : planned;
     outcomes.forEach((outcome, place) => {
       run.counts[outcome] += 1;
-      if (choiceGoneArrivals.has(outcome) && hasNothingChosen(people[place])) {
+      if (choiceGoneArrivals.has(outcome) && hasNothingChosen(run.archivedIds, people[place])) {
         run.choiceGoneCount += 1;
       }
     });
@@ -226,7 +232,7 @@ export class SubscriberArrivalService {
 
 /** Decides what becomes of somebody. */
 function resolveArrival(
-  seenHashes: Set<string>,
+  { archivedIds, seenHashes }: Pick<IArrivalRun, 'archivedIds' | 'seenHashes'>,
   { addressHash, known, person }: IKnownArrival,
 ): SubscriberArrival {
   const seenKey = toSeenHash(person.channel, addressHash);
@@ -236,7 +242,7 @@ function resolveArrival(
   const isUnproved = person.state === SubscriberState.unconfirmed;
   const isSilent = known.isAskedBefore === 1 && (isUnproved || person.isDoubtful);
   const canBeWritten = !isSilent && isOpenFor(known, isUnproved);
-  if (canBeWritten) return resolveWritten(person);
+  if (canBeWritten) return resolveWritten(archivedIds, person);
   return known.id === null ? SubscriberArrival.askedBefore : SubscriberArrival.known;
 }
 
@@ -246,10 +252,15 @@ function isOpenFor({ id, state }: IKnownArrivalRow, isUnproved: boolean): boolea
 }
 
 /** @returns what somebody is here who comes over. */
-function resolveWritten(person: IArrivingSubscriber): SubscriberArrival {
+function resolveWritten(
+  archivedIds: IArrivalRun['archivedIds'],
+  person: IArrivingSubscriber,
+): SubscriberArrival {
   const { channel, state } = person;
   if (state === SubscriberState.unconfirmed) {
-    return hasNothingChosen(person) ? SubscriberArrival.nothingToAsk : SubscriberArrival.asked;
+    return hasNothingChosen(archivedIds, person)
+      ? SubscriberArrival.nothingToAsk
+      : SubscriberArrival.asked;
   }
   if (channel !== SubscriberChannel.email) return SubscriberArrival.held;
   return state === SubscriberState.quarantined

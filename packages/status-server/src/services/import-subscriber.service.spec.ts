@@ -1,4 +1,4 @@
-import { hashSubscriberAddress, LeaseName } from '@stainlex/status';
+import { hashSubscriberAddress, type IStatusStatement, LeaseName } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
@@ -301,13 +301,13 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
     await importAll();
     // Bob and Dan signed up here by themselves.
     await run(
-      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source', 'The form on https://status.example.com, confirmed by the link in the email'), id = 'own1' WHERE id = 'bob'`,
+      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.isOwn', json('true')), id = 'own1' WHERE id = 'bob'`,
     );
     await run(
       `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt,
           confirmedAt, consentJson)
         VALUES ('own2', 'page', 'email', 'dan@example.com', '${await hash('dan')}', 'active', 1, 'own2', 1, 1,
-          '{"source":"The form on https://status.example.com, confirmed by the link in the email"}')`,
+          '{"isOwn":true}')`,
     );
     account.unsubscribed = [
       ...[person('ada'), person('bob'), person('dan')],
@@ -480,6 +480,40 @@ describe('ImportSubscriberService (F50, task 1806)', () => {
 
     expect(await world.subscribers.write(importId)).toMatchObject({ takenOutCount: 2 });
     expect(await listSubscribers()).toEqual([]);
+  });
+
+  it('finds everybody by the index, however many there are', async () => {
+    const people = createPeople(3, { created_at: createdAt });
+    await reopenWith({ active: people, unsubscribed: [person('ada'), person('bob')] });
+    const { database } = world.access.server;
+    const statements = new Map<string, IStatusStatement>();
+    const readAll = database.readAll.bind(database);
+    const writeBatch = database.writeBatch.bind(database);
+    const note = (statement: IStatusStatement): void =>
+      void statements.set(statement.sql, statement);
+    const { importId } = await world.read();
+    database.readAll = <TRow>(statement: IStatusStatement): Promise<TRow[]> => {
+      note(statement);
+      return readAll<TRow>(statement);
+    };
+    database.writeBatch = (batch): Promise<number[]> => {
+      batch.forEach(note);
+      return writeBatch(batch);
+    };
+    await world.previews.createReport(importId);
+    await world.subscribers.write(importId);
+
+    // By the page or the channel alone is everybody, too.
+    const readsEverybody =
+      /^SCAN (?:subscriber|suppression|importedRow|importItem|notice|delivery)\b|^SEARCH subscriber .*\(pageId=\?(?: AND channel=\?)?\)/;
+    const scans: string[] = [];
+    for (const { sql, values } of statements.values()) {
+      const plan = await readAll<{ detail: string }>({ sql: `EXPLAIN QUERY PLAN ${sql}`, values });
+      const found = plan.filter(({ detail }) => readsEverybody.test(detail));
+      scans.push(...found.map(({ detail }) => `${detail}: ${sql}`));
+    }
+    expect(statements.size).toBeGreaterThan(20);
+    expect(scans).toEqual([]);
   });
 
   it('counts an address that nothing can be sent to', async () => {

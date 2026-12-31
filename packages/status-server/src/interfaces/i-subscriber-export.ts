@@ -20,6 +20,8 @@ export interface ISubscriberExportConsent {
   text: string;
   /** Where. */
   source: string;
+  /** Whether they said it here themselves; left out when an import says so for them. */
+  isOwn?: true;
 }
 
 /**

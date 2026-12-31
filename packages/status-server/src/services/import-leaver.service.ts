@@ -11,8 +11,8 @@ import {
 import type { IClock } from '@stainlex/writer-kit';
 
 import { subscribersAtOnce } from '../constants/import-rules.constant.js';
-import { ownSourceMarks } from '../constants/subscriber-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportedRowKind } from '../enums/imported-row-kind.enum.js';
 import type { IArrivalPage, IArrivalRun } from '../interfaces/i-arriving-subscriber.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { ImportStagingService } from './import-staging.service.js';
@@ -24,23 +24,13 @@ const allChannelsSql = Object.values(SubscriberChannel)
   .map((channel) => `'${channel}'`)
   .join(', ');
 
-/** SQL for the proof of a subscriber. */
-const sourceSql = "COALESCE(consentJson ->> 'source', '')";
-
-/** @returns SQL for whether the proof begins with a text of ours. */
-function toStartSql(start: string): string {
-  return `substr(${sourceSql}, 1, ${String(start.length)}) = '${start}'`;
-}
-
-const { changedStart, confirmedEnd, formStart } = ownSourceMarks;
-
 /**
  * SQL for whether somebody is here only because others brought them: the import from Statuspage or any list, with a proof or without.
- * Whoever confirmed or chose here themselves is here on their own, and so is whoever typed the form and has yet to confirm.
+ * Whoever has a proof of their own is not, and whoever has yet to confirm only when an import noted a question for them.
  */
-const isBroughtSql = `NOT (${toStartSql(changedStart)}
-    OR substr(${sourceSql}, -${String(confirmedEnd.length)}) = '${confirmedEnd}'
-    OR (state = '${SubscriberState.unconfirmed}' AND ${toStartSql(formStart)}))`;
+const isBroughtSql = `CASE subscriber.state WHEN '${SubscriberState.unconfirmed}' THEN EXISTS (SELECT 1 FROM importedRow
+      WHERE kind IN ('${ImportedRowKind.waitingQuestion}', '${ImportedRowKind.askedQuestion}') AND externalId = subscriber.id)
+    ELSE COALESCE(subscriber.consentJson ->> 'isOwn', 0) = 0 END`;
 
 /** The subscriber on the page `?1`, by the channel `?2` and the hash `?3`, whom others brought. */
 const broughtLeaverSql = `SELECT id FROM subscriber WHERE pageId = ?1 AND channel = ?2 AND addressHash = ?3 AND ${isBroughtSql}`;
@@ -124,7 +114,8 @@ export class ImportLeaverService {
     leavers: readonly ILeaver[],
   ): Promise<Array<Pick<ISubscriber, 'id'>>> {
     return this.store.reader.readAll<Pick<ISubscriber, 'id'>>({
-      sql: `SELECT subscriber.id FROM json_each(?2) AS leaver JOIN subscriber ON subscriber.pageId = ?1
+      // `CROSS` keeps the order: the other way round SQLite reads every subscriber for each batch.
+      sql: `SELECT subscriber.id FROM json_each(?2) AS leaver CROSS JOIN subscriber ON subscriber.pageId = ?1
     AND subscriber.channel = leaver.value ->> 'channel' AND subscriber.addressHash = leaver.value ->> 'addressHash'
   WHERE ${isBroughtSql}`,
       values: [pageId, JSON.stringify(leavers)],

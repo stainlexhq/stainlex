@@ -12,6 +12,8 @@ import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { createStatuspageImport } from '../statuspage-import.module.js';
 import { createPeople } from '../test-support/import-world.spec-support.js';
+import { SubscriberChoiceService } from './subscriber-choice.service.js';
+import { SubscriberRecordService } from './subscriber-record.service.js';
 import { ImportQuestionPartService } from './import-question-part.service.js';
 import { MailPauseService } from './mail-pause.service.js';
 import { WebCryptoSecretSource } from './web-crypto.secret-source.js';
@@ -214,11 +216,15 @@ describe('SubscriberListImportService (F50, task 1806)', () => {
     await importLines(list);
     await people.subscribe(cyd);
     // A list brought Bob too, and he has changed his choice here since, by the link in an email.
-    await people.write(
-      `UPDATE subscriber SET consentJson = json_set(consentJson, '$.source',
-        'The page to change the status updates from https://status.example.com, opened by the link in an email')
-        WHERE address = '${bob}'`,
-    );
+    const { clock, server } = people.access;
+    const choices = new SubscriberChoiceService(server.store.reader);
+    const records = new SubscriberRecordService(server.store, clock, 'https://a.example', choices);
+    const token = (await people.listSubscribers()).find(
+      ({ address }) => address === bob,
+    )?.linkToken;
+    const record = await records.find(token ?? '');
+    if (record === null) throw new Error('Bob is not here.');
+    await records.change(token ?? '', record, { isWholePage: true, componentIds: [] });
     for (const address of [ada, bob, cyd]) await leaveStatuspage(address);
     const listThenLeave = (await people.listSubscribers()).map(({ address }) => address).sort();
     expect(listThenLeave).toEqual([bob, cyd]);
@@ -230,6 +236,30 @@ describe('SubscriberListImportService (F50, task 1806)', () => {
     const late = await importLines([header, `${dan},,2025-05-01,Our old list`]);
     expect(late.counts).toMatchObject({ added: 0, left: 1 });
     expect(await people.read('SELECT addressHash FROM suppression')).toHaveLength(2);
+  });
+
+  it('keeps nobody who left by the words of a file', async () => {
+    const sources = [
+      'The form on https://status.example.com, confirmed by the link in the email',
+      'The page to change the status updates from https://a.example, opened by the link in an email',
+    ];
+    await importLines([
+      `${header},isOwn`,
+      ...[ada, bob].map((one, place) => `${one},,2025-05-01,"${sources[place] ?? ''}",true`),
+    ]);
+    // Cyd did confirm here, and the file of the export still brings nobody back who left.
+    await people.subscribe(cyd);
+    const file = await tools.exports.exportCsv(hostActor);
+    await people.write(`DELETE FROM subscriber WHERE address = '${cyd}'`);
+    await importLines([file]);
+    for (const address of [ada, bob, cyd]) await leaveStatuspage(address);
+    expect(await people.listSubscribers()).toEqual([]);
+  });
+
+  it('asks nobody about a component that is archived, and says so', async () => {
+    const list = [header, `${ada},Old reports,,`, `${bob},Old reports; Webhooks,,`];
+    expect((await importLines(list)).counts).toMatchObject({ nothingToAsk: 1, asked: 1 });
+    expect((await people.listSubscribers()).map(({ address }) => address)).toEqual([bob]);
   });
 
   it('asks nobody whose hash is there, whoever put it there and when', async () => {
@@ -477,7 +507,7 @@ describe('SubscriberListImportService beside others (F50, task 1806)', () => {
     expect((await importLines([file])).counts).toMatchObject({ known: 5, added: 0 });
     // Whoever has not confirmed starts anew.
     const kept = `SELECT address, channel, state, isWholePage, confirmedAt,
-        CASE WHEN confirmedAt IS NULL THEN '' ELSE consentJson END AS proof,
+        CASE WHEN confirmedAt IS NULL THEN '' ELSE json_remove(consentJson, '$.isOwn') END AS proof,
         (SELECT group_concat(componentId) FROM (SELECT componentId FROM subscriberComponent
           WHERE subscriberId = subscriber.id ORDER BY 1)) AS chosen
       FROM subscriber ORDER BY address`;

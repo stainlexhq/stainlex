@@ -212,7 +212,7 @@ and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part ke
 component would have shown without that incident, and the spans hold only the worst status of each moment.
 `incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
 Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2026-12-30 (task 1785): without it, each leave
-reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`.
+reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`, with `isOwn: true` when the person said it here themselves.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
 no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`. The
