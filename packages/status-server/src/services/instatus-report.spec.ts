@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportReport, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
+import type { HostAnswer } from '../test-support/fake-guarded-fetch.spec-support.js';
 import {
   type IInstatusAccount,
   readInstatusAccount,
@@ -156,7 +157,7 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
   });
 
   it('names the incident of a postmortem that its public page does not show', async () => {
-    world.answerIncidentPage = () => ({ text: '<p>Nothing of it</p>' });
+    world.answerIncidentPage = (): HostAnswer => ({ text: '<p>Nothing of it</p>' });
     const report = await preview();
     expect(findLine(report, ImportSubject.postmortemDrafts)).toMatchObject({
       ...{ count: 1, names: ['Checkout is slow'] },
@@ -188,7 +189,7 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
 
   it('says that a postmortem stays here when nobody can find it at Instatus any more', async () => {
     await world.importAll();
-    world.answerIncidentPage = () => ({ text: '<p>Nothing of it</p>' });
+    world.answerIncidentPage = (): HostAnswer => ({ text: '<p>Nothing of it</p>' });
     world.access.clock.advance(3_700_000);
     const { importId } = await world.read();
     const report = await world.importer.previews.createReport(importId);
