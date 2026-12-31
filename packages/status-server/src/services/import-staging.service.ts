@@ -141,11 +141,12 @@ export class ImportStagingService {
   async forgetOld(importId: string, untilMs: number): Promise<void> {
     const { dayUnderWay, incident, list, maintenance, openMaintenance, postmortem } =
       ImportItemKind;
-    const { component, hiddenComponent, publicComponents } = ImportItemKind;
+    const { component, hiddenComponent, publicComponents, unusableId } = ImportItemKind;
     const oldLists = `SELECT externalId FROM importItem WHERE importId = ?1 AND kind = '${list}' AND readAt <= ?2`;
     await this.store.outsideWrites.write([
       {
         sql: `DELETE FROM importItem WHERE importId = ?1 AND (kind IN (${oldLists})
+    OR kind = '${unusableId}' AND documentJson ->> 'kind' IN (${oldLists})
     OR kind IN ('${openMaintenance}', '${postmortem}') AND '${incident}' IN (${oldLists})
     OR kind = '${list}' AND externalId = '${maintenance}' AND '${incident}' IN (${oldLists})
     OR kind = '${publicComponents}' AND readAt <= ?2

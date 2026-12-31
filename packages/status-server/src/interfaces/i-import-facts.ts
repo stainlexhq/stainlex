@@ -98,6 +98,8 @@ export interface IImportFacts {
   drafts: INamedThings;
   /** The incidents and maintenances of which nothing was ever said. */
   emptyEvents: INamedThings;
+  /** What has an id that no address here can have, and so stays behind. */
+  unusableIds: INamedThings;
   templates: IImportTemplateFacts;
   metrics: INamedThings;
   people: readonly IImportPeopleRow[];

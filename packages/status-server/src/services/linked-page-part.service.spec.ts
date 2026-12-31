@@ -1,7 +1,9 @@
 import { LeaseName, LinkedPageState, StatusConfigPart } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { htmlAnswer } from '../../../status/src/test-support/linked-answers.spec-support.js';
 import { linkedPageWords } from '../constants/linked-page-words.constant.js';
+import { GuardedFetchProblem } from '../enums/guarded-fetch-problem.enum.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { deadPage, wellPage } from '../test-support/fake-guarded-fetch.spec-support.js';
 import { LinkedPageWorld } from '../test-support/linked-page-world.spec-support.js';
@@ -141,6 +143,28 @@ describe('LinkedPagePartService (F50, task 1854)', () => {
     expect(await world.show('Vendor 0')).toMatchObject({
       ...{ state: LinkedPageState.unknown, stateBefore: LinkedPageState.operational },
     });
+  });
+
+  it('knows no state from HTML, an answer that is too large or too slow, or one of the wrong shape', async () => {
+    const answers = [
+      ...[{ text: htmlAnswer }, GuardedFetchProblem.answerTooLarge, GuardedFetchProblem.timedOut],
+      ...[{ text: '[1, 2]' }, { text: '{"status":{"indicator":"none"},"incidents":"none"}' }],
+    ];
+    await world.addPages(answers.length + 1);
+    for (const [place, answer] of answers.entries()) {
+      world.guardedFetch.rules.set(`vendor${String(place)}.example.com`, () => answer);
+    }
+    await world.tickMinutes(1);
+
+    const names = Array.from(
+      { length: answers.length + 1 },
+      (_, place) => `Vendor ${String(place)}`,
+    );
+    const shown = await Promise.all(names.map((name) => world.show(name)));
+    expect(shown.map(({ state }) => state)).toEqual([
+      ...answers.map(() => LinkedPageState.unknown),
+      LinkedPageState.operational,
+    ]);
   });
 
   it('dates a state from when it was first read, and anew after it was unknown', async () => {

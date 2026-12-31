@@ -217,7 +217,7 @@ describe('ImportDowntimeService (F50, task 1805)', () => {
     await bring(
       readAccountWith({ component001: 'under_maintenance' }, [
         describeWork({
-          ...{ id: 'work', status: 'in_progress' },
+          ...{ id: 'work00000000', status: 'in_progress' },
           ...{ scheduled_for: at, scheduled_until: '2026-12-31T12:00:00Z' },
           said: [
             ['scheduled', '2026-12-20T08:00:00Z'],
@@ -231,7 +231,7 @@ describe('ImportDowntimeService (F50, task 1805)', () => {
     goTo('2026-12-31T12:00:30Z');
     expect(await runMinute()).toEqual([]);
 
-    expect((await findPublic('work')).state).toBe('completed');
+    expect((await findPublic('work00000000')).state).toBe('completed');
     expect((await world.findPublicComponent('component001')).shownStatus).toBe('operational');
   });
 
@@ -239,7 +239,7 @@ describe('ImportDowntimeService (F50, task 1805)', () => {
     await bring(
       readAccountWith({}, [
         {
-          ...{ id: 'work', status: 'scheduled' },
+          ...{ id: 'work00000000', status: 'scheduled' },
           ...{ scheduled_for: '2026-12-31T12:00:00Z', scheduled_until: '2026-12-31T13:00:00Z' },
           said: [
             ['scheduled', '2026-12-20T08:00:00Z', ['component001', 'operational', 'operational']],
@@ -251,14 +251,14 @@ describe('ImportDowntimeService (F50, task 1805)', () => {
     goTo('2026-12-31T14:00:00Z');
     expect(await runMinute()).toEqual([]);
 
-    expect((await findPublic('work')).state).toBe('scheduled');
+    expect((await findPublic('work00000000')).state).toBe('scheduled');
   });
 
   it('names a maintenance whose postmortem has no place here', async () => {
     const problems = await bring(
       readAccountWith({}, [
         describeWork({
-          ...{ id: 'work', name: 'Router change', status: 'completed' },
+          ...{ id: 'work00000000', name: 'Router change', status: 'completed' },
           ...{ scheduled_for: '2026-12-01T08:00:00Z', scheduled_until: '2026-12-01T09:00:00Z' },
           ...{ postmortem_body: 'Why.', postmortem_published_at: '2026-12-02T00:00:00Z' },
           said: [['completed', '2026-12-01T09:00:00Z']],

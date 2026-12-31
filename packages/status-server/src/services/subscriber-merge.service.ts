@@ -27,6 +27,11 @@ interface IChosenRow {
   componentId: string;
 }
 
+/** Somebody of whom an import noted what it wrote. */
+interface INotedRow {
+  externalId: string;
+}
+
 /** What somebody is subscribed to. */
 interface ISubscription extends Pick<IArrivingSubscriber, 'channel' | 'isWholePage'> {
   state: SubscriberState;
@@ -69,8 +74,13 @@ export class SubscriberMergeService {
     const compared = arrivals.filter((arrival, place) =>
       isCompared(arrival, outcomes[place] ?? SubscriberArrival.repeated),
     );
-    const chosen = await this.readChosen(compared);
-    const candidates = compared.map((arrival) => toCandidate(arrival, chosen, groupIds));
+    const [chosen, notedIds] = await Promise.all([
+      this.readChosen(compared),
+      this.findNoted(compared),
+    ]);
+    const candidates = compared.map((arrival) =>
+      toCandidate(arrival, toComparedId(arrival, notedIds), chosen, groupIds),
+    );
     const { dueIds, keptIds, notes } = await this.merges.sort(
       { reader: this.reader, atMs: this.clock.now().getTime() },
       ImportedRowKind.subscriber,
@@ -83,13 +93,28 @@ export class SubscriberMergeService {
     return {
       notes,
       outcomes: outcomes.map((outcome, place) => {
-        const id = arrivals[place]?.person.id ?? '';
+        const arrival = arrivals[place];
+        const id = arrival === undefined ? '' : toComparedId(arrival, notedIds);
         if (dueIds.has(id)) {
           return outcome === SubscriberArrival.known ? SubscriberArrival.refreshed : outcome;
         }
         return absentIds.has(id) && !kept.has(id) ? SubscriberArrival.left : outcome;
       }),
     };
+  }
+
+  /** @returns the ids of those who are here and came back there under another id, when an import noted what it wrote of them. */
+  private async findNoted(arrivals: readonly IKnownArrival[]): Promise<ReadonlySet<string>> {
+    const ids = arrivals.flatMap(({ known, person }) =>
+      known.id === null || known.id === person.id ? [] : [known.id],
+    );
+    if (ids.length === 0) return new Set();
+    const rows = await this.reader.readAll<INotedRow>({
+      sql: `SELECT externalId FROM importedRow
+  WHERE kind = '${ImportedRowKind.subscriber}' AND externalId IN (SELECT value FROM json_each(?1))`,
+      values: [JSON.stringify(ids)],
+    });
+    return new Set(rows.map(({ externalId }) => externalId));
   }
 
   /** @returns the components that those of the people chose who are here. */
@@ -117,13 +142,24 @@ function isCompared({ known, person }: IKnownArrival, outcome: SubscriberArrival
   return person.state !== unconfirmed && !isSilent && comparedArrivals.has(outcome);
 }
 
+/**
+ * @returns under which id somebody is compared with what an import wrote. Whoever left there and came back has a new id there, and is
+ *   here under the old one.
+ */
+function toComparedId({ known, person }: IKnownArrival, notedIds: ReadonlySet<string>): string {
+  const { id, state } = known;
+  if (id === null || state === SubscriberState.unconfirmed) return person.id;
+  return notedIds.has(id) ? id : person.id;
+}
+
 /** @returns somebody for the rule. Whoever has not confirmed here is as good as not here: a proof from there confirms them. */
 function toCandidate(
   { known, person }: IKnownArrival,
+  id: string,
   chosen: ReadonlyMap<string, readonly string[]>,
   groupIds: IArrivalRun['groupIds'],
 ): IImportCandidate {
-  const { channel, id, isWholePage, state } = person;
+  const { channel, isWholePage, state } = person;
   const componentIds = resolveChosen(person.componentIds, groupIds);
   return {
     id,

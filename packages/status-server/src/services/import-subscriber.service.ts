@@ -64,8 +64,8 @@ interface IComingPass {
   run: IArrivalRun;
   /** What was answered about those who may never have been asked; `null` for nothing. */
   choice: OldSubscriberChoice | null;
-  /** The components and groups that are here, or come over with the same import: of each whether it is a group. */
-  parts: ReadonlyMap<string, boolean>;
+  /** The components and groups that are here, or come over with the same import. */
+  parts: ReadonlyMap<string, IPartPlace>;
   /** The service, and the page there. */
   source: ImportSource;
   sourcePageId: string;
@@ -73,8 +73,15 @@ interface IComingPass {
   kinds: readonly ComingKind[];
 }
 
-/** A component or a group. */
-interface IPartRow extends Pick<IImportItem, 'externalId'> {
+/** Where a component or a group stands at its service. */
+interface IPartPlace {
+  isGroup: boolean;
+  /** The group it has there; `null` without one, and for what is only here. */
+  groupId: string | null;
+}
+
+/** The same as the database has it. */
+interface IPartRow extends Pick<IImportItem, 'externalId'>, Pick<IPartPlace, 'groupId'> {
   isGroup: 0 | 1;
 }
 
@@ -170,9 +177,9 @@ export class ImportSubscriberService {
       arrivals.open(beforeWrite !== null),
       choices.find(importId),
       store.reader.readAll<IPartRow>({
-        sql: `SELECT externalId, kind = '${ImportItemKind.componentGroup}' AS isGroup FROM importItem
-    WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
-  UNION SELECT id, 0 FROM component UNION SELECT id, 1 FROM componentGroup ORDER BY 2`,
+        sql: `SELECT externalId, kind = '${ImportItemKind.componentGroup}' AS isGroup, documentJson ->> 'group_id' AS groupId
+    FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
+  UNION ALL SELECT id, 0, NULL FROM component UNION ALL SELECT id, 1, NULL FROM componentGroup`,
         values: [importId],
       }),
       staging.list(importId, ImportItemKind.import, '', 1),
@@ -180,7 +187,7 @@ export class ImportSubscriberService {
     ]);
     return {
       ...{ importId, beforeWrite, run, choice },
-      parts: new Map(parts.map(({ externalId, isGroup }) => [externalId, isGroup === 1])),
+      parts: indexParts(parts),
       source: readImportSource(start?.document ?? {}),
       sourcePageId: start?.externalId ?? '',
       kinds: recounted?.state === ImportItemState.read ? recountedKinds : comingKinds,
@@ -315,15 +322,28 @@ function readScope(
   const isWholePage = components === undefined || components === null;
   // The reference calls it a text, which would be the id of nothing.
   const chosenIds = [components ?? []].flat();
-  const componentIds = chosenIds.filter((id) => parts.has(id));
-  // A group stands for all its components when none of them is named beside it, and the one that is gone may have been that one.
-  const isGroupUnclear = source === ImportSource.instatus && componentIds.length < chosenIds.length;
-  return {
-    componentIds: isGroupUnclear
-      ? componentIds.filter((id) => parts.get(id) === false)
-      : componentIds,
-    isWholePage,
-  };
+  const presentIds = chosenIds.filter((id) => parts.has(id));
+  // A group with a component of its own beside it stands for nothing more, also when the team has moved that one here.
+  const namedGroupIds = new Set(presentIds.map((id) => parts.get(id)?.groupId));
+  // The one that is gone may have been such a component.
+  const isGroupUnclear = source === ImportSource.instatus && presentIds.length < chosenIds.length;
+  const componentIds = presentIds
+    .filter((id) => !namedGroupIds.has(id))
+    .filter((id) => !isGroupUnclear || parts.get(id)?.isGroup === false);
+  return { componentIds, isWholePage };
+}
+
+/** @returns the parts by their ids. What a part is at its service goes before what it is here. */
+function indexParts(rows: readonly IPartRow[]): ReadonlyMap<string, IPartPlace> {
+  const parts = new Map<string, IPartPlace>();
+  for (const { externalId, groupId, isGroup } of rows) {
+    const known = parts.get(externalId);
+    parts.set(externalId, {
+      groupId: groupId ?? known?.groupId ?? null,
+      isGroup: isGroup === 1 || known?.isGroup === true,
+    });
+  }
+  return parts;
 }
 
 /** @returns whether somebody may have been added without being asked: at Instatus anybody, since it says so of nobody. */

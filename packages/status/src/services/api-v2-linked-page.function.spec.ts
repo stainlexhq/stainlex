@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { LinkedPageState } from '../enums/linked-page-state.enum.js';
+import { LinkedReadFailure } from '../enums/linked-read-failure.enum.js';
 import type { IApiV2Content } from '../interfaces/i-api-v2-content.js';
 import type { ISiteLinkedPage } from '../interfaces/i-site-linked-page.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
@@ -10,6 +11,7 @@ import { readApiV2Files, readApiV2Texts } from '../test-support/api-v2-files.spe
 import { createGoodDayModel } from '../test-support/front-page-models.spec-support.js';
 import { createLinkedPage } from '../test-support/site-model-parts.spec-support.js';
 import { SettableClock } from '../test-support/status-store-fixture.spec-support.js';
+import { readLinkedSummary } from './read-linked-summary.function.js';
 
 const { degraded, majorOutage, openIncident, operational, partialOutage, underMaintenance } =
   LinkedPageState;
@@ -67,6 +69,17 @@ describe('the list of other status pages in /api/v2 (F50, task 1855)', () => {
       indicator: 'none',
       description: 'This page has no state of its own.',
     });
+  });
+
+  it('passes no state on between two hubs that list each other', () => {
+    for (const state of Object.values(LinkedPageState)) {
+      const files = readApiV2Texts(createHub(state, operational));
+      const live = JSON.stringify({ checkedAt: new Date(nowMs).toISOString() });
+
+      expect(readLinkedSummary(files.get('summary') ?? '', live, nowMs), state).toEqual({
+        ...{ state: null, failure: LinkedReadFailure.isHub },
+      });
+    }
   });
 
   it('leaves the status of a page with components to them', () => {

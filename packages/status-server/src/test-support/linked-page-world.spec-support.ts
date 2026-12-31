@@ -1,5 +1,3 @@
-import { setImmediate as nextTurn } from 'node:timers/promises';
-
 import {
   type ILinkedPage,
   type ILinkedPageRead,
@@ -8,6 +6,7 @@ import {
 } from '@stainlex/status';
 import { vi } from 'vitest';
 
+import { letWorkGoOn } from '../../../monitor/src/test-support/crypto-work.spec-support.js';
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { AdminHealthService } from '../services/admin-health.service.js';
@@ -22,7 +21,7 @@ import { FakeHttpRequester } from './tick-world.spec-support.js';
 /** One step of the timers while something is under way. */
 const stepMs = 250;
 
-/** The database is asked between two steps; it gets this many turns of the loop to answer. */
+/** The database is asked between two steps; it gets this many turns of the loop to answer, once every hash is made. */
 const turnsPerStep = 5;
 
 const slackWebhook = 'https://slack.example.com/hook';
@@ -122,19 +121,16 @@ export class LinkedPageWorld {
     this.screens.access.clock.advance(durationMs);
   }
 
-  /** Lets time pass until some work is over. */
+  /** Lets time pass until some work is over. It stands still while the work hashes, which takes as long as the machine needs. */
   async finish(work: Promise<unknown>): Promise<void> {
     const progress = { isOver: false };
     const watched = work.finally(() => (progress.isOver = true));
     watched.catch(() => undefined);
-    const letWork = async (): Promise<void> => {
-      for (let turn = 0; turn < turnsPerStep; turn += 1) await nextTurn();
-    };
-    await letWork();
+    await letWorkGoOn(turnsPerStep);
     while (!progress.isOver) {
       this.wait(stepMs);
       await vi.advanceTimersByTimeAsync(stepMs);
-      await letWork();
+      await letWorkGoOn(turnsPerStep);
     }
     await watched;
   }
