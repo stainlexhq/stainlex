@@ -142,10 +142,11 @@ export function readDowntimeForm(
       message: readText(form, 'message').replaceAll('\r\n', '\n'),
       ...{ isStarting: readText(form, 'isStarting'), isEnding: readText(form, 'isEnding') },
       isReleasing: readText(form, 'isReleasing'),
-      // A form that could not offer them leaves them as they were.
+      // A form that could not offer them leaves what is told later as it was, and has nobody told now: it said so.
       ...mapTellValues((name) =>
         form.has(tellFields.offered) ? readText(form, name) : seen[name],
       ),
+      isTelling: form.has(tellFields.offered) ? readText(form, 'isTelling') : '',
     },
     seen,
     readBack: readText(form, 'readBack'),

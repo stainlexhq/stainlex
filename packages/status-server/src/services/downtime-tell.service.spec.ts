@@ -5,12 +5,13 @@ import type { IDowntimeTellPlan } from '../interfaces/i-downtime-telling.js';
 import {
   changeMarker,
   findComponentId,
+  hourMs,
   newDowntimeMarker,
   planDowntime,
   readDowntimeAt,
   sendDowntime,
 } from '../test-support/downtime-screens.spec-support.js';
-import type { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
+import { fillForm, type IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import {
   addPeople,
   countRecipients,
@@ -18,8 +19,10 @@ import {
   readMain,
   readRecipients,
   release,
+  signUpOptions,
   submitWithout,
 } from '../test-support/telling-screens.spec-support.js';
+import { passMailTest } from '../test-support/subscriber-world.spec-support.js';
 
 const minuteMs = 60_000;
 
@@ -44,6 +47,8 @@ function describeAhead(minutes: number, plan: Partial<IDowntimeTellPlan> = {}): 
         nowMs: 0,
         isNew: true,
         isTelling: true,
+        hasNews: false,
+        newsMs: null,
         telling: all,
         ...plan,
       },
@@ -77,6 +82,12 @@ describe('the sentence about planned downtime (F50, task 1796)', () => {
     expect(describeAhead(50, silent)).toContain('told now, at the start');
     expect(describeAhead(40, silent)).toContain('told at the start and at the end.');
     expect(describeAhead(-5)).toBe('412 people will be told now and at the end.');
+    const edited = { isNew: false, newsMs: -600 * minuteMs };
+    expect(describeAhead(90, edited)).toContain('of a new message, 1 hour before, at the start');
+    expect(describeAhead(90, { ...edited, hasNews: true })).not.toContain('1 hour before');
+    expect(describeAhead(120, { ...edited, hasNews: true })).toContain('1 hour before');
+    expect(describeAhead(110, { ...edited, newsMs: -10 * minuteMs })).toContain('1 hour before');
+    expect(describeAhead(110, { ...edited, newsMs: -9 * minuteMs })).not.toContain('1 hour before');
     const nothing = { isReminding: false, isTellingStart: false, isTellingEnd: false };
     expect(describeAhead(120, { isTelling: false, telling: nothing })).toBe('Nobody will be told.');
   });
@@ -126,6 +137,73 @@ describe('telling people of planned downtime (F50, task 1796)', () => {
     const changed = await readDowntimeAt(screens, address);
     expect(changed.steps.telling.isReminding).toBe(true);
     expect(changed.updates).toHaveLength(1);
+  });
+
+  it('tells nobody now when the form was opened before a test email passed', async () => {
+    const untested = await openTellingScreens(false);
+    try {
+      await addPeople(untested, 'whole', 5);
+      const html = await untested.open('/downtime/new');
+      const { email } = signUpOptions;
+      if (email === undefined) throw new Error('no email');
+      await passMailTest(untested.access.server.store, email);
+      const part = await findComponentId(untested, 'Payments API');
+
+      const sent = await untested.submit(html, newDowntimeMarker, { name: 'Upgrade', part });
+
+      expect(readMain(await untested.follow(sent))).toContain('Nobody is told.');
+      await release(untested);
+      expect(await countRecipients(untested)).toBe(0);
+    } finally {
+      await untested.close();
+    }
+  });
+
+  it('promises no reminder that the clock skips after a new message or a recent one', async () => {
+    const startMs = screens.access.clock.now().getTime() + 90 * minuteMs;
+    const window = { scheduledFor: startMs, scheduledUntil: startMs + hourMs };
+    const address = await planDowntime(screens, { ...window, isTellingWanted: false });
+    const html = await screens.open(`${address}?edit=details`);
+    expect(readMain(html)).toContain('told of a new message, 1 hour before, at the start');
+    const held = await screens.submit(html, changeMarker, { message: 'It is later.', name: '' });
+    expect(held.status).toBe(422);
+    const again = await held.text();
+    expect(readMain(again)).toContain('told of a new message, at the start and at the end.');
+
+    await screens.submit(again, changeMarker, { name: 'Upgrade' });
+    const saved = readMain(await screens.open(address));
+    expect(saved).toContain('Subscribers are told.');
+    expect(saved).not.toContain('are reminded');
+    expect(readMain(await screens.open(`${address}?edit=details`))).not.toContain('1 hour before,');
+  });
+
+  it('says of a component that joins or leaves exactly whom the press tells', async () => {
+    await addPeople(screens, 'hooks', 1, 'Webhooks');
+    const address = await planDowntime(screens);
+    await release(screens);
+    screens.wait(1);
+    const [api, hooks] = [
+      await findComponentId(screens, 'Payments API'),
+      await findComponentId(screens, 'Webhooks'),
+    ];
+    const html = await screens.open(`${address}?edit=details`);
+    const { path, form } = fillForm(html, changeMarker, {});
+    form.append('part', hooks);
+    const joined = await screens.send(path, form);
+    expect(readMain(await screens.follow(joined))).toContain('Saved. It is on the page');
+    expect(readMain(await screens.follow(joined))).toContain('1 person is being told.');
+    await release(screens);
+    expect(await countRecipients(screens)).toBe(413);
+
+    screens.wait(1);
+    const next = fillForm(await screens.open(`${address}?edit=details`), changeMarker, {});
+    next.form.delete('part', api);
+    next.form.set('message', 'Only the webhooks.');
+    next.form.set('name', '');
+    const held = await (await screens.send(next.path, next.form)).text();
+    expect(readMain(held)).toContain('413 people will be told of a new message');
+    const sent = await screens.submit(held, changeMarker, { name: 'Upgrade' });
+    expect(readMain(await screens.follow(sent))).toContain('413 people are being told.');
   });
 
   it('says on each button of one press whom it tells, and tells them', async () => {

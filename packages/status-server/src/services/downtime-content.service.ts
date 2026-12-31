@@ -213,6 +213,7 @@ ${message}</textarea></div>`,
         telling?.offer ?? null,
         {
           ...{ startMs: scheduledFor, nowMs: view.nowMs, isNew: false, isTelling: false },
+          ...{ hasNews: false, newsMs: telling?.newsMs ?? null },
           telling: steps.telling,
         },
         true,

@@ -40,6 +40,7 @@ const downtimeUpdateDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
 const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
   ['editUpdate', incidentDeeds.corrected],
   ['delete', incidentDeeds.deleted],
+  ['withdrawPostmortem', incidentDeeds.postmortemWithdrawn],
   [restoreActions.takeBack, words.tookBack],
 ]);
 

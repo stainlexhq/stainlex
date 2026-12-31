@@ -23,6 +23,21 @@ interface IComponentIdRow {
 }
 
 /**
+ * Picks the update of each incident and downtime that speaks for it.
+ *
+ * @param updates - updates, the newest first.
+ * @returns the newest of each, in the same order.
+ */
+export function listNewest(updates: readonly IUntoldUpdate[]): IUntoldUpdate[] {
+  const seenEventIds = new Set<string>();
+  return updates.filter(({ eventId }) => {
+    const isNewest = !seenEventIds.has(eventId);
+    seenEventIds.add(eventId);
+    return isNewest;
+  });
+}
+
+/**
  * Finds the updates that were published without the admin, and has people told of them once a person says so (F50, design part 1
  * §5.4).
  *
@@ -72,13 +87,13 @@ export class UntoldUpdatesService {
    * @param request - who says so.
    * @param nowMs - now.
    * @param seenIds - the updates that were on the screen. One that came since is asked about anew.
+   * @returns of how many of them people are told; 0 when somebody else decided against it first, or they are no news any more.
    */
-  async tell(request: IContentRequest, nowMs: number, seenIds: readonly string[]): Promise<void> {
+  async tell(request: IContentRequest, nowMs: number, seenIds: readonly string[]): Promise<number> {
     const { change } = request;
     const updates = await this.listUpdates(change.pageId, nowMs);
     const seen = updates.filter(({ id, isNews }) => isNews && seenIds.includes(id));
-    const newestByEvent = new Map(seen.toReversed().map((update) => [update.eventId, update]));
-    for (const { eventId, eventKind, id } of newestByEvent.values()) {
+    for (const { eventId, eventKind, id } of listNewest(seen)) {
       const { downtimes, incidents } = this.content;
       const service = eventKind === EventKind.maintenance ? downtimes : incidents;
       // Each is a change of its own. What was on the screen besides does not matter for it.
@@ -86,6 +101,11 @@ export class UntoldUpdatesService {
       await service.editUpdate(own, eventId, id, { isTellingWanted: true });
     }
     await this.leave(seenIds);
+    const told = await this.store.reader.readAll<object>({
+      sql: "SELECT 1 FROM notice WHERE kind = 'update' AND id IN (SELECT value FROM json_each(?1))",
+      values: [JSON.stringify(seenIds)],
+    });
+    return told.length;
   }
 
   /**

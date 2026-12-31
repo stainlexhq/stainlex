@@ -10,6 +10,7 @@ import {
   linkedPageListPath,
   renderGroupSuggestions,
   renderLinkedState,
+  toFoundFieldNames,
   toHost,
 } from './linked-page-facts.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -41,7 +42,7 @@ export class LinkedPageFoundContentService {
   renderContent(view: ILinkedPageScreenView, rows: readonly IFoundRow[]): SafeHtml {
     const readyCount = rows.filter(isReady).length;
     const isFormNeeded = rows.some(({ found }) => found.refusal === null);
-    const drawn = safeHtml`${rows.map((row, place) => this.renderRow(row, place))}`;
+    const drawn = safeHtml`${rows.map((row) => this.renderRow(row))}`;
     const hint =
       readyCount === 0 ? '' : safeHtml`<span class="small muted">${words.changeable}</span>`;
     return safeHtml`<div class="columns"><div class="stack"><section class="panel"><div class="panel-header"><h2 class="panel-title">${readyCount === 0 ? words.nothingReady : words.ready}</h2>${hint}</div>
@@ -57,32 +58,29 @@ ${drawn}<div class="form-send"><p>${words.addWill}</p><button class="button">${w
   }
 
   /** @returns one address: its state and its fields, the offer of a link, or why it cannot be added. */
-  private renderRow(row: IFoundRow, place: number): SafeHtml {
+  private renderRow(row: IFoundRow): SafeHtml {
     const { refusal, typedUrl } = row.found;
     const head = renderHead(row);
     if (refusal !== null) {
       return safeHtml`<div class="found-row">${head}<p>${refusal}</p></div>
 `;
     }
-    const fields =
-      row.name === null ? this.renderLinkOffer(row, place) : this.renderFields(row, place);
+    const fields = row.name === null ? this.renderLinkOffer(row) : this.renderFields(row);
     return safeHtml`<div class="found-row"><input type="hidden" name="address" value="${typedUrl}">${head}${fields}</div>
 `;
   }
 
-  private renderFields(
-    { groupError, groupName, name, nameError }: IFoundRow,
-    place: number,
-  ): SafeHtml {
+  private renderFields({ found, groupError, groupName, name, nameError }: IFoundRow): SafeHtml {
     const { forms } = this.tools;
+    const names = toFoundFieldNames(found.typedUrl);
     const { name: maxLength } = componentTextLimits;
     const nameField = forms.renderTextField({
-      ...{ name: `name-${String(place)}`, label: words.name, value: name ?? '' },
+      ...{ name: names.name, label: words.name, value: name ?? '' },
       ...{ maxLength, isRequired: true },
       ...(nameError === undefined ? {} : { error: nameError }),
     });
     const groupField = forms.renderTextField({
-      ...{ name: `group-${String(place)}`, label: words.group, value: groupName },
+      ...{ name: names.group, label: words.group, value: groupName },
       ...{ maxLength, isRequired: false, suggestionsId: groupSuggestionsId },
       ...(groupError === undefined ? {} : { error: groupError }),
     });
@@ -90,9 +88,9 @@ ${drawn}<div class="form-send"><p>${words.addWill}</p><button class="button">${w
   }
 
   /** @returns why there is no state, and the box that adds the page all the same. */
-  private renderLinkOffer({ isLinkOnly }: IFoundRow, place: number): SafeHtml {
+  private renderLinkOffer({ found, isLinkOnly }: IFoundRow): SafeHtml {
     const box = this.tools.forms.renderSwitch({
-      name: `link-${String(place)}`,
+      name: toFoundFieldNames(found.typedUrl).link,
       label: words.linkOnly,
       isOn: isLinkOnly,
     });
@@ -101,10 +99,10 @@ ${drawn}<div class="form-send"><p>${words.addWill}</p><button class="button">${w
 
   /** @returns the lines as readers will see them. The script keeps the names in step with the fields. */
   private renderPreview(rows: readonly IFoundRow[]): SafeHtml {
-    const lines = rows.flatMap((row, place) =>
+    const lines = rows.flatMap((row) =>
       isReady(row)
         ? [
-            safeHtml`<li><b data-mirror="name-${String(place)}">${row.name ?? ''}</b>${renderFoundState(row)}</li>`,
+            safeHtml`<li><b data-mirror="${toFoundFieldNames(row.found.typedUrl).name}">${row.name ?? ''}</b>${renderFoundState(row)}</li>`,
           ]
         : [],
     );

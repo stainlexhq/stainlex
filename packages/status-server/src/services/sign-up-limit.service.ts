@@ -9,6 +9,20 @@ import type { ISignUpLimitParts } from '../interfaces/i-sign-up-limit-parts.js';
 import { toAddressBlock } from './address-block.function.js';
 import { formatMoment } from './format-moment.function.js';
 
+/** The ways to become a subscriber that are counted for the whole page, each by itself. */
+const pageCounts = {
+  signUp: {
+    ...{ bucket: 'signUpPage', rate: signUpRates.page },
+    ...{ reportBucket: 'signUpPauseReport', alert: subscriberWords.pauseAlert },
+  },
+  invite: {
+    ...{ bucket: 'invitePage', rate: signUpRates.invites },
+    ...{ reportBucket: 'invitePauseReport', alert: subscriberWords.invitePauseAlert },
+  },
+} as const;
+
+type PageWay = keyof typeof pageCounts;
+
 /**
  * Keeps anybody from having us write to thousands of strangers (F50, design part 2 §10.1). The limit for one address is with
  * `AddressMailLimitService`.
@@ -44,31 +58,44 @@ export class SignUpLimitService {
    * @throws {RequestRefusedException} 429 with `Retry-After` while sign-up is paused.
    */
   async countSignUp(): Promise<void> {
+    await this.countForPage('signUp');
+  }
+
+  /**
+   * Counts somebody whom the API asks to confirm, and tells the team when there are too many: a key may have leaked.
+   *
+   * @throws {RequestRefusedException} 429 with `Retry-After` while nobody can be added by the API. The form on the page goes on.
+   */
+  async countInvite(): Promise<void> {
+    await this.countForPage('invite');
+  }
+
+  private async countForPage(way: PageWay): Promise<void> {
+    const { bucket, rate } = pageCounts[way];
     try {
-      await this.parts.rateLimits.count(signUpRates.page, ['signUpPage']);
+      await this.parts.rateLimits.count(rate, [bucket]);
     } catch (error) {
       if (error instanceof RequestRefusedException) {
         const waitSeconds = Number(error.headers.get('Retry-After'));
-        this.parts.runAfterAnswer(() => this.reportPause(waitSeconds));
+        this.parts.runAfterAnswer(() => this.reportPause(way, waitSeconds));
       }
       throw error;
     }
   }
 
   /** Tells the team once an hour, in the log too. It never rejects: nobody waits for it. */
-  private async reportPause(waitSeconds: number): Promise<void> {
+  private async reportPause(way: PageWay, waitSeconds: number): Promise<void> {
     const { alerts, clock, rateLimits, reportFailure } = this.parts;
-    const { maxRequests } = signUpRates.page;
+    const { alert, rate, reportBucket } = pageCounts[way];
+    const { maxRequests } = rate;
     // Without the database the message may come twice, which is better than never.
     const isFirst = await rateLimits
-      .isWithinRate(signUpRates.pauseReport, ['signUpPauseReport'])
+      .isWithinRate(signUpRates.pauseReport, [reportBucket])
       .catch(() => true);
     if (!isFirst) return;
     const until = formatMoment(clock.now().getTime() + waitSeconds * 1_000);
-    reportFailure(
-      logLine`Sign-up for status updates is paused until ${until}: ${maxRequests} in an hour`,
-    );
-    const { text, title } = subscriberWords.pauseAlert;
+    reportFailure(logLine`${alert.title} until ${until}: ${maxRequests} in an hour`);
+    const { text, title } = alert;
     await alerts.tell({ title, text: text(maxRequests, until), link: null });
   }
 }

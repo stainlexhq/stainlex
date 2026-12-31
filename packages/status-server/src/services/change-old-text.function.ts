@@ -48,13 +48,16 @@ const formatters: Record<ChangeTextFormat, (text: string, view: IChangeLogView) 
   [ChangeTextFormat.theme]: (text) => settingsWords.fields.themes[text as PageTheme],
 };
 
+/** What takes something away as a whole. */
+const deletingActions: ReadonlySet<string> = new Set(['delete', 'withdrawPostmortem']);
+
 /** @returns the old values to show: of a deletion all, else those that are another now and that its sentence does not name. */
 function listOldTexts(change: IChangeRecord): readonly IChangeText[] {
   const { action, replacedTexts } = change;
   if (isStatusChange(change)) {
     return [];
   }
-  if (action === 'delete') {
+  if (deletingActions.has(action)) {
     return replacedTexts;
   }
   const changed = new Set(listChangedFields(change));
@@ -69,7 +72,7 @@ function listOldTexts(change: IChangeRecord): readonly IChangeText[] {
  * @returns the block; nothing for a change that replaced nothing. Only the fields of `changeLogFields` are in it.
  */
 export function renderOldText(change: IChangeRecord, view: IChangeLogView): SafeHtml | string {
-  const title = change.action === 'delete' ? words.whatWasDeleted : words.before;
+  const title = deletingActions.has(change.action) ? words.whatWasDeleted : words.before;
   return renderTexts(title, change.target.kind, listOldTexts(change), view);
 }
 

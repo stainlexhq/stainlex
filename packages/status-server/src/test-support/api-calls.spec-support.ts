@@ -1,4 +1,5 @@
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
+import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { FakeHttpRequester } from './tick-world.spec-support.js';
 import { hashText } from '../services/hash-text.function.js';
@@ -56,6 +57,8 @@ export class ApiCalls {
     readonly handler: RequestHandlerService,
     /** The key that every call has unless it says otherwise: one that may write. */
     readonly key: string,
+    /** What the team was told. */
+    readonly alerts: readonly ITeamAlert[] = [],
   ) {}
 
   /**
@@ -76,8 +79,15 @@ export class ApiCalls {
           subscriberUrl: subscriberOrigin,
         }
       : {};
-    const handler = await access.buildAdminHandler({ doctor, ...mail, ...hostOptions });
-    return new ApiCalls(screens, handler, key);
+    const alerts: ITeamAlert[] = [];
+    const tell = (alert: ITeamAlert): Promise<boolean> => Promise.resolve(alerts.push(alert) > 0);
+    const handler = await access.buildAdminHandler({
+      doctor,
+      alerts: { tell },
+      ...mail,
+      ...hostOptions,
+    });
+    return new ApiCalls(screens, handler, key, alerts);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

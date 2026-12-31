@@ -251,6 +251,22 @@ function defineAutomaticTellingTests(databases: IStatusStoreDatabases): void {
     expect(await playOutage(await openWithPerson(databases), false, turn(true))).toEqual([]);
   });
 
+  it('tells nobody of an incident that comes back once a component may not tell any more', async () => {
+    for (const isStillTold of [true, false]) {
+      const servers = await openWithPerson(databases);
+      const { componentId, firstClockwork, secondContent } = servers;
+      const heard = await playOutage(servers, true);
+      const request = describeRequest('turn');
+      await secondContent.components.change(request, componentId, { isAutomaticTold: isStillTold });
+      const failingSince = startMs + 20 * minuteMs;
+      await follow(servers, [describeSignal(componentId, { failingSince })], 23);
+      await publishAll(servers.database);
+      await firstClockwork.noticeRelease.releaseDue('page');
+      const back = isStillTold ? ['investigating at 23'] : [];
+      expect(await readTold(servers)).toEqual([...heard, ...back]);
+    }
+  });
+
   it('tells of an incident of two components only when both may', async () => {
     for (const isOtherTold of [false, true]) {
       const servers = await openWithPerson(databases);

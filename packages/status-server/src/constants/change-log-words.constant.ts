@@ -25,6 +25,7 @@ const incidentDeeds = {
   resolved: { before: 'resolved' },
   postmortemPublished: { before: 'published the postmortem of' },
   postmortemCorrected: { before: 'corrected the postmortem of' },
+  postmortemWithdrawn: { before: 'took back the postmortem of' },
   ...{ posted, corrected, deleted },
 } satisfies Record<string, IChangeDeed>;
 

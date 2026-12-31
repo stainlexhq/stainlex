@@ -264,7 +264,12 @@ export class EmergencyPublishService {
   /** Draws the page. What only the admin can draw stays as `publish.json` lists it. */
   private drawPlan({ state }: IEmergencyStart, model: ISiteModel): Promise<IPublishPlan> {
     const keptFiles = selectOldFiles(state.manifest.files);
-    return this.services.plans.drawPlan(model, { files: [], keptFiles, isChanged: false });
+    return this.services.plans.drawPlan(model, {
+      files: [],
+      keptFiles,
+      isChanged: false,
+      isTextWithdrawn: false,
+    });
   }
 
   /** Does something, and gives the line to run when the page is of a newer version. */

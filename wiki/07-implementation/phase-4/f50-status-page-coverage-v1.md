@@ -97,7 +97,7 @@ to build.
 | SP-43 | Template variables from PagerDuty | R3 | Alert fields fill a template, from any alert source | Not only PagerDuty; the monitor fills the component name from Preview on |
 | SP-44 | Backfilled incidents | Preview | Same, silent | May name components by API as well, and then counts in uptime |
 | SP-45 | Postmortems | Core | Same, in Markdown; imported ones are shown |  |
-| SP-46 | Postmortem drafts and revert | R2 | Same |  |
+| SP-46 | Postmortem drafts and revert | R2 | Same; taking one back is in Core |  |
 | SP-47 | Postmortem notification | R2 | Same, by email; not by SMS |  |
 | SP-48 | Open-incident reminders to the team | Preview | Same choices | Goes on every 24 hours after the last one |
 | SP-49 | Incident metadata | R2 | Same, in the API. The import stores it from Core on |  |

@@ -14,6 +14,7 @@ import type { AdminFormService } from './admin-form.service.js';
 import { renderIcon } from './admin-icon.function.js';
 import { formatDay } from './format-day.function.js';
 import { renderPanel } from './incident-facts.function.js';
+import { toSignInAddress } from './return-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** How many people one part of the list has. */
@@ -40,12 +41,21 @@ export function toSubscriberPath(id: string): string {
   return `${subscribersPath}?${new URLSearchParams({ person: id }).toString()}`;
 }
 
-/** @returns the address of a list. */
-function toListPath({ channel, state }: ISubscriberFilter, pageNumber = 1): string {
+/**
+ * @returns the address of a list, or of the part of it beside somebody. It names them by when they came and their id, and not by
+ *   a number: that would leave out as many people as have left since.
+ */
+function toListPath(
+  { channel, state }: ISubscriberFilter,
+  way?: 'newer' | 'older',
+  person?: IListedSubscriber,
+): string {
   const query = new URLSearchParams({
     ...(channel === undefined ? {} : { channel }),
     ...(state === undefined ? {} : { state }),
-    ...(pageNumber === 1 ? {} : { page: String(pageNumber) }),
+    ...(way === undefined || person === undefined
+      ? {}
+      : { [way]: `${String(person.createdAt)}-${person.id}` }),
   }).toString();
   return query === '' ? subscribersPath : `${subscribersPath}?${query}`;
 }
@@ -76,6 +86,17 @@ export class SubscriberContentService {
   }
 
   /**
+   * Draws what an owner sees in the place of the list whose sign-in is old.
+   *
+   * @param path - the address of the screen, to come back to.
+   * @returns the panel, with the way to a new sign-in.
+   */
+  renderSignInAgain(path: string): SafeHtml {
+    const { button, text } = words.signInAgain;
+    return safeHtml`<section class="panel"><p class="panel-body small">${text}</p><div class="panel-footer actions"><a class="button" href="${toSignInAddress(path)}">${button}</a></div></section>`;
+  }
+
+  /**
    * Draws the search. It is sent as a form and not as an address, so that no log keeps what was typed.
    *
    * @param view - who looks.
@@ -97,12 +118,11 @@ export class SubscriberContentService {
    * @returns the panel.
    */
   renderList(view: ISubscriberView, list: ISubscriberListView): SafeHtml {
-    const { filter, pageNumber, subscribers, total } = list;
+    const { filter, firstNumber: first, subscribers, total } = list;
     const { channel, state, text } = filter;
     if (total === 0) return this.renderNobody(filter);
     const isSearch = text !== undefined;
     const title = state === undefined ? words.list.title : this.nameList(channel, state);
-    const first = (pageNumber - 1) * subscribersInList + 1;
     const range = words.list.range(first, first + subscribers.length - 1, total);
     const isCut = isSearch && total > subscribers.length;
     return safeHtml`<section class="panel"><div class="panel-header"><h2 class="panel-title">${isSearch ? words.find.title : title}</h2><span class="small muted">${range}</span></div>
@@ -150,13 +170,22 @@ ${this.renderPaging(list)}`;
   }
 
   /** @returns the ways to the parts beside this one, and from a narrowed list back to everybody. A search has one part. */
-  private renderPaging({ filter, pageNumber, total }: ISubscriberListView): SafeHtml | string {
+  private renderPaging({
+    filter,
+    firstNumber,
+    subscribers,
+    total,
+  }: ISubscriberListView): SafeHtml | string {
     const isNarrowed = filter.state !== undefined || filter.text !== undefined;
-    const isLast = filter.text !== undefined || pageNumber * subscribersInList >= total;
+    const isLast = filter.text !== undefined || firstNumber + subscribers.length > total;
     const links: ReadonlyArray<readonly [string, string]> = [
       ...(isNarrowed ? [[words.list.everybody, subscribersPath] as const] : []),
-      ...(pageNumber > 1 ? [[words.list.newer, toListPath(filter, pageNumber - 1)] as const] : []),
-      ...(isLast ? [] : [[words.list.older, toListPath(filter, pageNumber + 1)] as const]),
+      ...(firstNumber > 1
+        ? [[words.list.newer, toListPath(filter, 'newer', subscribers[0])] as const]
+        : []),
+      ...(isLast
+        ? []
+        : [[words.list.older, toListPath(filter, 'older', subscribers.at(-1))] as const]),
     ];
     if (links.length === 0) return '';
     const buttons = links.map(

@@ -15,7 +15,8 @@ import {
 
 import { tellWords } from './tell-words.js';
 import { readAudience, showSentence } from './tell-people.js';
-import { countPeople, describeDowntimeTold } from './tell-text.js';
+import type { IDowntimeNews } from '../interfaces/i-downtime-telling.js';
+import { countPeople, describeDowntimeTold, findDowntimeNews } from './tell-text.js';
 import { toWillName } from './will-name.js';
 
 /** The browser's own clock: the form is about the person's now. The server decides with its own. */
@@ -199,6 +200,19 @@ function showBeside(form: HTMLFormElement, window: IReadWindow | null): void {
   showTold(form, window);
 }
 
+/** @returns what saving the form has people told of, as the server finds it. */
+function readNews(form: HTMLFormElement, componentIds: readonly string[]): IDowntimeNews {
+  const readMessage = (name: string): string => readField(form, name).replaceAll('\r\n', '\n');
+  const seenIds = readField(form, 'seen-parts').split(' ');
+  const isNewsTold = form.dataset.new === undefined && readField(form, 'isTelling') !== '';
+  return findDowntimeNews(
+    { message: readMessage('message'), componentIds },
+    isNewsTold
+      ? { message: readMessage('seen-message'), componentIds: seenIds.filter((id) => id !== '') }
+      : null,
+  );
+}
+
 /** Says who is told and when, under the form and beside it. */
 function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
   const audience = readAudience(form);
@@ -208,7 +222,9 @@ function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
   const ids = listBoxes(form)
     .filter(({ checked }) => checked)
     .map(({ value }) => value);
-  const count = countPeople(audience, ids);
+  const news = readNews(form, ids);
+  const count = countPeople(audience, news.componentIds);
+  const { news: newsText } = form.dataset;
   const isOn = (name: string): boolean => readField(form, name) !== '';
   const told = describeDowntimeTold(
     { count: count ?? 0 },
@@ -217,6 +233,9 @@ function showTold(form: HTMLFormElement, window: IReadWindow | null): void {
       nowMs: Date.now(),
       isNew: form.dataset.new !== undefined,
       isTelling: isOn('isTelling'),
+      hasNews: news.hasNews,
+      newsMs: newsText === undefined ? null : Number(newsText),
+      laterCount: countPeople(audience, ids) ?? 0,
       telling: {
         isReminding: isOn('isReminding'),
         isTellingStart: isOn('isTellingStart'),

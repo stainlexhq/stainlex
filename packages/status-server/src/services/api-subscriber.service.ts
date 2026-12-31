@@ -69,6 +69,13 @@ export class ApiSubscriberService {
   }
 
   private async list({ pageId, query }: IApiCall): Promise<Response> {
+    const after = query.get('after');
+    if (after !== null) {
+      const filter = { ...readFilter(query), text: query.get('q') ?? '' };
+      const { count } = this.parts.ranges.readRange(query, 'limit', 0);
+      const next = await this.parts.lists.listAfter(pageId, filter, after, count);
+      return Response.json(next.map(toApiSubscriber));
+    }
     const field = readChoice(query, 'sort_field', choices.sortField) ?? SubscriberSortField.address;
     const { subscribers } = await this.parts.lists.list(pageId, {
       ...{ ...readFilter(query), ...this.parts.ranges.readRange(query, 'limit', 0) },

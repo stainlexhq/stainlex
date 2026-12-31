@@ -47,7 +47,7 @@ export class ApiEventReaderService {
    */
   async readWritten(
     pageId: string,
-    { atMs, target }: Pick<IChangeRecord, 'atMs' | 'target'>,
+    { revision, target }: Pick<IChangeRecord, 'revision' | 'target'>,
   ): Promise<IApiIncident & Pick<IApiIncidentChangeResult, 'people_told'>> {
     const event = await this.content.events.read(pageId, target.id);
     if (event === null) {
@@ -55,7 +55,7 @@ export class ApiEventReaderService {
     }
     const [incident, people_told] = await Promise.all([
       this.mapper.mapEvent(pageId, event),
-      this.tells.countTold(pageId, target.id, atMs),
+      this.tells.countTold(target.id, revision),
     ]);
     return { ...incident, people_told };
   }

@@ -5,6 +5,8 @@ export const apiSubscriberWords = {
   noPage: 'There is no status page yet.',
   askedBefore:
     'Nothing was saved, because this address was asked to confirm a short while ago. It gets one such email in 10 minutes and three in 24 hours.',
+  tooMany: (count: number): string =>
+    `Nothing was saved, because the API asked ${String(count)} people within an hour to confirm. Send it again after the seconds in Retry-After.`,
   present: (id: string): string =>
     `Nothing was saved, because this address is subscribed already, with the id ${id}.`,
   left: 'Nothing was saved, because this person has left or was deleted. Only they can sign up again, on the status page.',

@@ -553,4 +553,24 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     const kept = await restored.content.postmortems.read('page', reopened);
     expect(kept?.text).toBe('Known to the backup.');
   });
+
+  it('does not bring back a postmortem that was taken back after the backup', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { incidents, postmortems } = live.content;
+    const id = await openIncident(live.content, 'Over');
+    await incidents.update(next(), id, { state: IncidentState.resolved, message: 'It is over.' });
+    await postmortems.publish(next(), id, 'Too much was said.');
+    await live.publish();
+    const backup = await page.database.backUp();
+    await postmortems.withdraw(next(), id);
+    await live.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+    expect(await restored.content.postmortems.read('page', id)).toBeNull();
+    const files = [...target.files.values()].map(({ bytes }) => new TextDecoder().decode(bytes));
+    expect(files.filter((file) => file.includes('Too much was said.'))).toEqual([]);
+  });
 });

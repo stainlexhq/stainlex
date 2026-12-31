@@ -62,4 +62,6 @@ export enum ChangeRefusal {
   templateStateUnusable = 'templateStateUnusable',
   /** An incident that is not resolved takes no postmortem. */
   postmortemTooEarly = 'postmortemTooEarly',
+  /** There is no postmortem to take back. */
+  postmortemMissing = 'postmortemMissing',
 }

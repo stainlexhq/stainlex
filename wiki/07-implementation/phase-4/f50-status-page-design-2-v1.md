@@ -159,8 +159,8 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 - **With Core: tell subscribers** is ticked by default and shows the number of people. It works without a component too:
   those who follow the whole page are told. Statuspage cannot do that.
 - **With Core: templates** with a name, title, text, state and components, and a **postmortem**, one Markdown text on a
-  resolved incident. Imported ones need both. Folders, ready-made texts, taking a postmortem back and telling people
-  about it are R2. As built (1804): readers see it only while the incident is resolved (appendix 2 §I).
+  resolved incident. Imported ones need both. Folders, ready-made texts, drafts of a postmortem and telling people
+  about it are R2. As built (1804): readers see it only while the incident is resolved, and it can be taken back (appendix 2 §I).
 
 ## 8. Planned downtime
 

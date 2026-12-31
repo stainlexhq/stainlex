@@ -596,4 +596,21 @@ describe('the times that the API for incidents takes (F50, task 1761)', () => {
     });
     expect(await readContent()).toEqual(before);
   });
+
+  it('takes a postmortem back as Statuspage does, once and for a repeated call', async () => {
+    const { body } = await openIncident({ status: 'resolved' });
+    const { postmortems } = api.screens.content;
+    await postmortems.publish(api.screens.asMember('owner'), body.id, 'Too much was said.');
+    const call = {
+      ...{ method: 'DELETE', path: `/incidents/${body.id}/postmortem` },
+      headers: { 'Idempotency-Key': 'too much' },
+    };
+    const answer = await api.call(call);
+    expect([answer.status, answer.body]).toEqual([204, null]);
+    expect(await postmortems.read('page', body.id)).toBeNull();
+    expect((await api.call(call)).status).toBe(204);
+    expect((await api.call({ ...call, headers: {} })).status).toBe(404);
+    const nowhere = { method: 'DELETE', path: '/incidents/nowhere00000/postmortem' };
+    expect((await api.call(nowhere)).status).toBe(404);
+  });
 });

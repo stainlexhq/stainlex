@@ -12,7 +12,10 @@ import type { SafeHtml } from './safe-html.function.js';
 
 const { delete: words } = incidentWords;
 
-/** Draws the question before an incident is deleted (F50, look guide §8.3), which asks for its title. */
+/**
+ * Draws the questions before something leaves the page (F50, look guide §8.3): an incident, for which its title is asked, and its
+ * postmortem.
+ */
 export class IncidentDeletionService {
   /**
    * @param forms - draws the field.
@@ -22,6 +25,27 @@ export class IncidentDeletionService {
     private readonly forms: AdminFormService,
     private readonly changeForms: ChangeFormService,
   ) {}
+
+  /**
+   * Draws the question before a postmortem is taken back, folded away until somebody wants it. It needs no fresh sign-in, as
+   * correcting it needs none: a text that should not be there must go quickly, and the change log keeps it.
+   *
+   * @param view - who looks, and the page.
+   * @param incident - the incident.
+   * @returns the question; nothing for somebody who may not change anything.
+   */
+  renderWithdrawal(
+    { isEditor, member, page }: IIncidentScreenView,
+    incident: IIncident,
+  ): SafeHtml | string {
+    if (!isEditor) return '';
+    const { button, question, summary, will } = incidentWords.postmortem.withdraw;
+    return renderConfirm(this.forms, {
+      ...{ path: toIncidentPath(incident), member, summary, question, text: will },
+      hiddenFields: this.changeForms.createFields(page, { action: 'withdrawPostmortem' }),
+      ...{ buttonLabel: button, isOpen: false, isRecentSignInNeeded: false },
+    });
+  }
 
   /**
    * Draws the question, folded away until somebody wants it.

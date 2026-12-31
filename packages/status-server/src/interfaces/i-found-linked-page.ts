@@ -56,6 +56,16 @@ export interface IFoundRow {
   groupError?: string;
 }
 
+/** The names of the fields that belong to one address on the screen. */
+export interface IFoundFieldNames {
+  /** What the page is called. */
+  readonly name: string;
+  /** Its group. */
+  readonly group: string;
+  /** The box that adds it as a link without a state. */
+  readonly link: string;
+}
+
 /** One address of the sent form, as the person left it. */
 export type ISentRow = Pick<IFoundRow, 'name' | 'groupName' | 'isLinkOnly'> &
   Pick<IFoundLinkedPage, 'typedUrl'>;

@@ -205,6 +205,14 @@ export const apiIncidentDocs: IApiResourceDoc = {
       answer: correctedUpdate,
     },
     {
+      ...{ id: 'deletePostmortem', method: 'delete', scope: write },
+      path: '/incidents/{incident_id}/postmortem',
+      title: 'Take a postmortem back',
+      text: 'Takes it off the page and out of the feeds. The incident stays, and the change log keeps the text. A postmortem is written in the admin.',
+      parameters: incidentId,
+      answer: { status: 204, text: 'It is gone. The answer has no body.' },
+    },
+    {
       ...{ id: 'extendDowntime', method: 'post', path: '/incidents/{incident_id}/extend' },
       ...{ scope: write, title: 'Give downtime another end' },
       text: 'For planned downtime only. What happens by itself at the end moves with it. Statuspage has no such call.',

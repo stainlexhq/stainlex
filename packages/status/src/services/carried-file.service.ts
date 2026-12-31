@@ -20,14 +20,15 @@ export class CarriedFileService implements Pick<OldFileService, 'resolveOldFiles
 
   /** @inheritDoc */
   async resolveOldFiles(start: IPublishStart, model: ISiteModel): Promise<IOldFiles> {
-    const { files, isChanged, keptFiles } = await this.oldFiles.resolveOldFiles(start, model);
+    const old = await this.oldFiles.resolveOldFiles(start, model);
+    const { files, isChanged, keptFiles } = old;
     const drawnKeys = new Set(files.map(({ key }) => key));
     const carriedFiles = Object.fromEntries(
       Object.entries(this.carriedFiles).filter(([key]) => !drawnKeys.has(key)),
     );
     const publishedFiles = start.state.manifest?.files ?? {};
     return {
-      files,
+      ...old,
       keptFiles: { ...carriedFiles, ...keptFiles },
       isChanged: isChanged || Object.keys(carriedFiles).some((key) => !(key in publishedFiles)),
     };
