@@ -106,6 +106,11 @@ export const changeLogWords = {
     before: `downloaded the list of all subscribers (${count})`,
     isAlone: true,
   }),
+  /** @returns what is said of an import of subscribers, and of how many of them are asked first. */
+  importedSubscribers: (count: string, askedCount: string): IChangeDeed => ({
+    before: `imported subscribers (${count}${askedCount === '0' ? '' : `, ${askedCount} to be asked first`})`,
+    isAlone: true,
+  }),
   putSubscriberBack: { before: 'put the subscriber', after: 'back' },
   members: {
     join: { before: 'signed in for the first time, and is a new member', isAlone: true },

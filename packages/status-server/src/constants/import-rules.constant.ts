@@ -15,3 +15,6 @@ export const importRules = {
 
 /** The screen of the import (F50, design appendix §D, screen 11). */
 export const importPath = '/import';
+
+/** How many people of a list are in memory at once, and in one write: some milliseconds, after which the server does other things. */
+export const subscribersAtOnce = 100;

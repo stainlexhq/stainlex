@@ -133,14 +133,18 @@ describe('the API for subscribers (F50, task 1795)', () => {
 
   it('has every key of the recorded answers', async () => {
     const { body, status } = await create({ email: ada });
-    const { state, ...made } = body as IApiSubscriber & { publishing_problem?: null };
+    const {
+      state,
+      whole_page: isWholePage,
+      ...made
+    } = body as IApiSubscriber & { publishing_problem?: null };
     delete made.publishing_problem;
     const types = Object.entries(made).map(([key, value]: [string, unknown]) => {
       if (value === null) return [key, 'null'];
       return [key, Array.isArray(value) ? 'list' : typeof value];
     });
 
-    expect([status, state]).toEqual([201, 'unconfirmed']);
+    expect([status, state, isWholePage]).toEqual([201, 'unconfirmed', true]);
     expect(Object.fromEntries(types)).toEqual(documentedSubscriber);
     const count = await call<IApiSubscriberCount>({ path: '/subscribers/count' });
     expect(Object.keys(count.body)).toEqual(countKeys);
@@ -180,17 +184,27 @@ describe('the API for subscribers (F50, task 1795)', () => {
     expect((await call({ path: '/subscribers?state=held' })).status).toBe(400);
   });
 
+  it('does not take a choice that is gone for the whole page', async () => {
+    await addPeople(`email ${ada} active`);
+    await write('UPDATE subscriber SET isWholePage = 0');
+    expect((await call({ path: '/subscribers/person0' })).body).toMatchObject({
+      ...{ components: [], whole_page: false },
+    });
+  });
+
   it('changes what somebody hears of, and everything without a list', async () => {
     await addPeople(`email ${ada} active`);
     const webhooksId = (await api.screens.find('Webhooks')).id;
     const change = (body: object): Promise<ITestAnswer<IApiSubscriber>> =>
       call({ method: 'PATCH', path: '/subscribers/person0', body });
 
-    expect((await change({ component_ids: [webhooksId] })).body.components).toEqual([webhooksId]);
+    expect((await change({ component_ids: [webhooksId] })).body).toMatchObject({
+      ...{ components: [webhooksId], whole_page: false },
+    });
     expect(await read('SELECT isWholePage FROM subscriber')).toEqual([{ isWholePage: 0 }]);
     expect((await change({ component_ids: [] })).status).toBe(422);
     expect((await change({ component_ids: ['nowhere'] })).status).toBe(422);
-    expect((await change({})).body.components).toEqual([]);
+    expect((await change({})).body).toMatchObject({ components: [], whole_page: true });
     expect(await read('SELECT isWholePage FROM subscriber')).toEqual([{ isWholePage: 1 }]);
     expect(await read('SELECT 1 FROM subscriberComponent')).toEqual([]);
     expect(

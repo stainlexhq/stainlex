@@ -21,7 +21,7 @@ export interface IStatuspageSubscriber {
   workspace_name?: string | null;
   quarantined_at: string | null;
   purge_at: string | null;
-  /** The ids of the components they chose. The reference calls it a text. Whoever chose the whole page has none. */
+  /** The ids of the components they chose. The reference calls it a text. Whoever chose the whole page lacks the field (raw 18 §5). */
   components?: string[] | null;
   created_at: string;
 }

@@ -16,6 +16,7 @@ import type { INamedThings } from '../interfaces/i-import-report.js';
 import type { StatuspageSubscriberCounts } from '../interfaces/i-statuspage-subscriber.js';
 import { formatDay } from './format-day.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
+import type { ImportSubscriberService } from './import-subscriber.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
 
 /** What the report needs of one component. */
@@ -109,10 +110,12 @@ export class ImportFactsService {
   /**
    * @param reader - counts the rows.
    * @param staging - reads single rows.
+   * @param subscribers - counts what would become of the people.
    */
   constructor(
     private readonly reader: IStatusStore['reader'],
     private readonly staging: Pick<ImportStagingService, 'list'>,
+    private readonly subscribers: Pick<ImportSubscriberService, 'count'>,
   ) {}
 
   /**
@@ -150,10 +153,11 @@ export class ImportFactsService {
       this.readOutages(importId),
       this.staging.list(importId, ImportItemKind.list, '', 100),
     ]);
+    const arrivals = await this.subscribers.count(importId);
     const counted = counts[0]?.document ?? {};
     return {
       ...{ page: page.document, zoneId: resolveImportZone(page.document.time_zone) },
-      ...{ components, events, templates, people, uptime },
+      ...{ components, events, templates, people, arrivals, uptime },
       lostOutages: toLostOutages(outages, resolveImportZone(page.document.time_zone)),
       drafts: toNamedThings(draftNames),
       metrics: toNamedThings(metrics),
@@ -237,11 +241,10 @@ export class ImportFactsService {
   private readPeople(importId: string): Promise<IImportPeopleRow[]> {
     return this.reader.readAll<IImportPeopleRow>({
       sql: `SELECT kind, documentJson ->> 'mode' AS mode, COUNT(*) AS count,
-    COUNT(CASE WHEN documentJson ->> 'created_at' < ?2 THEN 1 END) AS oldCount,
     COUNT(documentJson ->> 'endpoint') AS endpointCount
-  FROM importItem WHERE importId = ?1 AND kind IN (SELECT value FROM json_each(?3))
+  FROM importItem WHERE importId = ?1 AND kind IN (SELECT value FROM json_each(?2))
   GROUP BY kind, documentJson ->> 'mode' ORDER BY 1, 2`,
-      values: [importId, importRules.everybodyAskedSince, JSON.stringify(peopleKinds)],
+      values: [importId, JSON.stringify(peopleKinds)],
     });
   }
 

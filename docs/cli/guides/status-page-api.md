@@ -1682,9 +1682,10 @@ Somebody who gets status updates.
 - `workspace_name` (string or null): Not used here: always `null`.
 - `quarantined_at` (string or null, date-time): Since when their address refuses emails.
 - `purge_at` (string or null, date-time): When somebody whose address refuses emails is deleted.
-- `components` (list of string): The ids of the components they chose. An empty list means everything on the page.
+- `components` (list of string): The ids of the components they chose. An empty list alone does not mean everything on the page: see `whole_page`.
 - `page_access_user_id` (string or null): Not used here: always `null`.
 - `created_at` (string, date-time): When they were asked for.
+- `whole_page` (boolean): Whether they get everything on the page. `false` with no components: nothing is left of what they chose, and they get nothing. Statuspage does not have this key.
 - `state` (string): Where it stands. Only `active` gets status updates. Statuspage does not have this key. One of `unconfirmed`, `active`, `quarantined`, `held`.
 - `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
 

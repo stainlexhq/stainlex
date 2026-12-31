@@ -14,7 +14,7 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
 export const schemaStep2: ISchemaStep = {
   version: 2,
   // The number Preview gets. The Core gate (task 1814) checks it against the release that shipped.
-  lastReleaseBefore: '0.5.0',
+  lastReleaseBefore: '0.5.1',
   statements: [
     `CREATE TABLE template (
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, folder TEXT, name TEXT NOT NULL, kind TEXT NOT NULL, title TEXT NOT NULL,

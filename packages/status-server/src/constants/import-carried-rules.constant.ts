@@ -1,10 +1,10 @@
-import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { formatDay } from '../services/format-day.function.js';
-import { countMailPeople, countPeopleWhoLeft } from '../services/import-facts.function.js';
+import { countPeopleWhoLeft } from '../services/import-facts.function.js';
 import { countThings, joinWords } from './import-report-words.constant.js';
 
 /** @returns whether somebody has filled in a text at Statuspage. */
@@ -54,6 +54,14 @@ function describeSome(count: number, rest: string): string {
 /** @returns a day that is written as `YYYY-MM-DD`. */
 function describeDay(day: string | null): string {
   return day === null ? '' : formatDay(Date.parse(day), 'UTC');
+}
+
+/** @returns what is said of those who left there and are here by an import; nothing for nobody. */
+function describeTakenOut(count: number): string {
+  if (count === 0) return '';
+  return count === 1
+    ? ' 1 of them gets status updates here, and is taken out.'
+    : ` ${countThings(count, 'of them get', 'of them get')} status updates here, and are taken out.`;
 }
 
 /** What comes over (F50, the move from Statuspage, "What is carried"). */
@@ -120,13 +128,14 @@ export const importCarriedRules: readonly IImportReportRule[] = [
   },
   {
     subject: ImportSubject.emailSubscribers,
-    count: (facts) => countMailPeople(facts, ImportItemKind.activeSubscriber),
+    count: ({ arrivals }) =>
+      arrivals.counts[SubscriberArrival.added] + arrivals.counts[SubscriberArrival.asked],
     title: (count) => countThings(count, 'email subscriber'),
     text: () => 'With the components they chose.',
   },
   {
     subject: ImportSubject.refusedAddresses,
-    count: (facts) => countMailPeople(facts, ImportItemKind.quarantinedSubscriber),
+    count: ({ arrivals }) => arrivals.counts[SubscriberArrival.setAside],
     title: (count) =>
       countThings(count, 'address that refuses email', 'addresses that refuse email'),
     text: () => 'Set aside here too: nothing is sent there.',
@@ -135,6 +144,7 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     subject: ImportSubject.peopleWhoLeft,
     count: countPeopleWhoLeft,
     title: (count) => countThings(count, 'person who left', 'people who left'),
-    text: () => 'Only a code made from each address is kept, so that nobody writes to them again.',
+    text: ({ arrivals }) =>
+      `Only a code made from each address is kept, so that nobody writes to them again.${describeTakenOut(arrivals.takenOutCount)}`,
   },
 ];

@@ -64,7 +64,7 @@ import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
 import {
   createSubscriberScreenRoutes,
-  createSubscriberTools,
+  createSubscriberHostTools,
 } from './subscriber-screens.module.js';
 import { createTemplateRoutes } from './template-screens.module.js';
 import { createSendSwitch, createTestEmailRoutes } from './test-email.module.js';
@@ -180,11 +180,12 @@ function createHostServices(
   | 'createRestoreMarkService'
   | 'createSubscriberTools'
 > {
-  const { clock, random } = parts;
+  const { clock, random, secretSource } = parts;
   return {
     createDoctor: (options) => createDoctor(options, parts),
     createExportService: ({ reader }) => new ExportService(reader),
-    createSubscriberTools: (store) => createSubscriberTools(store, { clock, random }),
+    createSubscriberTools: (store) =>
+      createSubscriberHostTools(store, { clock, random, secretSource }),
     createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
     createBackupService: (options) => createBackupService(options, clock),
   };

@@ -1529,6 +1529,37 @@
     ]
   },
   {
+    "path": "status subscribers import",
+    "effect": "unservable",
+    "optionEffects": [
+      {
+        "long": "--dry-run",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--owner",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--consent",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--confirmed-at",
+        "effect": "read",
+        "omittedEffect": null
+      },
+      {
+        "long": "--state",
+        "effect": "read",
+        "omittedEffect": null
+      }
+    ]
+  },
+  {
     "path": "status subscribers delete",
     "effect": "unservable",
     "optionEffects": [

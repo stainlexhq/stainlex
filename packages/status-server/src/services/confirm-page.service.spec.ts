@@ -51,6 +51,7 @@ describe('ConfirmPageService (F50, task 1786)', () => {
       at: nowMs,
       text,
       source: 'The form on https://status.example.com, confirmed by the link in the email',
+      isOwn: true,
     });
   });
 

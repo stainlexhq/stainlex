@@ -233,7 +233,8 @@ describe('ImportPreviewService (F50, task 1802)', () => {
       ...account,
       active: [
         ...createPeople(5),
-        ...createPeople(2, { mode: 'sms', phone_number: '5550100' }),
+        ...createPeople(1, { mode: 'sms', phone_number: '5550100' }),
+        ...createPeople(1, { mode: 'sms', phone_number: '5550101', id: 'sms2' }),
         ...createPeople(1, { mode: 'webhook', endpoint }),
         ...createPeople(3, { mode: 'slack', obfuscated_channel_name: '#s***l' }),
         ...createPeople(1, { mode: 'teams', endpoint }),
@@ -253,7 +254,7 @@ describe('ImportPreviewService (F50, task 1802)', () => {
     expect(count(ImportSubject.subscribeAgain)).toBe(4);
     // Statuspage counts nine and listed five.
     expect(count(ImportSubject.unreadSubscribers)).toBe(4);
-    expect(JSON.stringify(report)).not.toMatch(/sentinel|5550100|@example/);
+    expect(JSON.stringify(report)).not.toMatch(/sentinel|555010|@example/);
   });
 
   it('says which lists Statuspage did not give', async () => {

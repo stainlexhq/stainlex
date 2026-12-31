@@ -10,6 +10,7 @@ import {
 import type { IRandom } from '@stainlex/writer-kit';
 
 import { subscriberActions } from '../constants/subscriber-actions.constant.js';
+import type { IComponentNameRow, INamedRow } from '../interfaces/i-named-row.js';
 import type {
   IExportedSubscriber,
   ISubscriberListExport,
@@ -28,24 +29,14 @@ interface IExportedRow extends Pick<IExportedSubscriber, 'address' | 'channel' |
   componentIdsJson: string;
 }
 
-/** A component or a group, as far as it takes to name it. */
-interface INamedRow {
-  id: string;
-  name: string;
-}
-
-/** A component with its group. */
-interface IComponentNameRow extends INamedRow {
-  groupId: string | null;
-}
-
 /**
  * The columns of the CSV file. The first four are those of an import (F50, design part 3 §13), so that a list can move to
- * another page of ours.
+ * another page of ours. `whole_page` tells whoever hears of everything from whoever has nothing left of what they chose: both have no
+ * `components`.
  */
 const csvColumns = [
   ...['email', 'components', 'confirmed_at', 'consent_source'],
-  ...['consent_text', 'state', 'channel', 'other_address', 'signed_up_at'],
+  ...['consent_text', 'state', 'channel', 'other_address', 'signed_up_at', 'whole_page'],
 ];
 
 /** @returns a time in ISO 8601; `null` for none. */
@@ -73,7 +64,7 @@ export class SubscriberExportService {
    * Writes everybody into a CSV file.
    *
    * @param actor - who gets it.
-   * @returns the file. `components` is empty for the whole page, and has the names with `; ` between them otherwise. An
+   * @returns the file. `components` is empty for the whole page, which `whole_page` says, and has the names with `; ` between them otherwise. An
    *   address that is not for email stands in `other_address`.
    */
   async exportCsv(actor: IChangeActor): Promise<string> {
@@ -149,5 +140,6 @@ function toCells(subscriber: IExportedSubscriber): string[] {
   return [
     ...[isEmail ? address : '', components.join('; '), confirmedAt ?? '', agreed.source],
     ...[agreed.text, state, channel, isEmail ? '' : address, signedUpAt],
+    subscriber.isWholePage ? 'yes' : 'no',
   ];
 }

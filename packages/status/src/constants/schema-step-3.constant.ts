@@ -13,7 +13,7 @@ import type { ISchemaStep } from '../interfaces/i-schema-step.js';
 export const schemaStep3: ISchemaStep = {
   version: 3,
   // The number Preview gets, as step 2: neither has been shipped by a release yet.
-  lastReleaseBefore: '0.5.0',
+  lastReleaseBefore: '0.5.1',
   statements: [
     `CREATE TABLE linkedPage (                -- content: every change goes through the one rule for writes (part 1 §4.2)
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL, name TEXT NOT NULL,

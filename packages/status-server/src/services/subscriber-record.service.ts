@@ -88,6 +88,7 @@ export class SubscriberRecordService {
       at: this.clock.now().getTime(),
       text: pageWords.signUp.consent(pageName, isWholePage ? null : names),
       source: subscriberWords.changedSource(this.publicUrl),
+      isOwn: true,
     };
     await this.store.outsideWrites.write([
       {

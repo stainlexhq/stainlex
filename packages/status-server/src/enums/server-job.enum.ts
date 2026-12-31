@@ -10,4 +10,6 @@ export enum ServerJob {
   conflictTrouble = 'conflictTrouble',
   /** Deleting old rows. */
   retention = 'retention',
+  /** Asking the people of an imported list whether they want status updates. */
+  importQuestions = 'importQuestions',
 }

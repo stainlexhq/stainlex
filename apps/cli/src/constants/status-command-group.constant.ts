@@ -158,6 +158,15 @@ export const statusCommandGroup: ICliCommandGroup = {
       optionEffects: readOptions('--state'),
     },
     {
+      path: 'status subscribers import',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'it brings people into the list of your subscribers, and somebody must know that they agreed. Run it on the host',
+      optionEffects: readOptions(
+        ...['--dry-run', '--owner', '--consent', '--confirmed-at', '--state'],
+      ),
+    },
+    {
       path: 'status subscribers delete',
       effect: CommandEffect.unservable,
       unservedReason: 'it deletes a person for good. Run it on the host',

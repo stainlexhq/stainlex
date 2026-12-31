@@ -29,6 +29,7 @@ import { FeedReaderService } from './services/feed-reader.service.js';
 import { FeedSourceService } from './services/feed-source.service.js';
 import { FeedTroubleService } from './services/feed-trouble.service.js';
 import { HeartbeatService } from './services/heartbeat.service.js';
+import { ImportQuestionPartService } from './services/import-question-part.service.js';
 import type { LastBackupService } from './services/last-backup.service.js';
 import { LeaveRecordService } from './services/leave-record.service.js';
 import { LinkedPagePartService } from './services/linked-page-part.service.js';
@@ -66,6 +67,25 @@ function createDeliverySender(
     }),
     outcomes: new DeliveryOutcomeService(store, pauses, clock),
   });
+}
+
+/** @returns what deletes old rows. */
+function createRetention(
+  { store }: ITickLoopOptions,
+  { clock }: Pick<IStatusServerModuleParts, 'clock'>,
+): RetentionPartService {
+  return new RetentionPartService(store.reader, new RetentionService(store, clock), clock);
+}
+
+/** @returns what asks the people of imported lists to confirm; none while no mail can go out. */
+function createImportQuestions(
+  { store, subscriberMail = null }: ITickLoopOptions,
+  { clock, random }: Pick<IStatusServerModuleParts, 'clock' | 'random'>,
+): readonly ImportQuestionPartService[] {
+  if (subscriberMail === null) return [];
+  const sendSwitch = new SendSwitchService(store.reader, subscriberMail);
+  const pauses = new MailPauseService(store.reader, clock);
+  return [new ImportQuestionPartService({ store, sendSwitch, pauses, clock, random })];
 }
 
 /** @returns where readers sign up, and the sender whose test email has to have passed; `undefined` while no mail can go out. */
@@ -165,13 +185,12 @@ export function createTickLoop(
     backups: options.backups === null ? null : createBackupService(options.backups, clock),
     leaves: new LeaveRecordService(store, options.backups?.files ?? null, clock),
   });
-  const retention = new RetentionPartService(
-    store.reader,
-    new RetentionService(store, clock),
-    clock,
-  );
+  const retention = createRetention(options, parts);
   const linkedPages = createLinkedPagePart(options, parts);
-  const tickParts = [linkedPages, publishing, feeds, time, backups, retention];
+  const tickParts = [
+    ...[linkedPages, publishing, feeds, time, backups, retention],
+    ...createImportQuestions(options, parts),
+  ];
   const ticks = new TickService(tickParts, {
     leases: store.leases,
     alerts,

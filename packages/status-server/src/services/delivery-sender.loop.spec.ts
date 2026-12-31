@@ -67,6 +67,27 @@ afterEach(async () => {
 });
 
 describe('the emails of a running server (F50, task 1790)', () => {
+  it('asks the people of an imported list by itself (task 1806)', async () => {
+    const { loop, server, serverModule } = await world.buildServer();
+    const { imports } = serverModule.createSubscriberTools(server.store);
+    await imports.import(
+      { kind: ChangeActorKind.host, id: null },
+      {
+        ...{ bytes: new TextEncoder().encode('email\neve@example.com'), ownerWords: null },
+        isDryRun: false,
+      },
+    );
+    loops.push(loop);
+    loop.start();
+    await until(async () => {
+      await passTime(1_000);
+      return provider.mails.length > 0;
+    });
+    expect(provider.mails).toMatchObject([{ to: 'eve@example.com' }]);
+    expect(provider.mails[0]?.subject).toMatch(/^Confirm/);
+    expect(world.logLines).toEqual([]);
+  });
+
   it('tells of an update by itself, once the page has it, with two servers too', async () => {
     const servers = [await world.buildServer(), await world.buildServer()];
     servers.forEach(({ loop }) => {

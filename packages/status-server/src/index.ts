@@ -71,6 +71,10 @@ export type {
   IImportReport,
   IImportReportLine,
 } from './interfaces/i-import-report.js';
+export type { IImportedSubscribers } from './interfaces/i-imported-subscribers.js';
+export type { SubscriberArrivalCounts } from './interfaces/i-arriving-subscriber.js';
+export type { IOwnerWords, ISubscriberListImport } from './interfaces/i-subscriber-list.js';
+export { SubscriberArrival } from './enums/subscriber-arrival.enum.js';
 export { ImportOutcome } from './enums/import-outcome.enum.js';
 export { OldSubscriberChoice } from './enums/old-subscriber-choice.enum.js';
 export type { ISignInMethod } from './ports/sign-in-method.port.js';
