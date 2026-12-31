@@ -3,9 +3,13 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
-import { isMap, isSeq, parseDocument } from 'yaml';
+import { isMap, isSeq, parse, parseDocument } from 'yaml';
 
-import type { ICiShard, ICiShardFilters } from './interfaces/ci-workflow.interface.ts';
+import type {
+  ICiShard,
+  ICiShardFilters,
+  IWorkflowTriggers,
+} from './interfaces/ci-workflow.interface.ts';
 
 const repositoryRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -14,10 +18,10 @@ const e2eFiles = readdirSync(join(repositoryRoot, 'test/e2e')).filter((name) =>
   name.endsWith('.spec.ts'),
 );
 
+const ciText = readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8');
+
 /** Reads the e2e job's shard matrix, narrowing each YAML node rather than casting the parse result. */
-const shardNode = parseDocument(
-  readFileSync(join(repositoryRoot, '.github/workflows/ci.yml'), 'utf8'),
-).getIn(['jobs', 'e2e', 'strategy', 'matrix', 'shard'], true);
+const shardNode = parseDocument(ciText).getIn(['jobs', 'e2e', 'strategy', 'matrix', 'shard'], true);
 if (!isSeq(shardNode)) {
   throw new Error('ci.yml has no jobs.e2e.strategy.matrix.shard list.');
 }
@@ -50,5 +54,18 @@ describe('the CI e2e shards', () => {
     );
 
     expect(staleFilters).toEqual([]);
+  });
+
+  it('hold the image of the status page to its 256 MB (F50, task 1810)', () => {
+    const { steps = [] } = (parse(ciText) as IWorkflowTriggers).jobs.e2e ?? {};
+    const buildAt = steps.findIndex(({ run }) =>
+      (run ?? '').includes('docker build --tag stainlex-status:e2e'),
+    );
+    const runAt = steps.findIndex(({ name }) => name === 'Run e2e specs');
+
+    expect(buildAt).toBeGreaterThan(-1);
+    expect(runAt).toBeGreaterThan(buildAt);
+    expect(steps[runAt]?.env.F50_STATUS_IMAGE).toContain("'stainlex-status:e2e'");
+    expect(steps[runAt]?.env.F50_STATUS_MEMORY).toBe('256m');
   });
 });

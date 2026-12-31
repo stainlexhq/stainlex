@@ -403,12 +403,23 @@ jobs:
       - name: Compare the ruff output SHA-256 with Windows
         if: matrix.shard.name == 'python-go'
         run: pnpm exec vitest run --project unit packages/targets/python/src/services/ruff.formatter.spec.ts -t "the cross-OS check"
+      # The status page promises that its image works with 256 MB of memory. `f50-load` starts its server from this image, in a
+      # container of that size (task 1810), and not from the files of `pnpm build`, which need more. It is built as
+      # docker/status/Dockerfile says, and pushed nowhere.
+      - name: Build the image of the status page
+        if: matrix.shard.name == 'status-mail' && runner.os == 'Linux'
+        run: |
+          pnpm pack:cli
+          cp apps/cli/release/stainlex-cli-*.tgz docker/status/stainlex-cli.tgz
+          docker build --tag stainlex-status:e2e docker/status
       - name: Run e2e specs
         shell: bash
         run: pnpm test:e2e ${{ matrix.shard.files }}
         env:
           # GitHub's Windows runners cannot run Linux containers, so there the suite skips itself.
           STAINLEX_MCP_DOCKER: ${{ matrix.shard.name == 'mcp-docker' && runner.os == 'Linux' && '1' || '' }}
+          F50_STATUS_IMAGE: ${{ matrix.shard.name == 'status-mail' && runner.os == 'Linux' && 'stainlex-status:e2e' || '' }}
+          F50_STATUS_MEMORY: 256m
           pnpm_config_store_dir: ${{ runner.temp }}/sdk-seed/store
           pnpm_config_cache_dir: ${{ runner.temp }}/sdk-seed/cache
 
