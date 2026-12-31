@@ -47,9 +47,9 @@ You can also use a page that you have already. Then open **Import** in the menu 
 
 ## 2. See what would come over
 
-Paste the key into **API key of Statuspage**, and press **Read my page**. If your account has several pages, choose one.
+Paste the key into **API key of Statuspage**, and press **Read my page**. If your account has several pages, choose one within ten minutes: after that, or when you sign out, the key is dropped.
 
-The reading takes a while, because Statuspage takes about one question a second. One question gives up to 100 subscribers or incidents, and a component's uptime takes at least one question. You can close the window: the reading goes on without it.
+The reading takes a while, because Statuspage takes about one question a second. One question gives up to 100 subscribers or incidents, and a component's uptime takes at least one question. You can close the window: the reading goes on without it. If it stops, give the key again, and it goes on from there. What is older than an hour is read again.
 
 The same from the terminal, on the server, in the folder of your `compose.yml`:
 
@@ -97,10 +97,10 @@ $ docker compose exec -e STATUSPAGE_API_KEY status stainlex status import status
 ```
 
 - **Nobody is told:** no status update about old incidents, and none about planned downtime that came over. For downtime to come, switch its emails on yourself.
-- **The page is published once your incidents are here,** so it never looks well during an outage. The first publishing writes a file for each incident. With years of history that can take some minutes.
-- **If it stops in the middle,** nothing is lost. Start it again, and it goes on from there.
+- **The page is published once your incidents are here,** so that it does not look well during an outage. The first publishing writes a file for each incident. With years of history that can take some minutes.
+- **If it stops in the middle,** nothing is lost. Press **Go on** on the screen, or run the command again. A server that starts again goes on by itself. Do not wait long: after ten minutes the page is published as it is, and incidents may be missing. The admin's first screen says so.
 
-At the end the report names what to look at, such as an image that could not be fetched.
+At the end the report says what came over, and names what to look at, such as an image that could not be fetched. After a later import it says only what is new and what was refreshed.
 
 What becomes of your subscribers:
 
@@ -118,12 +118,12 @@ Open both, and compare the components, the open incidents, the last month and th
 
 Then change what you like. A later import never touches what you changed.
 
-**Until you switch, write incidents at Statuspage only.** Whoever has come over gets emails from here as soon as your test email has passed and somebody posts here. If you try something out, switch **Tell subscribers** off.
+**Until you switch, write incidents at Statuspage only.** Whoever has come over gets emails from here as soon as your test email has passed and somebody posts here. So send that email on the day you switch. If you did it before, switch **Tell subscribers** off when you try something out.
 
 ## 5. Connect the rest
 
 1. [Let your team sign in](../guides/status-page-sign-in.md), and add a second owner.
-2. [Set up emails](../guides/status-page-email.md), and send the test email.
+2. [Set up emails](../guides/status-page-email.md), but send the test email on the day you switch: once it has passed, your subscribers get what is published here.
 3. [Set up backups](../guides/status-page-care.md#set-up-backups). They keep a restored backup from writing to people who have left.
 4. [Get alerts for the team](../guides/status-page-hosting.md#hear-of-trouble-yourself), and [connect your monitor](../guides/status-page-monitor.md).
 5. Change your scripts: [the API](../guides/status-page-api.md) has the shapes of Statuspage's, with another address and key.
@@ -188,7 +188,8 @@ $ docker compose exec status rm /tmp/staff.csv
 
 3. Point your domain at the new page, as you did with the test name: [Host your status page](../guides/status-page-hosting.md#choose-a-store) has the steps for each store. Take the old record, which points at Statuspage, out of the DNS.
 4. Open the page at the real address, and run [`status doctor`](../commands/status-doctor.md).
-5. For planned downtime to come, switch the emails on here and off at Statuspage. Otherwise people hear from the wrong page, or from both.
+5. [Send the test email](../guides/status-page-email.md#4-send-the-test-email-first). From then on your subscribers get what you publish here.
+6. For planned downtime to come, switch the emails on here and off at Statuspage. Otherwise people hear from the wrong page, or from both.
 
 From now on, write incidents here only.
 

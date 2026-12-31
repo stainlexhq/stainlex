@@ -47,7 +47,7 @@ It does what the screen **Import** of your admin does, and prints the same repor
 
 ## Before you run it
 
-- **Make an API key at Statuspage.** An owner of the account makes it; [Atlassian says how](https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/). It opens the whole account, so let it end soon, and delete it once you have moved.
+- **Make an API key at Statuspage.** An owner of the account makes it; [Atlassian says how](https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/). It opens the whole account, so give it an end, and delete it once you have moved. You need it again on the day you switch.
 - **Give the key in the variable `STATUSPAGE_API_KEY`,** never as an argument. It is held in memory while the page is read, and is in no file, log or output.
 - **Run it on the host of your status page,** beside the running server. It needs the `status.yml` there, whose store keeps your logo.
 
@@ -61,7 +61,7 @@ You can stop it at any time, and the next run goes on from there. What was read 
 
 - **`--dry-run` changes nothing on your page.** It reads the account and says what comes over, what waits for a later release, and what stays at Statuspage.
 - **Nobody is sent anything,** now or later: no email about old incidents, and none about planned downtime that comes over.
-- **Your page is not published before its incidents are here,** so it never looks well during an outage.
+- **Your page is not published before its incidents are here,** so that it does not look well during an outage. If the import stops before that, the page waits for ten minutes at most, or until your team publishes an incident. Run the command again, or press **Go on** in the admin; a server that starts again goes on by itself.
 - **Run it again on the day you switch.** It brings over what is new and what has changed there, and the report says what that was. What you changed here stays, and the report names it. Whoever left never comes back.
 - **People added before 29 February 2024** may never have been asked. If there are any, nothing is imported until you say what to do with them: `--old-subscribers keep` leaves them as they are, and `--old-subscribers ask` sends each one email to confirm, and nothing else before they say yes.
 - **A page that only some people may read is not imported.** Here everybody could read it.

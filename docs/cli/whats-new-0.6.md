@@ -38,7 +38,7 @@ Give the admin an API key of your Statuspage account, or run `stainlex status im
 - incidents with all updates, planned maintenance, postmortems and templates, at the same addresses;
 - email subscribers with what they chose. Whoever left stays out.
 
-**Nobody is sent anything by it.** Import again on the day of the switch: it brings what is new, and leaves alone what you changed here. The key is used in memory and never stored.
+**Nobody is sent anything by it.** Import again on the day of the switch: it brings what is new, leaves alone what you changed here, and says what it did. The key is used in memory and never stored.
 
 A list from any other program comes in as a [CSV file](commands/status-subscribers-import.md). Whoever has no proof that they agreed is asked once.
 

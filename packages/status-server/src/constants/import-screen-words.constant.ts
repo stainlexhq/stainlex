@@ -12,8 +12,8 @@ const start = {
   where: 'Where to get the key',
   whereSteps: [
     'An owner of your Statuspage account makes it there. Statuspage shows it once.',
-    'It opens everything in the account, so let it end soon.',
-    'Delete it at Statuspage once you have moved.',
+    'It opens everything in the account, so give it an end.',
+    'You need it again on the day you switch. Delete it at Statuspage once you have moved.',
   ],
   help: 'How to make one, by Atlassian',
   /** The support page that raw 15 §10 cites. */

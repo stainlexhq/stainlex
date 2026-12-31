@@ -144,6 +144,7 @@ If the new version has to change the database, it first keeps a copy beside it, 
   ```
 
 - **The uptime figures can change a little.** Today now counts as a whole day in every figure, as at Statuspage. Before, it counted only up to now. The figure of a component that is only some days old can jump at midnight, because one more day counts from then on. The page `/uptime` leaves today out.
+- **While something is down, its uptime moves every quarter of an hour.** An outage that goes on is counted up to the last full quarter, so its last minutes are not in the figure yet. When it is over, the figure is right to the second.
 - **Nobody gets an email by this.** Emails to subscribers stay off until you [set them up](status-page-email.md). From then on the server stores the addresses of your subscribers, and so do its backups: [what is kept of whom](status-page-privacy.md).
 
 ### Go back

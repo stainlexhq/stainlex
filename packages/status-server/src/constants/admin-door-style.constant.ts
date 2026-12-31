@@ -32,6 +32,6 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 .import-live { max-width: 44rem; }
 .import-notes { display: grid; gap: var(--status-space-2); padding-left: 1.125rem; list-style: disc; }
 .import-notes + p { margin-top: var(--status-space-3); }
-.fold-end { display: inline-flex; align-items: center; gap: var(--status-space-3); color: var(--status-text-muted); font-size: var(--status-size-small); }
+.fold-end { display: inline-flex; flex: none; align-items: center; gap: var(--status-space-3); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
 `;
