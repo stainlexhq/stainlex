@@ -11,6 +11,7 @@ import { startFakeNpmRegistry } from '../support/fake-npm-registry.mts';
 import { startFakePypiIndex } from '../support/fake-pypi-index.mts';
 import { addGoModuleFromTag, startFakeGoProxy } from '../support/go-proxy-from-tag.mts';
 import { runTool } from '../support/registry-tool-runner.mts';
+import type { IFakePypiIndex } from '../support/interfaces/i-registry-fakes.js';
 import { repositoryRoot } from './e2e-support.js';
 import type { IPackageJson } from './interfaces/i-package-json.js';
 import type {
@@ -143,6 +144,7 @@ export async function publishToNpmFake(releasedTree: string): Promise<IM7Publica
  *
  * @param releasedTree - the clone at the release tag.
  * @param root - a scratch directory for the shim.
+ * @param sharedIndex - a started fake to publish to, which the caller stops; a fresh one when absent.
  * @returns what the fake served: the file names its project page links.
  * @remarks
  * The script's bytes run unchanged. A `uv` shim first on `PATH` forwards to the real uv, swapping
@@ -157,8 +159,9 @@ export async function publishToNpmFake(releasedTree: string): Promise<IM7Publica
 export async function publishToPypiFake(
   releasedTree: string,
   root: string,
+  sharedIndex?: IFakePypiIndex,
 ): Promise<IM7Publication> {
-  const index = await startFakePypiIndex();
+  const index = sharedIndex ?? (await startFakePypiIndex());
   try {
     const stubs = join(root, 'pypi-stubs');
     mkdirSync(stubs, { recursive: true });
@@ -205,7 +208,9 @@ export async function publishToPypiFake(
       changedFiles: listSpecChangeFiles(releasedTree),
     };
   } finally {
-    await index.stop();
+    if (sharedIndex === undefined) {
+      await index.stop();
+    }
   }
 }
 

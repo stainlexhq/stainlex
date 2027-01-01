@@ -250,7 +250,7 @@ jobs:
             files: mcp-docker
           - name: python-go
             timeoutMinutes: 90
-            files: m4-python-skeleton m4-go-skeleton m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option m20-snippets-compile
+            files: m4-python-skeleton m4-go-skeleton m6-publishing-every-target m6-f41-readers m6-f41-breaking-python m6-action-preview-python-pack m5-python-conformance m5-python-generated-tests m5-go-conformance m5-go-generated-tests m5-python-typecheck m7-releases-flow m6-success-criterion-7 m18-breaking-parity m18-honcho-go-acceptance m18-python-security-option m20-snippets-compile
           - name: cli-conformance
             files: cli-conformance
           - name: go-checks

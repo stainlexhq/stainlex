@@ -161,6 +161,19 @@ describe('F39 acceptance, end to end (M6 task 584)', () => {
     );
 
     it(
+      'uploads nothing and succeeds when a version is published a second time',
+      async () => {
+        const first = await publishSdk('@acme/twice', '1.0.0');
+        const uploadCount = registry.sentLevels.length;
+        const second = await publishSdk('@acme/twice', '1.0.0');
+
+        expect([first.exitCode, second.exitCode], second.output).toEqual([0, 0]);
+        expect(registry.sentLevels).toHaveLength(uploadCount);
+      },
+      testTimeoutMs,
+    );
+
+    it(
       'opens a new package only, and never one that its owner made private (R89)',
       async () => {
         expect(await findSentLevel('@acme/levels', '1.0.0')).toBe('public');
