@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import process from 'node:process';
 
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -181,13 +182,13 @@ describe('f48-acceptance-2', () => {
       });
       const [message, ...others] = slack.listRecordedRequests();
       expect(others).toEqual([]);
-      const card = (JSON.parse(message?.body ?? '') as ISlackWebhookBody).attachments?.[0];
+      const card = (JSON.parse(message?.body ?? '') as ISlackWebhookBody).attachments[0];
       expect(JSON.stringify(card)).toContain('catalogue');
       expect(JSON.stringify(card)).toContain('Passed');
 
       const guideMs = sumGuideMinutes(firstMessageStep) * 60_000;
-      console.info(
-        `f48-acceptance-2: the commands took ${(walkMs / 1000).toFixed(1)} s, the guide gives its reader ${guideMs / 60_000} min`,
+      process.stdout.write(
+        `f48-acceptance-2: the commands took ${(walkMs / 1000).toFixed(1)} s, the guide gives its reader ${guideMs / 60_000} min\n`,
       );
       expect(guideMs + walkMs).toBeLessThan(limitMs);
     },

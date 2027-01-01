@@ -17,7 +17,7 @@ version 1 and are not repeated here. Source of the lines: [F48 stainlex monitor]
 |---|---|---|
 | 903, the pull of a bucket through the Runscope API with a real token | **Open**, needs the maintainer's token. The pull is tested only against a scripted server, so the API's routes stay UNCONFIRMED. | `runscope-bucket-pull.service.spec.ts` |
 | 981, acceptance 2, an export reaches its first Slack message in under 10 minutes | **The automated part passes.** The walk of a person with a stopwatch is open. | `test/e2e/f48-acceptance-2.e2e.spec.ts`, below |
-| 983, acceptance 3, a 1-minute schedule for 24 hours | **Not met by 0.5.1.** The run in Docker started on 2027-01-01 at 09:51 UTC and lost its first run after about an hour. The cause is found and mended, and the 24 hours have to be run again with the mended daemon. | Below |
+| 983, acceptance 3, a 1-minute schedule for 24 hours | **Not met by 0.5.1.** In Docker it lost a minute within the first hours. The cause is found and mended; a run of 24 hours with the mended daemon is under way. | Below |
 | 986, acceptance 6, a fresh agent with only the guide | **Passed** on 2027-01-01 with the published 0.5.1. | Below |
 | 989, acceptance 1, the maintainer's real exports | **Open**, needs the exports. Since version 1, one public export of 33 tests and 31 further public ones were read, and the reader was mended for them (F48, note of 2026-12-12). They are not the maintainer's. | F48 |
 | 992, publishing | **Done.** `@stainlex/cli` is on npm and the image `ghcr.io/stainlexhq/stainlex-monitor` is public, both at 0.5.1 (2026-12-31). | The image was pulled and run on 2027-01-01, digest `sha256:8daf9e7df7e7…` |
@@ -29,8 +29,9 @@ version 1 and are not repeated here. Source of the lines: [F48 stainlex monitor]
 container. The network is internal, so neither reaches the internet. Each container has a memory limit and no restart
 policy. A run counts as missed when the daemon made fewer runs than full minutes went by, or left a gap of 90 s.
 
-**What was seen.** Every run passed and no gap was longer than 65 s, but each run started 0.3 s to 4 s later than a
-minute after the one before. After 61 minutes there were 60 runs. The daemon reported none missed.
+**What was seen.** Every run passed, but each run started 0.2 s to 6.7 s later than a minute after the one before, on a
+PC busy with other work. After 138 full minutes there were 137 runs. The longest gap was 66.7 s, and the daemon reported
+none missed. The run was ended there, as it could not pass any more.
 
 **The cause.** With `every: 1m` the next run was counted from the start of the last one. A pass takes time, so each run
 pushed all later ones back. The fake day of version 1 did not show it, because its clock stood still during a pass.
@@ -40,13 +41,17 @@ pushed all later ones back. The fake day of version 1 did not show it, because i
 (1 440 runs, the last at 23:59:00.300) and "counts no overlap for the fires that passed before a late run started". Both
 were red before the change.
 
+**The second run** started on 2027-01-01 at 12:16 UTC, with the image built from the branch that holds the change, on
+the same PC with the same limits. Until it ends, acceptance 3 is not proved. In its first eleven minutes
+every run started between second 21 and second 24 of its minute: a late start no longer moves the next one.
+
 ## Acceptance 2: the walk through the migration guide
 
 `f48-acceptance-2` reads the commands, the Slack route and the minutes out of the
 [migration guide](../../04-migration/runscope-migration-guide.md) and runs them on the built CLI: dry run, import, the
 variables the report names, a local run, and the first message to a local stand-in for Slack. It uses three of the four
 tests of the synthetic checkout bucket: the fourth, `order-history`, reads a cart that only another test makes. It asserts that the guide's minutes for steps 1 to 5 (8) and the time of the commands stay under 10 minutes
-together. The commands took 26.6 s on a busy Windows 11 machine. The minutes for reading are the guide's own
+together. The commands took 27 s and 47 s in two runs on a busy Windows 11 machine. The minutes for reading are the guide's own
 statement; only a person can measure them.
 
 The walk showed that the guide named `monitor setup` only in step 6, after the local run of step 5 that needs it for
@@ -77,7 +82,7 @@ it on. Under SIGTERM `npx` ends and the daemon stays behind.
 
 ## Still open
 
-- The 24 hours with a release that holds the mended schedule (983).
+- The result of the second run of 24 hours, and a release that holds the mended schedule (983).
 - From the maintainer: the walk with a stopwatch (981), the real exports (989) and a Runscope token (903).
 - `hasKey` holds only for an object. Runscope's `has_key` with an index on a list (`"0"` on `lines`, as the synthetic
   `order-history` has it) therefore fails after the import. Whether Runscope allows that is UNCONFIRMED; a real export
