@@ -1,6 +1,7 @@
+import { formatCount } from '../browser/format-count.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
-import type { IImportFacts } from '../interfaces/i-import-facts.js';
+import type { IImportEventFacts, IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { formatDay } from '../services/format-day.function.js';
@@ -70,6 +71,20 @@ function describePlans({ events }: IImportFacts, planned: string): string {
   return `Here they are called planned downtime.${describeSome(runningCount, 'going on')}${describeSome(plannedCount, planned)}${isTold}`;
 }
 
+/** @returns what follows "3 are still to come": which start by themselves, as they were set at the service. */
+function describeStarts({ plannedCount, selfStartingCount }: IImportEventFacts): string {
+  const [starts, them] =
+    plannedCount === 1 ? ['starts by itself', 'it'] : ['start by themselves', 'them'];
+  if (selfStartingCount === plannedCount) return `, and ${starts} here`;
+  if (selfStartingCount === 0) return `, and somebody has to start ${them} here`;
+  const otherCount = plannedCount - selfStartingCount;
+  const some =
+    selfStartingCount === 1
+      ? '1 starts by itself'
+      : `${formatCount(selfStartingCount)} start by themselves`;
+  return `: ${some} here, and somebody has to start the other ${otherCount === 1 ? 'one' : formatCount(otherCount)}`;
+}
+
 /** @returns the same of those who were taken out. */
 function describeWereTakenOut(count: number): string {
   if (count === 0) return '';
@@ -134,8 +149,7 @@ export const importCarriedRules: readonly IImportReportRule[] = [
     subject: ImportSubject.maintenances,
     count: ({ events }) => events.maintenanceCount,
     title: (count) => countThings(count, 'maintenance'),
-    text: (facts) => describePlans(facts, 'still to come, and will run here'),
-    doneText: (facts) => describePlans(facts, 'still to come, and planned here'),
+    text: (facts) => describePlans(facts, `still to come${describeStarts(facts.events)}`),
   },
   {
     subject: ImportSubject.postmortems,
