@@ -12,13 +12,8 @@ interface ISourceRow {
   source: ImportSource | null;
 }
 
-/** SQL for whether another import has brought its incidents since the last sign of a note: then what that one lacks counts no more. */
-const isOutdoneSql = `EXISTS (SELECT 1 FROM importItem AS later WHERE later.importId <> note.importId AND later.readAt >= note.readAt
-    AND (later.kind = '${ImportItemKind.result}'
-      OR later.kind = '${ImportItemKind.writing}' AND later.state = '${ImportItemState.read}'))`;
-
-/** SQL for the note of an import whose incidents are not on the page yet, unless a later import has brought its own. */
-const unfinishedSql = `note.kind = '${ImportItemKind.writing}' AND note.state = '${ImportItemState.waiting}' AND NOT ${isOutdoneSql}`;
+/** SQL for the note of an import whose incidents are not on the page yet. A later one that has brought its own ends it (`endOthers`). */
+const unfinishedSql = `note.kind = '${ImportItemKind.writing}' AND note.state = '${ImportItemState.waiting}'`;
 
 /** SQL for whether an import is at work at the moment `?1`. */
 const isAtWorkSql = `EXISTS (SELECT 1 FROM lease WHERE id = '${LeaseName.import}' AND expiresAt > ?1)`;
@@ -68,7 +63,7 @@ export async function findLackingImport(
 ): Promise<ImportSource | null> {
   const [row] = await reader.readAll<ISourceRow>({
     sql: `SELECT note.documentJson ->> '$.report.source' AS source FROM importItem AS note WHERE ${unfinishedSql}
-  AND NOT ${isAtWorkSql} LIMIT 1`,
+  AND NOT ${isAtWorkSql} ORDER BY note.readAt DESC LIMIT 1`,
     values: [nowMs],
   });
   return row === undefined ? null : readImportSource({ source: row.source ?? undefined });

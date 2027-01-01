@@ -16,6 +16,8 @@ import { pause } from './pause.function.js';
 
 /** The row that a caller has of the import itself. */
 interface IImportIdRow {
+  /** Whether its people were not read. */
+  hasGap: 0 | 1;
   importId: string;
   state: ImportItemState;
   readAt: number;
@@ -62,7 +64,9 @@ export class ImportStagingService {
     const nowMs = this.clock.now().getTime();
     const [begun] = await this.store.reader.readAll<IImportIdRow>({
       sql: `SELECT importId, state, readAt,
-    EXISTS (SELECT 1 FROM importItem AS other WHERE other.importId = importItem.importId AND other.kind = '${ImportItemKind.writing}') AS isWriting
+    EXISTS (SELECT 1 FROM importItem AS other WHERE other.importId = importItem.importId AND other.kind = '${ImportItemKind.writing}') AS isWriting,
+    EXISTS (SELECT 1 FROM importItem AS other WHERE other.importId = importItem.importId AND other.documentJson ->> 'gap' IS NOT NULL
+      AND other.kind = '${ImportItemKind.list}') AS hasGap
   FROM importItem WHERE kind = ?1 AND externalId = ?2 AND readAt > ?3
   ORDER BY readAt DESC LIMIT 1`,
       values: [ImportItemKind.import, pageId, nowMs - importKeptMs],
@@ -117,7 +121,7 @@ export class ImportStagingService {
 
   /**
    * Notes that something of a finished import is to be read after all. Until {@link finish} there is no preview of it, and nothing of it
-   * can be written.
+   * can be written. An answer that was given before goes: it was not about what comes now.
    *
    * @param importId - the import.
    */
@@ -126,6 +130,10 @@ export class ImportStagingService {
       {
         sql: 'UPDATE importItem SET state = ?3 WHERE importId = ?1 AND kind = ?2',
         values: [importId, ImportItemKind.import, ImportItemState.waiting],
+      },
+      {
+        sql: 'DELETE FROM importItem WHERE importId = ?1 AND kind = ?2',
+        values: [importId, ImportItemKind.choice],
       },
     ]);
   }
@@ -245,21 +253,28 @@ export class ImportStagingService {
   }
 
   /**
-   * Deletes everything of the imports of a page, and keeps what the last one did in their place. That holds no address, and goes after
-   * seven days too.
+   * Deletes every other import: **once the incidents of one are here, it is the only one that counts.** What an earlier one lacks is
+   * neither told nor waited for any more, and no later try of it is taken for the same.
    *
-   * @param importId - the import.
-   * @param pageId - the id of the page in Statuspage.
+   * @param importId - the import that stays.
+   */
+  async endOthers(importId: string): Promise<void> {
+    await this.store.outsideWrites.write([
+      { sql: 'DELETE FROM importItem WHERE importId <> ?1', values: [importId] },
+    ]);
+  }
+
+  /**
+   * Deletes what was read, and keeps what the import did in its place. That holds no address, and goes after seven days too.
+   *
+   * @param importId - the import, which has ended the others.
+   * @param pageId - the id of the page at its service.
    * @param result - what it did.
    */
   async complete(importId: string, pageId: string, result: IImportResult): Promise<void> {
     const { result: kind } = ImportItemKind;
     await this.store.outsideWrites.write([
-      {
-        sql: `DELETE FROM importItem WHERE importId IN
-  (SELECT importId FROM importItem WHERE kind = '${ImportItemKind.import}' AND externalId = ?1)`,
-        values: [pageId],
-      },
+      { sql: 'DELETE FROM importItem WHERE importId = ?1', values: [importId] },
       {
         sql: `INSERT INTO importItem (importId, kind, externalId, documentJson, state, readAt) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
         values: [
@@ -426,10 +441,11 @@ export class ImportStagingService {
 
 /** @returns whether an import that has begun goes on: unless everything of it is read, and too long ago for whoever asks. */
 function isUsable(
-  { isWriting, readAt, state }: IImportIdRow,
+  { hasGap, isWriting, readAt, state }: IImportIdRow,
   nowMs: number,
   finishedKeptMs: number,
 ): boolean {
-  if (isWriting === 1) return finishedKeptMs > 0;
+  // What its report says of people who were not read was noted with its first row. Another key may read them.
+  if (isWriting === 1) return finishedKeptMs > 0 && hasGap === 0;
   return state !== ImportItemState.read || readAt > nowMs - finishedKeptMs;
 }

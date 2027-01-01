@@ -39,6 +39,9 @@ interface IWritingRun {
   signal: AbortSignal;
 }
 
+/** The row that an import begins with. */
+type ImportStart = IImportItem<ImportItemKind.import>;
+
 /** What is known of a run before its first step. */
 type WritingStart = Pick<IWritingRun, 'hasIncidents' | 'note' | 'sourcePageId'>;
 
@@ -84,19 +87,34 @@ export class ImportWriteService {
       tickTimes.leaseRenewalMs,
     );
     try {
+      // Before the answer is kept: one about people who are not all read yet is about nobody.
+      const start = await this.requireRead(importId);
       if (choice !== null) await this.parts.choices.save(importId, choice);
-      return await this.writeAll({ importId, lease, signal, ...(await this.prepare(importId)) });
+      return await this.writeAll({
+        importId,
+        lease,
+        signal,
+        ...(await this.prepare(importId, start)),
+      });
     } finally {
       clearInterval(renewal);
       await leases.giveUp(lease);
     }
   }
 
-  /** Finds what an earlier try has noted, or begins, unless the import may not be written. */
-  private async prepare(importId: string): Promise<WritingStart> {
-    const { staging } = this.parts;
-    const [start] = await staging.list(importId, ImportItemKind.import, '', 1);
+  /** @returns the row of the import; throws when it is forgotten, or something of its account is still to be read. */
+  private async requireRead(importId: string): Promise<ImportStart> {
+    const [start] = await this.parts.staging.list(importId, ImportItemKind.import, '', 1);
     if (start === undefined) throw new ImportNotReadException(null);
+    if (start.state !== ImportItemState.read) {
+      throw new ImportNotReadException(readImportSource(start.document));
+    }
+    return start;
+  }
+
+  /** Finds what an earlier try has noted, or begins, unless the import may not be written. */
+  private async prepare(importId: string, start: ImportStart): Promise<WritingStart> {
+    const { staging } = this.parts;
     const sourcePageId = start.externalId;
     const begun = await staging.find(importId, ImportItemKind.writing, sourcePageId);
     if (begun === null) {
@@ -113,9 +131,9 @@ export class ImportWriteService {
    */
   private async createNote(
     importId: string,
-    { document, externalId: sourcePageId }: IImportItem<ImportItemKind.import>,
+    { document, externalId: sourcePageId }: ImportStart,
   ): Promise<IWritingRun['note']> {
-    const { changes, choices, clock, previews, staging } = this.parts;
+    const { changes, choices, clock, leftovers, previews, staging } = this.parts;
     const report = await previews.createReport(importId);
     const source = readImportSource(document);
     if (report === null) throw new ImportNotReadException(source);
@@ -125,8 +143,12 @@ export class ImportWriteService {
     }
     const stopped = await staging.findNewest(ImportItemKind.writing, sourcePageId);
     if (stopped !== null) return { ...toStoppedFacts(stopped.document), report };
-    const knownRows = await changes.listKnownRows();
-    return { report, knownRows, beganAtMs: clock.now().getTime(), stoppedAtMs: null };
+    const leftBehind = await leftovers.describe(importId, sourcePageId);
+    return {
+      ...{ report, knownRows: await changes.listKnownRows() },
+      ...{ beganAtMs: clock.now().getTime(), stoppedAtMs: null },
+      ...(leftBehind.length === 0 ? {} : { leftBehind }),
+    };
   }
 
   private async writeAll(run: IWritingRun): Promise<IImportResult | null> {
@@ -172,6 +194,8 @@ export class ImportWriteService {
         document: { ...note, step, signAtMs: clock.now().getTime() },
       },
     ]);
+    // Its incidents are here from this step on.
+    if (step === ImportStep.templates) await staging.endOthers(importId);
     return true;
   }
 
@@ -188,7 +212,8 @@ export class ImportWriteService {
     const others = await staging.list(importId, ImportItemKind.otherPage, '', 1_000);
     const result = {
       ...toImportSourceNote(readImportSource(note.report)),
-      ...{ pageName: note.report.pageName, problems },
+      ...{ pageName: note.report.pageName },
+      problems: [...(note.leftBehind ?? []), ...problems],
       ...(await changes.describe(importId, note.report, note)),
       otherPages: others.map(({ document }) => document),
     };
@@ -201,8 +226,12 @@ export class ImportWriteService {
 function toStoppedFacts({
   beganAtMs,
   knownRows,
+  leftBehind,
   signAtMs,
   stoppedAtMs,
 }: IImportWritingNote): Omit<WritingStart['note'], 'report'> {
-  return { beganAtMs, knownRows, stoppedAtMs: stoppedAtMs ?? signAtMs };
+  return {
+    ...{ beganAtMs, knownRows, stoppedAtMs: stoppedAtMs ?? signAtMs },
+    ...(leftBehind === undefined ? {} : { leftBehind }),
+  };
 }

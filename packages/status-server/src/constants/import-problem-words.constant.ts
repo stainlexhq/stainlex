@@ -32,3 +32,15 @@ export const importProblemWords = {
       moreCount === 0 ? '' : ` and ${formatCount(moreCount)} more`
     }.`,
 } as const;
+
+/** What is said of an import of another page that was stopped, once this one has taken its place. */
+export const importLeftoverWords = {
+  title: (pageName: string, source: string): string =>
+    `What the stopped import of ${pageName} from ${source} left here`,
+  text: (things: string, missingCount: number, source: string): string =>
+    `${things}. ${
+      missingCount === 0
+        ? ''
+        : `${formatCount(missingCount)} of its incidents and maintenances did not come over. `
+    }If they do not belong on this page, delete them here. To have everything of that page, import from ${source} again.`,
+} as const;

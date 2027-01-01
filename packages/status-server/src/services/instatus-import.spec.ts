@@ -5,7 +5,12 @@ import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
-import { instatusPerson } from '../test-support/instatus-people-world.spec-support.js';
+import {
+  instatusPerson,
+  listPeople as createPeople,
+} from '../test-support/instatus-people-world.spec-support.js';
+import { describeImportResult } from './describe-import.function.js';
+import { ImportStandingService } from './import-standing.service.js';
 import {
   readInstatusAccount,
   readInstatusFixture,
@@ -253,6 +258,51 @@ describe('an import from Instatus with its people (F50, task 1909)', () => {
     // Nobody was written to.
     expect(before.slice(-2)).toEqual([[], []]);
   });
+
+  it('reads the page afresh when another key can read the people of an import that stopped', async () => {
+    const { signal } = new AbortController();
+    const { keep } = OldSubscriberChoice;
+    const { database } = world.access.server;
+    const { writer } = world.importer;
+    const refused = await world.read();
+    await database.writeBatch([
+      {
+        sql: "CREATE TRIGGER broken BEFORE INSERT ON incident BEGIN SELECT RAISE(ABORT, 'broken'); END",
+        values: [],
+      },
+    ]);
+    await expect(writer.write(refused.importId, keep, signal)).rejects.toThrow('broken');
+    await database.writeBatch([{ sql: 'DROP TRIGGER broken', values: [] }]);
+
+    world.instatus.account.people = createPeople(250).map((person) => ({ ...person }));
+    const stop = new AbortController();
+    world.onRequest = (path): void => {
+      if (path.includes('/subscribers') && path.includes('page=2')) stop.abort();
+    };
+    const partial = await world.read(stop.signal);
+    expect(partial.isComplete).toBe(false);
+    await expect(writer.write(partial.importId, keep, signal)).rejects.toMatchObject({
+      code: 'importNotRead',
+    });
+    const { clock, server } = world.access;
+    const standing = await new ImportStandingService(server.store.reader, clock).find();
+    expect(standing).toMatchObject({ stage: 'reading', importId: partial.importId });
+
+    world.onRequest = (): void => undefined;
+    const { importId } = await world.read();
+    // Nobody has answered for these people: the answer before was given while none of them was known.
+    await expect(writer.write(importId, null, signal)).rejects.toMatchObject({
+      code: 'importQuestionOpen',
+    });
+    const result = await writer.write(importId, keep, signal);
+    if (result === null) throw new Error('The import was stopped.');
+    const said = describeImportResult(result);
+    expect(said).toContain('250 email subscribers');
+    expect(said).not.toContain('Your subscribers stay at Instatus');
+    expect(
+      await server.store.reader.readAll({ sql: 'SELECT 1 FROM subscriber', values: [] }),
+    ).toHaveLength(250);
+  }, 60_000);
 
   it('imports the rest when the key may not read them, as the recorded one', async () => {
     const { isFirst, lines } = await world.importAll();

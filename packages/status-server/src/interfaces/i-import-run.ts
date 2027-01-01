@@ -7,6 +7,7 @@ import type { ImportStep } from '../enums/import-step.enum.js';
 import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { ImportChangeService } from '../services/import-change.service.js';
 import type { ImportChoiceService } from '../services/import-choice.service.js';
+import type { ImportLeftoverService } from '../services/import-leftover.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
 import type { ImportStagingService } from '../services/import-staging.service.js';
 import type { IImportReport, IImportReportLine } from './i-import-report.js';
@@ -52,6 +53,8 @@ export interface IImportWritingNote {
   stoppedAtMs: number | null;
   /** The rows that an earlier import had written, each as `<kind>/<id>`. */
   knownRows: readonly string[];
+  /** What stopped imports of other pages had left here when it began; left out when there is nothing. */
+  leftBehind?: readonly IImportProblem[];
 }
 
 /** What an import did. */
@@ -126,6 +129,8 @@ export interface IImportWriteParts {
   clock: IClock;
   /** Finds out what an import has changed. */
   changes: ImportChangeService;
+  /** Finds out what stopped imports of other pages have left. */
+  leftovers: ImportLeftoverService;
   staging: ImportStagingService;
   choices: ImportChoiceService;
   previews: ImportPreviewService;

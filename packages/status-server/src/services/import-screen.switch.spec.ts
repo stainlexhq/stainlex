@@ -38,6 +38,16 @@ async function run(sql: string): Promise<void> {
   await screens.access.server.database.writeBatch([{ sql, values: [] }]);
 }
 
+/** Imports the account of Statuspage, which stops before the first incident. */
+async function stopStatuspage(path = statuspageStartPath): Promise<void> {
+  await screens.readAccount(standInKey, path);
+  await run(
+    "CREATE TRIGGER broken BEFORE INSERT ON incident BEGIN SELECT RAISE(ABORT, 'broken'); END",
+  );
+  await screens.apply();
+  await run('DROP TRIGGER broken');
+}
+
 /** @returns everything the database holds, as one text. */
 async function readDatabase(): Promise<string> {
   const tables = await screens.query<{ name: string }>(
@@ -65,12 +75,7 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
   });
 
   it('forgets a stopped import of Statuspage once Instatus is imported', async () => {
-    await screens.readAccount(standInKey, statuspageStartPath);
-    await run(
-      "CREATE TRIGGER broken BEFORE INSERT ON incident BEGIN SELECT RAISE(ABORT, 'broken'); END",
-    );
-    await screens.apply();
-    await run('DROP TRIGGER broken');
+    await stopStatuspage();
     const sentence = 'stopped before all incidents were here';
     expect(await screens.readText('/')).toContain(sentence);
 
@@ -84,6 +89,43 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
     const { clock, server } = screens.access;
     expect(await isPublishingHeld(server.store.reader, clock.now().getTime())).toBe(false);
   });
+
+  it('says what the stopped import of Statuspage has left here, and what to do', async () => {
+    await stopStatuspage();
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await screens.apply({ oldSubscribers: 'keep' });
+
+    const done = await screens.readText();
+    expect(done).toContain('What the stopped import of Larkmoor from Statuspage left here');
+    const names = await screens.query<{ name: string }>(
+      "SELECT name FROM component WHERE id NOT LIKE 'cm0%' ORDER BY name",
+    );
+    expect(names).toHaveLength(7);
+    expect(done).toMatch(/left here 1 group \(Payments\) and 7 components \(/u);
+    expect(names.some(({ name }) => done.includes(name))).toBe(true);
+    expect(done).toContain('15 of its incidents and maintenances did not come over.');
+    expect(done).toContain('delete them here');
+    expect(done).toContain('import from Statuspage again');
+
+    // It is told once: the next import finds nothing stopped.
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await screens.apply();
+    expect(await screens.readText()).not.toContain('What the stopped import');
+  }, 60_000);
+
+  it('holds publishing when Statuspage is imported once more and stops once more', async () => {
+    await stopStatuspage();
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await screens.apply({ oldSubscribers: 'keep' });
+    screens.access.clock.advance(3_700_000);
+    await screens.signIn();
+
+    await stopStatuspage(`${statuspageStartPath}&again=yes`);
+
+    const { clock, server } = screens.access;
+    expect(await isPublishingHeld(server.store.reader, clock.now().getTime())).toBe(true);
+    expect(await screens.readText('/')).toContain('The import from Statuspage stopped');
+  }, 60_000);
 
   it('tells what Instatus refused, and not in the form for the key of Statuspage', async () => {
     await screens.readAccount(standInKey, statuspageStartPath);

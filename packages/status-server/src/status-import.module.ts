@@ -14,6 +14,7 @@ import { ImportImageService } from './services/import-image.service.js';
 import { ImportIncidentService } from './services/import-incident.service.js';
 import { ImportConsentService } from './services/import-consent.service.js';
 import { ImportLeaseService } from './services/import-lease.service.js';
+import { ImportLeftoverService } from './services/import-leftover.service.js';
 import { ImportLeaverService } from './services/import-leaver.service.js';
 import { ImportMissingService } from './services/import-missing.service.js';
 import { ImportPageService } from './services/import-page.service.js';
@@ -157,6 +158,7 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
   const subscribers = createSubscriberImport(store, parts, staging, choices);
   const writers = createWriters(store, parts, staging, subscribers);
   const previews = new ImportPreviewService(new ImportFactsService(reader, staging, subscribers));
+  const changes = new ImportChangeService(reader);
   const clientParts = { clock, httpRequester, pause };
   const sources = createImportSources(store, staging, {
     ...{ ...clientParts, guardedFetch: parts.guardedFetch },
@@ -168,7 +170,8 @@ export function createStatusImport(store: IStatusStore, parts: IStatusImportPart
     standings: new ImportStandingService(reader, clock),
     writer: new ImportWriteService({
       ...{ store, clock, staging, choices, previews, writers },
-      changes: new ImportChangeService(reader),
+      changes,
+      leftovers: new ImportLeftoverService(reader, changes),
     }),
   };
 }

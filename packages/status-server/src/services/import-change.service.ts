@@ -145,6 +145,25 @@ export class ImportChangeService {
     };
   }
 
+  /**
+   * Lists what an import has brought until now that was not here before.
+   *
+   * @param importId - the import, whose rows are still there.
+   * @param note - when it began, and what was there before.
+   * @param wantedIds - only what has one of these ids is listed.
+   * @returns a line for each kind of thing, with the names of the first.
+   */
+  async listNew(
+    importId: string,
+    { beganAtMs, knownRows }: Pick<IImportWritingNote, 'beganAtMs' | 'knownRows'>,
+    wantedIds: ReadonlySet<string>,
+  ): Promise<readonly IImportReportLine[]> {
+    const rows = await this.readWritten(importId, beganAtMs);
+    const wanted = rows.filter(({ externalId }) => wantedIds.has(externalId));
+    const things = toThings(wanted, new Set(knownRows)).filter(({ isNew }) => isNew);
+    return toLines(things, importRules.namedAtMost);
+  }
+
   private readWritten(importId: string, beganAtMs: number): Promise<IWrittenRow[]> {
     return this.reader.readAll<IWrittenRow>({
       sql: `SELECT importedRow.kind, importedRow.externalId, item.documentJson ->> 'name' AS name,
@@ -195,18 +214,18 @@ function toThings(
   return [...things.values()];
 }
 
-/** @returns a line for each kind of thing: with the names of a few, and only the number of many. */
-function toLines(things: readonly IWrittenThing[]): readonly IImportReportLine[] {
+/** @returns a line for each kind of thing: with the names of a few, and of many the number and as many names as are wanted. */
+function toLines(things: readonly IWrittenThing[], namedOfMany = 0): readonly IImportReportLine[] {
   return orderedSubjects.flatMap((subject) => {
     const names = things.filter((thing) => thing.subject === subject).map(({ name }) => name);
     if (names.length === 0) return [];
     const count = names.length;
-    const isNamed = count <= importRules.namedAtMost;
+    const shown = count <= importRules.namedAtMost ? names : names.slice(0, namedOfMany);
     return [
       {
         ...{ subject, outcome: ImportOutcome.carried, code: null, release: null, count },
         ...{ title: words.things(subject, count), text: '', doneText: '' },
-        ...{ names: isNamed ? names : [], unnamedCount: 0 },
+        ...{ names: shown, unnamedCount: shown.length === 0 ? 0 : count - shown.length },
       },
     ];
   });
