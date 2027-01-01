@@ -52,7 +52,7 @@ export type { ILaunchedProcess, ILaunchRequest } from '@stainlex/mock-server';
 export type { IChildProcessOutcome, IChildProcessRequest } from '@stainlex/writer-kit';
 // `diff`'s outcome carries these, so its callers need not import surface or sdk-model.
 export { CompatibilityVerdict, SurfaceChangeKind } from '@stainlex/surface';
-export type { ISdkModelDiff } from '@stainlex/sdk-model';
+export { describeDefaultChange, type ISdkModelDiff } from '@stainlex/sdk-model';
 export type { IBuildOutcome } from './interfaces/i-build-outcome.js';
 export type { IBuildRequest } from './interfaces/i-build-request.js';
 export type { ICommitMessageSource } from './interfaces/i-commit-message-source.js';

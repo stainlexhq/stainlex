@@ -11,6 +11,7 @@ import { observedChangelogSections } from '../constants/changelog.constant.js';
 import { defaultReleaseFileFormat } from '../constants/release-files.constant.js';
 import { titleVersionPlaceholder } from '../constants/release-pull-request.constant.js';
 import { VersioningStrategy } from '../enums/versioning-strategy.enum.js';
+import type { IChangedDefault } from '../interfaces/i-changed-default.js';
 import type { IChangelogCommit } from '../interfaces/i-changelog-commit.js';
 import type { IReleaseConfig } from '../interfaces/i-release-config.js';
 import type { IReleasePullRequestPlan } from '../interfaces/i-release-pull-request-plan.js';
@@ -282,6 +283,34 @@ describe('ReleasePullRequestService', () => {
     );
     expect(pull?.requested_reviewers.map((user) => user.login)).toEqual(['alice', 'bob']);
     expect(collector.list()).toEqual([]);
+  });
+
+  it('lists a changed default on its own line, summed up over the commits, and never raises the version for it (D273)', async () => {
+    const changing = (
+      sha: string,
+      ...changedDefaults: readonly IChangedDefault[]
+    ): IChangelogCommit => ({
+      ...commit('fix', sha),
+      changedDefaults,
+    });
+    const retries = { name: 'client.retryPolicy.maxRetries', from: '2', to: '5' };
+
+    const plan = await service.planPullRequest(
+      sourceAt('1.3.0', {
+        commits: [
+          changing('a', { name: 'client.timeoutMs', from: '60000', to: '45000' }, retries),
+          changing('b', { name: 'client.timeoutMs', from: '45000', to: '30000' }),
+          changing('d', { ...retries, from: '5', to: '2' }),
+        ],
+      }),
+      collector,
+    );
+
+    expect(plan?.version).toBe('1.3.1');
+    expect(plan?.draft.body).toContain(
+      '\n### Changed defaults\n\n* changed default `client.timeoutMs`: 60000 to 30000\n\n<!--',
+    );
+    expect(plan?.draft.body).not.toContain('maxRetries');
   });
 
   it('a detected break on a fix commit bumps major at or above 1.0.0, leaving the changelog input as written', async () => {

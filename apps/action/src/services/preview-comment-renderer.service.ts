@@ -1,3 +1,4 @@
+import { describeDefaultChange } from '@stainlex/core';
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IReviewComment, IReviewRequestHost } from '@stainlex/repo';
 
@@ -176,14 +177,15 @@ export class PreviewCommentRendererService {
   private renderSdkDiff({ breaking }: IPreviewComment): string {
     const { modelDiff, targets } = breaking;
     const entries = [
+      // First, so that the limit of the list never hides one: nothing else tells of it (D273).
+      ...modelDiff.changedDefaults.map(
+        (change) => `changed default ${this.inline(describeDefaultChange(change))}`,
+      ),
       ...modelDiff.addedMethods.map(({ methodKey }) => `added ${this.inline(methodKey)}`),
       ...modelDiff.removedMethods.map(({ methodKey }) => `removed ${this.inline(methodKey)}`),
       ...modelDiff.changedMethods.map(
         ({ methodKey, changedFields }) =>
           `changed ${this.inline(methodKey)} (${changedFields.map((field) => this.inline(field)).join(', ')})`,
-      ),
-      ...modelDiff.changedDefaults.map(
-        ({ subject, field }) => `changed default ${this.inline(`${subject}.${field}`)}`,
       ),
       ...targets.flatMap(({ target, changes }) =>
         changes.map(

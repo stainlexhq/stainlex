@@ -6,6 +6,7 @@ import {
 } from '../constants/release-commits.constant.js';
 import type { IChangelogCommit } from '../interfaces/i-changelog-commit.js';
 import type { IConventionalCommit } from '../interfaces/i-conventional-commit.js';
+import { readChangedDefaults } from './changed-defaults.function.js';
 
 /** The first line: `type(scope)!: description`. The colon is followed by the one space the spec requires. */
 const headerPattern = /^([A-Za-z]+)(?:\(([^()\r\n]+)\))?(!)?: (\S.*)$/;
@@ -59,7 +60,9 @@ export class ConventionalCommitService {
     const hasBreakingFooter = footers.some((footer) =>
       breakingChangeFooterKeys.includes(footer.key),
     );
+    const changedDefaults = readChangedDefaults(lines);
     return {
+      ...(changedDefaults.length === 0 ? {} : { changedDefaults }),
       type: type.toLowerCase(),
       scope: scope ?? null,
       isBreaking: bang !== undefined || hasBreakingFooter,

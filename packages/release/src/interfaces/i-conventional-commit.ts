@@ -1,5 +1,7 @@
 import type { IGitTrailer } from '@stainlex/repo';
 
+import type { IChangedDefault } from './i-changed-default.js';
+
 /**
  * One commit message read as a Conventional Commit (F38). The message's first line is
  * `type(scope)!: description`; the footers are the `Key: value` lines of its last paragraph.
@@ -18,4 +20,6 @@ export interface IConventionalCommit {
    * written `Refs #12` has key `Refs` and value `#12`. Empty when the message has none.
    */
   readonly footers: readonly IGitTrailer[];
+  /** The defaults a generated commit's message says it changed (D273); absent when it lists none. */
+  readonly changedDefaults?: readonly IChangedDefault[];
 }

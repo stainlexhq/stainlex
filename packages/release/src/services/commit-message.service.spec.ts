@@ -91,7 +91,7 @@ describe('CommitMessageService', () => {
         'Added methods:\n- a\n- b',
         'Removed methods:\n- z',
         'Changed methods:\n- m (x, y)',
-        'Changed defaults:\n- client (timeoutMs)',
+        'Changed defaults:\n- client.timeoutMs: 1 to 2',
         'BREAKING CHANGE: typescript:A: r\nBREAKING CHANGE: typescript:B: r',
       ].join('\n\n'),
     );
@@ -132,6 +132,34 @@ describe('CommitMessageService', () => {
       { key: 'BREAKING CHANGE', value: 'typescript:A: first' },
       { key: 'BREAKING CHANGE', value: 'typescript:B: second' },
     ]);
+  });
+
+  it('reads the changed defaults back from the message, and leaves out a line a person has rewritten (D273)', () => {
+    const change = { baseValue: 60_000, headValue: 30_000, configKeyPath: null };
+    const message = service.writeMessage(
+      {
+        ...emptyDiff,
+        changedDefaults: [
+          { ...change, subject: 'client', field: 'timeoutMs' },
+          {
+            ...change,
+            subject: 'accounts.create',
+            field: 'maxRetries',
+            baseValue: null,
+            headValue: 4,
+          },
+        ],
+      },
+      [{ symbol: 'go:Client.A', reason: null }],
+    );
+
+    expect(parser.parseMessage(message)?.changedDefaults).toEqual([
+      { name: 'accounts.create.maxRetries', from: 'none', to: '4' },
+      { name: 'client.timeoutMs', from: '60000', to: '30000' },
+    ]);
+    const edited = message.replace('- client.timeoutMs: 60000 to 30000', '- a shorter timeout `x`');
+    expect(parser.parseMessage(edited)?.changedDefaults).toHaveLength(1);
+    expect(parser.parseMessage('fix(api): api update')).not.toHaveProperty('changedDefaults');
   });
 
   it('writes the same message twice', () => {

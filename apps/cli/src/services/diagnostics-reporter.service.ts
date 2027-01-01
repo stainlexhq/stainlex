@@ -1,6 +1,7 @@
 import type { IJsonObject } from '@stainlex/config';
 import {
   cliResultSchemaVersion,
+  describeDefaultChange,
   type DiffReportService,
   type IAdoptOutcome,
   type IBuildOutcome,
@@ -201,8 +202,7 @@ export class DiagnosticsReporterService {
         changes.map((change) => `${change.verdict} ${change.kind} ${target}:${change.path}`),
       ),
       ...outcome.modelDiff.changedDefaults.map(
-        ({ subject, field, baseValue, headValue }) =>
-          `changed default ${subject}.${field}: ${baseValue ?? 'none'} to ${headValue ?? 'none'}`,
+        (change) => `changed default ${describeDefaultChange(change)}`,
       ),
       ...outcome.baselines.map(
         ({ target, checkedFiles }) =>
