@@ -118,9 +118,12 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // 1 → 0 (F46 T4, measured 2027-01-01): that key is honoured (F34), so the build writes the SDK.
     // First measurement, 2027-01-01: [2, 23, 0], check 3 not run. Check 1's two rows were the harness's own:
     // it also ran the two commands that check the MCP server's package, with their folder's token unfilled.
-    // `createTypescriptWriterCheck` leaves them out since, and the SDK's own compile had no row, so check 1 is
-    // EXPECTED, NOT MEASURED, to pass. Check 3 is EXPECTED to find that the baseline's tests send no
-    // request, as isaacus's Python tests do. Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
+    // `createTypescriptWriterCheck` leaves them out since, and the SDK's own compile had no row, so its
+    // old tests run. Second measurement, the same day, at `34c5a7f32`: [3, 23, 1]. Check 3's row is that the
+    // baseline's tests send no request, as isaacus's Python tests do. Check 1's three are
+    // `tests/stringifyQuery.test.ts`: the pin throws for a list, an object and a date in the query, and stainlex
+    // wrote them. An SDK whose query parameters are plain values alone refuses them since (F19), so check 1 is
+    // EXPECTED, NOT MEASURED, to pass. Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
     // `APIPromise`, `_options`, `toFile`, `stringifyQuery` and 2 of `__streamClass`.
     refusingCodes: [],
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
@@ -139,7 +142,7 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // 2027-01-01 (F46 T3): its mock tests, switched on apart from these three checks, sent 81 requests
     // with 8 differences, all one: the pin sends `Accept: */*` on a `DELETE` that returns nothing and
     // stainlex sent `application/json`. The TypeScript writer sends `*/*` since.
-    // 2027-01-01, EXPECTED, NOT MEASURED: 61 → 50. The model `SnapshotSchedule` keeps its name beside the
+    // 2027-01-01, measured at `34c5a7f32`: 61 → 50. The model `SnapshotSchedule` keeps its name beside the
     // sub-resource class of that name (H-M7 7), which was 11 rows. The two `createFromArchive` rows stay:
     // the body takes all that the pin's does, and an `Uploadable` too (H-M7 4). The rest are 27 of the
     // `…Param` types, 12 `requestID`, 6 of `APIPromise`, `_options`, `toFile` and `Resources`.

@@ -70,8 +70,10 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // (parity round 5, `Resources#gpu`); 81 → 75 (H5, 2026-12-06: `instances.logs` and `builds.events` stream, and
     // `InstanceLogsResponse` is exported, as the pinned tree has them); 75 → 63 (2026-12-24, M18 task 1325:
     // the map `credentials` holds the named `InstanceCreateParams.Credentials` and its nested types, as the
-    // pinned tree has them; the same 12 rows the M7 parity proof's check 2 drops).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 63 }],
+    // pinned tree has them; the same 12 rows the M7 parity proof's check 2 drops); 63 → 52 (measured 2027-01-01,
+    // F46: the model `SnapshotSchedule` keeps its name beside the sub-resource class of that name, H-M7 7; the
+    // same 11 rows check 2 drops, 61 → 50).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 52 }],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },

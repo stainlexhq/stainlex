@@ -12,7 +12,7 @@ open_in_later_phase:
     reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
-    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; its check 2 had 61 rows on 2027-01-01 (D124), now classed by kind, of which 50 are expected after that day's mends (the note of that date)
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; its check 2 had 61 rows on 2027-01-01 (D124), now classed by kind, of which 50 are left after that day's mends (the note of that date)
   - criterion: `nullable-model-alias` (3): one instance, no rule
     owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
@@ -228,6 +228,6 @@ check 1 passes with 0 and check 2 has 61 rows. Of the 81 requests its switched-o
   `resource-class-clash.spec.ts`, `subresource-class-clash.acceptance.spec.ts`, `streaming.acceptance.spec.ts` ("imports its own module once").
 - **A raw body takes what the pin's does** ([F15](f15-file-uploads.md), H-M7 4).
 
-Acceptance 4 stays open: 61 rows were measured, 50 are expected next (none of them was seen to break ordinary calls). The requests are
+Acceptance 4 stays open: 61 rows were measured, then 50 after these mends (none of them was seen to break ordinary calls). The requests are
 equal: 81 sent by the switched-on tests, 0 differ. isaacus-ts was measured for the first time: check 2 has 23 rows, all of them
 of the newer runtime; its 2 rows of check 1 were the harness's ([F46](f46-stainless-migration.md)).
