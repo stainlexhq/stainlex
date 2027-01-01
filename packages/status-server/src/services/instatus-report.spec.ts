@@ -74,7 +74,10 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
     ],
   ],
   ['Templates', [ImportSubject.templates]],
-  ['Email subscribers who are confirmed, with their components', [ImportSubject.emailSubscribers]],
+  [
+    'Email subscribers who are confirmed, with their components',
+    [ImportSubject.emailSubscribers, ImportSubject.unconfirmedSubscribers],
+  ],
   ['SMS and webhook subscribers', [ImportSubject.heldSubscribers]],
   ['Who has left', [ImportSubject.unknownLeavers]],
   ['Slack, Discord, Google Chat; Teams', [ImportSubject.subscribeAgain]],
@@ -174,6 +177,17 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
     expect(findLine(report, ImportSubject.unknownLeavers)).toMatchObject({
       ...{ count: 1, title: 'Who left before your first import' },
     });
+  });
+
+  it('says what becomes of people who never confirmed, whom it does not read', async () => {
+    const people = [{ ...instatusPerson('ada', { confirmed: false }) }];
+    const report = await preview({ ...readInstatusAccount(), people });
+    expect(report.question).toBeNull();
+    const line = findLine(report, ImportSubject.unconfirmedSubscribers);
+    expect(line).toMatchObject({ count: 1, title: 'Subscribers who never confirmed' });
+    expect(line.text).toContain('they are not read');
+    await world.importAll();
+    expect(JSON.stringify(await world.readRows())).not.toContain('ada@example.com');
   });
 
   it('says that only the new ones are meant when others are here already', async () => {

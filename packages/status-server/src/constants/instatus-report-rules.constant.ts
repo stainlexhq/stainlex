@@ -17,7 +17,7 @@ const unfitSubjects: ReadonlySet<ImportSubject> = new Set([
   // One that is hidden there does not come over at all.
   ImportSubject.onlyWhenDegraded,
   ...[ImportSubject.templateFolders, ImportSubject.posts, ImportSubject.incidentFollowers],
-  ...[ImportSubject.unreadSubscribers, ImportSubject.unconfirmedSubscribers],
+  ImportSubject.unreadSubscribers,
   // It gives the uptime of every component, and every outage.
   ...[ImportSubject.hiddenUptime, ImportSubject.statusChanges],
 ]);

@@ -207,6 +207,14 @@ export const instatusLeftRules: readonly IImportReportRule[] = [
     },
   },
   {
+    // Only confirmed people are asked for, so nobody knows whether there are others, nor how many.
+    subject: ImportSubject.unconfirmedSubscribers,
+    count: () => 1,
+    title: () => 'Subscribers who never confirmed',
+    text: () =>
+      'If there are any, they are not read: they never said yes, so nobody writes to them. They can sign up on your new page.',
+  },
+  {
     subject: ImportSubject.unknownLeavers,
     count: () => 1,
     title: () => 'Who left before your first import',
