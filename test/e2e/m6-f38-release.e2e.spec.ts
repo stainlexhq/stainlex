@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
@@ -22,7 +22,7 @@ import { GithubFakeClient, repoPath } from '../support/github-fake-client.mjs';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../support/scripted-github-api.mjs';
 import { renameModel } from '../support/spec-edits.mjs';
-import { resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
+import { listFiles, resolveSuiteScratchRoot, testTimeoutMs } from './e2e-support.js';
 import type { IF38ReleaseServices } from './interfaces/i-f38-release-services.js';
 import type { IF38SdkHistory } from './interfaces/i-f38-sdk-history.js';
 import type { IF38SdkPair } from './interfaces/i-f38-sdk-pair.js';
@@ -139,6 +139,14 @@ describe('F38 and F41 release acceptance, end to end (M6b task 578)', () => {
     beforeAll(async () => {
       sdk = await buildSdkPair(language.target, language.target, renameModel);
     }, testTimeoutMs * 2);
+
+    it('the version files of the SDK are all that hold its version, so a release can miss none', () => {
+      const holders = listFiles(sdk.base).filter((path) =>
+        /["']0\.1\.0-alpha\.1["']/u.test(readFileSync(join(sdk.base, path), 'utf8')),
+      );
+
+      expect(holders).toEqual(Object.keys(language.versionFiles).sort());
+    });
 
     /**
      * Releases `messages` committed on `next` of an SDK at `version`, checks that the language's own

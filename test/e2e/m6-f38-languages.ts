@@ -12,12 +12,15 @@ const environment = new EnvService();
 const toolchain = new ToolchainService(environment);
 const processes = new ChildProcessService(environment, childProcessKillGraceMs);
 
-/** The TypeScript language: the release type `node` bumps `package.json` with no `extra-files` entry. */
+/** The TypeScript language: the release type `node` bumps `package.json` itself, and `src/version.ts` is listed. */
 export const typescriptLanguage: IF38Language = {
   target: 'typescript',
   releaseType: 'node',
-  extraFiles: [],
-  versionFiles: { 'package.json': /(?<=^ {2}"version": ")[^"]+/mu },
+  extraFiles: ['src/version.ts'],
+  versionFiles: {
+    'package.json': /(?<=^ {2}"version": ")[^"]+/mu,
+    'src/version.ts': /(?<=^export const VERSION = ')[^']+/mu,
+  },
   reader: new TypeScriptSurfaceReader(),
   renameBreak: 'typescript:Acme.Customer',
 };

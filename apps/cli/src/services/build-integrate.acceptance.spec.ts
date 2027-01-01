@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createStainlexCore, EnvService } from '@stainlex/core';
@@ -37,6 +37,41 @@ interface IIntegrateRun {
 }
 
 /**
+ * Runs git in a directory in an isolated environment, so no `GIT_*` variable a git hook exported reaches it.
+ *
+ * @param cwd - where it runs.
+ * @param args - the subcommand and its arguments.
+ * @returns what it printed on stdout, trimmed.
+ */
+function git(cwd: string, args: readonly string[]): string {
+  const child = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: new EnvService().resolveIsolatedEnvironment({
+      GIT_AUTHOR_NAME: 'spec',
+      GIT_AUTHOR_EMAIL: 'spec@example.invalid',
+      GIT_COMMITTER_NAME: 'spec',
+      GIT_COMMITTER_EMAIL: 'spec@example.invalid',
+    }),
+  });
+  expect(child.status, `git ${args.join(' ')}: ${child.stderr}`).toBe(0);
+  return child.stdout.trim();
+}
+
+/** `src/version.ts` as stainlex 0.5.0 wrote it, with no release marker. */
+const renderOldVersionFile = (text: string): string =>
+  [
+    '// File generated from our OpenAPI spec by stainlex 0.5.0.',
+    '',
+    '/**',
+    " * The SDK's version, sent as `X-Stainless-Package-Version` and in the `User-Agent`. It is the first",
+    ' * version of a new SDK until its releases set their own.',
+    ' */',
+    `export const VERSION = '${text}';`,
+    '',
+  ].join('\n');
+
+/**
  * `stainlex build --integrate` through the real pipeline: the acme fixture, whose TypeScript output
  * path is a local clone of a local bare repository named `acme/acme-sdk.git`. Every repository is
  * temporary and removed after each test. One build runs `tsc`, so the file is a `unit-process`
@@ -47,28 +82,6 @@ describe('stainlex build --integrate', () => {
   let workspace: string;
   let clone: string;
   let remote: string;
-
-  /**
-   * Runs git in a directory in an isolated environment, so no `GIT_*` variable a git hook exported reaches it.
-   *
-   * @param cwd - where it runs.
-   * @param args - the subcommand and its arguments.
-   * @returns what it printed on stdout, trimmed.
-   */
-  function git(cwd: string, args: readonly string[]): string {
-    const child = spawnSync('git', ['-c', 'core.autocrlf=false', ...args], {
-      cwd,
-      encoding: 'utf8',
-      env: new EnvService().resolveIsolatedEnvironment({
-        GIT_AUTHOR_NAME: 'spec',
-        GIT_AUTHOR_EMAIL: 'spec@example.invalid',
-        GIT_COMMITTER_NAME: 'spec',
-        GIT_COMMITTER_EMAIL: 'spec@example.invalid',
-      }),
-    });
-    expect(child.status, `git ${args.join(' ')}: ${child.stderr}`).toBe(0);
-    return child.stdout.trim();
-  }
 
   /**
    * Runs the CLI in the workspace.
@@ -99,6 +112,7 @@ describe('stainlex build --integrate', () => {
   function commitOnGenerated(path: string, content: string): string {
     const scratch = join(root, 'generated-worktree');
     git(clone, ['worktree', 'add', '--quiet', scratch, 'generated']);
+    mkdirSync(dirname(join(scratch, path)), { recursive: true });
     writeFileSync(join(scratch, path), content);
     git(scratch, ['add', '--all']);
     git(scratch, ['commit', '--quiet', '-m', 'generated change']);
@@ -223,6 +237,26 @@ describe('stainlex build --integrate', () => {
       expect(run.exitCode, run.stdout).toBe(ExitCode.success);
       expect(git(remote, ['rev-parse', 'generated'])).toBe(git(clone, ['rev-parse', 'generated']));
       expect(existsSync(ran)).toBe(true);
+    },
+  );
+
+  // Before 2027-01-01 `src/version.ts` had no marker, so no release pull request could change its version.
+  it.each(['0.1.0-alpha.1', '1.2.3'])(
+    'gives an SDK from before the release marker in src/version.ts, where next holds %s',
+    async (version) => {
+      const generated = commitOnGenerated('src/version.ts', renderOldVersionFile('0.1.0-alpha.1'));
+      git(clone, ['checkout', '--quiet', 'next']);
+      git(clone, ['merge', '--quiet', '--no-edit', generated]);
+      writeFileSync(join(clone, 'src', 'version.ts'), renderOldVersionFile(version));
+      git(clone, ['commit', '--quiet', '--allow-empty', '--all', '-m', 'released']);
+      git(clone, ['checkout', '--quiet', 'main']);
+
+      const run = await runCli(['build', '--integrate', '--skip-tests']);
+
+      expect(run.exitCode, run.stdout).toBe(ExitCode.success);
+      expect(git(clone, ['show', 'next:src/version.ts'])).toContain(
+        `export const VERSION = '${version}'; // x-release-please-version`,
+      );
     },
   );
 

@@ -26,6 +26,8 @@ They are in the folder [`workflows/` of the action](https://github.com/stainlexh
 - Push: your SDK's repository, its output path, and the secret `STAINLEX_SDK_TOKEN`, a token that may write the contents of that repository.
 - Release: the repository with your config, and the secret `STAINLEX_RELEASE_TOKEN`. A Python or Go SDK takes `stainlex-release-python.yml` or `stainlex-release-go.yml`, and a Go SDK with a generated CLI takes `stainlex-release-go-cli.yml`. See [Release a CLI](release-a-cli.md).
 
+A release changes the version in every file that `release-please-config.json` lists under `extra-files`. List the file your SDK reports its version from: `src/version.ts` in TypeScript, `src/<package>/_version.py` in Python, `internal/version.go` in Go.
+
 For GitLab CI, the folder `gitlab/` beside it has one template with the preview and the build.
 
 ## Which version runs
