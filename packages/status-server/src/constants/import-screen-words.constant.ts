@@ -145,6 +145,11 @@ export const importScreenWords = {
     title: 'Import',
     question: 'What should happen to them?',
     questionOpen: 'Choose one of the two.',
+    /** When the button belonged to the preview of an earlier reading. */
+    replaced: {
+      title: 'Nothing was imported.',
+      text: 'Another reading has taken the place of the one you saw. This is what comes over now.',
+    },
     choices: {
       [OldSubscriberChoice.keep]: 'Keep them',
       [OldSubscriberChoice.ask]: 'Ask them first',
