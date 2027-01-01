@@ -216,9 +216,9 @@ stainlex monitor import runscope exports/bucket.json
 
 See [`stainlex monitor import runscope`](commands/monitor-import-runscope.md).
 
-### `error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.`
+### `No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.`
 
-**Cause:** `--bucket` pulls the tests through the Runscope API, which needs a token.
+**Cause:** `Monitor/RunscopeTokenMissing`. `--bucket` pulls the tests through the Runscope API, which needs a token.
 
 **Fix:**
 
@@ -228,9 +228,9 @@ RUNSCOPE_ACCESS_TOKEN=... stainlex monitor import runscope --bucket <key>
 
 See [Environment](environment.md#monitor) and [Migrate from Runscope](quickstarts/migrate-from-runscope.md).
 
-### `Check "health" uses {{env.NAME}}, which is not set; the check is skipped.`
+### `Check "health" uses {{env.NAME}}, which is not set or empty; the check is skipped.`
 
-**Cause:** The check uses a variable that is not in the process environment. The diagnostic is `Monitor/EnvironmentVariableMissing`. The check is skipped, and the run exits 1.
+**Cause:** The check uses a variable that is not in the process environment, or is there and empty. GitHub Actions passes a secret that the repository does not have as an empty text. The diagnostic is `Monitor/EnvironmentVariableMissing`. The check is skipped, and the run exits 1.
 
 **Fix:** Set the variable the message names, then run again.
 
@@ -256,11 +256,7 @@ See [`stainlex monitor setup`](commands/monitor-setup.md).
 
 **Cause:** `Monitor/DenoPlatformUnsupported`. There is no pinned Deno build for this operating system and architecture. Only checks with scripts are affected.
 
-**Fix:** Run the checks on a pinned platform, or use CI. For another platform's binary, name it:
-
-```sh
-stainlex monitor setup --platform linux-x64
-```
+**Fix:** Run the checks that have scripts on a pinned platform: in CI, on another machine, or in the container `ghcr.io/stainlexhq/stainlex-monitor` (linux-x64, with Deno inside), which Docker runs under emulation on another processor. Checks without scripts need no setup and run as they are. `--platform linux-x64` does not help here: after the other platform's binary it sets this machine up too, which fails in the same way.
 
 Diagnostic: [`Monitor/DenoPlatformUnsupported`](https://stainlex.dev/diagnostics/Monitor/DenoPlatformUnsupported).
 

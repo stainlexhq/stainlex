@@ -79,11 +79,13 @@ describe('RunscopeAuthMapperService (mapping page section 7)', () => {
     expect(sentinels.scanTexts([JSON.stringify(mapped)])).toEqual([]);
   });
 
-  it('reports client certificates as manual: not supported in phase 1', () => {
+  it('reports client certificates as manual: not supported', () => {
     const mapped = map({ auth_type: 'client_certificate' });
     expect(mapped.value).toBeNull();
     expect(mapped.items[0]?.conversion).toBe(ImportConversion.manual);
-    expect(mapped.items[0]?.reason).toContain('auth.type:client_certificate');
+    expect(mapped.items[0]?.reason).toBe(
+      'Client certificates are not supported. Credentials are never copied.',
+    );
   });
 
   it('reports an auth type not on the mapping page with the type found', () => {

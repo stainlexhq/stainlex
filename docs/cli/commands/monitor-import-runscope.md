@@ -109,7 +109,8 @@ Pull a bucket with no token set:
 
 ```sh
 $ stainlex monitor import runscope --bucket checkout
-error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
+error Monitor/RunscopeTokenMissing
+  No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
 ```
 
 Name neither files nor a bucket:
@@ -145,7 +146,7 @@ The field shapes of Runscope's emails, webhooks and PagerDuty integrations are U
 
 ## JSON output
 
-`--format json` prints the write outcome `{plannedPaths, writtenPaths, diagnostics, isFailing}`, plus `reportText` and `fidelity`, a list of `{test, steps, unchanged, withChanges, manual}`. Paths carry the `--out` prefix as you gave it. There is no published schema.
+`--format json` prints the write outcome `{plannedPaths, writtenPaths, diagnostics, isFailing}`, plus `reportText` and `fidelity`, a list of `{test, steps, unchanged, withChanges, manual}`. Paths carry the `--out` prefix as you gave it. An import that stops early (a missing token, a failed request, a file that is not an export) prints the same document with no paths and the reason in `diagnostics`. There is no published schema.
 
 ## See also
 

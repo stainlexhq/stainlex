@@ -17,7 +17,7 @@ import type { ImportItemBuilderService } from './import-item-builder.service.js'
 
 /** What an environment script's item says about where it runs. */
 const environmentScriptNote =
-  'Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts is UNCONFIRMED (runscope-mapping section 6). Here the script is copied to the step it is mapped with.';
+  'Runscope runs an environment script once before the first step, and a pre-request or post-response script around every request; their order against step scripts could not be checked. Here the script is copied to the step it is mapped with.';
 
 /** Whether an identifier is the name of an object or class member. */
 const isMemberName = (node: ts.Identifier): boolean => {
@@ -131,7 +131,7 @@ export class RunscopeScriptMapperService {
     }
     const library = this.itemBuilder.manual(
       this.itemBuilder.child(site, 'script_library'),
-      'The environment has uploaded script libraries (shape:environment.script_library is UNCONFIRMED). The importer cannot fetch code it was not given.',
+      'The environment has uploaded script libraries. The importer cannot fetch code it was not given.',
       'Copy the library code into the scripts that use it, or rewrite them without it.',
     );
     return { value: null, items: [...scripts.items, library] };

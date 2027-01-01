@@ -91,6 +91,7 @@ export class MonitorDaemonService {
     let memory: IDaemonPassMemory = {
       coveredUntilByName: new Map(),
       failedAt: null,
+      lastFireByName: new Map(),
       overlapSkippedByName: new Map(),
     };
     while (!signal.aborted) {
@@ -157,7 +158,7 @@ export class MonitorDaemonService {
       return memory;
     }
     scope.onRun.onRun(report);
-    return this.rememberRun(memory, report, schedules);
+    return this.rememberRun(memory, report, schedules, nextFires);
   }
 
   /**
@@ -222,9 +223,9 @@ export class MonitorDaemonService {
   }
 
   /**
-   * Each scheduled check's next fire, from its `lastRunAt` in the state.
+   * Each scheduled check's next fire, from the fire of its last run here, else from its `lastRunAt` in the state.
    *
-   * @returns by check name, the first fire after `lastRunAt` that is later than the check's covered time; `null` for
+   * @returns by check name, the first fire after that one that is later than the check's covered time; `null` for
    *   a check that has never run, or has a change that was never told, and is not covered: it is due now.
    */
   private async resolveNextFires(
@@ -237,21 +238,40 @@ export class MonitorDaemonService {
     const nextFires = new Map<string, Date | null>();
     for (const [name, schedule] of schedules) {
       const coveredUntil = this.resolveCoveredUntil(name, memory);
-      const lastRunAt = lastRunByName.get(name);
-      if (lastRunAt === undefined) {
-        nextFires.set(
-          name,
-          coveredUntil === null ? null : this.schedules.nextFireAfter(schedule, coveredUntil),
-        );
+      const countedFrom = this.resolveCountedFrom(name, lastRunByName.get(name), memory);
+      if (countedFrom === null) {
+        nextFires.set(name, null);
         continue;
       }
-      let fire = this.schedules.nextFireAfter(schedule, lastRunAt);
+      let fire = this.schedules.nextFireAfter(schedule, countedFrom);
       while (coveredUntil !== null && fire.getTime() <= coveredUntil.getTime()) {
         fire = this.schedules.nextFireAfter(schedule, fire);
       }
       nextFires.set(name, fire);
     }
     return nextFires;
+  }
+
+  /**
+   * The moment a check's next fires count from: the fire its last run here was for, so a run that started late (a pass
+   * takes time) does not push the next ones back.
+   *
+   * @param lastRunAt - the check's last run in the state; later than its last run here when another process ran it.
+   * @returns that fire, else `lastRunAt`, else the check's covered time; `null` when it has none of them.
+   */
+  private resolveCountedFrom(
+    name: string,
+    lastRunAt: Date | undefined,
+    memory: IDaemonPassMemory,
+  ): Date | null {
+    const lastFire = memory.lastFireByName.get(name);
+    const ranUntil = memory.coveredUntilByName.get(name);
+    const isRunElsewhere =
+      lastRunAt !== undefined && ranUntil !== undefined && lastRunAt.getTime() > ranUntil.getTime();
+    if (lastFire !== undefined && !isRunElsewhere) {
+      return lastFire;
+    }
+    return lastRunAt ?? this.resolveCoveredUntil(name, memory);
   }
 
   /** The time to the earliest next fire, at most {@link daemonRescanIntervalMs}; every fire given is after `now`. */
@@ -325,40 +345,51 @@ export class MonitorDaemonService {
    * Folds a completed run into the memory: each of its checks is covered until now, and the fires that fell while it
    * ran become its pending `overlapSkipped`. Checks no longer scheduled are dropped.
    *
+   * @param nextFires - the fire each check ran for; `null` for one that had none, whose fires count from the run's start.
    * @returns the memory for the next pass.
    */
   private rememberRun(
     memory: IDaemonPassMemory,
     report: IMonitorRunReport,
     schedules: ReadonlyMap<string, ILoadedSchedule>,
+    nextFires: ReadonlyMap<string, Date | null>,
   ): IDaemonPassMemory {
     const startedAt = new Date(report.startedAt);
     const endedAt = this.parts.clock.now();
-    const ranNames = new Set(report.checks.map(({ name }) => name));
-    const coveredUntilByName = new Map<string, Date>();
-    const overlapSkippedByName = new Map<string, number>();
-    for (const [name, schedule] of schedules) {
-      const isRan = ranNames.has(name);
-      const coveredUntil = isRan ? endedAt : memory.coveredUntilByName.get(name);
-      if (coveredUntil !== undefined) {
-        coveredUntilByName.set(name, coveredUntil);
-      }
-      const skipped = isRan
-        ? this.countFires(schedule, startedAt, endedAt)
-        : (memory.overlapSkippedByName.get(name) ?? 0);
-      if (skipped > 0) {
-        overlapSkippedByName.set(name, skipped);
+    const coveredUntilByName = this.keepScheduled(memory.coveredUntilByName, schedules);
+    const lastFireByName = this.keepScheduled(memory.lastFireByName, schedules);
+    const overlapSkippedByName = this.keepScheduled(memory.overlapSkippedByName, schedules);
+    for (const { name } of report.checks) {
+      const schedule = schedules.get(name);
+      if (schedule !== undefined) {
+        const lastFire = nextFires.get(name) ?? startedAt;
+        coveredUntilByName.set(name, endedAt);
+        lastFireByName.set(name, lastFire);
+        overlapSkippedByName.set(name, this.countFires(schedule, lastFire, startedAt, endedAt));
       }
     }
-    return { ...memory, coveredUntilByName, overlapSkippedByName };
+    return { ...memory, coveredUntilByName, lastFireByName, overlapSkippedByName };
   }
 
-  /** How many times the schedule fires after `startedAt`, up to and including `endedAt`. */
-  private countFires(schedule: ILoadedSchedule, startedAt: Date, endedAt: Date): number {
+  /** A copy of a map by check name with only the checks still scheduled. */
+  private keepScheduled<Value>(
+    valueByName: ReadonlyMap<string, Value>,
+    schedules: ReadonlyMap<string, ILoadedSchedule>,
+  ): Map<string, Value> {
+    return new Map([...valueByName].filter(([name]) => schedules.has(name)));
+  }
+
+  /** How many of the fires counted from `lastFire` fell after `startedAt`, up to and including `endedAt`. */
+  private countFires(
+    schedule: ILoadedSchedule,
+    lastFire: Date,
+    startedAt: Date,
+    endedAt: Date,
+  ): number {
     let fires = 0;
-    let fire = this.schedules.nextFireAfter(schedule, startedAt);
+    let fire = this.schedules.nextFireAfter(schedule, lastFire);
     while (fire.getTime() <= endedAt.getTime()) {
-      fires += 1;
+      fires += fire.getTime() > startedAt.getTime() ? 1 : 0;
       fire = this.schedules.nextFireAfter(schedule, fire);
     }
     return fires;

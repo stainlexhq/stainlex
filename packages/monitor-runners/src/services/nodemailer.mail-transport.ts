@@ -43,7 +43,7 @@ export class NodemailerMailTransport implements IMailTransport {
         isDelivered: false,
         replyCode: null,
         isPermanent: true,
-        reason: `the environment variable ${this.smtpUrlEnvName} is not set`,
+        reason: `the environment variable ${this.smtpUrlEnvName} is not set or empty`,
       };
     }
     const options = buildSmtpTransportOptions(smtpUrl, this.trustedCa);

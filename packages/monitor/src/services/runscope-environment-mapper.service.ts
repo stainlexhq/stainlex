@@ -58,8 +58,7 @@ export class RunscopeEnvironmentMapperService {
     const child = this.toSource(environment, environments, testName);
     const name = this.resolveName(environment);
     if (name === null) {
-      const reason =
-        'The environment has neither a name nor an id (environment.field:name and environment.field:id are UNCONFIRMED).';
+      const reason = 'The environment has neither a name nor an id.';
       return {
         value: null,
         items: [this.itemBuilder.manual(child.site, reason, 'Name the environment by hand.')],
@@ -168,7 +167,7 @@ export class RunscopeEnvironmentMapperService {
       if (source === null || count === 0) {
         return [];
       }
-      const reason = `${count} variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED).`;
+      const reason = `${count} variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}.`;
       return [
         this.itemBuilder.withChanges(
           this.itemBuilder.child(source.site, 'initial_variables'),
@@ -246,7 +245,7 @@ export class RunscopeEnvironmentMapperService {
     if (!retry) {
       return { value: null, items: [this.itemBuilder.exact(at, 'No retry: retries stays 0.')] };
     }
-    const reason = `retry_on_failure becomes retries: ${retriesOnFailure}; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED.`;
+    const reason = `retry_on_failure becomes retries: ${retriesOnFailure}; a failed run is retried once from step 1, 1 000 ms later. stainlex could not check Runscope's own retry count and delay.`;
     const item = this.itemBuilder.exact(at, reason, runscopeConfirmNameAction);
     return { value: retriesOnFailure, items: [item] };
   }
@@ -270,7 +269,7 @@ export class RunscopeEnvironmentMapperService {
     if (owner.environment.stop_on_failure === undefined) {
       return [];
     }
-    const reason = `stop_on_failure is ${String(owner.environment.stop_on_failure)}; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step.`;
+    const reason = `stop_on_failure is ${String(owner.environment.stop_on_failure)}; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step.`;
     const action =
       'Check the step order still makes sense when the first failed step ends the run.';
     const at = this.itemBuilder.child(owner.site, 'stop_on_failure');
@@ -311,8 +310,7 @@ export class RunscopeEnvironmentMapperService {
       return [];
     }
     const at = this.itemBuilder.child(owner.site, 'client_certificate');
-    const reason =
-      'A client certificate is not supported in phase 1; it is a secret and is never copied (shape:environment.client_certificate is UNCONFIRMED).';
+    const reason = 'A client certificate is not supported; it is a secret and is never copied.';
     return [
       this.itemBuilder.manual(
         at,

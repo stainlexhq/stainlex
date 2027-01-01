@@ -45,19 +45,42 @@ steps:
       method: GET
       url: "{{env.API_BASE_URL}}/health"
     assert:
-      - source: status
-        is: equals
-        value: 200
-      - source: json
-        path: $.status
-        is: equals
-        value: ok
+      - { source: status, is: equals, value: 200 }
+      - { source: json, path: $.status, is: equals, value: ok }
 ```
 
 Run it:
 
 ```sh
 stainlex monitor run --no-notify
+```
+
+This one sends a Bearer token, creates an order, and reads it back with the id the API answered:
+
+```yaml
+name: order-round-trip
+variables: { item: coffee }
+steps:
+  - name: create an order
+    request:
+      method: POST
+      url: "{{env.API_BASE_URL}}/orders"
+      headers:
+        authorization: "Bearer {{env.API_TOKEN}}"
+      json: { item: "{{item}}", quantity: 2 }
+    assert:
+      - { source: status, is: equals, value: 201 }
+    extract:
+      - { from: json, path: $.id, as: orderId }
+  - name: read it back
+    request:
+      method: GET
+      url: "{{env.API_BASE_URL}}/orders/{{orderId}}"
+      headers:
+        authorization: "Bearer {{env.API_TOKEN}}"
+    assert:
+      - { source: json, path: $.item, is: equals, value: "{{item}}" }
+      - { source: responseTime, is: lessThan, value: 2000 }
 ```
 
 ### The shape of a check file
@@ -80,10 +103,12 @@ A `request` step takes `method` (GET, POST, PUT, PATCH, DELETE, HEAD or OPTIONS)
 
 Templates: `{{name}}` reads a variable, `{{env.NAME}}` reads an environment variable, `{{baseUrl}}` is the
 environment's base URL, and `\{{` writes a literal `{{`. There are no other expressions. An unresolved `{{name}}` fails
-the step as `unresolvedVariable`.
+the step as `unresolvedVariable`. They work in every value of a request (`url`, `path`, `headers`, `query`, `basicAuth`
+and the body, but not its keys), in `with`, in the `value` of an assertion, in the `variables` of a `use` step and in an
+environment's `headers`. The `variables` of a check or an environment, and a `baseUrl`, read `{{env.NAME}}` only.
 
 **Assertions** are `{ source, path | name, is, value }`. Sources: `status`, `header` (with `name`), `json` (with
-`path`), `text`, `responseTime`, `responseSize`. Operators: `empty`, `notEmpty`, `equals`, `notEquals`, `contains`,
+`path`), `text`, `responseTime` (milliseconds), `responseSize` (bytes). Operators: `empty`, `notEmpty`, `equals`, `notEquals`, `contains`,
 `notContains`, `hasKey`, `hasValue`, `isNull`, `isNumber`, `lessThan`, `lessThanOrEqual`, `greaterThan`,
 `greaterThanOrEqual`. `empty`, `notEmpty`, `isNull` and `isNumber` take no `value`. Every assertion in a step is
 evaluated, so one report shows all that failed. The JSON path subset is `$`, `.name`, `['name']`, `[n]` and `[-n]`;
@@ -105,9 +130,7 @@ steps:
       method: GET
       path: /v1/cards
     assert:
-      - source: status
-        is: equals
-        value: 200
+      - { source: status, is: equals, value: 200 }
       - matchesSchema: true
 ```
 
@@ -140,38 +163,12 @@ environments:
       x-api-key: "{{env.PRODUCTION_API_KEY}}"
 ```
 
-- `baseUrl` is optional. Without it, stainlex uses the SDK model's environment of that name, then the spec's first
+- `baseUrl` is an http or https URL, written out or read from a variable: `baseUrl: "{{env.API_BASE_URL}}"`. Any other
+  template in it is refused (`Monitor/CheckFileInvalid`). It is optional: without it, stainlex uses the SDK model's environment of that name, then the spec's first
   server.
 - `variables` are available as `{{name}}`. Check `variables` override them.
 - `headers` are added to every request of every check in that environment. A step's own `headers` apply to that step
-  only and win over the environment's.
-
-### The headers stainlex sends
-
-So that you can tell monitor traffic apart in your own logs, every check request (`request` and `call` steps; not
-Slack, not the Runscope API) carries four default headers:
-
-| Header | Value |
-|---|---|
-| `user-agent` | `stainlex-monitor/<stainlex CLI version>` |
-| `x-stainlex-monitor-check` | the check's `name` |
-| `x-stainlex-monitor-step` | the 1-based step number |
-| `x-stainlex-monitor-attempt` | the attempt number, 1 for the first |
-
-Precedence, lowest first: these defaults, then the environment's `headers`, then the step's `headers`. A header of the
-same name (case-insensitive) replaces the default, including `user-agent`:
-
-```yaml
-steps:
-  - request:
-      method: GET
-      path: /v1/cards
-      headers:
-        user-agent: acme-synthetic-check
-        x-request-source: monitor
-```
-
-The values carry no secret. These header names are provisional until the names page is settled.
+  only and win over the environment's. stainlex also sends [four headers of its own](monitor-steps.md#the-headers-stainlex-sends).
 
 ### Secrets rules
 
@@ -183,7 +180,7 @@ The values carry no secret. These header names are provisional until the names p
    an environment variable. A value that holds any `{{...}}` is never flagged.
 3. **The Slack webhook URL is a secret.** `slack.webhook` must be exactly `"{{env.NAME}}"` (else
    `Monitor/SlackWebhookMissing`). Export the URL in the shell or store it as a CI secret.
-4. Every `{{env.NAME}}` a check uses must be set, or that check is skipped (`Monitor/EnvironmentVariableMissing`) and
+4. Every `{{env.NAME}}` a check uses must be set and not empty, or that check is skipped (`Monitor/EnvironmentVariableMissing`) and
    the run fails.
 5. Outputs are redacted: a resolved `{{env.NAME}}` value of 4 or more characters is replaced by `{{env.NAME}}` in
    reports, Slack text, response excerpts and `explain` output, and `Authorization`, `Cookie` and `Set-Cookie` values
@@ -210,7 +207,7 @@ Useful flags of `monitor run [names...]`: `--dir <dir>` (default `monitors`), `-
 `.stainlex/monitor-state.json`), `--due` (only checks whose schedule is due), `--environment <name>`, `--label <text>`,
 `--runner-interval <duration>` (such as `5m`, used by CI), `--no-notify`, `--report-file <file>`, `--no-report-file`, `--location <id>`, `--history <store>`.
 Name checks to run just those: `stainlex monitor run health`. An unknown name exits 2. `--format` is a global flag and
-goes before `monitor`: `pretty` (default), `json`, or `junit` (`run` only). `jsonl` is for `monitor daemon` only.
+works before `monitor` or at the end: `pretty` (default), `json`, or `junit` (`run` only). `jsonl` is for `monitor daemon` only.
 
 Every run also writes one self-contained HTML report, `.stainlex/monitor-report.html` by default: no JavaScript, no
 external assets, secrets redacted. Open it in a browser, or attach it to the CI run as an artifact. If the file cannot
@@ -314,8 +311,10 @@ stainlex monitor daemon --dir monitors --state .stainlex/monitor-state.json --en
 ```
 
 One long-running process runs each check at its fire time, until the first SIGINT or SIGTERM. Flags: `--dir`, `--state`,
-`--environment`, `--label`. There is no `--no-notify`: the daemon always posts to Slack.
+`--environment`, `--label`, `--location`, `--history`, `--dashboard`, `--no-excerpts`, `--concurrency`. There is no `--no-notify`: the daemon always posts to Slack.
 
+- **First run.** A check the state file does not know runs at once, when the daemon starts. One it knows runs when its
+  schedule is next due after its last run; one that is overdue runs at once. Nothing is printed before the first run ends.
 - **Output.** One line per completed run on stdout. `stainlex --format jsonl monitor daemon` prints each run's report as
   one JSON line; any other accepted format prints a summary line (`junit` is refused).
 - **A failed pass** (an unwritable state file, an unreadable check directory) prints one `error: ...` line on stderr. The
@@ -325,7 +324,9 @@ One long-running process runs each check at its fire time, until the first SIGIN
   runs.
 - **Reports.** Each run's HTML report goes in `<state dir>/reports/`; the newest 20 are kept.
 - **Long runs.** A run longer than 15 seconds stores its finished checks every 15 seconds and sends their alerts at its end. If it dies first, `lastTold` in the state marks each change nobody was told: that check is due at once, and the next run sends the alert.
-- **Stopping.** An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again.
+- **Stopping.** Press Ctrl+C, or send SIGINT or SIGTERM to the `stainlex` process (`docker stop` does): it exits 130 or 143. Under
+  `npx`, Ctrl+C in the terminal works too, but a signal sent to the `npx` process alone does not reach stainlex, which
+  then runs on. So under a supervisor or `timeout`, install the CLI and start `stainlex` itself. An interrupt before any Slack message is accepted sends nothing and writes nothing more. Once Slack accepted a message, the run still writes its state and report, so a restart does not alert again.
 
 ### The missed-run blind spot
 
@@ -366,7 +367,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 
 | Code | Severity | Fix |
 |---|---|---|
-| `Monitor/CheckFileInvalid` | Error | The file is not valid YAML or breaks the schema. Read the path and rule in the message, and check against `stainlex monitor schema`. |
+| `Monitor/CheckFileInvalid` | Error | The file is not valid YAML or breaks the schema, or a `baseUrl` holds another template than `{{env.NAME}}` or gives no http address. Read the path and rule in the message, and check against `stainlex monitor schema`. |
 | `Monitor/CheckNameDuplicate` | Error | Two files declare the same `name`. Rename the second. |
 | `Monitor/JsonPathUnsupported` | Error | A `path` uses more than `$`, `.name`, `['name']`, `[n]`, `[-n]`. Rewrite it with those. |
 | `Monitor/ScheduleInvalid` | Error | `every` or `cron` does not parse or is out of range. Use `1m` to `1d`, or five UTC cron fields. |
@@ -374,7 +375,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 | `Monitor/OperationNotFound` | Warning | A `request` step with `matchesSchema` matches no path in the spec. Fix the `method` and `path`, or drop `matchesSchema`. |
 | `Monitor/ApiModelUnavailable` | Error | `call` or `matchesSchema` needs the SDK model, and no spec and config could be loaded. Pass `--spec` and `--config`, or run from the project. |
 | `Monitor/ResponseSchemaMissing` | Warning | The spec has no JSON schema for the status received. The assertion is skipped, not passed. Add the response schema to the spec. |
-| `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` is unset, and the check is skipped. Export it, or add the CI secret. |
+| `Monitor/EnvironmentVariableMissing` | Error | A `{{env.NAME}}` is not set or empty, and the check is skipped. Export it, or add the CI secret: GitHub passes a secret it does not have as an empty text. |
 | `Monitor/EnvironmentUnknown` | Error | The check's `environment:` or `--environment` is in neither `environments.yml` nor the SDK model, and the check is skipped. Fix the spelling, or add the environment to `environments.yml`. |
 | `Monitor/LiteralSecret` | Warning | A literal secret sits where a secret belongs. Replace it with `{{env.NAME}}` and rotate the exposed value. |
 | `Monitor/SlackWebhookMissing` | Error | `slack.webhook` is not exactly `"{{env.NAME}}"`. Write it that way and export the URL. |

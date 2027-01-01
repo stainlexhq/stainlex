@@ -284,7 +284,7 @@ describe('PagerDutyAlertChannel (F48, M17 task 1221)', () => {
     expect(report.deliveries?.[0]).toMatchObject({
       status: DeliveryStatus.failed,
       attempts: 0,
-      reason: 'routing key names PD_KEY, which is not set',
+      reason: 'routing key names PD_KEY, which is not set or empty',
     });
     expect(postedBodies(fixture)).toHaveLength(0);
   });

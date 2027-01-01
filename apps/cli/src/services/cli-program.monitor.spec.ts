@@ -4,6 +4,7 @@ import {
   AlertEventKind,
   DeliveryStatus,
   HeartbeatStatus,
+  ImportFileInvalidException,
   type IMonitorBundleOutcome,
   type IMonitorBundleRequest,
   type IMonitorCore,
@@ -17,6 +18,8 @@ import {
   monitorCheckFileSchema,
   monitorRunReportSchema,
   monitorSettingsFileSchema,
+  RunscopeRequestFailedException,
+  RunscopeTokenMissingException,
 } from '@stainlex/monitor';
 import { describe, expect, it } from 'vitest';
 
@@ -304,6 +307,29 @@ describe('stainlex monitor', () => {
     expect(JSON.parse(stdout)).toEqual(writtenOutcome);
   });
 
+  it.each([
+    [new RunscopeTokenMissingException('RUNSCOPE_ACCESS_TOKEN'), ExitCode.usage],
+    [new RunscopeRequestFailedException('/buckets/b1/tests', 'status 500'), ExitCode.failed],
+    [new ImportFileInvalidException('a.json', '', 'expected a test'), ExitCode.failed],
+  ])('prints %s with its code, as one document under json', async (refusal, expectedExitCode) => {
+    const importRunscope: IMonitorCore['importRunscope'] = () => Promise.reject(refusal);
+    const command = ['monitor', 'import', 'runscope', '--bucket', 'b1'];
+
+    const pretty = await runCli(command, { importRunscope });
+    const json = await runCli(['--format', 'json', ...command], { importRunscope });
+
+    expect(pretty.exitCode).toBe(expectedExitCode);
+    expect(pretty.stdout).toContain(`error ${refusal.code}`);
+    expect(pretty.stdout).toContain(refusal.message);
+    expect(json.exitCode).toBe(expectedExitCode);
+    expect(json.stderr).toBe('');
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      writtenPaths: [],
+      isFailing: true,
+      diagnostics: [{ code: refusal.code, severity: 'error', message: refusal.message }],
+    });
+  });
+
   it('exits 1 when monitor generate raised an Error', async () => {
     const { exitCode } = await runCli(['monitor', 'generate'], {
       generate: () => Promise.resolve({ ...writtenOutcome, isFailing: true }),
@@ -367,11 +393,12 @@ describe('stainlex monitor', () => {
     const help = await runCli(['monitor', 'init', '--help']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(stderr).toBe("error: required option '--target <target>' not specified\n");
-    expect(help.stdout).toMatch(
-      /--target <target>\s+what to write the deploy files for \(required\)/,
+    expect(stderr).toBe(
+      "error: required option '--target <target>' (or '--ci <target>') not specified\n",
     );
-    expect(help.stdout).not.toContain('--ci');
+    expect(help.stdout).toMatch(
+      /--target <target>\s+what to write the deploy files for \(required, here or as\s+--ci/,
+    );
   });
 
   it('lists planned paths as would-write only under --dry-run', async () => {

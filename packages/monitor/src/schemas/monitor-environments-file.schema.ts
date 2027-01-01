@@ -7,7 +7,12 @@ const environmentSchema: SchemaObject = {
   type: 'object',
   additionalProperties: false,
   properties: {
-    baseUrl: { type: 'string', minLength: 1 },
+    baseUrl: {
+      type: 'string',
+      minLength: 1,
+      description:
+        'An absolute http or https URL; it may read {{env.NAME}}, and no other template.',
+    },
     variables: stringMapSchema,
     headers: stringMapSchema,
   },

@@ -116,7 +116,7 @@ export class RunscopeScheduleMapperService {
     if (count > (everyLimits.get(unit) ?? 0)) {
       return this.reportInterval(every, at);
     }
-    const reason = `The interval "${every}" is every: ${every} (shape:schedule.interval is UNCONFIRMED).`;
+    const reason = `The interval "${every}" is every: ${every}.`;
     return {
       value: { every },
       items: [this.itemBuilder.exact(at, reason, runscopeConfirmNameAction)],
@@ -134,7 +134,7 @@ export class RunscopeScheduleMapperService {
         ? this.itemBuilder.exact(at, `${seconds} s is every: ${every}.`, runscopeConfirmNameAction)
         : this.itemBuilder.withChanges(
             at,
-            `${seconds} s rounds up to every: ${every}: stainlex schedules whole minutes (shape:schedule.interval is UNCONFIRMED).`,
+            `${seconds} s rounds up to every: ${every}: stainlex schedules whole minutes.`,
             runscopeConfirmNameAction,
           );
     return { value: { every }, items: [item] };
@@ -145,7 +145,7 @@ export class RunscopeScheduleMapperService {
     cron: string,
     at: IImportSite,
   ): IMappedValue<IMonitorScheduleConfig> {
-    const reason = `The interval "${interval}" becomes cron "${cron}" (UTC); Runscope's anchor day and time and the spelling are UNCONFIRMED (shape:schedule.interval).`;
+    const reason = `The interval "${interval}" becomes cron "${cron}" (UTC); Runscope's anchor day and time could not be checked.`;
     const action = 'Set the cron to the day and time the test ran in Runscope.';
     return { value: { cron }, items: [this.itemBuilder.withChanges(at, reason, action)] };
   }
@@ -154,7 +154,7 @@ export class RunscopeScheduleMapperService {
     interval: string | undefined,
     at: IImportSite,
   ): IMappedValue<IMonitorScheduleConfig> {
-    const reason = `The interval "${String(interval)}" is missing or not one stainlex can write: every takes 1m to 1440m, 1h to 24h or 1d (shape:schedule.interval is UNCONFIRMED).`;
+    const reason = `The interval "${String(interval)}" is missing or not one stainlex can write: every takes 1m to 1440m, 1h to 24h or 1d.`;
     return {
       value: null,
       items: [this.itemBuilder.manual(at, reason, 'Write the schedule by hand.')],

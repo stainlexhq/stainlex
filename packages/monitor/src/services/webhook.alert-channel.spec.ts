@@ -360,8 +360,8 @@ describe('WebhookAlertChannel (F48, M17 task 1222)', () => {
       }),
     );
     expect(reasons).toEqual([
-      'webhook url names HOOK, which is not set',
-      'webhook secret names SIGNING, which is not set',
+      'webhook url names HOOK, which is not set or empty',
+      'webhook secret names SIGNING, which is not set or empty',
       'webhook secret SIGNING is not whsec_ followed by base64',
       'webhook secret SIGNING is not whsec_ followed by base64',
     ]);

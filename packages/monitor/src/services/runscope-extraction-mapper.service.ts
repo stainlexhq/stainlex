@@ -50,7 +50,7 @@ export class RunscopeExtractionMapperService {
         )
       : this.itemBuilder.exact(
           sourceAt,
-          `The source "${variable.source}" is UNCONFIRMED (extraction.source:${variable.source}); matched to from: ${mapping.target} by the documented name.`,
+          `The source "${variable.source}" is the documented name, not yet seen in a real Runscope export; matched to from: ${mapping.target}.`,
           runscopeConfirmNameAction,
         );
     const located = this.mapLocation(variable, mapping.target, site);

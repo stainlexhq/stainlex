@@ -83,7 +83,7 @@ export class SlackAlertChannel implements IAlertChannel {
       return name === ''
         ? this.toNotAttempted('webhook is not an {{env.NAME}} reference')
         : this.toNotAttempted(
-            `webhook names ${name}, which is not set`,
+            `webhook names ${name}, which is not set or empty`,
             DeliveryFailureCause.secretMissing,
           );
     }

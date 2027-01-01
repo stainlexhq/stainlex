@@ -15,9 +15,10 @@ const environmentPrefix = 'env.';
  *
  * @remarks
  * Precedence for `{{name}}`: extracted, then check `variables`, then environment `variables`, then built-ins.
- * `{{env.NAME}}` reads `environment` only. A name nothing holds is reported and left as written, never `""`.
- * An environment variable's value may itself hold `{{env.NAME}}` (the Runscope importer writes secrets that way):
- * those are resolved one level, and the environment value is never templated again.
+ * `{{env.NAME}}` reads `environment` only, where an empty value counts as none. A name nothing holds is reported and left as written, never `""`.
+ * The value of a check or environment variable may itself hold `{{env.NAME}}` (the Runscope importer writes secrets so):
+ * those are resolved one level, and the value read is never templated again. An extracted value comes from a response,
+ * so nothing in it is resolved.
  */
 export class TemplateResolverService {
   constructor(private readonly parser: TemplateParserService = new TemplateParserService()) {}
@@ -86,7 +87,7 @@ export class TemplateResolverService {
     }
     const isEnvironmentRead = token.kind === TemplateTokenKind.environment;
     const found = isEnvironmentRead
-      ? this.own(scope.environment, token.text)
+      ? this.ownNotEmpty(scope.environment, token.text)
       : this.findVariable(token.text, scope, unresolvedNames);
     if (found !== undefined) {
       return found;
@@ -97,22 +98,23 @@ export class TemplateResolverService {
   }
 
   /**
-   * The value of a variable by precedence, or `undefined` when no source holds it; an environment variable's
-   * `{{env.NAME}}` reads are resolved.
+   * The value of a variable by precedence, or `undefined` when no source holds it; the `{{env.NAME}}` reads of a check
+   * or environment variable are resolved.
    */
   private findVariable(
     name: string,
     scope: IVariableScope,
     unresolvedNames: string[],
   ): string | undefined {
-    const value = this.own(scope.extracted, name) ?? this.own(scope.checkVariables, name);
-    if (value !== undefined) {
-      return value;
+    const extracted = this.own(scope.extracted, name);
+    if (extracted !== undefined) {
+      return extracted;
     }
-    const environmentValue = this.own(scope.environmentVariables, name);
-    return environmentValue === undefined
+    const written =
+      this.own(scope.checkVariables, name) ?? this.own(scope.environmentVariables, name);
+    return written === undefined
       ? this.own(scope.builtIns, name)
-      : this.resolveEnvironmentReads(environmentValue, scope, unresolvedNames);
+      : this.resolveEnvironmentReads(written, scope, unresolvedNames);
   }
 
   /** A text with only its `{{env.NAME}}` reads resolved; a `{{name}}` in it stays as written. */
@@ -129,6 +131,12 @@ export class TemplateResolverService {
           : this.resolveToken(token, scope, unresolvedNames),
       )
       .join('');
+  }
+
+  /** An own property that is not empty: a CI system passes a secret it does not have as an empty text. */
+  private ownNotEmpty(source: Readonly<Record<string, string>>, name: string): string | undefined {
+    const value = this.own(source, name);
+    return value === '' ? undefined : value;
   }
 
   /** An own property of a source; inherited names such as `constructor` never resolve. */

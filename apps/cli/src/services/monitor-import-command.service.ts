@@ -1,3 +1,4 @@
+import { DomainException } from '@stainlex/diagnostics';
 import { runscopeApiBaseUrl } from '@stainlex/monitor';
 import type { Command } from 'commander';
 
@@ -28,7 +29,9 @@ export class MonitorImportCommandService {
 
   /**
    * Adds `import runscope [files...]`: converts Runscope exports, or a pulled bucket, to check files, never over a
-   * file. With neither a file nor `--bucket` it is a usage error (exit `2`), raised before anything is written.
+   * file. With neither a file nor `--bucket` it is a usage error (exit `2`), raised before anything is written. An
+   * import that stops on a `Monitor/*` exception (no token, a failed request, a file that is no export) is printed as
+   * that diagnostic, with its code, and keeps the exception's own exit code.
    *
    * @param monitor - the `monitor` command.
    * @param commandRun - the run the command calls the monitor for and records its exit code on.
@@ -71,17 +74,25 @@ export class MonitorImportCommandService {
             { exitCode: ExitCode.usage, code: 'stainlex.importInput' },
           );
         }
-        const outcome = await commandRun.stainlexCore.monitor.importRunscope({
-          filePaths: files,
-          bucketKey: options.bucket ?? null,
-          tokenVariable: options.tokenEnv,
-          apiBaseUrl: options.apiUrl,
-          outputDirectory: options.out,
-          isDryRun: options.dryRun,
-          environment: inputs.resolveEnvironment(),
-        });
-        commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
-        this.monitorReporterService.reportWrite(outcome, globals.format, options.dryRun, globals);
+        try {
+          const outcome = await commandRun.stainlexCore.monitor.importRunscope({
+            filePaths: files,
+            bucketKey: options.bucket ?? null,
+            tokenVariable: options.tokenEnv,
+            apiBaseUrl: options.apiUrl,
+            outputDirectory: options.out,
+            isDryRun: options.dryRun,
+            environment: inputs.resolveEnvironment(),
+          });
+          commandRun.exitCode = this.exitCodeService.resolveMonitorWriteExitCode(outcome);
+          this.monitorReporterService.reportWrite(outcome, globals.format, options.dryRun, globals);
+        } catch (error) {
+          if (!(error instanceof DomainException) || !error.code.startsWith('Monitor/')) {
+            throw error;
+          }
+          commandRun.exitCode = this.exitCodeService.resolveErrorExitCode(error);
+          this.monitorReporterService.reportImportRefusal(error, globals.format, globals);
+        }
       });
   }
 }

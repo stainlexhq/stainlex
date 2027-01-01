@@ -155,7 +155,7 @@ export class RunscopeNotificationMapperService {
       : [
           this.itemBuilder.manual(
             at,
-            'No email recipient is in the export (emails.recipients is UNCONFIRMED, G7), so no email channel is written.',
+            'No email recipient is in the export, so no email channel is written.',
             'Add an email channel to config.yml by hand, or keep the email alert in Runscope.',
           ),
         ];
@@ -168,16 +168,15 @@ export class RunscopeNotificationMapperService {
 
   private mapTrigger(trigger: string, at: IImportSite): IMappedValue<MonitorNotifyMode> {
     const mode = runscopeNotifyModes.get(trigger);
-    const assumption = `(emails.notify_on:${trigger} is UNCONFIRMED)`;
     if (mode !== undefined) {
-      const reason = `The email trigger "${trigger}" ${assumption} becomes notify: ${mode} on the Slack route.`;
+      const reason = `The email trigger "${trigger}" becomes notify: ${mode} on the Slack route.`;
       return {
         value: mode,
         items: [this.itemBuilder.withChanges(at, reason, runscopeConfirmNameAction)],
       };
     }
     if (trigger === runscopeRecoveredTrigger) {
-      const reason = `The email trigger "${trigger}" ${assumption} becomes the recovered line stainlex posts to the Slack route.`;
+      const reason = `The email trigger "${trigger}" becomes the recovered line stainlex posts to the Slack route.`;
       return {
         value: null,
         items: [this.itemBuilder.withChanges(at, reason, runscopeConfirmNameAction)],
@@ -185,7 +184,7 @@ export class RunscopeNotificationMapperService {
     }
     const reason =
       trigger === runscopeThresholdTrigger
-        ? `The email trigger "${trigger}" ${assumption}, N consecutive failures at one location, is not converted: failure thresholds are a later phase.`
+        ? `The email trigger "${trigger}", N consecutive failures at one location, is not converted: stainlex has no failure threshold yet.`
         : `The email trigger "${trigger}" is not on the mapping page.`;
     return {
       value: null,
@@ -203,7 +202,7 @@ export class RunscopeNotificationMapperService {
         'Add a slack route reading {{env.NAME}} by hand, with NAME set to its webhook URL.',
       );
     }
-    const reason = `The Slack integration (integration.type:slack is UNCONFIRMED) becomes the check's Slack route, reading {{env.${variable}}}; the webhook URL is never copied. Runscope's message content is UNCONFIRMED and stainlex posts its own.`;
+    const reason = `The Slack integration becomes the check's Slack route, reading {{env.${variable}}}; the webhook URL is never copied. stainlex posts its own message, not Runscope's.`;
     const action = `Set ${variable} to the Slack incoming webhook URL. ${runscopeConfirmNameAction}`;
     return this.itemBuilder.withChanges(at, reason, action);
   }
@@ -213,7 +212,7 @@ export class RunscopeNotificationMapperService {
     const reason =
       row === undefined
         ? `The integration "${type}" is not on the mapping page.`
-        : `The ${type} integration (integration.type:${type} is UNCONFIRMED) is not converted: ${row}`;
+        : `The ${type} integration is not converted: ${row}`;
     return this.itemBuilder.manual(at, reason, reportedIntegrationAction);
   }
 
@@ -271,7 +270,7 @@ export class RunscopeNotificationMapperService {
     if (to.length === 0) {
       return [{}, []];
     }
-    const reason = `${String(to.length)} email recipient(s) (${to.join(', ')}; emails.recipients is UNCONFIRMED, G7) are not converted: an email channel needs a sender address, which Runscope does not hold, and the channel's from cannot read an environment variable.`;
+    const reason = `${String(to.length)} email recipient(s) (${to.join(', ')}) are not converted: an email channel needs a sender address, which Runscope does not hold, and the channel's from cannot read an environment variable.`;
     const action =
       'Add an email channel to config.yml with your SMTP URL as {{env.NAME}}, your sender address as from, and these recipients; list it in alerts: of the checks.';
     return [
@@ -297,7 +296,7 @@ export class RunscopeNotificationMapperService {
       const url = this.toVariableName(source.environment, 'webhook url', index);
       const secret = this.toVariableName(source.environment, 'webhook secret', index);
       channels[name] = { webhook: { url: `{{env.${url}}}`, secret: `{{env.${secret}}}` } };
-      const reason = `The webhook URL (shape:environment.webhooks is UNCONFIRMED) becomes the webhook channel "${name}", written only when a written check runs in this environment (else it is reported as not written): the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers).`;
+      const reason = `The webhook URL becomes the webhook channel "${name}", written only when a written check runs in this environment (else it is reported as not written): the URL is never copied, and the payload differs from Runscope's (a Standard Webhooks signed JSON event, sent when a check changes to failing and when it recovers).`;
       const action = `If the channel is written, set ${url} to the webhook URL and ${secret} to a signing secret you choose; the receiver verifies the signature with it. ${runscopeConfirmNameAction}`;
       items.push(
         this.itemBuilder.withChanges(
@@ -325,7 +324,7 @@ export class RunscopeNotificationMapperService {
       const key = this.toVariableName(source.environment, 'pagerduty routing key', ordinal);
       ordinal += 1;
       channels[name] = { pagerduty: { routingKey: `{{env.${key}}}` } };
-      const reason = `The PagerDuty integration (integration.type:pagerduty and its fields are UNCONFIRMED, G7) becomes the PagerDuty channel "${name}", written only when a written check runs in this environment (else it is reported as not written), reading its routing key from {{env.${key}}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers.`;
+      const reason = `The PagerDuty integration becomes the PagerDuty channel "${name}", written only when a written check runs in this environment (else it is reported as not written), reading its routing key from {{env.${key}}}; no key is copied. An incident opens when a check changes to failing and resolves when it recovers.`;
       const action = `If the channel is written, set ${key} to the Events API v2 integration's routing key. ${runscopeConfirmNameAction}`;
       items.push(
         this.itemBuilder.withChanges(

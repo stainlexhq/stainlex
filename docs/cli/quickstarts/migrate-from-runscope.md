@@ -41,7 +41,8 @@ files. Without the token it stops:
 
 ```sh
 $ npx @stainlex/cli monitor import runscope --bucket checkout
-error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
+error Monitor/RunscopeTokenMissing
+  No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
 ```
 
 ## 2. Migrate the Runscope tests
@@ -79,7 +80,7 @@ fails. If a variable is missing, the check is skipped and the run exits 1:
 $ npx @stainlex/cli monitor run
 SKIP basic-auth-admin (0 ms)
 error Monitor/EnvironmentVariableMissing monitors/basic-auth-admin.monitor.yml:1:1
-  Check "basic-auth-admin" uses {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}, which is not set; the check is skipped.
+  Check "basic-auth-admin" uses {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}, which is not set or empty; the check is skipped.
 …
 0 of 3 checks passed, 0 failed, 3 skipped; Slack: 0 sent, 0 failed
 ```

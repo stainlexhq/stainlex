@@ -128,7 +128,7 @@ export class EmailAlertChannel implements IAlertChannel {
   /** Why an unset SMTP URL stopped the send. */
   private describeUnsetUrl(name: string): string {
     const cause =
-      name === '' ? 'is not an {{env.NAME}} reference' : `names ${name}, which is not set`;
+      name === '' ? 'is not an {{env.NAME}} reference' : `names ${name}, which is not set or empty`;
     return `SMTP URL ${cause}`;
   }
 

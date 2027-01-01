@@ -1,4 +1,4 @@
-# The Cloud Run image of the monitor runner (F48, M16). Written by `stainlex monitor init --target gcp-cloud-run`
+# The Cloud Run image of the monitor runner. Written by `stainlex monitor init --target gcp-cloud-run`
 # (stainlex __STAINLEX_VERSION__) to `Dockerfile.cloud-run`; edit it freely, `init` never overwrites it.
 #
 # It derives from the published `ghcr.io/stainlexhq/stainlex-monitor` image of the same stainlex version, which

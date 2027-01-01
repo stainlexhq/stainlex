@@ -28,6 +28,23 @@ describe('TemplateResolverService', () => {
     ]);
   });
 
+  it("resolves {{env.NAME}} inside a check's variable one level only, never inside an extracted value", () => {
+    const scope: IVariableScope = {
+      ...emptyScope,
+      checkVariables: { token: 'Bearer {{env.API_TOKEN}} {{other}}' },
+      environment: { API_TOKEN: '{{env.NESTED}}' },
+    };
+    expect(resolver.resolve('{{token}}', scope)).toEqual({
+      text: 'Bearer {{env.NESTED}} {{other}}',
+      unresolvedNames: [],
+    });
+    expect(resolver.resolve('{{token}}', { ...scope, environment: {} }).unresolvedNames).toEqual([
+      'env.API_TOKEN',
+    ]);
+    const extracted = { token: '{{env.API_TOKEN}}' };
+    expect(resolver.resolve('{{token}}', { ...scope, extracted }).text).toBe('{{env.API_TOKEN}}');
+  });
+
   it('prefers an extracted value over a check variable', () => {
     const scope: IVariableScope = {
       ...emptyScope,
@@ -52,6 +69,17 @@ describe('TemplateResolverService', () => {
     expect(resolver.resolve('{{constructor}}', emptyScope).unresolvedNames).toEqual([
       'constructor',
     ]);
+  });
+
+  it('reports an environment variable that is set to an empty text as unresolved', () => {
+    const resolved = new TemplateResolverService().resolve('Bearer {{env.TOKEN}}', {
+      builtIns: {},
+      environmentVariables: {},
+      checkVariables: {},
+      extracted: {},
+      environment: { TOKEN: '' },
+    });
+    expect(resolved).toEqual({ text: 'Bearer {{env.TOKEN}}', unresolvedNames: ['env.TOKEN'] });
   });
 
   it('writes a literal {{ for \\{{', () => {

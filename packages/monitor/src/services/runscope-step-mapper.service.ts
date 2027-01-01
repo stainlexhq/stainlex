@@ -100,13 +100,13 @@ export class RunscopeStepMapperService {
     if (runscopeNewerStepTypes.has(stepType)) {
       return this.itemBuilder.manual(
         at,
-        `The step type "${stepType}" is a newer type, UNCONFIRMED (step_type:${stepType}), and not supported in phase 1.`,
+        `The step type "${stepType}" is a newer Runscope type that stainlex does not support yet.`,
         action,
       );
     }
     const known = stepTypesByName.has(stepType);
     const reason = known
-      ? `A ${stepType} step has no equivalent in phase 1.`
+      ? `A ${stepType} step has no equivalent in stainlex.`
       : `The step type "${stepType}" is not on the mapping page.`;
     return this.itemBuilder.manual(at, reason, action);
   }
@@ -120,7 +120,7 @@ export class RunscopeStepMapperService {
       duration >= pauseSeconds.min &&
       duration <= pauseSeconds.max;
     if (!isValid) {
-      const reason = `The pause duration ${String(duration)} is missing or outside ${pauseSeconds.min} to ${pauseSeconds.max} whole seconds (step.field:duration is UNCONFIRMED).`;
+      const reason = `The pause duration ${String(duration)} is missing or outside ${pauseSeconds.min} to ${pauseSeconds.max} whole seconds.`;
       return {
         value: null,
         items: [this.itemBuilder.manual(at, reason, 'Set the pause by hand.')],
@@ -229,7 +229,7 @@ export class RunscopeStepMapperService {
       items.push(
         this.itemBuilder.manual(
           this.itemBuilder.child(site, 'fragment'),
-          'The meaning of fragment is UNCONFIRMED (shape:step.fragment).',
+          'stainlex could not check what fragment does in Runscope.',
           'Check what the fragment does in Runscope and recreate it by hand.',
         ),
       );
@@ -238,7 +238,7 @@ export class RunscopeStepMapperService {
       items.push(
         this.itemBuilder.manual(
           this.itemBuilder.child(site, 'skipped'),
-          'The meaning of skipped is UNCONFIRMED (shape:step.skipped); the step is converted and will run.',
+          'stainlex could not check what skipped means in Runscope; the step is converted and will run.',
           'Delete the step if Runscope did not run it.',
         ),
       );

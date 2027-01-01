@@ -200,7 +200,7 @@ describe('EmailAlertChannel (F48, task 1220)', () => {
     const transport = new RecordingMailTransport(delivered);
     const outcome = await deliverRun(transport, scopeOf([failedCheck('orders')], {}));
     expect(outcome).toMatchObject({ isAttempted: false, isDelivered: false });
-    expect(outcome.reason).toBe('SMTP URL names SMTP_URL, which is not set');
+    expect(outcome.reason).toBe('SMTP URL names SMTP_URL, which is not set or empty');
     expect(transport.sent).toEqual([]);
   });
 

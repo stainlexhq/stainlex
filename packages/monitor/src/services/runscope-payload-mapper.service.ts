@@ -220,7 +220,7 @@ export class RunscopePayloadMapperService {
       items.push(
         this.itemBuilder.withChanges(
           at,
-          'The part is written as a text part; file upload content is UNCONFIRMED.',
+          'The part is written as a text part; stainlex could not check how Runscope exports a file upload.',
         ),
       );
     });
@@ -246,7 +246,7 @@ export class RunscopePayloadMapperService {
         items.push(
           this.itemBuilder.exact(
             at,
-            `The ${key} entry "${name}" is kept; its shape is UNCONFIRMED (shape:step.${key}).`,
+            `The ${key} entry "${name}" is kept as written; this shape was not yet seen in a real Runscope export.`,
             runscopeConfirmNameAction,
           ),
         );

@@ -1,4 +1,4 @@
-# Scheduled monitors on Google Cloud Run (F48, M16). Written by `stainlex monitor init --target gcp-cloud-run`
+# Scheduled monitors on Google Cloud Run. Written by `stainlex monitor init --target gcp-cloud-run`
 # (stainlex __STAINLEX_VERSION__) to `service.yaml`; edit it freely, `init` never overwrites it. Cloud Scheduler calls
 # this private service once a minute; `monitor serve` runs the monitors that are due, keeping their state and reports
 # in one Cloud Storage bucket so a failure or a recovery is reported once.
@@ -13,14 +13,8 @@
 # the same name (a secret id may hold letters, digits, `_` and `-`, so the environment name itself serves as the id).
 # An environment-variable secret is read when an instance starts, so add a secret version, then deploy a new revision.
 #
-# The container listens on the `PORT` Cloud Run sets (8080 by default; raw 12 G16): `monitor serve` reads it, so no
+# The container listens on the `PORT` Cloud Run sets (8080 by default): `monitor serve` reads it, so no
 # port is written here.
-#
-# UNCONFIRMED, not pinned to a provider page (raw 12):
-# - G16: that `containerConcurrency` is the Knative spelling for the concurrency, and the placement of
-#   `autoscaling.knative.dev/maxScale` on the revision template (raw 12 names the annotation, not this file's shape).
-# - G19: the `valueFrom.secretKeyRef` spelling of a secret (raw 12 documents `--set-secrets`, not this field), that
-#   `key: latest` selects the newest version, and `timeoutSeconds`.
 apiVersion: serving.knative.dev/v1
 kind: Service
 metadata:

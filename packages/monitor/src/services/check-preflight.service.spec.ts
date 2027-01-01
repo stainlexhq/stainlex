@@ -1,6 +1,7 @@
 import { KeyPathService } from '@stainlex/config';
 import { beforeAll, describe, expect, it } from 'vitest';
 
+import type { ICheckPreflight } from '../interfaces/i-check-preflight.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
 import type { IMonitorApiModel } from '../interfaces/i-monitor-api-model.js';
 import type { IPreflightScope } from '../interfaces/i-preflight-scope.js';
@@ -85,6 +86,107 @@ describe('CheckPreflightService (F48, task 936)', () => {
       'Monitor/EnvironmentVariableMissing',
     ]);
     expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['API_TOKEN']);
+  });
+
+  it('counts an env ref that is set to an empty text as missing, in the check and in its environment', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: local',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x", query: { key: "{{env.STEP_KEY}}" } }',
+    ]);
+    const preflight = preflights.preflight(check, {
+      ...scopeOf({ API_TOKEN: '', STEP_KEY: '' }, null),
+      environmentsFile: {
+        environments: { local: { headers: { Authorization: 'Bearer {{env.API_TOKEN}}' } } },
+      },
+    });
+    expect(preflight.missingEnvironmentNames).toEqual(['API_TOKEN', 'STEP_KEY']);
+    expect(preflight.diagnostics.map(({ message }) => message)).toEqual([
+      'Check "flow" uses {{env.API_TOKEN}}, which is not set or empty; the check is skipped.',
+      'Check "flow" uses {{env.STEP_KEY}}, which is not set or empty; the check is skipped.',
+    ]);
+  });
+
+  /** Pre-flights a check that joins a path to the `baseUrl` given, in the environment `local`. */
+  function preflightBaseUrl(
+    baseUrl: string,
+    environment: Readonly<Record<string, string>>,
+    step = '  - request: { method: GET, path: /cards }',
+  ): ICheckPreflight {
+    const check = loadCheck(['name: flow', 'environment: local', 'steps:', step]);
+    return preflights.preflight(check, {
+      ...scopeOf(environment, null),
+      environmentsFile: { environments: { local: { baseUrl } } },
+    });
+  }
+
+  it('resolves the env refs of a baseUrl, allows its host and redacts the value', () => {
+    const value = 'http://127.0.0.1:9/hidden';
+    const preflight = preflightBaseUrl('{{env.API_BASE_URL}}/v1', { API_BASE_URL: value });
+    expect(preflight.diagnostics).toEqual([]);
+    expect(preflight.baseUrl).toBe(`${value}/v1`);
+    expect(preflight.allowedHosts).toEqual(['127.0.0.1:9']);
+    expect(preflight.redactionSet.secrets).toEqual([{ name: 'API_BASE_URL', value }]);
+  });
+
+  it.each([[{}], [{ API_BASE_URL: '' }]])(
+    'names the field of a baseUrl whose variable is missing or empty: %o',
+    (environment) => {
+      const preflight = preflightBaseUrl('{{env.API_BASE_URL}}', environment);
+      expect(preflight.missingEnvironmentNames).toEqual(['API_BASE_URL']);
+      expect(preflight.diagnostics.map(({ code, message }) => ({ code, message }))).toEqual([
+        {
+          code: 'Monitor/EnvironmentVariableMissing',
+          message:
+            'Check "flow" uses {{env.API_BASE_URL}} in environments.local.baseUrl, which is not set or empty; the check is skipped.',
+        },
+      ]);
+    },
+  );
+
+  it.each([
+    ['a path', undefined],
+    ['{{baseUrl}} in a url', '  - request: { method: GET, url: "{{baseUrl}}/cards" }'],
+  ])('refuses another template than an env ref in a baseUrl read by %s', (_by, step) => {
+    const preflight = preflightBaseUrl('https://{{region}}.example.test', {}, step);
+    expect(preflight.baseUrl).toBeNull();
+    expect(preflight.diagnostics.map(({ code, message }) => ({ code, message }))).toEqual([
+      {
+        code: 'Monitor/CheckFileInvalid',
+        message:
+          'Check "flow" uses the environment "local", and environments.local.baseUrl in environments.yml holds {{region}}: a baseUrl takes {{env.NAME}} and no other template. Write the URL out, or read it from an environment variable; the check is skipped.',
+      },
+    ]);
+  });
+
+  it.each([
+    ['a variable without a scheme', '{{env.API_BASE_URL}}', { API_BASE_URL: 'api.hidden.test' }],
+    ['a variable of another scheme', '{{env.API_BASE_URL}}', { API_BASE_URL: 'file:///hidden' }],
+    ['a written one without a scheme', 'api.hidden.test', {}],
+  ])(
+    'refuses a baseUrl that is no http address, without its value: %s',
+    (_case, url, environment) => {
+      const { diagnostics } = preflightBaseUrl(url, environment);
+      expect(diagnostics.map(({ code }) => code)).toEqual(['Monitor/CheckFileInvalid']);
+      expect(diagnostics[0]?.message).toBe(
+        'Check "flow" uses the environment "local", and environments.local.baseUrl in environments.yml gives no absolute http or https URL; the check is skipped.',
+      );
+    },
+  );
+
+  it('lets a check run that never reads the templated baseUrl of its environment', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: local',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x" }',
+    ]);
+    const { diagnostics } = preflights.preflight(check, {
+      ...scopeOf({}, null),
+      environmentsFile: { environments: { local: { baseUrl: '{{env.API_BASE_URL}}' } } },
+    });
+    expect(diagnostics).toEqual([]);
   });
 
   it('never requires the SDK model for a request with an absolute URL', () => {

@@ -51,7 +51,22 @@ const run = (
 const githubPath = '.github/workflows/stainlex-monitor.yml';
 const quiet = { 'a.monitor.yml': check('a', '{ every: 10m }', ['ZED_KEY', 'ALPHA_KEY']) };
 
+/** Words that mean something only in stainlex's own wiki: its feature, milestone and research-row numbers, and its mark. */
+const internalWords = /UNCONFIRMED|\braw \d+|§|\b[FM]\d{2}\b|\bG\d+\b/u;
+
 describe('the monitor workflow templates', () => {
+  it.each(Object.values(MonitorRunnerTarget))(
+    'writes no word of our own wiki into the files for %s',
+    (target) => {
+      const { root, outcome } = run(quiet, target);
+      expect(outcome.writtenPaths.length).toBeGreaterThan(0);
+      for (const path of outcome.writtenPaths) {
+        const lines = readFileSync(join(root, path), 'utf8').split('\n');
+        expect(lines.filter((line) => internalWords.test(line))).toEqual([]);
+      }
+    },
+  );
+
   it('writes an odd-minute cron off the hour', () => {
     const { root, outcome } = run(quiet);
     const text = readFileSync(join(root, githubPath), 'utf8');
@@ -60,7 +75,6 @@ describe('the monitor workflow templates', () => {
     expect(text).toContain('workflow_dispatch:');
     expect(text).toContain('concurrency:');
     expect(text).toContain('npx --yes @stainlex/cli@1.2.3 monitor run --due --runner-interval 5m');
-    expect(text).toContain('UNCONFIRMED');
   });
 
   it('sets up Deno in the workflow before running scripted checks', () => {

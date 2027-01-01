@@ -103,7 +103,7 @@ export class PagerDutyAlertChannel implements IAlertChannel {
       return variable === ''
         ? this.toNotAttempted('routing key is not an {{env.NAME}} reference')
         : this.toNotAttempted(
-            `routing key names ${variable}, which is not set`,
+            `routing key names ${variable}, which is not set or empty`,
             DeliveryFailureCause.secretMissing,
           );
     }

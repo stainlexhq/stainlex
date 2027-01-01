@@ -339,19 +339,19 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from checkout-bucket/tests.
 
 ## Converted with changes
 
-- import settings: 3 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
+- import settings: 3 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}. — `/environments/0/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/0/parent_environment_id`
-- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
+- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}. — `/environments/1/initial_variables`
 
 ## Needs attention
 
-- `/environments/0/retry_on_failure`: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. Runscope's retry count and delay are UNCONFIRMED. Confirm the name against a real Runscope export.
-- `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/0/retry_on_failure`: retry_on_failure becomes retries: 1; a failed run is retried once from step 1, 1 000 ms later. stainlex could not check Runscope's own retry count and delay. Confirm the name against a real Runscope export.
+- `/environments/0/stop_on_failure`: stop_on_failure is false; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/1/stop_on_failure`: stop_on_failure is false; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/variables/apiKey`: A secret-shaped value moved to {{env.RUNSCOPE_API_KEY}}. Set the environment variable RUNSCOPE_API_KEY where the check runs.
 - `/environments/Production/variables/merchantToken`: A secret-shaped value moved to {{env.RUNSCOPE_MERCHANT_TOKEN}}. Set the environment variable RUNSCOPE_MERCHANT_TOKEN where the check runs.
 - `/environments/Production/variables/webhookSecret`: A secret-shaped value moved to {{env.RUNSCOPE_WEBHOOK_SECRET}}. Set the environment variable RUNSCOPE_WEBHOOK_SECRET where the check runs.
-- `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is UNCONFIRMED (assertion.comparison:has_key); matched to hasKey by the documented name. Confirm the name against a real Runscope export.
+- `/steps/2/assertions/1/comparison` (`order-history` step 2): "has_key" is the documented name, not yet seen in a real Runscope export; matched to hasKey. Confirm the name against a real Runscope export.
 
 ## Markers written
 

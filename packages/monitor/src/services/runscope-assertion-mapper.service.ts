@@ -68,7 +68,7 @@ export class RunscopeAssertionMapperService {
     if (mapping !== undefined) {
       return {
         value: mapping.target,
-        items: [this.nameItem(at, mapping, name, 'assertion.source')],
+        items: [this.nameItem(at, mapping, name)],
       };
     }
     const reason =
@@ -96,7 +96,7 @@ export class RunscopeAssertionMapperService {
     }
     return {
       value: mapping.target,
-      items: [this.nameItem(at, mapping, name, 'assertion.comparison')],
+      items: [this.nameItem(at, mapping, name)],
     };
   }
 
@@ -104,14 +104,13 @@ export class RunscopeAssertionMapperService {
     at: IImportSite,
     mapping: IRunscopeNameMapping<T>,
     name: string,
-    assumption: string,
   ): IImportItem {
     if (mapping.confirmed) {
       return this.itemBuilder.exact(at, `"${name}" is ${mapping.target}.`);
     }
     return this.itemBuilder.exact(
       at,
-      `"${name}" is UNCONFIRMED (${assumption}:${name}); matched to ${mapping.target} by the documented name.`,
+      `"${name}" is the documented name, not yet seen in a real Runscope export; matched to ${mapping.target}.`,
       runscopeConfirmNameAction,
     );
   }

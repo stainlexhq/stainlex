@@ -147,7 +147,7 @@ export class HeartbeatService {
   ): Promise<string | null> {
     const url = environment[name] ?? '';
     return url === ''
-      ? `the heartbeat URL variable ${name} is not set`
+      ? `the heartbeat URL variable ${name} is not set or empty`
       : this.sendPing(url, signal);
   }
 
