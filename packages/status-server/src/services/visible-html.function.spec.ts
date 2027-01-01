@@ -20,6 +20,9 @@ describe('keepVisibleHtml (F50, task 1908)', () => {
     'The gate <script><!-- <script>x</script>secret --></script>is open.',
     'The gate <STYLE>.secret{}</STYLE>is open.',
     'The gate <template><p>secret</p></template>is open.',
+    'The gate <iframe src="https://example.com">secret</iframe>is open.',
+    `The gate is open. <span title="${'x'.repeat(2_500)}" hidden>secret</span>`,
+    'The gate is open. <span hidden <b>secret</span>',
     'The gate <noscript>secret</noscript>is open.',
     'The gate <svg><title>secret</title><text>secret</text></svg>is open.',
     'The gate <span hidden>secret</span>is open.',
@@ -46,6 +49,10 @@ describe('keepVisibleHtml (F50, task 1908)', () => {
     expect(draw(html)).not.toContain('secret');
     expect(draw(html).replaceAll(/<[^>]*>/g, '')).toMatch(/^The gate is open\.\s*$/);
     expect(readVisibleText(html)).toBe('The gate is open.');
+  });
+
+  it('takes a tag between backticks for a tag, as a browser does', () => {
+    expect(readVisibleText('Say `<i hidden>secret</i>` here.')).toBe('Say `` here.');
   });
 
   it('keeps the words that stand in a style that shows them', () => {

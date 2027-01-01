@@ -1,3 +1,5 @@
+import { decodeCharacters } from './decode-characters.function.js';
+
 /** A tag that begins an element, or ends one. */
 interface ITag {
   /** In lower case. */
@@ -13,10 +15,32 @@ interface ITag {
 const longestTag = 2_000;
 
 /** The elements that no browser shows, and in which nothing but their own end is a tag. */
-const rawTags: ReadonlySet<string> = new Set(['script', 'style']);
+const rawTags: ReadonlySet<string> = new Set([
+  ...['script', 'style', 'title', 'noscript', 'noembed', 'noframes'],
+]);
+
+/** Other elements that no browser shows, or only when what they stand for fails. */
+const unseenTags: ReadonlySet<string> = new Set([
+  ...['template', 'head', 'datalist', 'dialog', 'object', 'audio', 'video', 'canvas', 'svg'],
+]);
 
 /** The elements that have no end. */
-const singleTags: ReadonlySet<string> = new Set(['br', 'hr', 'img', 'input', 'wbr']);
+const singleTags: ReadonlySet<string> = new Set([
+  ...['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source'],
+  ...['track', 'wbr'],
+]);
+
+/** What a style can say, without its spaces, so that nobody sees something. One that is written in codes is taken for such a style. */
+const hidingStyles: readonly RegExp[] = [
+  /\\|display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|clip(?:-path)?:|text-indent:-/,
+  /opacity:(?:0?\.0+|0(?:\.0*)?%?)(?:;|!|$)/,
+  /(?:^|;)(?:font-size|(?:max-)?(?:width|height)|zoom):0(?:\.0*)?[a-z%]*(?:;|!|$)/,
+  /transform:[^;]*(?:scale|translate)|(?:left|top|right|bottom|margin[a-z-]*):-\d{3}/,
+  /(?:^|;)color:(?:transparent|rgba\([^)]*,0(?:\.0*)?\))/,
+];
+
+/** The names of classes that hide something, when nobody knows any. */
+const noClasses: ReadonlySet<string> = new Set();
 
 /**
  * Takes out of a text what no reader sees where it is shown as HTML (F50, task 1907): comments, `script`, `style`, `template`, and
@@ -27,9 +51,13 @@ const singleTags: ReadonlySet<string> = new Set(['br', 'hr', 'img', 'input', 'wb
  * of Markdown a tag is an example, and stays. It reads the text once, from its beginning to its end.
  *
  * @param text - the text as somebody typed it: HTML, Markdown, or both.
+ * @param hidingClasses - the names of classes that hide something where the text is shown, in lower case; none when nobody knows them.
  * @returns the text without it; the same one when nothing is hidden.
  */
-export function removeHiddenHtml(text: string): string {
+export function removeHiddenHtml(
+  text: string,
+  hidingClasses: ReadonlySet<string> = noClasses,
+): string {
   const signs = /[<`]/g;
   let [visible, keptFrom] = ['', 0];
   for (let sign = signs.exec(text); sign !== null; sign = signs.exec(text)) {
@@ -38,7 +66,7 @@ export function removeHiddenHtml(text: string): string {
       signs.lastIndex = findCodeEnd(text, index);
       continue;
     }
-    const end = findHiddenEnd(text, index);
+    const end = findHiddenEnd(text, index, hidingClasses);
     if (end === null) continue;
     visible += text.slice(keptFrom, index);
     keptFrom = end;
@@ -61,28 +89,50 @@ function findCodeEnd(text: string, start: number): number {
 }
 
 /** @returns where the text is seen again, when something hidden begins at a place; `null` when nothing does. */
-function findHiddenEnd(text: string, start: number): number | null {
+function findHiddenEnd(
+  text: string,
+  start: number,
+  hidingClasses: ReadonlySet<string>,
+): number | null {
   if (text.startsWith('<!--', start)) return findCommentEnd(text, start);
   const tag = readTag(text, start);
   if (tag === null || tag.isClosing) return null;
   if (rawTags.has(tag.name)) return findRawEnd(text, tag);
-  if (tag.name !== 'template' && !isHidden(tag)) return null;
+  if (!unseenTags.has(tag.name) && !isHidden(tag, hidingClasses)) return null;
   return singleTags.has(tag.name) ? tag.end : findElementEnd(text, tag);
 }
 
-/** `<!-->` is a whole comment. */
+/** `<!-->` is a whole comment, and `--!>` ends one too. */
 function findCommentEnd(text: string, start: number): number {
-  const end = text.indexOf('-->', start + 2);
-  return end === -1 ? text.length : end + 3;
+  const ends = /--!?>/g;
+  ends.lastIndex = start + 2;
+  return ends.exec(text) === null ? text.length : ends.lastIndex;
+}
+
+/** @returns whether a script goes on behind an end that it holds: within a comment it may hold another script. */
+function isWithinInner(content: string, startsInComment: boolean): boolean {
+  let [isInComment, isInner] = [startsInComment, false];
+  for (const [mark] of content.matchAll(/<!--|-->|<script(?=[\s/>])/gi)) {
+    if (mark === '<!--') isInComment = true;
+    else if (mark === '-->') [isInComment, isInner] = [false, false];
+    else isInner = isInComment;
+  }
+  return isInner;
 }
 
 /** @returns where a script or a style ends. */
 function findRawEnd(text: string, { end, name }: ITag): number {
   const closings = /<\//g;
   closings.lastIndex = end;
+  let from = end;
   for (let found = closings.exec(text); found !== null; found = closings.exec(text)) {
     const tag = readTag(text, found.index);
-    if (tag?.name === name) return tag.end;
+    if (tag?.name !== name) continue;
+    if (name !== 'script' || !isWithinInner(text.slice(from, found.index), from > end)) {
+      return tag.end;
+    }
+    // It goes on in the comment. Each piece is looked at once.
+    from = tag.end;
   }
   return text.length;
 }
@@ -153,11 +203,18 @@ function findValueEnd(rest: string, start: number): number {
 }
 
 /** @returns whether an element says of itself that nobody is to see it. */
-function isHidden({ attributes }: ITag): boolean {
+function isHidden({ attributes }: ITag, hidingClasses: ReadonlySet<string>): boolean {
   const parts = /([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
-  return [...attributes.matchAll(parts)].some(([, name = '', ...values]) => {
-    if (name.toLowerCase() === 'hidden') return true;
-    const style = name.toLowerCase() === 'style' ? values.join('') : '';
-    return style.toLowerCase().split(/\s/).join('').includes('display:none');
+  return [...attributes.matchAll(parts)].some(([, written = '', ...values]) => {
+    const name = written.toLowerCase();
+    const value = decodeCharacters(values.join('')).toLowerCase();
+    if (name === 'class') return value.split(/\s+/).some((one) => hidingClasses.has(one));
+    return name === 'hidden' || (name === 'style' && isHidingStyle(value));
   });
+}
+
+/** @returns whether a style hides something. A comment in it means nothing. */
+function isHidingStyle(style: string): boolean {
+  const written = style.replaceAll(/\/\*[^]*?(?:\*\/|$)|\s+/g, '');
+  return hidingStyles.some((one) => one.test(written));
 }

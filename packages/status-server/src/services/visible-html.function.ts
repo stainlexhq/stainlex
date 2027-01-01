@@ -1,6 +1,7 @@
 import { isSafeLink } from '@stainlex/status';
 
 import { decodeCharacters } from './decode-characters.function.js';
+import { removeHiddenHtml } from './remove-hidden-html.function.js';
 
 /** An element that is written again, and is still open. */
 interface IOpenTag {
@@ -23,22 +24,6 @@ const tokens =
 /** One attribute: its name, and its value with either quotes or none. */
 const attributes = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
-/** Elements in which nothing is markup. No reader sees what is in them, but for a field, which is no part of a text. */
-const rawTags: ReadonlySet<string> = new Set([
-  ...['script', 'style', 'textarea', 'title', 'noscript', 'iframe', 'noembed', 'noframes', 'xmp'],
-]);
-
-/** Other elements whose content no reader sees, or sees only when their picture fails. */
-const unseenTags: ReadonlySet<string> = new Set([
-  ...['head', 'template', 'datalist', 'dialog', 'object', 'audio', 'video', 'canvas', 'svg'],
-]);
-
-/** Elements without an end. */
-const voidTags: ReadonlySet<string> = new Set([
-  ...['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param'],
-  ...['source', 'track', 'wbr'],
-]);
-
 /** The elements that `HtmlToMarkdownService` knows and that need no attribute. */
 const plainTags: ReadonlySet<string> = new Set([
   ...['p', 'li', 'ul', 'ol', 'b', 'strong', 'i', 'em', 'tt', 'code', 'big', 'small'],
@@ -60,14 +45,16 @@ const singleTags: ReadonlyMap<string, string> = new Map([
   ['th', ' '],
 ]);
 
-/** Names of classes that hide something in the usual style sheets. */
+/** Names of classes that hide something in the usual style sheets, and in the one of Instatus's page. */
 const hidingClasses: ReadonlySet<string> = new Set([
   ...['hidden', 'invisible', 'd-none', 'sr-only', 'visually-hidden'],
 ]);
 
-/** What a style can say so that nobody sees something. One that is written in codes is taken for such a style. */
-const hidingStyle =
-  /\\|display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:(?:0?\.0+|0(?:\.0*)?%?)(?:;|!|$)|(?:font-size|width|height|max-width|max-height|zoom):0(?:\.0*)?[a-z%]*(?:;|!|$)|clip(?:-path)?:|transform:[^;]*(?:scale|translate)|text-indent:-|(?:left|top|right|bottom|margin[a-z-]*):-\d{3}|color:(?:transparent|rgba\([^)]*,0(?:\.0*)?\))/i;
+/** Stands for a backtick, which is code to Markdown and a mere sign to HTML, while the hidden parts are taken out. */
+const backtickMark = '\uE00F';
+
+/** The longest tag that `removeHiddenHtml` looks at. */
+const longestTag = 2_000;
 
 /** @returns the attributes of a tag, each with its characters as a reader of the page has them. The first of a name counts. */
 function readAttributes(text: string): ReadonlyMap<string, string> {
@@ -77,52 +64,6 @@ function readAttributes(text: string): ReadonlyMap<string, string> {
     if (!found.has(key)) found.set(key, decodeCharacters(double ?? single ?? bare ?? ''));
   }
   return found;
-}
-
-/** @returns whether nobody sees an element, by what it says itself. */
-function isHidden(values: ReadonlyMap<string, string>): boolean {
-  const classes = (values.get('class') ?? '').toLowerCase().split(/\s+/);
-  const style = (values.get('style') ?? '').replaceAll(/\/\*[^]*?(?:\*\/|$)|\s+/g, '');
-  return (
-    values.has('hidden') || classes.some((one) => hidingClasses.has(one)) || hidingStyle.test(style)
-  );
-}
-
-/** @returns whether a script is within a comment at its end: then it may hold the end of another one. */
-function isInComment(content: string): boolean {
-  return content.lastIndexOf('<!--') > content.lastIndexOf('-->');
-}
-
-/** @returns where an element ends in which nothing is markup. */
-function findRawEnd(html: string, name: string, from: number): number {
-  const ends = new RegExp(`</${name}(?=[\\s/>])[^>]*(?:>|$)`, 'gi');
-  ends.lastIndex = from;
-  let end = ends.exec(html);
-  while (end !== null && name === 'script' && isInComment(html.slice(from, end.index))) {
-    end = ends.exec(html);
-  }
-  return end === null ? html.length : end.index + end[0].length;
-}
-
-/** @returns by how much a tag changes how deep one is in elements of a name. */
-function toStep([, slash, tag = '']: RegExpExecArray, name: string): number {
-  if (tag.toLowerCase() !== name) return 0;
-  return slash === '/' ? -1 : 1;
-}
-
-/** @returns where an element ends that nobody sees. Only an end of its own name ends it; without one, nothing after it is kept. */
-function findUnseenEnd(html: string, name: string, from: number): number {
-  const inner = new RegExp(tokens.source, tokens.flags);
-  inner.lastIndex = from;
-  let depth = 1;
-  for (let token = inner.exec(html); token !== null; token = inner.exec(html)) {
-    depth += toStep(token, name);
-    if (depth === 0) return inner.lastIndex;
-    const tag = (token[2] ?? '').toLowerCase();
-    const isRaw = token[1] === '' && rawTags.has(tag);
-    if (isRaw) inner.lastIndex = findRawEnd(html, tag, inner.lastIndex);
-  }
-  return html.length;
 }
 
 /** @returns an address as an attribute; `null` when nobody can open it. */
@@ -179,16 +120,20 @@ class VisibleTagWriter {
   }
 }
 
-/** @returns where the content of an element ends that is not to be kept; `null` for one that readers see. */
-function findSkippedEnd(
-  html: string,
-  name: string,
-  values: ReadonlyMap<string, string>,
-  from: number,
-): number | null {
-  if (rawTags.has(name)) return findRawEnd(html, name, from);
-  if (!unseenTags.has(name) && !isHidden(values)) return null;
-  return voidTags.has(name) ? from : findUnseenEnd(html, name, from);
+/**
+ * @returns whether nobody has looked at a tag: `removeHiddenHtml` takes none that is very long or has another `<` in it. It may be hidden,
+ *   with all that is in it.
+ */
+function isUnknown(piece: string, attributesText: string): boolean {
+  const unquoted = attributesText.replaceAll(/"[^"]*"|'[^']*'/g, '');
+  return piece.length > longestTag || unquoted.includes('<');
+}
+
+/** @returns where a frame ends; the end of the text for one without an end. */
+function findFrameEnd(html: string, from: number): number {
+  const ends = /<\/iframe(?=[\s/>])[^>]*(?:>|$)/gi;
+  ends.lastIndex = from;
+  return ends.exec(html) === null ? html.length : ends.lastIndex;
 }
 
 /** @returns what is kept of a comment or a tag, and where the text goes on. */
@@ -199,11 +144,10 @@ function readToken(html: string, token: RegExpExecArray, writer: VisibleTagWrite
   // A comment has no name.
   if (name === '') return { markup: '', endsAt };
   if (slash === '/') return { markup: writer.end(name), endsAt };
-  const values = readAttributes(rest);
-  const skippedEnd = findSkippedEnd(html, name, values, endsAt);
-  return skippedEnd === null
-    ? { markup: writer.begin(name, values), endsAt }
-    : { markup: '', endsAt: skippedEnd };
+  // What is in a frame is seen only by a browser that knows none.
+  if (name === 'iframe') return { markup: '', endsAt: findFrameEnd(html, endsAt) };
+  if (name !== 'img' && isUnknown(piece, rest)) return { markup: '', endsAt: html.length };
+  return { markup: writer.begin(name, readAttributes(rest)), endsAt };
 }
 
 /**
@@ -212,13 +156,19 @@ function readToken(html: string, token: RegExpExecArray, writer: VisibleTagWrite
  * @remarks
  * **Here everything that is not known markup is text that readers see,** a comment and an attribute too, while a browser shows
  * neither. So nothing of a text from another service is staged that has not gone through this. It writes the few known tags anew, with
- * no attribute but the address of a link or a picture. What it does not understand it leaves out: rather a word too few than one that was
+ * no attribute but the address of a link or a picture; what is hidden `removeHiddenHtml` takes out before. What it does not understand it leaves out: rather a word too few than one that was
  * hidden. A style sheet of the page is not known here, but for the usual names of classes.
  *
  * @param html - a text, or a whole page.
  * @returns the HTML, for `HtmlToMarkdownService`.
  */
 export function keepVisibleHtml(html: string): string {
+  const marked = html.replaceAll('`', backtickMark);
+  return writeKnownTags(removeHiddenHtml(marked, hidingClasses)).replaceAll(backtickMark, '`');
+}
+
+/** @returns the HTML with its known tags written anew, and without the others. */
+function writeKnownTags(html: string): string {
   const scan = new RegExp(tokens.source, tokens.flags);
   const writer = new VisibleTagWriter();
   let kept = '';
