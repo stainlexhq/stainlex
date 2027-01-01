@@ -1,7 +1,7 @@
 ---
 id: F20
 title: Target contract and conformance suite
-status: in-progress
+status: built
 area: target
 phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
@@ -375,3 +375,5 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
 - **The suite under this edition** (local, 2027-01-01, the edition written into every fixture for the run): v2, 92 of 92
   written scenarios (18 recorded divergences, and `f12-acceptance-6`); v1, the client, errors, escape hatches, retries and timeouts
   scenarios, 35 of 35. The shipped fixtures name no Go edition, so CI runs the suite under the oldest.
+
+**Note, 2027-01-01: `built`.** Acceptance 1, 2, 3, 5 and 6 are met since the M3 close, for each target whose writer has landed, and acceptance 4 with the note above. Nothing that this page owns is open.
