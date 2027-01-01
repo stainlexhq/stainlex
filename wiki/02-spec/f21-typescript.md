@@ -9,7 +9,7 @@ stainless_keys: [targets.typescript, targets.typescript.package_name, targets.ty
 open_in_later_phase:
   - criterion: Acceptance 1, the Deno row `f14-websocket-browser-reconnect`
     owner: phase 3
-    reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
+    reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is a fault in Deno (denoland/deno issue 37147; the note of 2027-01-01), so how the row is judged is the user's call; Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
     reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
@@ -204,3 +204,5 @@ does (observed H-M7 1).
 **Note, 2026-12-25 (D129, D168).** The Deno reconnect row `f14-websocket-browser-reconnect` (D115) stays owned by `phase 3`: F31's code tool needs a pinned, seeded Deno, and phase 3 now holds F31. It is the only phase 2 carry-over item that does not move to phase 4.
 
 **Note, 2026-12-25 (D129, D168).** Wire equality for acceptance 3 and 4 (D108) and Bun's owner (proposed at the phase 2 close, no ruling) are owned by `phase 4`. Bun has no recorded run on the Node 20 floor; the owner is still a proposal, not a ruling.
+
+**Note, 2027-01-01 (acceptance 1, the Deno row): the cause is found, and it is Deno's.** The proof is in the [status notes](f21-typescript-status.md).

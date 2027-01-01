@@ -329,3 +329,23 @@ This is a **type-only break for an SDK generated at M2 when it is regenerated**:
 **Dated note, 2026-12-08.** The open criteria above are settled at the phase 2 close by
 [D115](../06-decisions/decision-log-phase-2-close.md) (task 499's run is the Node 20 and Deno matrix run; the Deno
 reconnect row is phase 3); see the [main page](f21-typescript.md).
+
+**Note, 2027-01-01: why `f14-websocket-browser-reconnect` fails on Deno.** Deno 2.9.8 reports the wrong close code.
+- **The fault.** When a connection ends with no close frame, the WebSocket standard gives the `close` event the code 1006. Deno gives
+  0. The SDK's class reconnects on 1006 (and 1001, 1005, 1011, 1012, 1013, 1015), not on 0, so it closes for good: one request, `closeCode`
+  0, `reconnects` 0, exactly the recorded failure. Deno's tracker has it as [issue 37147](https://github.com/denoland/deno/issues/37147), open
+  on 2027-01-01.
+- **Proof without stainlex.** A server on `node:net` alone answers the handshake, sends one frame and ends the socket. The client is
+  `const ws = new WebSocket(url); ws.onclose = (e) => console.log(e.code);`
+
+  | The connection ends by | Node 24.22.2 | Deno 2.9.8 |
+  |---|---|---|
+  | the server closing the socket | 1006 | **0** |
+  | the server resetting the socket | 1006 | **0** |
+  | no server listening | 1006 | **0** |
+  | an empty close frame | 1005 | 1005 |
+
+- **Proof with the scenario.** On Deno, unchanged: `f14-websocket-browser-exchange` passes and `-reconnect` fails as above. With
+  `listeners.onClose(event.code || 1006, event.reason)` in `internal/ws/browser-socket.ts`, both pass on Deno and on Node 24. The line was put
+  back: it changes a file shipped to users, which is the user's call.
+- **Effect on users.** On Deno the browser class never reconnects after a dropped connection, whatever `reconnect` says.
