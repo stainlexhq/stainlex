@@ -200,6 +200,10 @@ export class DiagnosticsReporterService {
       ...outcome.targets.flatMap(({ target, changes }) =>
         changes.map((change) => `${change.verdict} ${change.kind} ${target}:${change.path}`),
       ),
+      ...outcome.modelDiff.changedDefaults.map(
+        ({ subject, field, baseValue, headValue }) =>
+          `changed default ${subject}.${field}: ${baseValue ?? 'none'} to ${headValue ?? 'none'}`,
+      ),
       ...outcome.baselines.map(
         ({ target, checkedFiles }) =>
           `Checked ${checkedFiles.length} baseline test file(s) of ${target}.`,

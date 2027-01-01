@@ -170,6 +170,17 @@ describe('stainlex diff', () => {
     expect(report.baselines).toEqual([]);
   });
 
+  it('names a changed default, which the surface cannot show, and does not fail for it', async () => {
+    const directory = prepareRepository((text) =>
+      text.replace('client_settings:\n', 'client_settings:\n  default_timeout: PT30S\n'),
+    );
+
+    const run = await runCli(directory, ['diff', 'main', '--breaking']);
+
+    expect(run.exitCode, run.stderr).toBe(ExitCode.success);
+    expect(run.stdout).toMatch(/^changed default client\.timeoutMs: \d+ to 30000$/mu);
+  }, 600_000);
+
   it('writes nothing to the output path of the working tree', () => {
     expect(existsSync(join(plainDirectory, 'out'))).toBe(false);
   });
