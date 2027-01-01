@@ -56,6 +56,15 @@ describe('keepVisibleHtml (F50, task 1908)', () => {
     expect(readVisibleText('Say `<i hidden>secret</i>` here.')).toBe('Say `` here.');
   });
 
+  it('reads on behind a very long tag in which nothing can stand, as every page of Instatus has one in its head', () => {
+    const sizes = '/_next/image?url=logo.png&amp;w=640 640w, '.repeat(60);
+    const head = `<head><link rel="preload" as="image" imageSrcSet="${sizes}"/><meta content="${sizes}"></head>`;
+
+    expect(readVisibleText(`<html>${head}<body><p>The gate is open.</p></body></html>`)).toBe(
+      'The gate is open.',
+    );
+  });
+
   it('keeps the words that stand in a style that shows them', () => {
     const html =
       '<div style="color:#333;opacity:0.9;width:100%;margin-left:-4px"><span class="x" style="font-size:10px">Seen</span></div>';

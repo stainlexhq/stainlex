@@ -1,5 +1,6 @@
 import { isSafeLink } from '@stainlex/status';
 
+import { elementsWithoutEnd } from '../constants/elements-without-end.constant.js';
 import { decodeCharacters } from './decode-characters.function.js';
 import { removeHiddenHtml } from './remove-hidden-html.function.js';
 
@@ -157,7 +158,10 @@ function readToken(html: string, token: RegExpExecArray, writer: VisibleTagWrite
   if (slash === '/') return { markup: writer.end(name), endsAt };
   // What is in a frame is seen only by a browser that knows none.
   if (name === 'iframe') return { markup: '', endsAt: findFrameEnd(html, endsAt) };
-  if (name !== 'img' && isUnknown(piece, rest)) return { markup: '', endsAt: html.length };
+  // In an element without an end nothing can be hidden: every page of Instatus has such a long one in its head (raw 23 §4).
+  if (!elementsWithoutEnd.has(name) && isUnknown(piece, rest)) {
+    return { markup: '', endsAt: html.length };
+  }
   return { markup: writer.begin(name, readAttributes(rest)), endsAt };
 }
 

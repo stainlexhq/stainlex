@@ -1,3 +1,4 @@
+import { elementsWithoutEnd } from '../constants/elements-without-end.constant.js';
 import { decodeCharacters } from './decode-characters.function.js';
 import { isHidingStyle } from './hiding-style.function.js';
 
@@ -23,12 +24,6 @@ const rawTags: ReadonlySet<string> = new Set([
 /** Other elements that no browser shows, or only when what they stand for fails. */
 const unseenTags: ReadonlySet<string> = new Set([
   ...['template', 'datalist', 'object', 'audio', 'video', 'canvas', 'svg'],
-]);
-
-/** The elements that have no end. */
-const singleTags: ReadonlySet<string> = new Set([
-  ...['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source'],
-  ...['track', 'wbr'],
 ]);
 
 /** The names of classes that hide something, when nobody knows any. */
@@ -94,7 +89,9 @@ function findHiddenEnd(
   if (tag === null || tag.isClosing) return null;
   if (rawTags.has(tag.name)) return findRawEnd(text, tag);
   if (!isHidden(tag, hidingClasses)) return null;
-  return singleTags.has(tag.name) || isClosedByItself(tag) ? tag.end : findElementEnd(text, tag);
+  return elementsWithoutEnd.has(tag.name) || isClosedByItself(tag)
+    ? tag.end
+    : findElementEnd(text, tag);
 }
 
 /** `<!-->` is a whole comment, and `--!>` ends one too. */
