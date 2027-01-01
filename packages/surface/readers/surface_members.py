@@ -8,6 +8,9 @@ from surface_signatures import callable_symbol, decorator_names, make_symbol, si
 ENUM_BASES = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"}
 
 
+RESOURCE_BASES = {"SyncAPIResource", "AsyncAPIResource"}
+
+
 PROPERTY_DECORATORS = {"property", "cached_property"}
 
 
@@ -19,13 +22,18 @@ class Member:
         self.annotation, self.optional, self.static = annotation, optional, static
 
 
-def is_enum(package, decl, seen=()):
+def derives_from(package, decl, base_names, seen=()):
+    """Whether the class has a base of one of these names, its own or one an in-package base has."""
     for base in decl.node.bases:
         resolved = package.resolve_expression(decl.module, base)
-        if last_name(base) in ENUM_BASES or (resolved and resolved.kind == "class" and resolved.identity() not in seen
-                                              and is_enum(package, resolved, seen + (decl.identity(),))):
+        if last_name(base) in base_names or (resolved and resolved.kind == "class" and resolved.identity() not in seen
+                                             and derives_from(package, resolved, base_names, seen + (decl.identity(),))):
             return True
     return False
+
+
+def is_enum(package, decl):
+    return derives_from(package, decl, ENUM_BASES)
 
 
 def has_default(value):
@@ -93,15 +101,21 @@ def collect_members(package, decl, seen=()):
 
 
 def resource_symbols(package, prefix, member, stack):
-    """A property that returns an in-package class is a resource: that class's methods sit under its path."""
+    """
+    The methods of a resource, under its path. A property that returns an in-package class is a resource; so is an
+    annotated attribute, as an older SDK's client declares them, whose class has an API resource base: a model's
+    fields hold classes too, and are none.
+    """
     target = package.resolve_expression(member.module, member.annotation) if member.annotation else None
     if not target or target.kind != "class" or target.identity() in stack:
+        return []
+    if member.kind == "field" and not derives_from(package, target, RESOURCE_BASES):
         return []
     symbols = []
     for name, held in sorted(collect_members(package, target).items()):
         if held.kind == "method" and name != "__init__":
             symbols.append(callable_symbol(f"{prefix}.{name}", "method", held.nodes, not held.static))
-        elif held.kind == "prop":
+        elif held.kind in ("prop", "field"):
             symbols += resource_symbols(package, f"{prefix}.{name}", held, stack + (target.identity(),))
     return symbols
 
@@ -120,7 +134,7 @@ def member_symbols(package, path, decl):
             join = "." if member.static else "#"
             members.append(make_symbol(f"{path}{join}{name}", "property", render_type(text, nullable),
                                        member.optional, nullable))
-            if member.kind == "prop":
+            if member.kind in ("prop", "field"):
                 resources += resource_symbols(package, f"{path}.{name}", member, (decl.identity(),))
     owner = {"declaration": decl.identity(), "path": path}
     return [{**symbol, "owner": owner} for symbol in members] + resources
