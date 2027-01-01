@@ -8,7 +8,8 @@ causes:
   - >-
     The variable is set, but in another terminal, or without `export`. Then the command does not see it.
   - >-
-    The variable is set but empty. In a CI job this can happen when the name of the secret is wrong.
+    The variable is set but empty. GitHub Actions does that when the workflow names a
+    secret that does not exist.
   - >-
     Your token is in a variable with another name. Say which one with `--token-env`. That option takes the
     name of the variable, and not the token itself.

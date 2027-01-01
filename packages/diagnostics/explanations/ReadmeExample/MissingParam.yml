@@ -15,6 +15,9 @@ causes:
   - >-
     An example such as `pagination` has its own `params`. They replace those of `default` completely, so
     repeat the values that are still needed.
+  - >-
+    The `file_uploads` example has no `file_param`, which names the parameter that takes the file. The message
+    then says so.
 example:
   broken:
     command: stainlex lint

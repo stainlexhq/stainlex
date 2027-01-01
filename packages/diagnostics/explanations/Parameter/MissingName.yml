@@ -3,16 +3,14 @@ whatHappened: >-
   so the method in the SDK does not have this parameter.
 causes:
   - >-
-    The `name` was forgotten, for example in a parameter that was copied or written by hand.
+    The `name` was forgotten. If a program writes your OpenAPI file, correct it there, or the warning is back
+    after the next export.
   - >-
     There is a dash too many. In YAML each dash starts a new parameter, so `- in: query` followed by
     `- name: limit` is two parameters, and neither is complete. The second one gives
     `Parameter/InvalidLocation`.
   - >-
     The key is spelled differently, for example `Name` or `id`. It has to be `name`, in small letters.
-  - >-
-    The program that writes your OpenAPI file leaves the name out. Then correct it there, or the warning is
-    back after the next export.
 example:
   broken:
     command: stainlex lint

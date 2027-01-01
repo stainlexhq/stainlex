@@ -55,7 +55,5 @@ ignoring: >-
 related:
   Release/ExtraFileMissing: >-
     The file in the list does not exist. That is an error, and no pull request for the release is opened.
-  Release/ExtraFileNotListed: >-
-    The opposite: a file was handed over for the release, and `extra-files` does not list it.
   Release/ComputedVersionMarkerMissing: >-
     Another marker, in the text of the pull request for the release and not in a file.

@@ -44,9 +44,9 @@ example:
 ignoring: >-
   No. The check does not run at all, and the command ends with exit code 1. stainlex refuses such a path,
   because a check that reads the wrong value could pass without testing anything. To test every item of a
-  list, use `matchesSchema: true` in the step: it compares the whole answer with the schema in your OpenAPI
-  file. To find one value in a list of plain values, point the path at the list and use `is: contains`. The
-  same rules apply to the paths under `extract`.
+  list, write `- matchesSchema: true` under `assert`: it compares the whole answer with the schema in your
+  OpenAPI file. To find one value in a list of plain values, point the path at the list and use `is:
+  contains`. The same rules apply to the paths under `extract`.
 related:
   Monitor/CheckFileInvalid: >-
     The form of the check file is wrong: a missing key, an unknown `is` or broken YAML. Here the form is

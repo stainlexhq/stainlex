@@ -11,6 +11,9 @@ causes:
   - >-
     No conflict was solved, and the message has no such sentence. Then the merge itself changed your code.
     Look at the files that the message names, and compare them with your branch.
+  - >-
+    The stainlex action merged a config branch (`merge_branch`), and copying the code you added there changed
+    more than that code. The message then begins with `Copying the custom code of`.
 example:
   broken:
     command: stainlex build --integrate --push

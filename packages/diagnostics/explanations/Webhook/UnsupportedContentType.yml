@@ -83,9 +83,10 @@ example:
 ignoring: >-
   Only if you do not need the method yet. The rest of the SDK is written, but without `unwrap`, also for the
   webhooks that do send JSON, and the run ends with exit code 1. If one webhook really can't send JSON, name
-  the others under `event_types` of the method, for example `event_types: [petAdopted]`. Then the method is
-  made for those, and the error is gone. Do not write JSON into the OpenAPI file when your API sends something
-  else: the SDK would then expect JSON in every webhook and not get it.
+  the others under `event_types` of the method, for example `event_types: { pet.created: petCreated }`: the
+  name of the event first, then the webhook in the OpenAPI file. Then the method is made for those, and the
+  error is gone. Do not write JSON into the OpenAPI file when your API sends something else: the SDK would
+  then expect JSON in every webhook and not get it.
 related:
   Webhook/OASWebhooksMissing: >-
     The OpenAPI file has no `webhooks` at all.

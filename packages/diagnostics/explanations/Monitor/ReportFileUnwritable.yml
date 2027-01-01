@@ -10,7 +10,8 @@ causes:
     `reports` is in the way.
   - >-
     You may not write there, for example in a container or a CI job with a read-only disk. Without
-    `--report-file` the report goes to `.stainlex/monitor-report.html`.
+    `--report-file` the report goes to `.stainlex/monitor-report.html`. The state is saved in `.stainlex` too,
+    so you may also see `Monitor/StateUnwritable`.
   - >-
     The system refuses the file for another reason, such as a full disk. The end of the message has the
     reason in the words of the operating system.

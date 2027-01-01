@@ -10,9 +10,6 @@ causes:
   - >-
     One path has several verbs, and two of them carry the same name, for example `pets.update` on both `put`
     and `patch`.
-  - >-
-    The OpenAPI file is generated from code, and the value is built from something that is not unique, such
-    as the name of a controller.
 example:
   broken:
     command: stainlex lint
@@ -61,14 +58,16 @@ example:
               responses:
                 '204': { description: No match. }
 ignoring: >-
-  Only when you do not want the second endpoint in the SDK. It is a warning, so the run passes, and your
-  users simply miss a method. Which of the two is kept depends on their order in the OpenAPI file: if
-  somebody sorts the file, the same method can suddenly call the other endpoint. So give each operation its
-  own name, or remove the extension from the one that you do not need.
+  Only when you do not want the second endpoint in the SDK. It is a warning, so the run passes, and your users
+  simply miss a method. Of two paths, the one that stands first in the OpenAPI file is kept: if somebody sorts
+  the file, the same method can suddenly call the other endpoint. On one path the order in the file does not
+  count, and `put` always wins over `patch`. So give each operation its own name, or remove the extension from
+  the one that you do not need.
 related:
   Method/XStainlessAlreadyConfigured: >-
     The config already has this method or this endpoint. The config wins, and the extension is ignored.
   Method/XStainlessInvalid: >-
-    The value names a resource that the config does not have, or a name that is not allowed there.
+    The value names a resource that the config does not have, or gives the method the
+    name of a resource beside it.
   Endpoint/NotConfigured: >-
     You see this note for the second operation as well, because no method uses it.

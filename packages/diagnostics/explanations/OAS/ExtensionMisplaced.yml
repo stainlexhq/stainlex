@@ -9,8 +9,8 @@ causes:
     It stands one level too high or too low, for example on a schema and not on the parameter that holds it.
     The message lists the places where the extension is valid.
   - >-
-    It needs a certain kind of schema. `x-stainless-const` needs an `enum` with exactly one value, and
-    `x-stainless-variantName` a schema that is an entry of a `oneOf` or `anyOf`.
+    It needs a certain kind of schema. `x-stainless-const` needs a `const` or an `enum` with exactly one
+    value, and `x-stainless-variantName` a schema that is an entry of a `oneOf` or `anyOf`.
   - >-
     The schema also has an `x-stainless-override-schema`. That one replaces the whole schema, so the
     extensions beside it and below it are not read. The message then says that you have to move the
