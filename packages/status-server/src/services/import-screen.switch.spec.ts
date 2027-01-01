@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  createOtherPage,
   importForms,
   ImportScreens,
   instatusStartPath,
@@ -23,6 +24,7 @@ vi.mock('./pause.function.js', async (importOriginal) => {
 });
 
 const otherInstatusPath = `${instatusStartPath}&again=yes`;
+const otherStatuspagePath = `${statuspageStartPath}&again=yes`;
 
 let screens: ImportScreens;
 
@@ -38,14 +40,32 @@ async function run(sql: string): Promise<void> {
   await screens.access.server.database.writeBatch([{ sql, values: [] }]);
 }
 
-/** Imports the account of Statuspage, which stops before the first incident. */
-async function stopStatuspage(path = statuspageStartPath): Promise<void> {
-  await screens.readAccount(standInKey, path);
+/** Writes the import that is read, and stops it before the first incident. */
+async function stopWriting(values: Readonly<Record<string, string>> = {}): Promise<void> {
   await run(
     "CREATE TRIGGER broken BEFORE INSERT ON incident BEGIN SELECT RAISE(ABORT, 'broken'); END",
   );
-  await screens.apply();
+  await screens.apply(values);
   await run('DROP TRIGGER broken');
+}
+
+/** Imports the account of Statuspage, which stops before the first incident. */
+async function stopStatuspage(path = statuspageStartPath): Promise<void> {
+  await screens.readAccount(standInKey, path);
+  await stopWriting();
+}
+
+/** The same with that of Instatus. */
+async function stopInstatus(): Promise<void> {
+  await screens.readAccount(instatusStandInKey, otherInstatusPath);
+  await stopWriting({ oldSubscribers: 'keep' });
+}
+
+/** @returns the headings about stopped imports on the screen of the one that is done, each with the service. */
+async function listLeftoverTitles(): Promise<readonly string[]> {
+  const { result } = await screens.readStanding();
+  const names = (result?.problems ?? []).map(({ name }) => name);
+  return names.filter((name) => name.startsWith('What the stopped import'));
 }
 
 /** @returns everything the database holds, as one text. */
@@ -113,6 +133,88 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
     expect(await screens.readText()).not.toContain('What the stopped import');
   }, 60_000);
 
+  it('says what Instatus has left when the stopped import of Statuspage goes on after it', async () => {
+    await stopStatuspage();
+    await stopInstatus();
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await screens.apply();
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Instatus left here',
+    ]);
+    const { result } = await screens.readStanding();
+    const names = await screens.query<{ name: string }>(
+      "SELECT name FROM component WHERE id LIKE 'cm0%'",
+    );
+    expect(names.length).toBeGreaterThan(0);
+    const text = result?.problems.map((problem) => problem.text).join(' ') ?? '';
+    expect(text).toContain(`${String(names.length)} components (`);
+  }, 60_000);
+
+  it('says what Statuspage has left when the stopped import of Instatus goes on after it', async () => {
+    await stopInstatus();
+    await stopStatuspage(otherStatuspagePath);
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await screens.apply({ oldSubscribers: 'keep' });
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Statuspage left here',
+    ]);
+    expect(await screens.readText()).toMatch(/left here 1 group \(Payments\) and 7 components \(/u);
+  }, 60_000);
+
+  it('says once what two stopped imports of the same page have left', async () => {
+    await stopStatuspage();
+    await stopStatuspage(otherStatuspagePath);
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await screens.apply({ oldSubscribers: 'keep' });
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Statuspage left here',
+    ]);
+  }, 60_000);
+
+  it('says of each of two pages what its stopped import has left', async () => {
+    await stopStatuspage();
+    await stopInstatus();
+    const { account } = screens.statuspage;
+    account.page = createOtherPage('Other Shop');
+    Object.assign(account, { components: [], groups: [], incidents: [], templates: [] });
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await screens.apply();
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Statuspage left here',
+      'What the stopped import of Larkmoor from Instatus left here',
+    ]);
+    // Neither counts what the other has brought.
+    const done = await screens.readText();
+    expect(done).toMatch(/from Statuspage left here 1 group \(Payments\) and 7 components \(/u);
+    expect(done).toMatch(/from Instatus left here 1 group \(Moorings\) and 7 components \(/u);
+  }, 60_000);
+
+  it.each([
+    ['before', "BEFORE DELETE ON importItem WHEN OLD.kind = 'writing'"],
+    ['after', 'BEFORE INSERT ON template'],
+  ])(
+    'says once what was left when it is stopped right %s it has ended the others',
+    async (_moment, event) => {
+      await stopInstatus();
+      await screens.readAccount(standInKey, otherStatuspagePath);
+      await run(`CREATE TRIGGER broken ${event} BEGIN SELECT RAISE(ABORT, 'broken'); END`);
+      await screens.apply();
+      expect((await screens.readStanding()).result).toBeNull();
+      await run('DROP TRIGGER broken');
+      await screens.readAccount(standInKey, otherStatuspagePath);
+      await screens.apply();
+
+      expect(await listLeftoverTitles()).toEqual([
+        'What the stopped import of Larkmoor from Instatus left here',
+      ]);
+    },
+    60_000,
+  );
+
   it('holds publishing when Statuspage is imported once more and stops once more', async () => {
     await stopStatuspage();
     await screens.readAccount(instatusStandInKey, otherInstatusPath);
@@ -120,7 +222,7 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
     screens.access.clock.advance(3_700_000);
     await screens.signIn();
 
-    await stopStatuspage(`${statuspageStartPath}&again=yes`);
+    await stopStatuspage(otherStatuspagePath);
 
     const { clock, server } = screens.access;
     expect(await isPublishingHeld(server.store.reader, clock.now().getTime())).toBe(true);

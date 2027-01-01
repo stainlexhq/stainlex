@@ -133,7 +133,7 @@ export class ImportWriteService {
     importId: string,
     { document, externalId: sourcePageId }: ImportStart,
   ): Promise<IWritingRun['note']> {
-    const { changes, choices, clock, leftovers, previews, staging } = this.parts;
+    const { changes, choices, clock, previews, staging } = this.parts;
     const report = await previews.createReport(importId);
     const source = readImportSource(document);
     if (report === null) throw new ImportNotReadException(source);
@@ -143,11 +143,9 @@ export class ImportWriteService {
     }
     const stopped = await staging.findNewest(ImportItemKind.writing, sourcePageId);
     if (stopped !== null) return { ...toStoppedFacts(stopped.document), report };
-    const leftBehind = await leftovers.describe(importId, sourcePageId);
     return {
       ...{ report, knownRows: await changes.listKnownRows() },
       ...{ beganAtMs: clock.now().getTime(), stoppedAtMs: null },
-      ...(leftBehind.length === 0 ? {} : { leftBehind }),
     };
   }
 
@@ -182,21 +180,31 @@ export class ImportWriteService {
 
   /** Notes which step comes, and makes sure of the lease. @returns `false` after a stop. */
   private async begin(run: IWritingRun, step: ImportStep): Promise<boolean> {
-    const { hasIncidents, importId, note, signal, sourcePageId } = run;
+    const { hasIncidents, importId, signal, sourcePageId } = run;
     if (signal.aborted) return false;
     await this.assertLeaseHeld(run);
     const { clock, staging } = this.parts;
-    const isPublished = hasIncidents || publishedSteps.includes(step);
-    await staging.save(importId, [
-      {
-        ...{ kind: ImportItemKind.writing, externalId: sourcePageId },
-        state: isPublished ? ImportItemState.read : ImportItemState.waiting,
-        document: { ...note, step, signAtMs: clock.now().getTime() },
-      },
-    ]);
     // Its incidents are here from this step on.
-    if (step === ImportStep.templates) await staging.endOthers(importId);
+    const isOnlyOne = step === ImportStep.templates;
+    if (isOnlyOne) await this.addLeftovers(run);
+    const isPublished = hasIncidents || publishedSteps.includes(step);
+    const item: IImportItem<ImportItemKind.writing> = {
+      ...{ kind: ImportItemKind.writing, externalId: sourcePageId },
+      state: isPublished ? ImportItemState.read : ImportItemState.waiting,
+      document: { ...run.note, step, signAtMs: clock.now().getTime() },
+    };
+    await (isOnlyOne ? staging.endOthers(importId, item) : staging.save(importId, [item]));
     return true;
+  }
+
+  /**
+   * Adds what the imports have left that are about to end. Only now is it known: one may have stopped after this one began. What the
+   * note has already is of imports that are gone, since both are written at once.
+   */
+  private async addLeftovers(run: IWritingRun): Promise<void> {
+    const found = await this.parts.leftovers.describe(run.importId, run.sourcePageId);
+    if (found.length === 0) return;
+    run.note = { ...run.note, leftBehind: [...(run.note.leftBehind ?? []), ...found] };
   }
 
   /** @throws {ImportUnderWayException} when somebody else has the lease by now. */

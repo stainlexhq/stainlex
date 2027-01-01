@@ -53,7 +53,7 @@ export interface IImportWritingNote {
   stoppedAtMs: number | null;
   /** The rows that an earlier import had written, each as `<kind>/<id>`. */
   knownRows: readonly string[];
-  /** What stopped imports of other pages had left here when it began; left out when there is nothing. */
+  /** What stopped imports of other pages had left here when it ended them; left out when there is nothing. */
   leftBehind?: readonly IImportProblem[];
 }
 

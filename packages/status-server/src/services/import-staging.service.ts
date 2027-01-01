@@ -257,9 +257,12 @@ export class ImportStagingService {
    * neither told nor waited for any more, and no later try of it is taken for the same.
    *
    * @param importId - the import that stays.
+   * @param note - its note, which says what the others have left. It is written in the same transaction, so that after a stop this is
+   *   neither lost nor told twice.
    */
-  async endOthers(importId: string): Promise<void> {
+  async endOthers(importId: string, note: IImportItem<ImportItemKind.writing>): Promise<void> {
     await this.store.outsideWrites.write([
+      ...this.toInsertions(importId, [note]),
       { sql: 'DELETE FROM importItem WHERE importId <> ?1', values: [importId] },
     ]);
   }
