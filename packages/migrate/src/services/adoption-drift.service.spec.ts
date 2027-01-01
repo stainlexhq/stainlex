@@ -572,20 +572,23 @@ describe('AdoptionDriftService', () => {
     });
   });
 
-  it('raises no drift from the version alone when G0 holds 1.0.0 and N0 releases 1.2.0', async () => {
-    const { drift, collector, parityCheck } = await classify({
-      name: 'version-only',
-      generated: releasedAt('1.0.0', ['src/version.ts']),
-      integrated: { [manifestFile]: manifestAt('1.2.0') },
-      regenerated: releasedAt('1.2.0', ['src/version.ts']),
-    });
+  it.each([[], ['src/version.ts']])(
+    'raises no drift from the version alone when G0 holds 1.0.0 and N0 releases 1.2.0, with extra-files %j',
+    async (...extraFiles) => {
+      const { drift, collector, parityCheck } = await classify({
+        name: `version-only-${String(extraFiles.length)}`,
+        generated: releasedAt('1.0.0', extraFiles),
+        integrated: { [manifestFile]: manifestAt('1.2.0') },
+        regenerated: releasedAt('1.2.0', extraFiles),
+      });
 
-    expect(collector.list()).toEqual([]);
-    expect(drift.surfaceChanges).toEqual([]);
-    expect(drift.paths).toEqual([]);
-    expect(parityCheck.requests).toEqual([]);
-    expect(drift.hasPublicDrift).toBe(false);
-  });
+      expect(collector.list()).toEqual([]);
+      expect(drift.surfaceChanges).toEqual([]);
+      expect(drift.paths).toEqual([]);
+      expect(parityCheck.requests).toEqual([]);
+      expect(drift.hasPublicDrift).toBe(false);
+    },
+  );
 
   it('never classes the manifest T1 takes from N0 when G0 has none, and runs no parity for it', async () => {
     const { drift, collector, parityCheck } = await classify({
@@ -626,12 +629,17 @@ describe('AdoptionDriftService', () => {
     ]);
   });
 
-  it('still counts a version literal outside the release-managed paths', async () => {
+  it('still counts a version literal no release manages: one without the release marker', async () => {
+    const unmarkedAt = (version: string): Record<string, string> => ({
+      ...releasedAt(version, []),
+      [versionFile]: `export const VERSION = '${version}';
+`,
+    });
     const { drift, collector } = await classify({
       name: 'version-unmanaged',
-      generated: releasedAt('1.0.0', []),
+      generated: unmarkedAt('1.0.0'),
       integrated: { [manifestFile]: manifestAt('1.2.0') },
-      regenerated: releasedAt('1.2.0', []),
+      regenerated: unmarkedAt('1.2.0'),
     });
 
     const [diagnostic, ...others] = collector.list();

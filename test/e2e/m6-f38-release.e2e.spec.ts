@@ -45,6 +45,7 @@ import {
   mergeReleaseBranch,
   publishMergedRelease,
   readPlannedFile,
+  readReleaseConfig,
   readReleaseSource,
   readSdkVersions,
   toConventionalMessage,
@@ -61,6 +62,7 @@ import {
  * - F38-4 checks the changelog against the pinned oracle: `knock-go` 1.1.0's section of the pinned
  *   `CHANGELOG.md`, replayed into real commits (task 573's replay), must come back byte for byte once
  *   each pinned hash is swapped for the hash git gave its commit.
+ * - Every history has the release config a new SDK gets, the guide's, whose `extra-files` is empty.
  * - F38-1 to F38-3 also read the version the release branch holds in each of the language's own files.
  * - F38-5 and F41-3/5 build the acme fixture with the CLI, plain and with `Account` renamed to
  *   `Customer`, and commit the two SDKs as the release tag and `next`. The breaks come
@@ -284,6 +286,7 @@ describe('F38 and F41 release acceptance, end to end (M6b task 578)', () => {
 
         const plan = await keepReleasePullRequest(history, services, collector, {
           repositoryUrl: replayed.release.repositoryUrl,
+          config: { ...readReleaseConfig(history), changelogSections: observedChangelogSections },
         });
 
         const rehashed = replayed.release.commits.reduce(

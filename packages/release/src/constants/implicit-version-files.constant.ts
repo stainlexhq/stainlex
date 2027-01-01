@@ -27,6 +27,19 @@ export const mcpServerVersionPaths: readonly string[] = ['package.json', 'manife
 /** The server's entry for the MCP Registry, which holds the version twice: its own and its npm package's (M9 task 774). */
 export const mcpServerRegistryPath = `${mcpServerPackageDirectory}/server.json`;
 
+/**
+ * The file a TypeScript SDK reports its version from. It and the three below move when they hold release-please's
+ * marker, also when `extra-files` does not list them. Stainlex's own, since it writes no release config for a new SDK:
+ * release-please needs the entries.
+ */
+export const typescriptVersionPath = 'src/version.ts';
+
+/** The files a Go SDK and a generated CLI report their version from. */
+export const goVersionPaths: readonly string[] = ['internal/version.go', 'pkg/cmd/version.go'];
+
+/** The name of the file a Python SDK reports its version from, in its package's directory. */
+export const pythonMarkedVersionFileName = '_version.py';
+
 /** `Python`'s `setup.cfg` and `setup.py` (`strategies/python.ts:68-82@ea20bc26`). */
 export const pythonSetupPaths: readonly string[] = ['setup.cfg', 'setup.py'];
 

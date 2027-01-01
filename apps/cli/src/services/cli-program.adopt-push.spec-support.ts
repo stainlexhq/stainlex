@@ -43,10 +43,10 @@ export const adoptConfigText = [
   '',
 ].join('\n');
 
-/** The released version the repository's manifest and G0's `package.json` hold. */
+/** The released version the repository's manifest and G0's version files hold. */
 const releasedVersion = '1.4.0';
 
-/** The version stainlex writes into a new SDK's `package.json`, the released one in G0. */
+/** The version stainlex writes into a new SDK's version files, the released one in G0. */
 const firstVersion = '0.1.0-alpha.1';
 
 /**
@@ -194,7 +194,9 @@ function writeGeneratedBranch(
   const bot = 'acme-stainless[bot]';
   gitAs(workingPath, bot, 'init', '--quiet', '--initial-branch=generated');
   cpSync(baselineTree, workingPath, { recursive: true });
-  replaceInFile(join(workingPath, 'package.json'), firstVersion, releasedVersion);
+  for (const versionFile of ['package.json', 'src/version.ts']) {
+    replaceInFile(join(workingPath, versionFile), firstVersion, releasedVersion);
+  }
   if (drift === 'internal') {
     const sleepPath = join(workingPath, 'src', 'internal', 'utils', 'sleep.ts');
     writeFileSync(sleepPath, `${readFileSync(sleepPath, 'utf8')}\n${internalHelperLine}\n`);

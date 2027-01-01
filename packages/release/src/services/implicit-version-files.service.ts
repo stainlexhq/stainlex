@@ -2,11 +2,13 @@ import { isJsonObject } from '@stainlex/config';
 import type { IOutputFile } from '@stainlex/writer-kit';
 
 import {
+  goVersionPaths,
   mcpServerRegistryPath,
   mcpServerVersionPaths,
   nodeLockFilePaths,
   nodePackageManifestPath,
   nodeSamplesManifestPath,
+  pythonMarkedVersionFileName,
   pythonModuleVersionPattern,
   pythonProjectManifestPath,
   pythonSetupPaths,
@@ -14,6 +16,7 @@ import {
   setupCfgVersionPattern,
   setupPyVersionPattern,
   tomlNameLinePattern,
+  typescriptVersionPath,
 } from '../constants/implicit-version-files.constant.js';
 import { poetryTablePattern, projectTablePattern } from '../constants/release-files.constant.js';
 import type { IImplicitRewrite } from '../interfaces/i-implicit-rewrite.js';
@@ -40,20 +43,24 @@ import type { ReleaseJsonService } from './release-json.service.js';
  *   every `version.py`. The pattern of each is the updater's (`constants`). `pyproject.toml`'s
  *   version is the `[project]` table's, else `[tool.poetry]`'s (`:87`, `updaters/python/pyproject-toml.ts:53-73`);
  *   a `dynamic` version is skipped there (`:56-62`).
+ * - **The file an SDK reports its version from.** `src/version.ts` for `node`, every `_version.py` for
+ *   `python`, `internal/version.go` and a CLI's `pkg/cmd/version.go` for `go`: bumped when it holds the
+ *   `x-release-please-version` marker, as an `extra-files` entry bumps it, and left as it is when it
+ *   does not. Stainlex's own: release-please does it only when `extra-files` lists the file.
  * - **Not written, UNCONFIRMED.** `replaceTomlValue`, the TOML edit (`util/toml-edit`), is not pinned,
  *   so the rewrite of `pyproject.toml` is the minimal one of `ExtraFilesUpdaterService` (task 597-P),
  *   and a file whose table has no `version = "..."` line is left as it is where release-please throws
  *   (`pyproject-toml.ts:64-66`). `changelog.json`'s updater is not pinned, so it is not bumped. A
  *   `python` project with no `pyproject.toml` name has the strategy's `component` as its name
  *   (`python.ts:88`), whose source is not pinned, so no package `__init__.py` is bumped. The
- *   `go` strategy is not pinned, so nothing is bumped for it.
+ *   `go` strategy is not pinned, so nothing of it is followed.
  * - **Absent files.** None is created (`createIfMissing: false`): a file the caller does not supply
  *   is skipped. Only a file whose content changes is returned.
  */
 export class ImplicitVersionFilesService {
   /**
    * @param json - reads and writes the JSON layout.
-   * @param extraFiles - rewrites the version of a TOML table.
+   * @param extraFiles - rewrites the version of a TOML table, and on marked lines.
    */
   constructor(
     private readonly json: ReleaseJsonService,
@@ -67,9 +74,10 @@ export class ImplicitVersionFilesService {
    * @param pyprojectText - the content of `pyproject.toml`, or `null` when there is none; it names
    *   the package's `__init__.py` paths. Not read for `node`.
    * @param repositoryFiles - every file path in the repository; `version.py` is searched for in
-   *   the whole repository (`strategies/python.ts:123-129`). Not read for `node`.
+   *   the whole repository (`strategies/python.ts:123-129`), and `_version.py` with it. Read for
+   *   `python` only.
    * @returns the fixed paths, and for `python` the package `__init__.py` paths and every
-   *   `version.py`. Empty for a release type with no implicit files.
+   *   `version.py` and `_version.py`. Empty for an unknown release type.
    */
   listCandidatePaths(
     releaseType: string,
@@ -83,14 +91,19 @@ export class ImplicitVersionFilesService {
         nodePackageManifestPath,
         ...mcpServerVersionPaths,
         mcpServerRegistryPath,
+        typescriptVersionPath,
       ];
+    }
+    if (releaseType === 'go') {
+      return [...goVersionPaths];
     }
     if (releaseType === 'python') {
       return [
         ...pythonSetupPaths,
         pythonProjectManifestPath,
         ...this.listPackageInitPaths(this.findPythonProjectName(pyprojectText)),
-        ...this.listVersionFilePaths(repositoryFiles),
+        ...this.listPathsNamed(pythonVersionFileName, repositoryFiles),
+        ...this.listPathsNamed(pythonMarkedVersionFileName, repositoryFiles),
       ];
     }
     return [];
@@ -122,11 +135,23 @@ export class ImplicitVersionFilesService {
     files: readonly IOutputFile[],
     version: string,
   ): IImplicitRewrite[] {
-    const rewrites =
-      releaseType === 'node'
-        ? this.listNodeRewrites(files, version)
-        : this.listPythonRewrites(files, version);
+    let rewrites: IImplicitRewrite[] = [];
+    if (releaseType === 'node') {
+      rewrites = this.listNodeRewrites(files, version);
+    } else if (releaseType === 'python') {
+      rewrites = this.listPythonRewrites(files, version);
+    } else if (releaseType === 'go') {
+      rewrites = this.listMarkedRewrites(goVersionPaths, version);
+    }
     return [...new Map(rewrites.map((entry) => [entry.path, entry])).values()];
+  }
+
+  /** The rewrites of files that are bumped on the lines release-please's marker names, and only there. */
+  private listMarkedRewrites(paths: readonly string[], version: string): IImplicitRewrite[] {
+    return paths.map((path) => ({
+      path,
+      rewrite: (content: string): string => this.extraFiles.replaceMarkedVersion(content, version),
+    }));
   }
 
   private listNodeRewrites(files: readonly IOutputFile[], version: string): IImplicitRewrite[] {
@@ -150,6 +175,7 @@ export class ImplicitVersionFilesService {
         path: mcpServerRegistryPath,
         rewrite: (content: string): string => this.rewriteRegistryEntry(content, version),
       },
+      ...this.listMarkedRewrites([typescriptVersionPath], version),
     ];
   }
 
@@ -179,7 +205,7 @@ export class ImplicitVersionFilesService {
             `${before}${version}${typeof after === 'string' ? after : ''}`,
         ),
     });
-    const versionFiles = this.listVersionFilePaths(files.map((file) => file.path));
+    const paths = files.map((file) => file.path);
     return [
       replaceIn(setupCfgPath ?? '', setupCfgVersionPattern),
       replaceIn(setupPyPath ?? '', setupPyVersionPattern),
@@ -189,16 +215,15 @@ export class ImplicitVersionFilesService {
       },
       ...[
         ...this.listPackageInitPaths(this.findPythonProjectName(pyprojectText)),
-        ...versionFiles,
+        ...this.listPathsNamed(pythonVersionFileName, paths),
       ].map((path) => replaceIn(path, pythonModuleVersionPattern)),
+      ...this.listMarkedRewrites(this.listPathsNamed(pythonMarkedVersionFileName, paths), version),
     ];
   }
 
-  /** Every path that is a `version.py`, at the root or in any directory. */
-  private listVersionFilePaths(paths: readonly string[]): string[] {
-    return paths.filter(
-      (path) => path === pythonVersionFileName || path.endsWith(`/${pythonVersionFileName}`),
-    );
+  /** Every path whose file name is `fileName`, at the root or in any directory. */
+  private listPathsNamed(fileName: string, paths: readonly string[]): string[] {
+    return paths.filter((path) => path === fileName || path.endsWith(`/${fileName}`));
   }
 
   /** Sets `version` in a lock file, and `packages[""].version` for lockfile version 2 or 3. */

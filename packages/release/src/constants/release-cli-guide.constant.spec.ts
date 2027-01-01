@@ -20,7 +20,7 @@ describe('the page on the release of a CLI', () => {
     configs.read(example, 'release-please-config.json', collector);
 
     expect(collector.list()).toEqual([]);
-    expect(example).toContain('"extra-files": ["pkg/cmd/version.go"]');
+    expect(example).toContain('"extra-files": []');
   });
 
   it('names the secret the workflows read', () => {

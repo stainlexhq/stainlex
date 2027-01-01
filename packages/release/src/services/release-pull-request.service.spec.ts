@@ -222,7 +222,28 @@ describe('ReleasePullRequestService, implicit version files (597-Q)', () => {
     );
   });
 
-  it('writes a file once when extra-files lists it too, and bumps nothing for go', async () => {
+  it.each([[], ['src/version.ts']])(
+    'bumps the src/version.ts of a node SDK once, with extra-files %j',
+    async (...extraFiles) => {
+      const path = 'src/version.ts';
+      const content = "export const VERSION = '1.2.3'; // x-release-please-version\n";
+      const plan = await service.planPullRequest(
+        sourceAt('1.2.3', {
+          config: { ...sdkConfig('node'), extraFiles },
+          extraFiles: extraFiles.map((listed) => ({ path: listed, content })),
+          implicitFiles: [{ path, content }],
+        }),
+        collector,
+      );
+
+      expect(plan?.files.filter((planned) => planned.path === path)).toEqual([
+        { path, content: content.replace('1.2.3', '1.3.0') },
+      ]);
+      expect(collector.list()).toEqual([]);
+    },
+  );
+
+  it('writes a file once when extra-files lists it too, and bumps no package.json for go', async () => {
     const pyproject = '[project]\nversion = "1.2.3"\n';
     const plan = await service.planPullRequest(
       sourceAt('1.2.3', {
