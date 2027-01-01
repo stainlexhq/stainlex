@@ -7,6 +7,6 @@ export enum PreviewArtefactKind {
   npmTarball = 'npmTarball',
   /** `uv build`'s wheel and sdist of the Python package. */
   pythonDistribution = 'pythonDistribution',
-  /** A commit of the Go module on `codegen/preview/<ref>`, which `go get <module>@<commit>` fetches. */
+  /** The Go module's directory, and its commit on `codegen/preview/<ref>` where the run has a clone. */
   goModuleCommit = 'goModuleCommit',
 }

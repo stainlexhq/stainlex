@@ -13,7 +13,6 @@ import {
   summaryBudget,
   summaryTruncatedNotice,
 } from '../constants/preview-comment-markdown.constant.js';
-import { PreviewArtefactKind } from '../enums/preview-artefact-kind.enum.js';
 import type { ICommitMessageBlock } from '../interfaces/i-commit-message-block.js';
 import type { IPreviewArtefact } from '../interfaces/i-preview-artefact.js';
 import type { IPreviewComment } from '../interfaces/i-preview-comment.js';
@@ -144,10 +143,10 @@ export class PreviewCommentRendererService {
       return 'not packed (see the action log for the reason)';
     }
     const hint = installHints[artefact.kind];
-    if (artefact.kind === PreviewArtefactKind.goModuleCommit) {
-      return `commit ${this.inline(artefact.commit ?? '')} on ${this.inline(artefact.branch ?? '')}; ${hint}`;
-    }
-    return `${artefact.files.map((file) => this.inline(file)).join(', ')}; ${hint}`;
+    const packed = `${artefact.files.map((file) => this.inline(file)).join(', ')}; ${hint}`;
+    return artefact.commit === null || artefact.branch === null
+      ? packed
+      : `${packed}; its commit is ${this.inline(artefact.commit)} on ${this.inline(artefact.branch)}`;
   }
 
   /**

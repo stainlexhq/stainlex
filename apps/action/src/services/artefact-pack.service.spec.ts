@@ -282,6 +282,7 @@ describe('the Go cell', () => {
     expect(outcome.diagnostics).toEqual([]);
     expect(outcome.artefact?.kind).toBe(PreviewArtefactKind.goModuleCommit);
     expect(outcome.artefact?.branch).toBe(branch);
+    expect(outcome.artefact?.files).toEqual(['artefacts/go']);
     const commit = outcome.artefact?.commit ?? '';
     expect(git(repository, ['rev-parse', `refs/heads/${branch}`]).trim()).toBe(commit);
     expect(git(repository, ['rev-parse', `${commit}^`]).trim()).toBe(
@@ -310,10 +311,15 @@ describe('the Go cell', () => {
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/ArtefactPackFailed']);
   });
 
-  it('fails with a diagnostic when the go output path is not a git repository', async () => {
+  it('packs the module with no commit when the go output path is not a git repository', async () => {
     const outcome = await service.pack(toRequest('go', join(scratchRoot, 'go-module'), null));
 
-    expect(outcome.artefact).toBeNull();
-    expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/ArtefactPackFailed']);
+    expect(outcome.diagnostics).toEqual([]);
+    expect(outcome.artefact).toEqual({
+      kind: PreviewArtefactKind.goModuleCommit,
+      files: ['artefacts/go'],
+      branch: null,
+      commit: null,
+    });
   });
 });

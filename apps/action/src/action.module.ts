@@ -73,10 +73,12 @@ export function createPreviewModeRunner(
   const childProcessService = new ChildProcessService(envService, childProcessKillGraceMs);
   const { diagnosticJsonService } = createDiagnosticsModule();
   const diffReportService = new DiffReportService(diagnosticJsonService);
+  const gitBranchService = new GitBranchService(childProcessService, gitExecutable);
   return new PreviewModeService({
     stainlexCore,
     actionInputService,
     diffReportService,
+    gitBranchService,
     gitlabPreviewNoteService: new GitlabPreviewNoteService(
       new PreviewCommentRendererService(new CommitMessageBlockService()),
     ),
@@ -88,7 +90,7 @@ export function createPreviewModeRunner(
     artefactPackService: new ArtefactPackService({
       childProcessService,
       toolchain: new ToolchainService(envService),
-      gitBranchService: new GitBranchService(childProcessService, gitExecutable),
+      gitBranchService,
       gitRepositoryService: new GitRepositoryService(childProcessService, gitExecutable),
       generatedBranchService: new GeneratedBranchService(childProcessService, gitExecutable),
     }),

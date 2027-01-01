@@ -115,6 +115,22 @@ describe('PreviewModeService', () => {
     expect(core.diffRequests[0]?.base).toBe('v1');
   });
 
+  it.each([
+    ['a local branch', ['refs/heads/main', 'refs/remotes/origin/main'], 'main'],
+    [
+      'a branch of origin only, as actions/checkout leaves it',
+      ['refs/remotes/origin/main'],
+      'origin/main',
+    ],
+    ['a branch the checkout lacks, so the diff names it', [], 'main'],
+  ])('reads the base from %s', async (_case, knownRefs, base) => {
+    service = createStubbedPreviewMode(core, packer, knownRefs);
+
+    await service.run(createInputs(), pullRequestEnvironment());
+
+    expect(core.diffRequests[0]?.base).toBe(base);
+  });
+
   it('diffs once, each target against its own SDK repository and a target with none against its own base build', async () => {
     await service.run(createInputs(), pullRequestEnvironment());
 

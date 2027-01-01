@@ -1,4 +1,5 @@
 import type { DiffReportService, IStainlexCore } from '@stainlex/core';
+import type { GitBranchService } from '@stainlex/repo';
 
 import type { ActionInputService } from '../services/action-input.service.js';
 import type { ArtefactPackService } from '../services/artefact-pack.service.js';
@@ -19,6 +20,8 @@ export interface IPreviewModeParts {
   artefactPackService: ArtefactPackService;
   /** Posts the preview's one note on a GitLab merge request (M6b task 594). */
   gitlabPreviewNoteService: GitlabPreviewNoteService;
+  /** Tells whether the base branch is a local branch or `origin`'s only. */
+  gitBranchService: Pick<GitBranchService, 'findTip'>;
   /** Raises the Notes for set inputs preview mode does not use. */
   actionInputService: ActionInputService;
 }

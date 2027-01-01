@@ -2,15 +2,18 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
+  ChildProcessService,
+  childProcessKillGraceMs,
   createStainlexCore,
   CryptoRandom,
   DiagnosticsDeltaService,
   DiffReportService,
+  EnvService,
   type IStainlexCore,
   SystemClock,
 } from '@stainlex/core';
 import { createDiagnosticsModule } from '@stainlex/diagnostics';
-import { GithubGitHost } from '@stainlex/repo';
+import { GitBranchService, GithubGitHost } from '@stainlex/repo';
 
 import {
   createMergeModeRunner,
@@ -61,6 +64,10 @@ function createPreviewMode(core: IStainlexCore): PreviewModeService {
     ),
     artefactPackService: createRecordingPacker(),
     actionInputService: new ActionInputService(),
+    gitBranchService: new GitBranchService(
+      new ChildProcessService(new EnvService(), childProcessKillGraceMs),
+      'git',
+    ),
     gitlabPreviewNoteService: new GitlabPreviewNoteService(
       new PreviewCommentRendererService(new CommitMessageBlockService()),
     ),
