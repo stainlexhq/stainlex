@@ -114,7 +114,7 @@ export class SubscriberRoutesService {
    * @returns for the page's script no more than a status; for a browser without it the way back to the message on the page.
    */
   private async signUp(request: Request, { clientAddress }: IRouteContext): Promise<Response> {
-    const { limits, publicUrl, runAfterAnswer, signUps } = this.parts;
+    const { limits, publicUrl, runAfterAnswer, signUpDayRate, signUps } = this.parts;
     const form = await readForm(request);
     const wish = await signUps.readWish(form);
     const isFromScript = request.headers.get('Accept') === 'application/json';
@@ -124,7 +124,7 @@ export class SubscriberRoutesService {
     await limits.countForm('signUp', clientAddress);
     // A program is told the same as a person, so it learns nothing to do better.
     if (!signUps.isFromProgram(form)) {
-      await limits.countSignUp();
+      await limits.countSignUp(signUpDayRate);
       runAfterAnswer(() => signUps.keep(wish));
     }
     if (isFromScript) return new Response(null, { status: 204 });

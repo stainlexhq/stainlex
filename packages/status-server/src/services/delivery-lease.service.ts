@@ -2,6 +2,7 @@ import {
   DeliveryState,
   type IStatusStatement,
   type IStatusStore,
+  NoticeKind,
   NoticeSubjectKind,
 } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
@@ -20,6 +21,7 @@ import { isInDoubtSql, toWaitingForPauseSql } from '../constants/mail-pause.cons
 import { isNoticeOverSql } from '../constants/over-notice.constant.js';
 import type { IClaimedDelivery } from '../interfaces/i-claimed-delivery.js';
 import type { IDueDelivery } from '../interfaces/i-due-delivery.js';
+import type { ISignUpDay } from '../interfaces/i-sign-up-day.js';
 
 const { sending, dropped } = DeliveryState;
 
@@ -28,12 +30,17 @@ const isOwnLinkSql = `notice.subjectKind = '${NoticeSubjectKind.subscriber}'`;
 /** SQL for whether a message waits, since the provider takes nothing, or did not take this one. */
 const isPausedSql = toWaitingForPauseSql('?1');
 
+/** SQL for whether at least half of the sign-ups that `?9` allows were counted as `?7` since `?8`. */
+const areSignUpsManySql =
+  'EXISTS (SELECT 1 FROM rateCount WHERE bucket = ?7 AND windowStart > ?8 AND count * 2 >= ?9)';
+
 /**
  * SQL for the order in which messages go. Whatever has failed before goes last, so that the message with which a trouble began is
  * never the one that tries whether it is over. A person's own link goes first, but in doubt it goes last: there can be many, and
- * strangers make them.
+ * strangers make them. So do the links to confirm on a day with many sign-ups, so that the news gets what the provider still takes.
  */
-const orderSql = `delivery.reason IS NOT NULL, isOvertaken, (${isOwnLinkSql}) = ${isInDoubtSql}, dueAt, delivery.rowid`;
+const orderSql = `delivery.reason IS NOT NULL, isOvertaken, CASE WHEN NOT (${isOwnLinkSql}) THEN 1
+    WHEN ${isInDoubtSql} OR (notice.kind = '${NoticeKind.confirm}' AND ${areSignUpsManySql}) THEN 2 ELSE 0 END, dueAt, delivery.rowid`;
 
 /** @returns SQL for the first `?5` messages of a notice whose time fits. Up to row `?6` only a person's own link goes. */
 function toFirstRowsSql(timeSql: string): string {
@@ -64,10 +71,12 @@ export class DeliveryLeaseService {
   /**
    * @param store - holds the queue.
    * @param clock - the only source of now.
+   * @param signUpDay - the sign-ups of the day. Once half of those it takes are used, the news goes before the links to confirm.
    */
   constructor(
     private readonly store: Pick<IStatusStore, 'reader' | 'outsideWrites'>,
     private readonly clock: IClock,
+    private readonly signUpDay: ISignUpDay,
   ) {}
 
   /**
@@ -86,19 +95,25 @@ export class DeliveryLeaseService {
   }
 
   /**
-   * Reads what is due. What one person waits for, such as the mail that asks to confirm, comes before what goes to everybody;
-   * else the oldest comes first. What has failed before comes last.
+   * Reads what is due. What one person waits for, such as the mail that asks to confirm, comes before what goes to everybody, but
+   * for the links to confirm on a day with many of them; else the oldest comes first. What has failed before comes last.
    *
    * @param pageId - the page.
    * @param heldUpTo - the last row that is held, as `DeliveryHoldService` says.
    * @returns one batch; none when nothing is due.
    */
-  listDue(pageId: string, heldUpTo: number): Promise<IDueDelivery[]> {
+  async listDue(pageId: string, heldUpTo: number): Promise<IDueDelivery[]> {
+    const { bucket, rate } = this.signUpDay;
+    const sinceMs = this.clock.now().getTime() - rate.windowMs;
     return this.store.reader.readAll<IDueDelivery>({
       sql: `SELECT noticeId, subscriberId, delivery.state, leaseUntil, ${isOutdatedSql} AS isOutdated,
     EXISTS (SELECT 1 ${newerNoticesSql}) AS isOvertaken
   ${dueSql} ORDER BY ${orderSql} LIMIT ?5`,
-      values: [...this.readTimes(), pageId, deliveryRules.batchSize, heldUpTo],
+      values: [
+        ...this.readTimes(),
+        ...[pageId, deliveryRules.batchSize, heldUpTo],
+        ...[await bucket, sinceMs, rate.maxRequests],
+      ],
     });
   }
 

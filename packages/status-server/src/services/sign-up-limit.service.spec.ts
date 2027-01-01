@@ -44,6 +44,8 @@ afterEach(async () => {
 
 describe('SignUpLimitService (F50, task 1788)', () => {
   it('sends one confirmation in ten minutes and three a day', async () => {
+    await world.close();
+    world = await SubscriberWorld.open(true, null, 50_000);
     let tries = 0;
     const flood = async (durationMs: number): Promise<number> => {
       const before = await countMails();
@@ -153,6 +155,8 @@ describe('SignUpLimitService (F50, task 1788)', () => {
   });
 
   it('pauses sign-up after 500 confirmations an hour and tells the team', async () => {
+    await world.close();
+    world = await SubscriberWorld.open(true, null, 50_000);
     const token = await world.subscribe(readerAddress);
     for (let index = 1; index < 500; index += 1) {
       const answer = await signUpFromElsewhere(`p${String(index)}@example.com`, index);
@@ -180,6 +184,52 @@ describe('SignUpLimitService (F50, task 1788)', () => {
     world.access.clock.advance(40 * minuteMs);
     expect((await signUpFromElsewhere('new@example.com', 600)).status).toBe(303);
   }, 60_000);
+
+  it.each([
+    [undefined, 50],
+    [60, 30],
+  ])(
+    'takes half of what the provider sends in a day (%j), and tells the team once',
+    async (perDay, most) => {
+      await world.close();
+      world = await SubscriberWorld.open(true, null, perDay);
+      for (let index = 0; index < most; index += 1) {
+        const answer = await signUpFromElsewhere(`p${String(index)}@example.com`, index);
+        expect(answer.status).toBe(303);
+        world.access.clock.advance(10 * minuteMs);
+      }
+      expect(world.alerts).toEqual([]);
+      for (let index = 0; index < 3; index += 1) {
+        const answer = await signUpFromElsewhere('late@example.com', 1_000 + index);
+        expect(answer.status).toBe(429);
+        expect(await answer.text()).toContain(' hours. The RSS');
+        world.access.clock.advance(hourMs);
+      }
+      expect(world.alerts.map(({ title }) => title)).toEqual([
+        'Sign-up for status updates is paused for the day',
+      ]);
+      expect(world.alerts[0]?.text).toContain(`There were ${String(most)} sign-ups`);
+      expect(world.alerts[0]?.text).toContain('by itself at 2026-01-02 00:00 UTC');
+      expect(world.logLines).toEqual([expect.stringContaining(`${String(most)} in 24 hours`)]);
+
+      world.access.clock.advance(24 * hourMs);
+      expect((await signUpFromElsewhere('late@example.com', 2_000)).status).toBe(303);
+    },
+  );
+
+  it('counts the mails to one mailbox whatever its tag is, and keeps the address as it was typed', async () => {
+    await signUpFromElsewhere('ada+one@example.com', 1);
+    await signUpFromElsewhere('ada+two@example.com', 2);
+    await signUpFromElsewhere('ada@example.com', 3);
+    await signUpFromElsewhere('grace+one@example.com', 4);
+    await countMails();
+    expect(world.mailer.mails.map(({ to }) => to)).toEqual([
+      'ada+one@example.com',
+      'grace+one@example.com',
+    ]);
+    const addresses = (await world.listSubscribers()).map(({ address }) => address);
+    expect(addresses).toContain('ada+two@example.com');
+  });
 
   it('drops a form with the hidden field filled', async () => {
     const form = { email: readerAddress, what: 'all', topic: 'Cheap watches' };

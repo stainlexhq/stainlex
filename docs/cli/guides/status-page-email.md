@@ -65,7 +65,7 @@ email:
 | `from` | The sender. Its domain is the one with the three records |
 | `replyTo` | Where an answer goes. You can leave it out |
 | `perSecond` | The most emails in one second: 10 if you leave it out. Ask your provider |
-| `perDay` | How many emails your provider takes in a day. It limits nothing here: the doctor compares it with the number of your subscribers |
+| `perDay` | How many emails your provider takes in a day. The doctor compares it with the number of your subscribers, and at most half of it is for [sign-ups](status-page-hosting.md#let-readers-sign-up-for-status-updates): without it, 50 a day. It does not limit the status updates |
 
 Then start the admin again:
 

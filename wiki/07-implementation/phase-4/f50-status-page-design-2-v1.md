@@ -341,8 +341,8 @@ so.
 
 **Against abuse** (someone signing up thousands of strangers): one confirmation per address in 10 minutes and three a
 day; ten sign-ups per IP address an hour; a hidden field that people do not fill; and one limit for the whole page, 500
-confirmations an hour, after which sign-up pauses and the team is told. No outside CAPTCHA, which would send every
-visitor's data to a third party.
+confirmations an hour and, since 2027-01-01, half of `perDay` in a day (50 without it), after which sign-up pauses and the team is told. Once
+half of the day's are used, news goes before the links to confirm. No outside CAPTCHA, which would send every visitor's data to a third party.
 
 ### 10.2 The queue
 

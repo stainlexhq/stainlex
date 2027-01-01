@@ -217,7 +217,7 @@ heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 ```
 
 - `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS.
-- `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
+- `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Half of `perDay` is the most sign-ups in a day. Ask your provider for both.
 - `subscriberUrl` lets readers [sign up for status updates](#let-readers-sign-up-for-status-updates). It needs `email`.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
 - Your team also hears when somebody else changes the files of the page, when a second server publishes it, and when a change [without the admin](status-page-outage.md) gets on the page. If nobody of your team did it, give the store of `publishTo` a new key.
@@ -250,7 +250,8 @@ https://status-mail.example.net {
 - Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in [your privacy notice](status-page-privacy.md#for-your-privacy-notice).
 - **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.
 - With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
-- Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours, and one network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
+- Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours; what stands behind a `+` in it makes no difference to the count. One network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
+- **In one day the form takes half as many sign-ups as `perDay` in `email` says, and 50 without it.** So there are emails left for your incidents. Then the form pauses until 24 hours after the first of them, and your team is told once. If more readers sign up, write `perDay` into `status.yml`. Once half of these sign-ups are used, news of an incident goes out before the emails that ask to confirm.
 - **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network, and so they do [behind a CDN](#behind-a-cdn-or-another-proxy) that your own proxy does not know.
 - When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
 

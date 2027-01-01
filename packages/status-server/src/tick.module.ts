@@ -9,6 +9,7 @@ import {
 } from '@stainlex/status';
 
 import { createBackupService } from './backup.module.js';
+import { signUpDayBucket } from './constants/sign-up-rates.constant.js';
 import { tickTimes } from './constants/tick-times.constant.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITickLoopOptions } from './interfaces/i-tick-loop-options.js';
@@ -39,8 +40,10 @@ import { MailPauseService } from './services/mail-pause.service.js';
 import { MailTroubleService } from './services/mail-trouble.service.js';
 import { PublishReportService } from './services/publish-report.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
+import { toRateBucket } from './services/rate-limit.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { SendSwitchService } from './services/send-switch.service.js';
+import { toSignUpDayRate } from './services/sign-up-day-rate.function.js';
 import { TickLoopService } from './services/tick-loop.service.js';
 import { TickService } from './services/tick.service.js';
 import { TimePartService } from './services/time-part.service.js';
@@ -61,7 +64,10 @@ function createDeliverySender(
     sendSwitch: new SendSwitchService(store.reader, { from, smtpUrl }),
     holds: new DeliveryHoldService(store.reader, catchUpGate),
     sweeps: new DeliverySweepService(store, clock),
-    leases: new DeliveryLeaseService(store, clock),
+    leases: new DeliveryLeaseService(store, clock, {
+      bucket: toRateBucket(signUpDayBucket),
+      rate: toSignUpDayRate(subscriberMail),
+    }),
     pause: () => new Promise((resolve) => setTimeout(resolve, tickTimes.mailPollMs)),
     rate: new DeliveryRateService(perSecond, mailRules.connectionCount, clock),
     mails: new DeliveryMailService(store.reader, statusModule.createSubscriberMails(), {

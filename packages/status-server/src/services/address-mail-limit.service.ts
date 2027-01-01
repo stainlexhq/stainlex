@@ -13,15 +13,15 @@ export class AddressMailLimitService {
    *
    * @param kind - what the mail is. The links to confirm and to change count apart, so that whoever has just confirmed can still
    *   change their choice; a stranger can cause only one of the two.
-   * @param addressHash - the keyed hash of the address.
+   * @param mailboxHash - the keyed hash of the mailbox, `IKnownAddress.mailboxHash`.
    * @returns whether it may go out.
    */
-  async hasRoomForMail(kind: NoticeKind, addressHash: string): Promise<boolean> {
+  async hasRoomForMail(kind: NoticeKind, mailboxHash: string): Promise<boolean> {
     const { rateLimits } = this;
     const { mailGap, mailOfTheDay, mailsADay } = signUpRates;
-    if (!(await rateLimits.isWithinRate(mailGap, ['mailGap', kind, addressHash]))) return false;
+    if (!(await rateLimits.isWithinRate(mailGap, ['mailGap', kind, mailboxHash]))) return false;
     for (let place = 1; place <= mailsADay; place += 1) {
-      const bucketParts = ['mailOfTheDay', kind, addressHash, String(place)];
+      const bucketParts = ['mailOfTheDay', kind, mailboxHash, String(place)];
       if (await rateLimits.isWithinRate(mailOfTheDay, bucketParts)) return true;
     }
     return false;

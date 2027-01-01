@@ -92,11 +92,13 @@ export class SubscriberWorld {
   /**
    * @param isMailOn - whether the server can send mail.
    * @param backupFiles - the private store of the backups; none when left out.
+   * @param perDay - how many mails the provider takes in a day.
    * @returns the port of a page that is set up.
    */
   static async open(
     isMailOn = true,
     backupFiles: IBackupStore | null = null,
+    perDay?: number,
   ): Promise<SubscriberWorld> {
     const access = await AdminAccess.open([]);
     const component = (id: string, name: string, archivedAt: number | null): typeof testPage => ({
@@ -111,19 +113,21 @@ export class SubscriberWorld {
       component('oldreports01', 'Old reports', 1),
     ]);
     await passMailTest(access.server.store, mailSender);
-    return SubscriberWorld.openBeside(access, isMailOn, backupFiles);
+    return SubscriberWorld.openBeside(access, isMailOn, backupFiles, perDay);
   }
 
   /**
    * @param access - a database with a page.
    * @param isMailOn - whether the server can send mail.
    * @param backupFiles - the private store of the backups; none when left out.
+   * @param perDay - how many mails the provider takes in a day.
    * @returns the port on that database.
    */
   static async openBeside(
     access: AdminAccess,
     isMailOn = true,
     backupFiles: IBackupStore | null = null,
+    perDay?: number,
   ): Promise<SubscriberWorld> {
     let handler: RequestHandlerService | null = null;
     const world = new SubscriberWorld(access, () => {
@@ -137,7 +141,7 @@ export class SubscriberWorld {
       publicUrl: pageOrigin,
       subscriberUrl: subscriberOrigin,
       trustedProxies: 1,
-      email: isMailOn ? mailSender : null,
+      email: isMailOn ? { ...mailSender, ...(perDay === undefined ? {} : { perDay }) } : null,
       alerts: { tell: (alert) => Promise.resolve(world.alerts.push(alert) > 0) },
       runAfterAnswer: (work) => void world.waitingWork.push(work),
       reportFailure: (line) => void world.logLines.push(line),

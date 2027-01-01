@@ -30,6 +30,16 @@ const countStatement = `INSERT INTO rateCount (bucket, windowStart, count) VALUE
   WHERE count < ?5 OR windowStart <= ?3 OR windowStart > ?4`;
 
 /**
+ * Makes the key of a count in `rateCount`.
+ *
+ * @param bucketParts - what names the count.
+ * @returns a hash, so that no address can be read in the database.
+ */
+export function toRateBucket(bucketParts: readonly string[]): Promise<string> {
+  return hashText(JSON.stringify(bucketParts));
+}
+
+/**
  * Holds the limits on how many requests may come (F50, design part 3 §15 and appendix §D).
  *
  * @remarks
@@ -117,7 +127,7 @@ export class RateLimitService {
     { maxRequests, windowMs }: IRequestRate,
     bucketParts: readonly string[],
   ): Promise<boolean> {
-    const bucket = await this.toBucket(bucketParts);
+    const bucket = await toRateBucket(bucketParts);
     const nowMs = this.clock.now().getTime();
     const [countedRequests] = await this.store.outsideWrites.write([
       {
@@ -139,7 +149,7 @@ export class RateLimitService {
     if (await this.isWithinRate(rate, bucketParts)) {
       return;
     }
-    const bucket = await this.toBucket(bucketParts);
+    const bucket = await toRateBucket(bucketParts);
     const { windowMs } = rate;
     const nowMs = this.clock.now().getTime();
     const [row] = await this.store.reader.readAll<IRateWindowRow>({
@@ -149,10 +159,5 @@ export class RateLimitService {
     const waitMs = (row?.windowStart ?? nowMs) + windowMs - nowMs;
     const waitSeconds = Math.max(1, Math.ceil(waitMs / 1000));
     throw new RequestRefusedException(429, new Map([['Retry-After', String(waitSeconds)]]));
-  }
-
-  /** @returns the key of a count: a hash, so that no address can be read in the database. */
-  private toBucket(bucketParts: readonly string[]): Promise<string> {
-    return hashText(JSON.stringify(bucketParts));
   }
 }

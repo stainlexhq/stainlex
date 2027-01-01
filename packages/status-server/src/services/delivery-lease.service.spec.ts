@@ -16,7 +16,7 @@ function createLeases(
   database: IStatusDatabase = world.access.server.database,
 ): DeliveryLeaseService {
   const store = createStatusModule(world.access.parts).createStore(database);
-  return new DeliveryLeaseService(store, world.access.clock);
+  return new DeliveryLeaseService(store, world.access.clock, world.signUpDay);
 }
 
 beforeEach(async () => {

@@ -13,6 +13,9 @@ const namePattern = /^[\w!#$%&'*+/=?^`{|}~-]+(?:\.[\w!#$%&'*+/=?^`{|}~-]+)*$/;
 /** What a host is typed with. Anything else, such as a port or a path, would change how it is read. */
 const typedHostPattern = /^[\p{L}\p{M}\p{N}.-]+$/u;
 
+/** What many mail servers ignore: a tag at the end of the name. A name that is nothing else is left as it is. */
+const tagPattern = /(?<=^[^+@]+)\+[^@]*(?=@)/;
+
 /** One word of a host. */
 const hostWordPattern = /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/;
 
@@ -48,4 +51,15 @@ export function toSubscriberAddress(typed: string): string | null {
   if (host === null) return null;
   const address = `${name.toLowerCase()}@${host}`;
   return address.length > longestAddress ? null : address;
+}
+
+/**
+ * Finds the mailbox behind an address, to count the mails to it (F50, design part 2 §10.1). Everything else goes by the address
+ * as it is: at some providers `ada+work@example.com` is somebody else than `ada@example.com`.
+ *
+ * @param address - the address, as {@link toSubscriberAddress} gives it.
+ * @returns the address without a tag, such as `ada@example.com`.
+ */
+export function toCountedMailbox(address: string): string {
+  return address.replace(tagPattern, '');
 }
