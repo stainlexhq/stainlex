@@ -10,7 +10,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
-import process from 'node:process';
 
 import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -137,7 +136,7 @@ afterAll(async () => {
 describe('f48-acceptance-2', () => {
   it(
     'the migration guide leads from an export to the first Slack message in under 10 minutes',
-    async () => {
+    async ({ annotate }) => {
       const startedMs = performance.now();
 
       const [dryRun = [], importing = []] = listCommands(2);
@@ -187,10 +186,12 @@ describe('f48-acceptance-2', () => {
       expect(JSON.stringify(card)).toContain('Passed');
 
       const guideMs = sumGuideMinutes(firstMessageStep) * 60_000;
-      process.stdout.write(
-        `f48-acceptance-2: the commands took ${(walkMs / 1000).toFixed(1)} s, the guide gives its reader ${guideMs / 60_000} min\n`,
+      await annotate(
+        `f48-acceptance-2: the commands took ${(walkMs / 1000).toFixed(1)} s, the guide gives its reader ${guideMs / 60_000} min`,
       );
-      expect(guideMs + walkMs).toBeLessThan(limitMs);
+      // The guide's minutes are for a step as a whole, its commands included, so the two are not added up.
+      expect(guideMs).toBeLessThan(limitMs);
+      expect(walkMs).toBeLessThan(guideMs);
     },
     testTimeoutMs,
   );

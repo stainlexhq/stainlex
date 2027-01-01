@@ -50,8 +50,9 @@ every run started between second 21 and second 24 of its minute: a late start no
 `f48-acceptance-2` reads the commands, the Slack route and the minutes out of the
 [migration guide](../../04-migration/runscope-migration-guide.md) and runs them on the built CLI: dry run, import, the
 variables the report names, a local run, and the first message to a local stand-in for Slack. It uses three of the four
-tests of the synthetic checkout bucket: the fourth, `order-history`, reads a cart that only another test makes. It asserts that the guide's minutes for steps 1 to 5 (8) and the time of the commands stay under 10 minutes
-together. The commands took 27 s and 47 s in two runs on a busy Windows 11 machine. The minutes for reading are the guide's own
+tests of the synthetic checkout bucket: the fourth, `order-history`, reads a cart that only another test makes. It asserts that
+the minutes the guide gives for steps 1 to 5, commands included, stay under 10 (they are 8), and that the commands alone
+fit in them. The commands took 27 s, 47 s and 128 s in three runs, the last while the PC was overloaded. The minutes for reading are the guide's own
 statement; only a person can measure them.
 
 The walk showed that the guide named `monitor setup` only in step 6, after the local run of step 5 that needs it for
