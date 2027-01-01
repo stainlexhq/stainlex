@@ -1,15 +1,11 @@
 ---
 id: F37
 title: Repo model and custom-code preservation
-status: in-progress
+status: built
 area: workflow
 phase: 2
 depends_on: [F4, F34, F42]
 stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
-open_in_later_phase:
-  - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
-    owner: phase 4
-    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
 ---
 
 # F37 — Repo model and custom-code preservation

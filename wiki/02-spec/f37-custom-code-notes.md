@@ -77,3 +77,7 @@ review" in the 2026-11-13 note (task 565) for the one case below. Stainlex-own, 
 - **Tested.** `config-branch-resolution.service.spec.ts`: the resolution is used, and a review opens for each condition that fails; each
   condition was removed once to see its test fail. `f37-acceptance-4` runs on the three targets, and in
   `build-integrate.merge-config-branch.acceptance.spec.ts` through the real pipeline.
+
+**2027-01-02: `built`.** Acceptance 1 to 5 are met on TypeScript, Python and Go (the notes of 2027-01-01). The last open entry, a config branch
+built in CI that reaches a later `merge` run, is met by [F40](f40-preview-builds-and-ci.md)'s input `push_config_branch`, off by default
+([D123](../06-decisions/decision-log-phase-2-close.md)). Taking over a resolution is [D274](../06-decisions/decision-log-phase-2-close.md).

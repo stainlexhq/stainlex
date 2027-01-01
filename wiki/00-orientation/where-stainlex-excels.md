@@ -30,12 +30,12 @@ that page marks UNCONFIRMED or competitor-sourced keeps that label here.
   - Scalar: [SDK generator](https://scalar.com/products/sdk-generator), [home page](https://scalar.com/)
   - OpenAPI Generator: [generator list](https://openapi-generator.tech/docs/generators), 82 client generators
 
-## How complete stainlex is (2026-12-30)
+## How complete stainlex is (2027-01-02)
 
 | Measure | Done | Basis |
 |---|---|---|
-| Features done | **30 of 50** | `status: built` in the [specification index](../02-spec/index.md): every acceptance criterion passes |
-| Features in use, not finished | **11 of 50** | `in-progress` there, such as the MCP server (F31), the monitor (F48) and the status page (F50) |
+| Features done | **34 of 50** | `status: built` in the [specification index](../02-spec/index.md): every acceptance criterion passes |
+| Features in use, not finished | **7 of 50** | `in-progress` there, such as the MCP server (F31), the monitor (F48) and the status page (F50) |
 | SDK languages | **3 of 8** | TypeScript (F21), Python (F22), Go (F23); Java, Kotlin, Ruby, PHP and C# are not started |
 | Other targets | **3 of 5** | The CLI (F30) and the OpenAPI target (F32) are done, the MCP server (F31) is in use; Terraform (F29) and SQL (F33) are not started |
 

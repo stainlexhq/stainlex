@@ -136,11 +136,11 @@ documented key at exactly one owning feature.
 | **F34** | [README, `api.md` and repo scaffolding](f34-readme-and-repo-scaffolding.md) | artefact | 1 | built |
 | **F35** | [Generated tests and mock server](f35-tests-and-mock-server.md) | artefact | 1 | built |
 | **F36** | [Code samples and docs integrations](f36-code-samples.md) | artefact | 3 | built |
-| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | in-progress |
+| **F37** | [Repo model and custom-code preservation](f37-custom-code-preservation.md) | workflow | 2 | built |
 | **F38** | [Versioning, changelog and release PRs](f38-versioning-and-release.md) | workflow | 2 | in-progress |
-| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | in-progress |
+| **F39** | [Publishing to registries](f39-publishing.md) | workflow | 2 | built |
 | **F40** | [Preview builds, config branches and CI](f40-preview-builds-and-ci.md) | workflow | 2 | in-progress |
-| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | in-progress |
+| **F41** | [Breaking-change detection](f41-breaking-change-detection.md) | workflow | 2 | built |
 | **F42** | [`stainlex` CLI](f42-stainlex-cli.md) | platform | 1 | built |
 | **F43** | [Studio (self-hosted)](f43-studio.md) | platform | 4 | specified |
 | **F44** | [Language server](f44-language-server.md) | platform | 4 | specified |

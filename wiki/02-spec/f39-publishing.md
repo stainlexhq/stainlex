@@ -1,7 +1,7 @@
 ---
 id: F39
 title: Publishing to registries
-status: in-progress
+status: built
 area: workflow
 phase: 2
 depends_on: [F21, F22, F23, F34, F38]

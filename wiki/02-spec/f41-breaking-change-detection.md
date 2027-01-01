@@ -1,7 +1,7 @@
 ---
 id: F41
 title: Breaking-change detection
-status: in-progress
+status: built
 area: workflow
 phase: 2
 depends_on: [F20, F35]

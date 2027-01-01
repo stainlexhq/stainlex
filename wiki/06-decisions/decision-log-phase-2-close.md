@@ -269,3 +269,15 @@ among the breaks.
 
 **Options.** Judge each changed default a break; say nothing; show it without a verdict. **Cost if wrong.** Low: a user is surprised by a
 shorter timeout that the release PR named and nobody put into the release notes.
+
+### D274 — A conflict that was solved on a config branch is taken over, and is not asked again
+
+Ruled by the controller on 2027-01-01, for [F37](../02-spec/f37-custom-code-preservation.md) acceptance 4. It ends the deferral of
+[ON-59](overnight-decisions-2026-11-13.md) for this line.
+
+- **Only the identical conflict.** The build that merges the config branch takes the human's solution when the conflict is the same byte for byte, and
+  the parent has neither touched these files nor deleted a line the human wrote. Otherwise a conflict PR opens, as before.
+- **Nothing is stored.** No `rerere`, no record: the solution is read from the branch that is merged.
+
+**Options.** `rerere`; a record of solutions; asking again each time. The first two could bring back code that the parent had deleted (ON-63, ON-64).
+**Cost if wrong.** Medium: a line lands that nobody looked at again. The type check and the custom-code invariant run on it, as on every pick.
