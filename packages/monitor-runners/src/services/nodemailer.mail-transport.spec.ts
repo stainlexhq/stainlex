@@ -158,7 +158,7 @@ describe('NodemailerMailTransport', () => {
       isDelivered: false,
       replyCode: null,
       isPermanent: true,
-      reason: `the environment variable ${smtpUrlEnvName} is not set`,
+      reason: `the environment variable ${smtpUrlEnvName} is not set or empty`,
     });
   });
 

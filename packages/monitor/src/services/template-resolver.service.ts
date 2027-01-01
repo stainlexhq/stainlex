@@ -15,7 +15,7 @@ const environmentPrefix = 'env.';
  *
  * @remarks
  * Precedence for `{{name}}`: extracted, then check `variables`, then environment `variables`, then built-ins.
- * `{{env.NAME}}` reads `environment` only. A name nothing holds is reported and left as written, never `""`.
+ * `{{env.NAME}}` reads `environment` only, where an empty value counts as none. A name nothing holds is reported and left as written, never `""`.
  * An environment variable's value may itself hold `{{env.NAME}}` (the Runscope importer writes secrets that way):
  * those are resolved one level, and the environment value is never templated again.
  */
@@ -86,7 +86,7 @@ export class TemplateResolverService {
     }
     const isEnvironmentRead = token.kind === TemplateTokenKind.environment;
     const found = isEnvironmentRead
-      ? this.own(scope.environment, token.text)
+      ? this.ownNotEmpty(scope.environment, token.text)
       : this.findVariable(token.text, scope, unresolvedNames);
     if (found !== undefined) {
       return found;
@@ -129,6 +129,12 @@ export class TemplateResolverService {
           : this.resolveToken(token, scope, unresolvedNames),
       )
       .join('');
+  }
+
+  /** An own property that is not empty: a CI system passes a secret it does not have as an empty text. */
+  private ownNotEmpty(source: Readonly<Record<string, string>>, name: string): string | undefined {
+    const value = this.own(source, name);
+    return value === '' ? undefined : value;
   }
 
   /** An own property of a source; inherited names such as `constructor` never resolve. */

@@ -228,9 +228,9 @@ RUNSCOPE_ACCESS_TOKEN=... stainlex monitor import runscope --bucket <key>
 
 See [Environment](environment.md#monitor) and [Migrate from Runscope](quickstarts/migrate-from-runscope.md).
 
-### `Check "health" uses {{env.NAME}}, which is not set; the check is skipped.`
+### `Check "health" uses {{env.NAME}}, which is not set or empty; the check is skipped.`
 
-**Cause:** The check uses a variable that is not in the process environment. The diagnostic is `Monitor/EnvironmentVariableMissing`. The check is skipped, and the run exits 1.
+**Cause:** The check uses a variable that is not in the process environment, or is there and empty. GitHub Actions passes a secret that the repository does not have as an empty text. The diagnostic is `Monitor/EnvironmentVariableMissing`. The check is skipped, and the run exits 1.
 
 **Fix:** Set the variable the message names, then run again.
 

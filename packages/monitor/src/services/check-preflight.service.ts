@@ -46,8 +46,8 @@ export class CheckPreflightService {
    *
    * @remarks
    * Every `{{env.NAME}}` the check uses must be set, except the Slack webhook's, which only notifying reads, and so
-   * must every one its environment's `headers` and `variables` use; each unset one raises
-   * `Monitor/EnvironmentVariableMissing`. A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
+   * must every one its environment's `headers` and `variables` use; each unset or empty one raises
+   * `Monitor/EnvironmentVariableMissing` (GitHub passes a secret that does not exist as an empty text). A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
    * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none, and a named environment
    * that resolves nowhere raises `Monitor/EnvironmentUnknown`. Each Error skips the check. The redaction set holds every environment value the check or its environment names, and the credential
    * variables of the SDK client when the check has a `call` step. A `{{env.NAME}}` only a script reads is in both:
@@ -62,7 +62,7 @@ export class CheckPreflightService {
   preflight(check: ILoadedCheck, scope: IPreflightScope): ICheckPreflight {
     const environmentConfigNames = this.listEnvironmentConfigNames(check, scope);
     const missingEnvironmentNames = this.listRequiredNames(check, environmentConfigNames).filter(
-      (name) => !Object.hasOwn(scope.environment, name),
+      (name) => (scope.environment[name] ?? '') === '',
     );
     const diagnostics = [
       ...missingEnvironmentNames.map((name) =>

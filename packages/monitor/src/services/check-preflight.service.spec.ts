@@ -87,6 +87,26 @@ describe('CheckPreflightService (F48, task 936)', () => {
     expect(preflight.redactionSet.secrets.map(({ name }) => name)).toEqual(['API_TOKEN']);
   });
 
+  it('counts an env ref that is set to an empty text as missing, in the check and in its environment', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: local',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x", query: { key: "{{env.STEP_KEY}}" } }',
+    ]);
+    const preflight = preflights.preflight(check, {
+      ...scopeOf({ API_TOKEN: '', STEP_KEY: '' }, null),
+      environmentsFile: {
+        environments: { local: { headers: { Authorization: 'Bearer {{env.API_TOKEN}}' } } },
+      },
+    });
+    expect(preflight.missingEnvironmentNames).toEqual(['API_TOKEN', 'STEP_KEY']);
+    expect(preflight.diagnostics.map(({ message }) => message)).toEqual([
+      'Check "flow" uses {{env.API_TOKEN}}, which is not set or empty; the check is skipped.',
+      'Check "flow" uses {{env.STEP_KEY}}, which is not set or empty; the check is skipped.',
+    ]);
+  });
+
   it('never requires the SDK model for a request with an absolute URL', () => {
     const check = loadCheck([
       'name: flow',

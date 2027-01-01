@@ -328,7 +328,7 @@ describe('NotificationService (F48, task 940)', () => {
       {
         webhook: '{{env.HOOK_UNSET}}',
         status: MonitorNotificationStatus.failed,
-        reason: 'webhook names HOOK_UNSET, which is not set',
+        reason: 'webhook names HOOK_UNSET, which is not set or empty',
       },
     ]);
     expect(deliveries.map(({ attempts }) => attempts)).toEqual([1, 0]);

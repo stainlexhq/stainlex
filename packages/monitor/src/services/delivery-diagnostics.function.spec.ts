@@ -41,7 +41,7 @@ describe('buildDeliveryDiagnostics (F48, M17 design §5.8)', () => {
         deliveryOf(
           DeliveryStatus.failed,
           0,
-          'webhook names HOOK_TEAM, which is not set',
+          'webhook names HOOK_TEAM, which is not set or empty',
           DeliveryFailureCause.secretMissing,
         ),
       ],

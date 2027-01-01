@@ -117,7 +117,7 @@ A reason names a missing variable, never its value.
 
 ## Failed deliveries raise a diagnostic
 
-Every failed delivery is also an Error diagnostic, so it fails `monitor run` with exit 1. `Monitor/AlertSecretMissing` is raised only when a channel's `{{env.NAME}}` secret names a variable that is not set, so nothing was sent. `Monitor/AlertDeliveryFailed` is raised for every other failed delivery, and its reason says why. A message sent on purpose to nobody (`--no-notify`, or nothing to report) is `notSent`, not a failure.
+Every failed delivery is also an Error diagnostic, so it fails `monitor run` with exit 1. `Monitor/AlertSecretMissing` is raised only when a channel's `{{env.NAME}}` secret names a variable that is not set or empty, so nothing was sent. `Monitor/AlertDeliveryFailed` is raised for every other failed delivery, and its reason says why. A message sent on purpose to nobody (`--no-notify`, or nothing to report) is `notSent`, not a failure.
 
 ## Channels in bundles and deploy files
 

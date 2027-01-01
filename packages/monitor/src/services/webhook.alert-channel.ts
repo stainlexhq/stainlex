@@ -174,10 +174,10 @@ export class WebhookAlertChannel implements IAlertChannel {
       return 'webhook secret is not an {{env.NAME}} reference';
     }
     if (credentials.url === '') {
-      return `webhook url names ${credentials.urlName}, which is not set`;
+      return `webhook url names ${credentials.urlName}, which is not set or empty`;
     }
     if (credentials.secret === '') {
-      return `webhook secret names ${credentials.secretName}, which is not set`;
+      return `webhook secret names ${credentials.secretName}, which is not set or empty`;
     }
     return isWebhookSecret(credentials.secret)
       ? null

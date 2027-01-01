@@ -54,6 +54,17 @@ describe('TemplateResolverService', () => {
     ]);
   });
 
+  it('reports an environment variable that is set to an empty text as unresolved', () => {
+    const resolved = new TemplateResolverService().resolve('Bearer {{env.TOKEN}}', {
+      builtIns: {},
+      environmentVariables: {},
+      checkVariables: {},
+      extracted: {},
+      environment: { TOKEN: '' },
+    });
+    expect(resolved).toEqual({ text: 'Bearer {{env.TOKEN}}', unresolvedNames: ['env.TOKEN'] });
+  });
+
   it('writes a literal {{ for \\{{', () => {
     const scope: IVariableScope = {
       ...emptyScope,
