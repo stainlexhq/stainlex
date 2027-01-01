@@ -1,11 +1,13 @@
 import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
-import type { IDocumentValidator } from '@stainlex/monitor';
+import type { IDocumentValidator, ITimer } from '@stainlex/monitor';
 
+import { publishTimes } from '../constants/publish-times.constant.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import { PublishFailedException } from '../exceptions/publish-failed.exception.js';
 import type { IPageCopies, IPageCopy } from '../interfaces/i-page-copies.js';
 import type { IPageFileSource } from '../interfaces/i-page-file-source.js';
 import type { IOldPageStore, IPageMoveRequest } from '../interfaces/i-page-move.js';
+import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { toShellLine } from './npx-line.function.js';
 import { isRecordedChange } from './publish-key.function.js';
@@ -19,8 +21,14 @@ const noPlace: IPageCopies = { copies: [], faults: [], diagnostics: [] };
  * its public address. The page moves because something is down, so either may fail, and one is enough.
  */
 export class PageCopiesService {
-  /** @param isSiteModel - the compiled `siteModelSchema`. */
-  constructor(private readonly isSiteModel: IDocumentValidator<ISiteModel>) {}
+  /**
+   * @param isSiteModel - the compiled `siteModelSchema`.
+   * @param timer - waits for a CDN to give the present list.
+   */
+  constructor(
+    private readonly isSiteModel: IDocumentValidator<ISiteModel>,
+    private readonly timer: ITimer,
+  ) {}
 
   /**
    * Reads both places at once.
@@ -73,11 +81,25 @@ export class PageCopiesService {
     );
   }
 
-  /** Reads what is published at a place. */
+  /**
+   * Reads what is published at a place.
+   *
+   * @remarks
+   * A new edition takes the model of the one before away at once. So a list without its model may be a copy that a CDN has kept:
+   * then it is read again once no such copy can be left.
+   */
   private async readCopy(source: IPageFileSource): Promise<IPageCopy> {
-    const manifest = parseManifest(await readText(source, 'publish.json'));
-    if (manifest === null) throw new Error('its publish.json is not the list of a page');
-    const text = await readText(source, `site/${manifest.site}.json`);
+    let manifest = await readList(source);
+    let text: string;
+    try {
+      text = await readModelText(source, manifest);
+    } catch (error) {
+      await this.timer.wait(publishTimes.cachedCopyMs, new AbortController().signal);
+      const { site } = manifest;
+      manifest = await readList(source);
+      if (manifest.site === site) throw error;
+      text = await readModelText(source, manifest);
+    }
     const model = parseSiteModelText(text, this.isSiteModel);
     const changeKeys = model.emergencyIds.map((id) => `emergency/${id}.json`);
     return { source, manifest, model, changeKeys };
@@ -113,6 +135,18 @@ function toWarning(message: string): IDiagnostic {
     location: { spec: null, config: null, surface: null },
     ...{ target: null, fix: null },
   };
+}
+
+/** Reads the `publish.json` of a place. */
+async function readList(source: IPageFileSource): Promise<IPublishManifest> {
+  const manifest = parseManifest(await readText(source, 'publish.json'));
+  if (manifest === null) throw new Error('its publish.json is not the list of a page');
+  return manifest;
+}
+
+/** Reads the model that a `publish.json` names. */
+function readModelText(source: IPageFileSource, { site }: IPublishManifest): Promise<string> {
+  return readText(source, `site/${site}.json`);
 }
 
 /** Reads a file as text. */

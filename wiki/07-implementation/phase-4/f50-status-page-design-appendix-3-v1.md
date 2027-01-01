@@ -85,8 +85,8 @@ live.json       { serial, checkedAt, writer: admin | cli }
 publish.json    { schemaVersion, serial, writtenAt, writer, generator: "<stainlex version>",
                   changedAtMs,              as in site.json, so that one read tells whether anything changed (1735)
                   adminChangeMark,          the last content change an admin published; the CLI copies it over
-                  site: "<hash>",            the live site/<hash>.json; older ones are deleted after a day,
-                                             or at once when an incident was deleted: they still hold it
+                  site: "<hash>",            the live site/<hash>.json; the admin deletes older
+                                             ones at once: they hold texts that were corrected or deleted since
                   files: { "<key>": { sha256, entityTag } },
                   images: ["<key>"],         the team's logo and icon, which the admin stores itself; not in files
                   dropped: { "<key>": <ms> } } what left files or images and is still stored, and when it left (1736)

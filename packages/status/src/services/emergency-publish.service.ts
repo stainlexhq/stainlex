@@ -19,6 +19,7 @@ import type { IEmergencyPublishServices } from '../interfaces/i-emergency-publis
 import type { IEmergencyRequest } from '../interfaces/i-emergency-request.js';
 import type { IEmergencySettings } from '../interfaces/i-emergency-settings.js';
 import type { IEmergencyRun, IEmergencyStart } from '../interfaces/i-emergency-start.js';
+import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { IPublishPlan } from '../interfaces/i-publish-plan.js';
 import type { IPublishRoundOutcome } from '../interfaces/i-publish-round-outcome.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
@@ -47,7 +48,8 @@ interface IPreparedChange {
  * it. So a connection that breaks later loses nothing.
  *
  * It takes the same steps as `PublishPassService`, so any number of command lines and the admin may publish at once. What it
- * cannot draw, the pages of incidents and months that have left the model, it lists as it found them, and it deletes no page.
+ * cannot draw, the pages of incidents and months that have left the model, it lists as it found them, and it deletes no page: only the
+ * older models that the admin meant to delete.
  */
 export class EmergencyPublishService {
   /**
@@ -228,8 +230,10 @@ export class EmergencyPublishService {
     start: IEmergencyStart,
     ownSerials: ReadonlySet<number>,
   ): Promise<IPublishRoundOutcome> {
-    const { serial } = start.state.manifest;
+    const { manifest } = start.state;
+    const { serial } = manifest;
     await this.services.editions.announceEdition(serial, 'cli', start, ownSerials);
+    await this.services.deletes.deleteWithdrawn(manifest, start.listing);
     return { result: PublishResult.unchanged, serial, isSettled: true, diagnostics: [] };
   }
 
@@ -239,26 +243,30 @@ export class EmergencyPublishService {
     merged: ISiteModel,
     ownSerials: Set<number>,
   ): Promise<IPublishRoundOutcome> {
-    const { editions, writes } = this.services;
+    const { deletes, editions, writes } = this.services;
     const { isCurrent, serial } = await editions.claimNumber(start, ownSerials);
-    const isCommitted = isCurrent && (await this.commit(start, { ...merged, serial }));
-    if (!isCommitted) {
+    const manifest = isCurrent ? await this.commit(start, { ...merged, serial }) : null;
+    if (manifest === null) {
       return { result: PublishResult.overtaken, serial, isSettled: false, diagnostics: [] };
     }
     await editions.announceEdition(serial, 'cli', start, ownSerials);
+    await deletes.deleteWithdrawn(manifest, start.listing);
     const seenIds = new Set(start.listing.emergencyFileIds);
     const isSettled = (await writes.listEmergencyFileIds()).every((id) => seenIds.has(id));
     const diagnostics = findForeignFiles(start);
     return { result: PublishResult.published, serial, isSettled, diagnostics };
   }
 
-  /** Draws, writes and commits one edition. @returns false when somebody else was first. */
-  private async commit(start: IEmergencyStart, model: ISiteModel): Promise<boolean> {
+  /** Draws, writes and commits one edition. @returns what is published now; `null` when somebody else was first. */
+  private async commit(
+    start: IEmergencyStart,
+    model: ISiteModel,
+  ): Promise<IPublishManifest | null> {
     const plan = await this.drawPlan(start, model);
     const { generator } = this.settings;
     const { adminChangeMark } = start.state.manifest;
     const edition = { writer: 'cli', generator, adminChangeMark, model } as const;
-    return (await this.services.editions.writeEdition(start, plan, edition)) !== null;
+    return this.services.editions.writeEdition(start, plan, edition);
   }
 
   /** Draws the page. What only the admin can draw stays as `publish.json` lists it. */
@@ -268,7 +276,6 @@ export class EmergencyPublishService {
       files: [],
       keptFiles,
       isChanged: false,
-      isTextWithdrawn: false,
     });
   }
 

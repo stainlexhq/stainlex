@@ -16,8 +16,8 @@ type PublishedKeys = Pick<IPublishManifest, 'files' | 'images'>;
 
 /** What is published after a commit. */
 interface INextKeys extends PublishedKeys {
-  /** Whether a text was taken back in it. */
-  isTextWithdrawn: boolean;
+  /** Who publishes it. */
+  writer: IPublishManifest['writer'];
 }
 
 /** The time in `dropped` of a file that does not stay for its day. */
@@ -43,8 +43,9 @@ export class PublishDeleteService {
    * @param replaced - what is published until the commit; `null` when nothing is.
    * @param next - what is published after it.
    * @param listing - what the store holds. What is gone from it needs no note any more.
-   * @returns the times the dropped files left, by their keys, in the order of the keys; {@link goesAtOnce} for the older
-   *   models when an incident was deleted or a postmortem taken back, as it may have been for something private in it.
+   * @returns the times the dropped files left, by their keys, in the order of the keys; {@link goesAtOnce} for every older model
+   *   when the admin publishes: a text may have been corrected, or an incident deleted, for something private in it. A command
+   *   line only adds to the page, so the model it replaces says nothing that readers must not see, and waits for the admin.
    */
   noteDropped(
     replaced: IPublishManifest | null,
@@ -54,11 +55,8 @@ export class PublishDeleteService {
     if (replaced === null) return {};
     const nowMs = this.clock.now().getTime();
     const isPublished = createPublishedCheck(next);
-    const isSomethingWithdrawn =
-      next.isTextWithdrawn ||
-      Object.keys(replaced.files).some((key) => key.startsWith('incidents/') && !isPublished(key));
     const readDropTime = (key: string): number =>
-      isSomethingWithdrawn && isModel(key) ? goesAtOnce : (replaced.dropped[key] ?? nowMs);
+      next.writer === 'admin' && isModel(key) ? goesAtOnce : (replaced.dropped[key] ?? nowMs);
     const droppedKeys = new Set([
       ...Object.keys(replaced.dropped),
       ...Object.keys(replaced.files),
@@ -92,6 +90,23 @@ export class PublishDeleteService {
         this.isDeletedAtOnce(key, manifest) ||
         (!isOtherAtWork && this.isOutOfUse(file, manifest, listing));
       if (isDue) await callPublishStore(`delete "${key}"`, () => this.target.delete(key));
+    }
+  }
+
+  /**
+   * Deletes the older models that an earlier pass meant to delete at once and did not get to: the admin may be gone for long.
+   *
+   * @param manifest - what is published now.
+   * @param listing - what the store held.
+   * @throws {PublishFailedException} when the store fails. The next pass deletes the rest.
+   */
+  async deleteWithdrawn(
+    { dropped }: Pick<IPublishManifest, 'dropped'>,
+    { files }: Pick<IStoreListing, 'files'>,
+  ): Promise<void> {
+    const isWithdrawn = (key: string): boolean => isModel(key) && dropped[key] === goesAtOnce;
+    for (const key of [...files.keys()].filter(isWithdrawn)) {
+      await callPublishStore(`delete "${key}"`, () => this.target.delete(key));
     }
   }
 

@@ -251,9 +251,13 @@ export abstract class SteppedWriter {
     this.seenManifest = seenManifest;
   }
 
-  /** Tells whether `publish.json` is read only to see that nobody has published: after a claim, and for a file that was refused. */
+  /**
+   * Tells whether `publish.json` is read only to see whether somebody has published: after a claim, for a file that was refused, and when
+   * the model it named is gone.
+   */
   private isCheck(): boolean {
     if (this.lastStep.startsWith('write passes/')) return true;
+    if (this.lastStep.startsWith('read site/') && this.lastAnswer === '') return true;
     if (this.pendingChecks === 0) return false;
     this.pendingChecks -= 1;
     return true;
