@@ -177,6 +177,11 @@ describe('MonitorExplainService (F48, task 971)', () => {
     expect(
       parseEnvironmentVariableMissingName(buildEnvironmentVariableMissingMessage('a "b" c', 'X_1')),
     ).toBe('X_1');
+    expect(
+      parseEnvironmentVariableMissingName(
+        buildEnvironmentVariableMissingMessage('pets', 'X_2', 'environments.my stage.baseUrl'),
+      ),
+    ).toBe('X_2');
   });
 
   it('explains a passing report as nothing to do', () => {

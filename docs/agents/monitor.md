@@ -105,7 +105,7 @@ Templates: `{{name}}` reads a variable, `{{env.NAME}}` reads an environment vari
 environment's base URL, and `\{{` writes a literal `{{`. There are no other expressions. An unresolved `{{name}}` fails
 the step as `unresolvedVariable`. They work in every value of a request (`url`, `path`, `headers`, `query`, `basicAuth`
 and the body, but not its keys), in `with`, in the `value` of an assertion, in the `variables` of a `use` step and in an
-environment's `headers`. An environment's `variables` read `{{env.NAME}}` only. **Not in `baseUrl`** (section 3), nor in a check's own `variables`, which are sent as written.
+environment's `headers`. An environment's `variables` read `{{env.NAME}}` only. So does a `baseUrl`. A check's own `variables` are sent as written.
 
 **Assertions** are `{ source, path | name, is, value }`. Sources: `status`, `header` (with `name`), `json` (with
 `path`), `text`, `responseTime` (milliseconds), `responseSize` (bytes). Operators: `empty`, `notEmpty`, `equals`, `notEquals`, `contains`,
@@ -163,8 +163,8 @@ environments:
       x-api-key: "{{env.PRODUCTION_API_KEY}}"
 ```
 
-- `baseUrl` is a URL written out: it takes no template (`Monitor/CheckFileInvalid`). For a URL from a variable, write
-  `url: "{{env.API_BASE_URL}}/..."` in each step. It is optional: without it, stainlex uses the SDK model's environment of that name, then the spec's first
+- `baseUrl` is an http or https URL, written out or read from a variable: `baseUrl: "{{env.API_BASE_URL}}"`. Any other
+  template in it is refused (`Monitor/CheckFileInvalid`). It is optional: without it, stainlex uses the SDK model's environment of that name, then the spec's first
   server.
 - `variables` are available as `{{name}}`. Check `variables` override them.
 - `headers` are added to every request of every check in that environment. A step's own `headers` apply to that step
@@ -367,7 +367,7 @@ Every `Monitor/*` code, with its fix. Errors fail the run (exit 1); warnings are
 
 | Code | Severity | Fix |
 |---|---|---|
-| `Monitor/CheckFileInvalid` | Error | The file is not valid YAML or breaks the schema, or a `baseUrl` holds a template. Read the path and rule in the message, and check against `stainlex monitor schema`. |
+| `Monitor/CheckFileInvalid` | Error | The file is not valid YAML or breaks the schema, or a `baseUrl` holds another template than `{{env.NAME}}` or gives no http address. Read the path and rule in the message, and check against `stainlex monitor schema`. |
 | `Monitor/CheckNameDuplicate` | Error | Two files declare the same `name`. Rename the second. |
 | `Monitor/JsonPathUnsupported` | Error | A `path` uses more than `$`, `.name`, `['name']`, `[n]`, `[-n]`. Rewrite it with those. |
 | `Monitor/ScheduleInvalid` | Error | `every` or `cron` does not parse or is out of range. Use `1m` to `1d`, or five UTC cron fields. |

@@ -21,6 +21,14 @@ import { TemplateResolverService } from './template-resolver.service.js';
 /** A `{variable}` of a server URL. */
 const serverVariablePattern = /\{([^}]+)\}/gu;
 
+/** The protocols a check can send to. */
+const httpProtocols: readonly string[] = ['http:', 'https:'];
+
+/** Whether a text is an absolute http or https URL. */
+function isHttpUrl(text: string): boolean {
+  return URL.canParse(text) && httpProtocols.includes(new URL(text).protocol);
+}
+
 /** The built-in variable a request's `path` is joined to. */
 const baseUrlVariable = 'baseUrl';
 
@@ -47,7 +55,7 @@ export class CheckPreflightService {
    *
    * @remarks
    * Every `{{env.NAME}}` the check uses must be set, except the Slack webhook's, which only notifying reads, and so
-   * must every one its environment's `headers` and `variables` use; each unset or empty one raises
+   * must every one its environment's `headers` and `variables` use, and its `baseUrl` when the check reads it; each unset or empty one raises
    * `Monitor/EnvironmentVariableMissing` (GitHub passes a secret that does not exist as an empty text). A check that needs the SDK model (a `call` step, a `matchesSchema` assertion
    * or a base URL from the spec) raises `Monitor/ApiModelUnavailable` when the run has none, and a named environment
    * that resolves nowhere raises `Monitor/EnvironmentUnknown`. Each Error skips the check. The redaction set holds every environment value the check or its environment names, and the credential
@@ -62,27 +70,34 @@ export class CheckPreflightService {
    */
   preflight(check: ILoadedCheck, scope: IPreflightScope): ICheckPreflight {
     const environmentConfigNames = this.listEnvironmentConfigNames(check, scope);
-    const missingEnvironmentNames = this.listRequiredNames(check, environmentConfigNames).filter(
-      (name) => (scope.environment[name] ?? '') === '',
-    );
+    const baseUrlNames = this.listBaseUrlNames(check, scope);
+    const missingEnvironmentNames = this.listRequiredNames(check, [
+      ...environmentConfigNames,
+      ...(this.sendsToBaseUrl(check) ? baseUrlNames : []),
+    ]).filter((name) => (scope.environment[name] ?? '') === '');
+    const baseUrl = this.resolveBaseUrl(check, scope);
     const diagnostics = [
       ...missingEnvironmentNames.map((name) =>
         this.raise(
           check,
           environmentVariableMissingCode,
-          buildEnvironmentVariableMissingMessage(check.file.name, name),
+          buildEnvironmentVariableMissingMessage(
+            check.file.name,
+            name,
+            baseUrlNames.includes(name) ? this.nameBaseUrlField(check, scope) : null,
+          ),
         ),
       ),
       ...this.raiseScopeErrors(check, scope),
-      ...this.raiseTemplatedBaseUrl(check, scope),
+      ...this.raiseUnusableBaseUrl(check, scope),
     ];
-    const baseUrl = this.resolveBaseUrl(check, scope);
     return {
       baseUrl,
       missingEnvironmentNames,
       redactionSet: this.redaction.buildRedactionSet(scope.environment, [
         ...check.environmentNames,
         ...environmentConfigNames,
+        ...baseUrlNames,
         ...this.listCredentialNames(check, scope.apiModel),
       ]),
       allowedHosts: this.listAllowedHosts(check, scope, baseUrl),
@@ -167,20 +182,17 @@ export class CheckPreflightService {
   }
 
   /**
-   * `Monitor/CheckFileInvalid` when the check sends to its environment's `baseUrl` and that one holds a template, which
-   * is never resolved there: the request would fail as `Invalid URL`, which names neither the field nor the cause.
+   * `Monitor/CheckFileInvalid` when the check sends to its environment's `baseUrl` and that one holds another template
+   * than `{{env.NAME}}`, or gives no http address, written out or read from a variable: the request would fail as
+   * `Invalid URL`, which names neither the field nor the cause. The message never holds the value, which can be secret.
    */
-  private raiseTemplatedBaseUrl(check: ILoadedCheck, scope: IPreflightScope): IDiagnostic[] {
-    const baseUrl = this.resolveEnvironmentConfig(check, scope)?.baseUrl ?? '';
-    const reads = this.templates
-      .parse(baseUrl)
-      .filter(({ kind }) => kind !== TemplateTokenKind.literal)
-      .map(({ kind, text }) =>
-        kind === TemplateTokenKind.environment ? `{{env.${text}}}` : `{{${text}}}`,
-      );
-    const isRead =
-      this.readsBaseUrl(check) || check.steps.some(({ config }) => config.call !== undefined);
-    if (reads.length === 0 || !isRead) {
+  private raiseUnusableBaseUrl(check: ILoadedCheck, scope: IPreflightScope): IDiagnostic[] {
+    const configured = this.resolveEnvironmentConfig(check, scope)?.baseUrl;
+    if (configured === undefined || !this.sendsToBaseUrl(check)) {
+      return [];
+    }
+    const fault = this.describeBaseUrlFault(configured, this.resolveBaseUrl(check, scope));
+    if (fault === null) {
       return [];
     }
     const name = this.resolveEnvironmentName(check, scope) ?? '';
@@ -188,9 +200,36 @@ export class CheckPreflightService {
       this.raise(
         check,
         checkFileInvalidCode,
-        `Check "${check.file.name}" uses the environment "${name}", and environments.${name}.baseUrl in environments.yml holds ${reads.join(', ')}: a baseUrl takes no template. Write the URL out there, with one environment for each URL, or give each request step its own url, such as url: "{{env.NAME}}/path"; the check is skipped.`,
+        `Check "${check.file.name}" uses the environment "${name}", and ${this.nameBaseUrlField(check, scope)} in environments.yml ${fault}; the check is skipped.`,
       ),
     ];
+  }
+
+  /** What is wrong with a `baseUrl` as written and as resolved; `null` when it is fine or its variable is missing. */
+  private describeBaseUrlFault(configured: string, resolved: string | null): string | null {
+    const otherTemplates = this.templates
+      .parse(configured)
+      .filter(({ kind }) => kind === TemplateTokenKind.variable)
+      .map(({ text }) => `{{${text}}}`);
+    if (otherTemplates.length > 0) {
+      return `holds ${otherTemplates.join(', ')}: a baseUrl takes {{env.NAME}} and no other template. Write the URL out, or read it from an environment variable`;
+    }
+    return resolved === null || isHttpUrl(resolved) ? null : 'gives no absolute http or https URL';
+  }
+
+  /** Whether a step sends to the base URL: a request that reads it, or a `call`. */
+  private sendsToBaseUrl(check: ILoadedCheck): boolean {
+    return this.readsBaseUrl(check) || check.steps.some(({ config }) => config.call !== undefined);
+  }
+
+  /** The path of the check's environment's `baseUrl` in `environments.yml`. */
+  private nameBaseUrlField(check: ILoadedCheck, scope: IPreflightScope): string {
+    return `environments.${this.resolveEnvironmentName(check, scope) ?? ''}.baseUrl`;
+  }
+
+  /** Every `{{env.NAME}}` of the check's environment's `baseUrl`. */
+  private listBaseUrlNames(check: ILoadedCheck, scope: IPreflightScope): readonly string[] {
+    return this.listEnvironmentNames(this.resolveEnvironmentConfig(check, scope)?.baseUrl ?? '');
   }
 
   /** Whether a step calls an SDK method or validates a response against the spec. */
@@ -270,13 +309,21 @@ export class CheckPreflightService {
   }
 
   /**
-   * The environment's base URL, else the SDK model's environment of that name, else the spec's first server; a spec
+   * The environment's base URL with its `{{env.NAME}}` reads resolved (`null` when one has no value or it holds another
+   * template, so nothing is sent to an address as written), else the SDK model's environment of that name, else the spec's first server; a spec
    * URL that is not absolute (`servers: [{ url: /v1 }]`) is unresolved, so a `path` step fails instead of sending.
    */
   private resolveBaseUrl(check: ILoadedCheck, scope: IPreflightScope): string | null {
     const configured = this.resolveEnvironmentConfig(check, scope)?.baseUrl;
     if (configured !== undefined) {
-      return configured;
+      const resolved = this.resolver.resolve(configured, {
+        builtIns: {},
+        environmentVariables: {},
+        checkVariables: {},
+        extracted: {},
+        environment: scope.environment,
+      });
+      return resolved.unresolvedNames.length === 0 ? resolved.text : null;
     }
     const specUrl = this.resolveSpecBaseUrl(check, scope);
     return specUrl !== null && URL.canParse(specUrl) ? specUrl : null;
