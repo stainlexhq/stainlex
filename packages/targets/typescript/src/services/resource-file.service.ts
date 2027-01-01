@@ -66,7 +66,6 @@ export class ResourceFileService {
     model: ISdkModel,
   ): ITypeScriptSourceFile {
     const { filePath, resource } = location;
-    const { methodImportService } = this.parts;
     const methods = this.parts.resourceLayoutService.listWrittenMethods(resource.methods);
     const children = this.parts.resourceLayoutService.listChildren(location, locations);
     const typeDeclarations = [
@@ -80,25 +79,7 @@ export class ResourceFileService {
     ];
     return {
       path: filePath,
-      imports: [
-        ...this.parts.webhookMethodService.buildImports(location, model),
-        this.parts.methodImportService.importFrom(filePath, 'src/core/resource.ts', [
-          'APIResource',
-        ]),
-        this.parts.methodImportService.importFrom(filePath, 'src/core/api-promise.ts', [
-          'APIPromise',
-        ]),
-        ...methodImportService.buildHeaderImports(filePath, methods, resource.defaultHeaders),
-        ...methodImportService.buildErrorImports(filePath, methods, model),
-        this.parts.methodImportService.importFrom(filePath, 'src/internal/request-options.ts', [
-          'RequestOptions',
-        ]),
-        ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
-        ...methodImportService.buildStreamImports(filePath, methods),
-        ...this.buildPageImports(filePath, methods, model, true),
-        ...methodImportService.buildModuleImports(filePath, location.className, children, methods),
-        ...this.buildUsedModelImports(location, methods, model),
-      ],
+      imports: this.buildResourceImports(location, children, methods, model),
       declarations: [
         ...this.buildClassDeclarations(location, children, methods, model),
         ...typeDeclarations,
@@ -118,13 +99,59 @@ export class ResourceFileService {
   }
 
   /**
+   * Imports what a resource's file uses: the runtime's types and helpers, its sub-resources' files and
+   * the models other files declare.
+   *
+   * @param location - the resource and where it goes.
+   * @param children - its written sub-resources.
+   * @param methods - its written methods.
+   * @param model - the SDK model.
+   * @returns the import statements.
+   */
+  private buildResourceImports(
+    location: IResourceLocation,
+    children: readonly IResourceLocation[],
+    methods: readonly IMethodModel[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const { filePath, resource } = location;
+    const { methodImportService } = this.parts;
+    const moduleImports = methodImportService.buildModuleImports(
+      filePath,
+      location.className,
+      children,
+      methods,
+    );
+    // A dual-mode method's file already imports itself under the namespace its own models may use.
+    const moduleNamespaces = moduleImports.map(({ namespaceBinding }) => namespaceBinding);
+    return [
+      ...this.parts.webhookMethodService.buildImports(location, model),
+      methodImportService.importFrom(filePath, 'src/core/resource.ts', ['APIResource']),
+      methodImportService.importFrom(filePath, 'src/core/api-promise.ts', ['APIPromise']),
+      ...methodImportService.buildHeaderImports(filePath, methods, resource.defaultHeaders),
+      ...methodImportService.buildErrorImports(filePath, methods, model),
+      methodImportService.importFrom(filePath, 'src/internal/request-options.ts', [
+        'RequestOptions',
+      ]),
+      ...methodImportService.buildUploadImports(filePath, methods, isFileSent(methods)),
+      ...methodImportService.buildStreamImports(filePath, methods),
+      ...this.buildPageImports(filePath, methods, model, true),
+      ...moduleImports,
+      ...this.buildUsedModelImports(location, methods, model).filter(
+        ({ namespaceBinding }) =>
+          namespaceBinding === null || !moduleNamespaces.includes(namespaceBinding),
+      ),
+    ];
+  }
+
+  /**
    * Imports the models a resource's file uses: those its declarations and methods name, and those
    * its websocket and webhook methods own.
    *
    * @param location - the resource and where it goes.
    * @param methods - the resource's written methods.
    * @param model - the SDK model.
-   * @returns the model imports, as `buildModelImports` writes them.
+   * @returns the model imports, as `MethodImportService.buildModelImports` writes them.
    */
   private buildUsedModelImports(
     location: IResourceLocation,
@@ -139,7 +166,11 @@ export class ResourceFileService {
       ),
       ...this.parts.methodOwnedTypeService.listMethodOwnedModelNames(location, model),
     ];
-    return this.buildModelImports(location.filePath, usedModelNames, model);
+    return this.parts.methodImportService.buildModelImports(
+      location.filePath,
+      usedModelNames,
+      model,
+    );
   }
 
   /**
@@ -157,7 +188,7 @@ export class ResourceFileService {
         const path = this.parts.resourceLayoutService.toModelOnlyFilePath(resourcePath);
         return {
           path,
-          imports: this.buildModelImports(
+          imports: this.parts.methodImportService.buildModelImports(
             path,
             this.parts.resourceLayoutService
               .listWrittenModels(resourcePath, model)
@@ -210,7 +241,7 @@ export class ResourceFileService {
           [],
           methods,
         ),
-        ...this.buildModelImports(
+        ...this.parts.methodImportService.buildModelImports(
           topLevelFilePath,
           this.parts.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
           model,
@@ -252,7 +283,7 @@ export class ResourceFileService {
               isTypeOnly: true,
             },
           ]),
-      ...this.buildModelImports(
+      ...this.parts.methodImportService.buildModelImports(
         clientFilePath,
         this.parts.resourceTypeDeclarationService.listUsedModelNames(null, methods, model),
         model,
@@ -317,42 +348,6 @@ export class ResourceFileService {
             ...pageParamsNames.map((name) => `type ${name}`),
           ]),
         ];
-  }
-
-  /**
-   * Imports, by name, every used model another file declares. A `$shared` model the writer names
-   * `Shared.<name>` (`TypePositionService.qualifyModelName`) is reached through the shared file's
-   * namespace instead (`MethodImportService.importSharedNamespace`). A use of a model TypeScript
-   * does not write is listed by the unwritable-shape finder first.
-   */
-  private buildModelImports(
-    fromPath: string,
-    usedModelNames: readonly string[],
-    model: ISdkModel,
-  ): ITypeScriptImport[] {
-    const sharedNamespaceModelNames = this.parts.typePositionService.listSharedNamespaceModelNames(
-      model.models,
-    );
-    const importedByFile = new Map<string, Set<string>>();
-    for (const modelName of usedModelNames) {
-      const definition = this.parts.typePositionService.findModel(modelName, model.models);
-      const modelPath =
-        definition === undefined
-          ? fromPath
-          : this.parts.resourceLayoutService.resolveModelFilePath(definition.resourcePath, model);
-      if (modelPath !== fromPath && !sharedNamespaceModelNames.has(modelName)) {
-        importedByFile.set(modelPath, (importedByFile.get(modelPath) ?? new Set()).add(modelName));
-      }
-    }
-    return [
-      ...(usedModelNames.some((name) => sharedNamespaceModelNames.has(name))
-        ? [this.parts.methodImportService.importSharedNamespace(fromPath, model)]
-        : []),
-      ...[...importedByFile].map(([modelPath, names]) => ({
-        ...this.parts.methodImportService.importFrom(fromPath, modelPath, [...names]),
-        isTypeOnly: true,
-      })),
-    ];
   }
 
   /**

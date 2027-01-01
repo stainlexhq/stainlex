@@ -294,7 +294,8 @@ export class ModelDeclarationService {
    * as a nested type does; the class keeps its name, which the config's resource key gives. The
    * name it had is kept as `nameBeforeClassRename`, for a target whose classes never clash.
    * Renaming the model, not the class, is stainlex-own: UNCONFIRMED (D38). A model named like its own
-   * resource's class keeps its name, as the pins do (`isNameKeptBesideClass`, H-M7 7).
+   * resource's class, or a sub-resource's of it, keeps its name, as the pins do
+   * (`isNameKeptBesideClass`, H-M7 7).
    *
    * @param models - the declared models, in source order.
    * @param context - the declaration context.
@@ -346,16 +347,17 @@ export class ModelDeclarationService {
   }
 
   /**
-   * Says whether a model named like a resource class keeps its name: when its resource is a top-level
-   * one and the only class it shares a name with is that resource's own. Hypeman's `Resources` (beside
-   * the top-level resource `resources`) keeps its
-   * name in hypeman-ts `22f83f9d` and hypeman-go 0.21.0 alike (H-M7 7); TypeScript merges the class and
-   * the interface in the one file. A model named like a sub-resource class of its own resource keeps
-   * its name in both pins too (`SnapshotSchedule`), but TypeScript would have to reach it through the
-   * parent's module namespace from the sub-resource's file, which its type writers cannot yet name, so
-   * it is still renamed (task 639 TS round 4b, recorded). A nested model named like its own
-   * sub-resource's class is renamed too: no pin shows that merge, and the parent's namespace would
-   * export the name twice (review finding 1). Any other clash is renamed as before.
+   * Says whether a model named like a resource class keeps its name, as hypeman-ts `22f83f9d` and
+   * hypeman-go 0.21.0 both show it does (H-M7 7), in the two shapes those pins have:
+   * - the only class it is named like is its own, top-level resource's (`Resources` beside the
+   *   resource `resources`): TypeScript merges the class and the interface in the one file;
+   * - the only class it is named like is a direct sub-resource's of its resource (`SnapshotSchedule`
+   *   beside `instances.snapshot_schedule`): TypeScript reaches the model through its resource's
+   *   module, `InstancesAPI.SnapshotSchedule`. That module's name is made from the resource's class,
+   *   so the model is still renamed when another resource has that class (stainlex-own).
+   *
+   * A nested model named like its own sub-resource's class is renamed: no pin shows that merge, and the
+   * parent's namespace would export the name twice (review finding 1). Any other clash is renamed too.
    *
    * @param model - the declared model.
    * @param families - its families, parent's first.
@@ -369,18 +371,20 @@ export class ModelDeclarationService {
     classNames: ReadonlyMap<string, ReadonlySet<string>>,
     casing: ICasingModel,
   ): boolean {
-    if (model.resourcePath.length !== 1) {
+    const ownResourceName = model.resourcePath.at(-1);
+    if (ownResourceName === undefined) {
       return false;
     }
     const ownFamily = model.resourcePath.join('.');
-    const ownResourceName = model.resourcePath.at(-1);
-    const ownClassName =
-      ownResourceName === undefined
-        ? null
-        : this.parts.modelNamingService.toPascalCase(ownResourceName, casing);
-    return families
-      .filter((family) => classNames.get(family)?.has(model.name) === true)
-      .every((family) => family !== ownFamily && ownClassName === model.name);
+    const ownClassName = this.parts.modelNamingService.toPascalCase(ownResourceName, casing);
+    const clashFamilies = families.filter(
+      (family) => classNames.get(family)?.has(model.name) === true,
+    );
+    if (clashFamilies.every((family) => family === ownFamily)) {
+      return [...classNames.values()].filter((names) => names.has(ownClassName)).length === 1;
+    }
+    const isOwnClassTopLevel = model.resourcePath.length === 1 && ownClassName === model.name;
+    return isOwnClassTopLevel && !clashFamilies.includes(ownFamily);
   }
 
   /**

@@ -358,6 +358,25 @@ describe('streaming methods in TypeScript (F14, AN-M2b 9-10)', () => {
     expect(contentOf(files, 'src/resources/index.ts')).not.toContain('MessageCreateParamsBase');
   });
 
+  it('hypeman-ts-22f83f9d SnapshotSchedule2: a dual-mode file whose model is named like its sub-resource class imports its own module once, and compiles', async () => {
+    const model = await buildModel(writtenMethods, [
+      '    models: { drafts: Message }',
+      '    subresources:',
+      '      drafts:',
+      '        methods:',
+      '          create: post /drafts',
+    ]);
+    const files = await typeScriptWriter.write(model, context);
+
+    const resource = contentOf(files, 'src/resources/messages/messages.ts');
+    expect(resource).toContain('MessagesAPI.Drafts');
+    expect(resource.split('import * as MessagesAPI from')).toHaveLength(2);
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
+  });
+
   it('an always-streaming method returns APIPromise<Stream<E>>', async () => {
     const resource = await writeResource(writtenMethods);
 

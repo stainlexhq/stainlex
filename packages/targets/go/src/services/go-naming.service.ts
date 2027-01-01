@@ -98,14 +98,15 @@ export class GoNamingService {
   /**
    * Gives back each declared model the name the SDK model's class-clash rename took from it
    * (`IModelDefinition.nameBeforeClassRename`), everywhere the model is named, so Go writes
-   * `SnapshotSchedule` where TypeScript writes `SnapshotSchedule2`.
+   * `ChannelData` where TypeScript writes `ChannelData2`.
    *
    * @remarks
    * A Go service is always `<Name>Service`, so a model never shares a resource's Go name, and the
    * Go pins keep the name in both shapes the rename covers (task 639 Go 4d):
    * - a model declared on a resource and named like its sub-resource's class:
    *   `type SnapshotSchedule struct` beside `InstanceSnapshotScheduleService`
-   *   (H:instance.go:1184, instancesnapshotschedule.go:24@8dd4897);
+   *   (H:instance.go:1184, instancesnapshotschedule.go:24@8dd4897), which the SDK model renames only
+   *   when another resource shares the class name of the model's own (`isNameKeptBesideClass`);
    * - a model declared on a sub-resource and named like its own class: `type ChannelData struct`
    *   beside `RecipientChannelDataService` (K:recipientchanneldata.go:20, 34@4b86a0d).
    * The SDK model's `Name/Collision` warning for the rename is still raised: it is right for

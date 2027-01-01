@@ -4,35 +4,37 @@ import {
   isHeaderSentByMethod,
   type ISdkModel,
   RequestEncoding,
-  sharedResourceName,
 } from '@stainlex/sdk-model';
 
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
 import { resolveContentTypeMediaType } from '../constants/content-type-media-type.constant.js';
 import { hasModeAliases } from '../constants/params-argument.constant.js';
 import { findPathTransportOption } from '../constants/path-transport.constant.js';
-import { sharedNamespaceName } from '../constants/reserved-type-names.constant.js';
 import { toModuleAlias } from '../constants/resource-file-paths.constant.js';
 import { isStreamReturned } from '../constants/streaming-method.constant.js';
 import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScriptImport } from '../interfaces/i-typescript-import.js';
 import type { ResourceLayoutService } from './resource-layout.service.js';
 import type { SourceFileRendererService } from './source-file-renderer.service.js';
+import type { TypePositionService } from './type-position.service.js';
 
 /**
  * Imports the runtime helpers a file's HTTP methods call, for a resource file and for
  * `src/client.ts`: `buildHeaders`, the error classes, what a non-JSON body is sent with (F15) and
- * what a stream is read with (F14). Each import is written only when a method of the file needs it.
+ * what a stream is read with (F14); and the models other files declare. Each import is written only
+ * when the file needs it.
  * Unconfirmed name.
  */
 export class MethodImportService {
   /**
    * @param sourceFileRendererService - describes the import statements.
-   * @param resourceLayoutService - writes the import specifiers.
+   * @param resourceLayoutService - writes the import specifiers and places each model's file.
+   * @param typePositionService - finds a used model, and the namespace it is named through.
    */
   constructor(
     private readonly sourceFileRendererService: SourceFileRendererService,
     private readonly resourceLayoutService: ResourceLayoutService,
+    private readonly typePositionService: TypePositionService,
   ) {}
 
   /**
@@ -146,22 +148,68 @@ export class MethodImportService {
   }
 
   /**
-   * Imports the `$shared` models file as the namespace `Shared`, which a file names a `$shared`
-   * model through when the model is named like a written resource class (F21; U-54), as
-   * grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:4` imports it.
+   * Imports, by name, every used model another file declares. A model named through its module's
+   * namespace (`TypePositionService.qualifyModelName`) is reached through that namespace instead
+   * (`importModelNamespace`). A use of a model TypeScript
+   * does not write is listed by the unwritable-shape finder first.
    *
-   * @param fromPath - the importing file; the shared file imports itself, as grid-js-sdk-417cbde7
+   * @param fromPath - the importing file.
+   * @param usedModelNames - the models its declarations and methods name, possibly repeated.
+   * @param model - the SDK model.
+   * @returns the import statements, the namespaces first.
+   */
+  buildModelImports(
+    fromPath: string,
+    usedModelNames: readonly string[],
+    model: ISdkModel,
+  ): ITypeScriptImport[] {
+    const modelNamespaces = this.typePositionService.mapModelNamespaces(model.models);
+    const pathsByNamespace = new Map<string, string>();
+    const importedByFile = new Map<string, Set<string>>();
+    for (const modelName of usedModelNames) {
+      const definition = this.typePositionService.findModel(modelName, model.models);
+      const modelPath =
+        definition === undefined
+          ? fromPath
+          : this.resourceLayoutService.resolveModelFilePath(definition.resourcePath, model);
+      const namespace = modelNamespaces.get(modelName);
+      if (namespace !== undefined) {
+        pathsByNamespace.set(namespace, modelPath);
+      } else if (modelPath !== fromPath) {
+        importedByFile.set(modelPath, (importedByFile.get(modelPath) ?? new Set()).add(modelName));
+      }
+    }
+    return [
+      ...[...pathsByNamespace].map(([namespace, modelPath]) =>
+        this.importModelNamespace(fromPath, modelPath, namespace),
+      ),
+      ...[...importedByFile].map(([modelPath, names]) => ({
+        ...this.importFrom(fromPath, modelPath, [...names]),
+        isTypeOnly: true,
+      })),
+    ];
+  }
+
+  /**
+   * Imports the file that declares a model as the namespace the model is named through, when it is
+   * named like a written resource class: `Shared` for the `$shared` models file (F21; U-54), as
+   * grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:4` imports it, or a resource's file as
+   * `<Resource>API` (H-M7 7).
+   *
+   * @param fromPath - the importing file; the declaring file imports itself, as grid-js-sdk-417cbde7
    *   `src/resources/shared.ts:3` does.
-   * @param model - the SDK model, for where the shared file is.
+   * @param modelPath - the file that declares the model.
+   * @param namespace - the namespace (`mapModelNamespaces`).
    * @returns the import statement.
    */
-  importSharedNamespace(fromPath: string, model: ISdkModel): ITypeScriptImport {
+  private importModelNamespace(
+    fromPath: string,
+    modelPath: string,
+    namespace: string,
+  ): ITypeScriptImport {
     return this.sourceFileRendererService.buildNamespaceImport(
-      this.resourceLayoutService.toModuleSpecifier(
-        fromPath,
-        this.resourceLayoutService.resolveModelFilePath([sharedResourceName], model),
-      ),
-      sharedNamespaceName,
+      this.resourceLayoutService.toModuleSpecifier(fromPath, modelPath),
+      namespace,
     );
   }
 

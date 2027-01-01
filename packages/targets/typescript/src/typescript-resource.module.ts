@@ -81,8 +81,8 @@ export function createResourceServices(
       methodImportService: new MethodImportService(
         sourceFileRendererService,
         resourceLayoutService,
+        typePositionService,
       ),
-      typePositionService,
     }),
     webSocketFileService: new WebSocketFileService({
       resourceLayoutService,

@@ -12,7 +12,7 @@ open_in_later_phase:
     reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
-    reason: hypeman-ts passes check 1 and has 61 open check 2 rows (D124), not yet classed row by row; its requests were first compared on 2027-01-01, with one cause of difference, now mended and to be measured again (the note of that date)
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; its check 2 had 61 rows on 2027-01-01 (D124), now classed by kind, of which 50 are expected after that day's mends (the note of that date)
   - criterion: `nullable-model-alias` (3): one instance, no rule
     owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
@@ -216,3 +216,18 @@ content is asked for with Accept: */*".
 **Acceptance 4, where it stands (2027-01-01).** Not met. On hypeman-ts, the one tier A TypeScript SDK with a measured verdict,
 check 1 passes with 0 and check 2 has 61 rows. Of the 81 requests its switched-on mock tests send, 8 differed, all by the
 `Accept` above; the next parity run has to show 0. isaacus builds now and is not measured yet; grid is refused (D107).
+
+**Note, 2027-01-01 (F46, second measurement at `c97e1ec96`): two kinds of hypeman's rows broke a caller's code, and are mended.**
+- **A model named like a sub-resource class of its resource keeps its name** (H-M7 7: `SnapshotSchedule` beside
+  `instances.snapshot_schedule`; it was `SnapshotSchedule2`). This replaces "is still renamed" in the round 4b note above. The
+  parent's namespace and index export the type; the class is neither assigned nor exported there (that the directory's own `index.ts`
+  leaves the class out is a choice, UNCONFIRMED), and every file names the model through the parent's module, as
+  `InstancesAPI.SnapshotSchedule` (`mapModelNamespaces`, the rule `Shared.<name>` already had). The SDK model decides it
+  (`isNameKeptBesideClass`), so Python and the other targets keep the name too; Python's class is `<Name>Resource` and never clashes.
+  The model is still renamed when another resource has the class name of its resource, as their modules would share one name. Specs:
+  `resource-class-clash.spec.ts`, `subresource-class-clash.acceptance.spec.ts`, `streaming.acceptance.spec.ts` ("imports its own module once").
+- **A raw body takes what the pin's does** ([F15](f15-file-uploads.md), H-M7 4).
+
+Acceptance 4 stays open: 61 rows were measured, 50 are expected next (none of them was seen to break ordinary calls). The requests are
+equal: 81 sent by the switched-on tests, 0 differ. isaacus-ts was measured for the first time: check 2 has 23 rows, all of them
+of the newer runtime; its 2 rows of check 1 were the harness's ([F46](f46-stainless-migration.md)).

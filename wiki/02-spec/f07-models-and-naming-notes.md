@@ -25,3 +25,8 @@ Dated notes moved out of [Models, naming and normalisation](f07-models-and-namin
   `x-stainless-naming` has no type at that use. It is `Config/NotYetHonoured` only when no direct use
   carries it: carriers are counted as the build walks and reported at its end, so the order of uses does
   not matter. The variant's own overrides, beside its `$ref`, are still reported at the entry.
+
+**2027-01-01 (F46): a model named like a sub-resource class of its own resource keeps its name.** hypeman-ts and hypeman-go both keep
+`SnapshotSchedule` beside `instances.snapshot_schedule` (H-M7 7), so task 494's rename no longer covers that clash, and it raises no
+`Name/Collision`. It is still renamed when another resource has the class name of the model's resource. The other clashes are unchanged.
+See [F21](f21-typescript.md), the note of this date.
