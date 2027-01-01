@@ -298,7 +298,9 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
       'search(params: CardSearchParams | null | undefined = {}, options?: RequestOptions): APIPromise<void> {',
     );
     expect(cards).toContain('const { page, ...body } = params ?? {};');
-    expect(cards).toContain("'/cards/search', { query: { page }, body, ...options }");
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "'/cards/search', { query: { page }, body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), }",
+    );
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
       status: 0,
       output: '',
@@ -310,7 +312,9 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     const cards = contentOf(files, 'src/resources/customers/cards.ts');
 
     expect(cards).toContain('const { customer_id: customerID, ...query } = params;');
-    expect(cards).toContain('{ query, ...options }');
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "{ query, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]) }",
+    );
   });
 
   it('carries Path param, Query param and Body param prefixes when the fields mix locations', async () => {
@@ -321,7 +325,9 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
     expect(cards).toContain(
       'const { customer_id: customerID, dry_run: dryRun, ...body } = params;',
     );
-    expect(cards).toContain('{ query: { dry_run: dryRun }, body, ...options }');
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "{ query: { dry_run: dryRun }, body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), }",
+    );
     expect(cards).toContain('/**\n   * Path param\n   */\n  customer_id: string;');
     expect(cards).toContain('/**\n   * Query param\n   */\n  dry_run?: boolean;');
     expect(cards).toContain('/**\n   * Body param\n   */\n  amount: number;');
@@ -440,7 +446,7 @@ describe('parameters from several locations in TypeScript (F6, F19, F21)', () =>
 
     expect(cards).toContain("const { 'anthropic-beta': anthropicBeta, ...query } = params ?? {};");
     expect(cards.replace(/\s+/g, ' ')).toContain(
-      "headers: buildHeaders([ { ...(anthropicBeta?.toString() != null ? { 'anthropic-beta': anthropicBeta?.toString() } : undefined), }, options?.headers, ])",
+      "headers: buildHeaders([ { ...(anthropicBeta?.toString() != null ? { 'anthropic-beta': anthropicBeta?.toString() } : undefined), Accept: '*/*', }, options?.headers, ])",
     );
     expect(cards).toMatch(/import \{ buildHeaders \} from '\.\.\/internal\/headers';/);
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({

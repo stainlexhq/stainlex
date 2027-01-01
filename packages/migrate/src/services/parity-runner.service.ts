@@ -11,6 +11,7 @@ import {
   baselineMissingCode,
   publicSurfaceChangedCode,
 } from '../constants/parity-runner.constant.js';
+import { skippedTestRules } from '../constants/skipped-test-rules.constant.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
 import { ParityTargetUnsupportedException } from '../exceptions/parity-target-unsupported.exception.js';
 import type { IParityCheckRequest } from '../interfaces/i-parity-check-request.js';
@@ -28,6 +29,7 @@ import {
   toNotRunOutcome,
   writeParityResult,
 } from './parity-comparison.js';
+import { assertRequestsRecorded, switchOnSkippedTests } from './parity-skipped-tests.js';
 import { compareTestChecks } from './parity-test-checks.js';
 
 /** The three checks, in order. */
@@ -116,6 +118,60 @@ export class ParityRunnerService implements IParityCheck {
       );
       return this.finish(request, null, comparison);
     }
+    return this.withBaseline(request, baselineRevision, async (baselineDirectory) =>
+      this.finish(request, baselineRevision, await this.compare({ ...request, baselineDirectory })),
+    );
+  }
+
+  /**
+   * Records what the baseline's skipped mock tests send (F46, T3): a separate recording beside
+   * `run`'s, whose check 1 stays on the tests as the baseline has them. The tests are switched on in
+   * the scratch copies alone, and run on both SDKs.
+   *
+   * @param request - the fixture, as `run` takes it, with a result path of its own.
+   * @returns checks 1 and 3 on the switched-on tests, with the baseline's request count, also
+   *   written to `request.resultPath`. A test that fails on both SDKs is no difference.
+   * @throws ParityTargetUnsupportedException when the target has no reader or no skip rule.
+   * @throws WireRecordingUnavailableException when no test was skipped, or the switched-on tests
+   *   sent nothing: an empty recording is never a pass.
+   * @throws RevisionNotFoundException when the repository has no such baseline ref.
+   */
+  async recordSkippedTests(request: IParityFixtureRequest): Promise<IParityResult> {
+    const reader = this.parts.readers.find(({ target }) => target === request.target);
+    const rule = skippedTestRules.find(({ target }) => target === request.target);
+    if (reader === undefined || rule === undefined) {
+      throw new ParityTargetUnsupportedException(request.target);
+    }
+    const baselineRevision = await this.parts.gitRepositoryService.resolveRevision(
+      request.repositoryPath,
+      request.baselineRef,
+    );
+    return this.withBaseline(request, baselineRevision, async (baselineDirectory) => {
+      const files = await readBaselineTestFiles(baselineDirectory, reader.baselineTests);
+      const comparison = await compareTestChecks(
+        this.parts,
+        { ...request, baselineDirectory },
+        reader,
+        await switchOnSkippedTests(baselineDirectory, files, rule),
+      );
+      assertRequestsRecorded(comparison);
+      return this.finish(request, baselineRevision, comparison);
+    });
+  }
+
+  /**
+   * Runs work on a scratch copy of a baseline, which is removed on every path.
+   *
+   * @param request - the repository.
+   * @param baselineRevision - the baseline's commit.
+   * @param use - the work, given the copy's path.
+   * @returns what the work returns.
+   */
+  private async withBaseline(
+    request: IParityFixtureRequest,
+    baselineRevision: string,
+    use: (baselineDirectory: string) => Promise<IParityResult>,
+  ): Promise<IParityResult> {
     const baselineDirectory = await mkdtemp(join(tmpdir(), 'stainlex-parity-baseline-'));
     try {
       const { gitRepositoryService } = this.parts;
@@ -124,8 +180,7 @@ export class ParityRunnerService implements IParityCheck {
         baselineRevision,
         baselineDirectory,
       );
-      const comparison = await this.compare({ ...request, baselineDirectory });
-      return await this.finish(request, baselineRevision, comparison);
+      return await use(baselineDirectory);
     } finally {
       await rm(baselineDirectory, { recursive: true, force: true });
     }

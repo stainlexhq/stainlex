@@ -6,7 +6,6 @@ import type { ResourceMethodService } from '../services/resource-method.service.
 import type { ResourceNamespaceService } from '../services/resource-namespace.service.js';
 import type { ResourceTypeDeclarationService } from '../services/resource-type-declaration.service.js';
 import type { SourceFileRendererService } from '../services/source-file-renderer.service.js';
-import type { TypePositionService } from '../services/type-position.service.js';
 import type { WebhookMethodService } from '../services/webhook-method.service.js';
 
 /**
@@ -33,8 +32,6 @@ export interface IResourceFileParts {
   sourceFileRendererService: SourceFileRendererService;
   /** Writes the class's webhook-unwrap methods and their import (F17). */
   webhookMethodService: WebhookMethodService;
-  /** Imports the runtime helpers the file's HTTP methods call. */
+  /** Imports the runtime helpers the file's HTTP methods call, and the models other files declare. */
   methodImportService: MethodImportService;
-  /** Finds the declared model, or the Param form, a used type name names, to import it. */
-  typePositionService: TypePositionService;
 }

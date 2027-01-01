@@ -13,6 +13,7 @@ import { dirname, join, relative } from 'node:path';
 
 import { ToolchainService } from '@stainlex/core';
 import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import type { IParityFixtureRequest } from '@stainlex/migrate';
 
 import type { IBuildRefusal } from './interfaces/i-build-refusal.js';
 import type { ICustomCodeOverlay } from './interfaces/i-custom-code-overlay.js';
@@ -38,6 +39,7 @@ import {
   parseBuildReport,
   toTypeScriptOnlyConfig,
 } from './parity-workspace.js';
+import { recordSkippedTestFixture } from './skipped-test-fixtures.js';
 import {
   BaselineTestToolchain,
   installBaselineToolchain,
@@ -228,7 +230,7 @@ export class TypescriptParityRun {
   ): Promise<IParityRunOutcome> {
     const collector = new DiagnosticCollector(diagnosticCatalogue);
     const resultPath = join(this.resultsDirectory, 'parity-result.json');
-    const result = await parityRunnerService.run({
+    const request: IParityFixtureRequest = {
       fixture: this.input.fixtureId,
       target: 'typescript',
       repositoryPath: paths.repositoryPath,
@@ -244,13 +246,15 @@ export class TypescriptParityRun {
       testToolchain: new BaselineTestToolchain(this.input.fixtureId),
       resultPath,
       collector,
-    });
+    };
+    const result = await parityRunnerService.run(request);
     noteParityResult(resultPath, result, this.input.baselineNote);
     return {
       refusal: null,
       result,
       parityCodes: collector.list().map(({ code }) => code),
       pairingProbe: null,
+      ...(await recordSkippedTestFixture(parityRunnerService, request)),
     };
   }
 

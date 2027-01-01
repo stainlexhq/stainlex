@@ -17,6 +17,12 @@ var newlineRun = regexp.MustCompile(`[ \t]*\n[ \t]*`)
 // maxAliasDepth bounds the chase of a named type to its underlying type, against a cycle.
 const maxAliasDepth = 8
 
+// typeText prints a type as one line, the empty interface as `any`: `interface{}` is the same type
+// by its older name, so a caller sees no change between the two.
+func typeText(fset *token.FileSet, node ast.Node) string {
+	return strings.ReplaceAll(exprText(fset, node), "interface{}", "any")
+}
+
 // exprText prints an expression or type as one line: a line break inside it (an anonymous struct
 // or interface) becomes `; `.
 func exprText(fset *token.FileSet, node ast.Node) string {
@@ -43,7 +49,7 @@ func typeParametersText(fset *token.FileSet, list *ast.FieldList) string {
 		for _, name := range field.Names {
 			names = append(names, name.Name)
 		}
-		parts = append(parts, strings.Join(names, ", ")+" "+exprText(fset, field.Type))
+		parts = append(parts, strings.Join(names, ", ")+" "+typeText(fset, field.Type))
 	}
 	return "[" + strings.Join(parts, ", ") + "] "
 }
@@ -58,7 +64,7 @@ func fieldTypes(fset *token.FileSet, list *ast.FieldList) []string {
 	for _, field := range list.List {
 		count := max(len(field.Names), 1)
 		for range count {
-			texts = append(texts, exprText(fset, field.Type))
+			texts = append(texts, typeText(fset, field.Type))
 		}
 	}
 	return texts
@@ -97,9 +103,9 @@ func parametersOf(fset *token.FileSet, signature *ast.FuncType) []parameter {
 	}
 	for _, field := range signature.Params.List {
 		ellipsis, isVariadic := field.Type.(*ast.Ellipsis)
-		passing, typeText := "positional", exprText(fset, field.Type)
+		passing, text := "positional", typeText(fset, field.Type)
 		if isVariadic {
-			passing, typeText = "rest", exprText(fset, ellipsis.Elt)
+			passing, text = "rest", typeText(fset, ellipsis.Elt)
 		}
 		count := max(len(field.Names), 1)
 		for index := range count {
@@ -110,7 +116,7 @@ func parametersOf(fset *token.FileSet, signature *ast.FuncType) []parameter {
 			if name == "_" {
 				name = "arg" + strconv.Itoa(len(parameters))
 			}
-			parameters = append(parameters, parameter{IsOptional: isVariadic, Name: name, Passing: passing, TypeText: typeText})
+			parameters = append(parameters, parameter{IsOptional: isVariadic, Name: name, Passing: passing, TypeText: text})
 		}
 	}
 	return parameters

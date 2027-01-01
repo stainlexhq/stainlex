@@ -442,6 +442,8 @@ describe('option transports in TypeScript (F10 contract 6, ruling N6, UNCONFIRME
   it('send_in_header sends the resolved value, and a null option or a per-request null sends nothing', async () => {
     await createClient().cards.list();
     expect([readHeader('acme-version'), readHeader('x-beta')]).toEqual(['v3', undefined]);
+    expect(readHeader('accept')).toBe('*/*');
+    await createClient().cards.history();
     expect(readHeader('accept')).toBe('application/vnd.acme+json');
 
     await createClient({ acmeVersion: 'v5', beta: 'on' }).cards.list();
@@ -735,7 +737,7 @@ describe('body options in form and multipart bodies (F10 contract 6, F15, UNCONF
 
   it('a multipart body starts with the body options inside multipartFormRequestOptions', () => {
     expect(readFormsResource()).toContain(
-      'multipartFormRequestOptions({ body: { ...{ tenant: this._client.tenant ?? undefined }, ...body }, ...options }, this._client)',
+      "multipartFormRequestOptions({ body: { ...{ tenant: this._client.tenant ?? undefined }, ...body }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]) }, this._client)",
     );
   });
 

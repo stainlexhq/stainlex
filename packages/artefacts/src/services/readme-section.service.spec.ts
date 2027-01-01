@@ -222,6 +222,31 @@ describe('ReadmeSectionService', () => {
     );
   });
 
+  it.each([
+    [{ responseProperty: 'id' }, 'const response = await', 'console.log(response.id);'],
+    [
+      { responseProperty: 'owner-id', assignTo: 'account' },
+      'const account = await',
+      "console.log(account['owner-id']);",
+    ],
+  ])(
+    'logs the response_property of the nested_params example %j, and nothing without one (F46, T4)',
+    (keys, assigned, logged) => {
+      const nested = sectionOf(
+        render(withReadme([createDefault, retrieveAccount('nested_params', keys)])),
+        '### Nested params',
+      );
+      const plain = sectionOf(
+        render(withReadme([createDefault, retrieveAccount('nested_params')])),
+        '### Nested params',
+      );
+
+      expect(nested).toContain(`${assigned} client.accounts.retrieve('acc_1');\n${logged}`);
+      expect(plain).toContain("\nawait client.accounts.retrieve('acc_1');");
+      expect(plain).not.toContain('console.log');
+    },
+  );
+
   it('writes the same README bytes with or without a Python raw_streaming_response example', () => {
     const withoutOverride = render(withReadme([createDefault, retrieveAccount('raw_response')]));
     const withOverride = render(

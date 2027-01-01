@@ -42,7 +42,14 @@ export class ResourceIndexFileService {
     const { resourceLayoutService } = this.parts;
     const resourceExports = locations
       .filter(({ names }) => names.length === 1)
-      .map((location) => this.buildLocationExport(resourceIndexFilePath, location, model));
+      .map((location) =>
+        this.buildLocationExport(
+          resourceIndexFilePath,
+          location,
+          this.listClassNames(location, model),
+          model,
+        ),
+      );
     const modelOnlyExports = resourceLayoutService
       .listModelOnlyResourcePaths(model)
       .map((resourcePath) =>
@@ -101,9 +108,27 @@ export class ResourceIndexFileService {
         return [
           {
             path: indexPath,
-            imports: [...children, location].map((exported) =>
-              this.buildLocationExport(indexPath, exported, model),
-            ),
+            imports: [
+              ...children.map((child) =>
+                this.buildLocationExport(
+                  indexPath,
+                  child,
+                  // The index names the resource's own type of that name, as its namespace does.
+                  this.parts.resourceNamespaceService.listChildClassNames(
+                    child.className,
+                    location,
+                    model,
+                  ),
+                  model,
+                ),
+              ),
+              this.buildLocationExport(
+                indexPath,
+                location,
+                this.listClassNames(location, model),
+                model,
+              ),
+            ],
             declarations: [],
           },
           {
@@ -150,14 +175,20 @@ export class ResourceIndexFileService {
     ];
   }
 
+  /** Names a resource's class, with its base class under `enable_treeshaking`. */
+  private listClassNames({ className }: IResourceLocation, model: ISdkModel): string[] {
+    return [className, ...(model.client.isTreeShakable ? [toBaseClassName(className)] : [])];
+  }
+
   /**
-   * Re-exports a resource's class, with its base class under `enable_treeshaking`, and its types from
+   * Re-exports a resource's classes, as the index names them, and its types from
    * the file that declares them, or, for a resource with sub-resources, from its directory's index,
    * which holds theirs too.
    */
   private buildLocationExport(
     fromPath: string,
     location: IResourceLocation,
+    classNames: readonly string[],
     model: ISdkModel,
   ): ITypeScriptImport {
     const methods = this.parts.resourceLayoutService.listWrittenMethods(location.resource.methods);
@@ -173,8 +204,7 @@ export class ResourceIndexFileService {
       .listExportedTypeNames(location, model)
       .filter((name) => !omittedTypeNames.includes(name) && name !== location.className);
     return this.buildReExport(fromPath, location.filePath, [
-      location.className,
-      ...(model.client.isTreeShakable ? [toBaseClassName(location.className)] : []),
+      ...classNames,
       ...typeNames.map((typeName) => `type ${typeName}`),
     ]);
   }

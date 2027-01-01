@@ -186,7 +186,7 @@ describe('a query and a body field of one name (TS-3, F21)', () => {
       'const { query_devices: queryDevices, body_devices: bodyDevices, ...body } = params ?? {};',
     );
     expect(users).toContain(
-      "this._client.post('/users/revoke', { query: { devices: queryDevices }, body: { ...body, devices: bodyDevices }, ...options, })",
+      "this._client.post('/users/revoke', { query: { devices: queryDevices }, body: { ...body, devices: bodyDevices }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), })",
     );
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
       status: 0,

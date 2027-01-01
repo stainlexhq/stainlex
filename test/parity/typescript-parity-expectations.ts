@@ -3,6 +3,7 @@ import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import {
   anthropicTypescriptReownedReason,
+  isaacusReason,
   phase3Owner,
   phase3Reason,
   wireReownedReason,
@@ -114,11 +115,18 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // 1374, measured 2026-12-23): that key is honoured (1a42f7cdb) and so is `organization.github_org`.
     // 3 → 2 (task 1375): `openapi.code_samples` is a Note, as it changes the published spec, not the SDK.
     // 2 → 1 (M9 task 740): `mcp_server` is honoured; left: `readme.example_requests.nested_params.response_property`.
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
-    checkStatuses: [],
-    differenceCounts: [],
+    // 1 → 0 (F46 T4, measured 2027-01-01): that key is honoured (F34), so the build writes the SDK.
+    // First measurement, 2027-01-01: [2, 23, 0], check 3 not run. Check 1's two rows were the harness's own:
+    // it also ran the two commands that check the MCP server's package, with their folder's token unfilled.
+    // `createTypescriptWriterCheck` leaves them out since, and the SDK's own compile had no row, so check 1 is
+    // EXPECTED, NOT MEASURED, to pass. Check 3 is EXPECTED to find that the baseline's tests send no
+    // request, as isaacus's Python tests do. Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
+    // `APIPromise`, `_options`, `toFile`, `stringifyQuery` and 2 of `__streamClass`.
+    refusingCodes: [],
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 23, 1],
     owner: phase3Owner,
-    ownerReason: phase3Reason,
+    ownerReason: isaacusReason,
     ownersByCheck: [],
   },
   {
@@ -128,8 +136,15 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // Check 2: 73 → 61 (2026-12-24, M18 task 1325): the map `credentials` holds the named
     // `InstanceCreateParams.Credentials` as the pin does, so its 12 rows (the property's type and the
     // removed `Credentials`, `Inject`, `As` and `Source` with their fields) are gone.
+    // 2027-01-01 (F46 T3): its mock tests, switched on apart from these three checks, sent 81 requests
+    // with 8 differences, all one: the pin sends `Accept: */*` on a `DELETE` that returns nothing and
+    // stainlex sent `application/json`. The TypeScript writer sends `*/*` since.
+    // 2027-01-01, EXPECTED, NOT MEASURED: 61 → 50. The model `SnapshotSchedule` keeps its name beside the
+    // sub-resource class of that name (H-M7 7), which was 11 rows. The two `createFromArchive` rows stay:
+    // the body takes all that the pin's does, and an `Uploadable` too (H-M7 4). The rest are 27 of the
+    // `…Param` types, 12 `requestID`, 6 of `APIPromise`, `_options`, `toFile` and `Resources`.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 61, 1],
+    differenceCounts: [0, 50, 1],
     owner: null,
     ownerReason: null,
     ownersByCheck: [

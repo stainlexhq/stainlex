@@ -4,20 +4,6 @@ import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { anthropicGoReownedReason, phase3Owner, wireReownedReason } from './parity-run-support.js';
 
 /**
- * Why OneBusAway's seven check-2 rows are phase 3's: a measured runtime-generation difference, not a
- * writer row. Every pinned v1 runtime spells the empty interface `interface{}` in the client's request
- * methods and `option.WithJSONSet` (O client.go:153, option/requestoption.go:171@f279718, `go 1.22`;
- * L client.go:171, option/requestoption.go:171@008aeaf, `go 1.22`; K client.go:111,
- * option/requestoption.go:170@4b86a0d, `go 1.21`), and every pinned v2 runtime spells it `any`
- * (H client.go:113, option/requestoption.go:171@8dd4897, `go 1.24.0`; A client.go:101,
- * option/requestoption.go:171@80df704, `go 1.23.0`). stainlex's common runtime keeps `any` on both
- * surfaces, one type (`goSurfaceTemplateSlots`). The split follows the runtime generation, not the
- * release date: O (2026-08-23) is later than H (2026-07-28).
- */
-const runtimeSpellingReason =
-  "A measured runtime-generation difference: in the client's request methods and `option.WithJSONSet`, the pinned v1 runtimes (O, L, K) spell the empty interface `interface{}`, the newer v2 runtimes (H, A) spell it `any`, and stainlex's common runtime keeps `any`, the same type; owned by phase 3 (task 639 controller ruling, 2026-12-05).";
-
-/**
  * The Go parity proof's verdicts (task 635, 2026-12-04), one per checked Go row of the fixture matrix,
  * in its order. Every Go build refuses, so no check runs on any of them. A refusing code is a fix row
  * for the M7 fix rounds (tasks 636–639): each `Unsupported/NotYetWritten` names F23 (M5), a phase 2
@@ -159,7 +145,8 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds since task 639 (2026-12-05). Check 1 passes and check 3 runs since round 4c
     // (2026-12-06); check 2 passes since round 4d fix round 1 (D113, 2026-12-06); check 3's one
-    // row is the empty baseline recording, phase 3's under D108.
+    // row is the empty baseline recording, phase 3's under D108. 2027-01-01 (F46 T3): its mock tests,
+    // switched on apart from these three checks, send requests, and none differs.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.passed, ParityCheckStatus.failed],
     differenceCounts: [0, 0, 1],
     owner: null,
@@ -173,11 +160,13 @@ export const goParityExpectations: readonly IParityExpectation[] = [
     refusingCodes: [],
     // Builds (2026-12-05). Check 1 passes (round 3). Check 2: 7 rows, all the runtime's `interface{}`
     // spelled `any` in the new SDK (`Client#Get`, `Post`, `Put`, `Patch`, `Delete`, `Execute`,
-    // `option.WithJSONSet`). Tier C: no check 3.
-    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.notRun],
-    differenceCounts: [0, 7, 0],
-    owner: phase3Owner,
-    ownerReason: runtimeSpellingReason,
+    // `option.WithJSONSet`), accepted by D120. Tier C: no check 3.
+    // 2027-01-01: check 2 7 → 0 and passes. The Go surface reader reads `interface{}` as `any`, the same
+    // type in Go (F41, F46 T2), so nothing of this fixture rests on D120 any more.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.passed, ParityCheckStatus.notRun],
+    differenceCounts: [0, 0, 0],
+    owner: null,
+    ownerReason: null,
     ownersByCheck: [],
   },
 ];

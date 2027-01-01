@@ -51,6 +51,7 @@ export const configInputRuleIds: readonly string[] = anthropicConfigInputRules.m
  */
 export const typescriptClientNamespaces: ReadonlyMap<string, string> = new Map([
   ['hypeman-ts-22f83f9d', 'Hypeman'],
+  ['isaacus-typescript-3c85fd30', 'Isaacus'],
 ]);
 
 /** The owner of the not-applicable config-input rules (`notApplicableConfigInputRules`). */

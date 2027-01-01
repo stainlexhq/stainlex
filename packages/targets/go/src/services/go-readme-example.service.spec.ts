@@ -402,6 +402,28 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
     ]);
   });
 
+  it('says in one Note that the README has no section for a nested_params example (F46, T4)', async () => {
+    const nestedExample = `    nested_params:
+      type: request
+      endpoint: post /cards
+      params: { name: Nested }
+      response_property: id
+`;
+    const listNotes = async (examples: string): Promise<Array<Array<string | null | undefined>>> =>
+      goWriter
+        .inspect(await buildModel(cardsConfig('', examples)))
+        .warnings.filter(({ code }) => code === 'Unsupported/ReadmeBlockOmitted')
+        .map(({ configKeyPath, description }) => [configKeyPath, description]);
+
+    expect(await listNotes(readmeExamples)).toEqual([]);
+    expect(await listNotes(readmeExamples + nestedExample)).toEqual([
+      [
+        'readme.example_requests.nested_params',
+        'The nested_params example, its response_property included, is left out, because the Go README has no section for nested params',
+      ],
+    ]);
+  });
+
   it('ends the README with the Contributing section, linking the guide the target writes', async () => {
     const contributing = await renderSection(cardsConfig('', ''), ReadmeSectionKind.contributing);
 

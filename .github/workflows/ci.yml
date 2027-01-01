@@ -525,6 +525,14 @@ jobs:
         env:
           pnpm_config_store_dir: ${{ steps.toolchains.outputs.baseline-store-dir }}
           pnpm_config_cache_dir: ${{ steps.toolchains.outputs.baseline-cache-dir }}
+      # Every difference of every SDK, for whoever reads a count that moved. The expectations hold only the counts.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parity-results${{ inputs.runner && format('-{0}', inputs.runner) || '' }}
+          path: test/parity/results/**/*.json
+          if-no-files-found: ignore
+          retention-days: 14
 
   # ---------------------------------------------------------------------------
   # Runtime matrix - NOT gating (not in the `ci` job's `needs`).

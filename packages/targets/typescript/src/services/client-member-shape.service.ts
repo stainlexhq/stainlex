@@ -14,7 +14,7 @@ import {
   streamTypeName,
   versionConstantName,
 } from '../constants/reserved-type-names.constant.js';
-import { listSharedNamespaceModelNames } from '../constants/shared-namespace.constant.js';
+import { mapModelNamespaces } from '../constants/model-namespace.constant.js';
 import { toBaseClassName } from '../constants/tree-shaking.constant.js';
 import { typescriptTarget } from '../constants/typescript-target.constant.js';
 import { toUnwritableShape } from '../constants/unwritable-shape-owners.constant.js';
@@ -106,8 +106,8 @@ export class ClientMemberShapeService {
    */
   private listSharedNamespaceShapes(model: ISdkModel): IUnwritableShape[] {
     const locations = this.resourceLayoutService.listWrittenResources(model);
-    const classNames = new Set(locations.map(({ className }) => className));
-    if (listSharedNamespaceModelNames(model.models, classNames).size === 0) {
+    const namespaces = [...mapModelNamespaces(model.models, locations).values()];
+    if (!namespaces.includes(sharedNamespaceName)) {
       return [];
     }
     const resourceShapes = locations

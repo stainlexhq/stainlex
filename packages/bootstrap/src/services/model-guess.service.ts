@@ -318,7 +318,8 @@ export class ModelGuessService {
    * Whether a model of this class name, declared under the resource at `ownerPath`, would clash with
    * a resource class, which `Name/Collision` would then rename. This mirrors the SDK model: a class
    * clashes in the parent's family and the owner's own; a top-level resource's model keeps the name of
-   * that resource's own class.
+   * that resource's own class. The SDK model also keeps the name of a model beside a sub-resource class
+   * of its resource (H-M7 7); the guess stays clear of that one, so a caller never meets two of a name.
    */
   private isClassNameClashing(
     ownerPath: string,

@@ -299,3 +299,9 @@ under such a config ([F4](f04-diagnostics.md), dated note).
 
 **Note, 2026-12-26 (R-I).** `ReadmeExample/MissingParam` covers the required fields of the declared models a body composes. A
 declared `oneOf` among them asks for the fields of the variant the example comes closest to.
+
+**Note, 2027-01-01 (F46 plan, T4): `readme.example_requests.nested_params.response_property`.** TypeScript's Nested params section
+logs that property of the result, and Python's prints it, as the usage section does with `headline`'s (UNCONFIRMED: no source shows
+the section's wording). Go's README has no such section in any pinned SDK, so a `nested_params` example raises the Note
+`Unsupported/ReadmeBlockOmitted` there. Specs: `readme-section.service.spec.ts`, `python-readme.spec.ts`,
+`go-readme-example.service.spec.ts`.

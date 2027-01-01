@@ -1187,8 +1187,32 @@
               "ident": "image",
               "optional": false,
               "type": {
-                "kind": "TSTypeReference",
-                "ident": "Uploadable"
+                "kind": "TSTypeUnion",
+                "types": [
+                  {
+                    "kind": "TSTypeString"
+                  },
+                  {
+                    "kind": "TSTypeReference",
+                    "ident": "ArrayBuffer"
+                  },
+                  {
+                    "kind": "TSTypeReference",
+                    "ident": "ArrayBufferView"
+                  },
+                  {
+                    "kind": "TSTypeReference",
+                    "ident": "Blob"
+                  },
+                  {
+                    "kind": "TSTypeReference",
+                    "ident": "DataView"
+                  },
+                  {
+                    "kind": "TSTypeReference",
+                    "ident": "Uploadable"
+                  }
+                ]
               }
             },
             {
@@ -1231,7 +1255,7 @@
             ]
           }
         },
-        "text": "uploadImage(petID: number, image: Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>",
+        "text": "uploadImage(petID: number, image: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>",
         "paramsChildren": [
           "(resource) pets > (method) upload_image > (param) petID",
           "(resource) pets > (method) upload_image > (param) image",
@@ -3350,15 +3374,112 @@
         "kind": "TSDeclProperty",
         "stainlessPath": "(resource) pets > (method) upload_image > (param) image",
         "key": "image",
-        "text": "image: Uploadable",
+        "text": "image: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable",
+        "type": {
+          "kind": "TSTypeUnion",
+          "types": [
+            {
+              "kind": "TSTypeString"
+            },
+            {
+              "kind": "TSTypeReference",
+              "ident": "ArrayBuffer"
+            },
+            {
+              "kind": "TSTypeReference",
+              "ident": "ArrayBufferView"
+            },
+            {
+              "kind": "TSTypeReference",
+              "ident": "Blob"
+            },
+            {
+              "kind": "TSTypeReference",
+              "ident": "DataView"
+            },
+            {
+              "kind": "TSTypeReference",
+              "ident": "Uploadable"
+            }
+          ]
+        },
+        "typeText": "string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable",
+        "optional": false,
+        "nullable": false,
+        "oasRef": "/paths/~1pet~1{petId}~1uploadImage/post/requestBody",
+        "children": [
+          "(resource) pets > (method) upload_image > (param) image > (variant) 0",
+          "(resource) pets > (method) upload_image > (param) image > (variant) 1",
+          "(resource) pets > (method) upload_image > (param) image > (variant) 2",
+          "(resource) pets > (method) upload_image > (param) image > (variant) 3",
+          "(resource) pets > (method) upload_image > (param) image > (variant) 4",
+          "(resource) pets > (method) upload_image > (param) image > (variant) 5"
+        ],
+        "childrenParentSchema": "union"
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 0": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 0",
+        "text": "string",
+        "type": {
+          "kind": "TSTypeString"
+        },
+        "typeText": "string",
+        "children": []
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 1": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 1",
+        "text": "ArrayBuffer",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "ArrayBuffer"
+        },
+        "typeText": "ArrayBuffer",
+        "children": []
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 2": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 2",
+        "text": "ArrayBufferView",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "ArrayBufferView"
+        },
+        "typeText": "ArrayBufferView",
+        "children": []
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 3": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 3",
+        "text": "Blob",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "Blob"
+        },
+        "typeText": "Blob",
+        "children": []
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 4": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 4",
+        "text": "DataView",
+        "type": {
+          "kind": "TSTypeReference",
+          "ident": "DataView"
+        },
+        "typeText": "DataView",
+        "children": []
+      },
+      "(resource) pets > (method) upload_image > (param) image > (variant) 5": {
+        "kind": "TSDeclReference",
+        "stainlessPath": "(resource) pets > (method) upload_image > (param) image > (variant) 5",
+        "text": "Uploadable",
         "type": {
           "kind": "TSTypeReference",
           "ident": "Uploadable"
         },
         "typeText": "Uploadable",
-        "optional": false,
-        "nullable": false,
-        "oasRef": "/paths/~1pet~1{petId}~1uploadImage/post/requestBody",
         "children": []
       },
       "(resource) pets > (method) upload_image > (param) query": {

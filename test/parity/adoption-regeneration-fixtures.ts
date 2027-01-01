@@ -12,6 +12,10 @@ import { phase3Owner, referenceCache } from './parity-run-support.js';
 const noReleaseStateReason =
   'The writer is shipped (Python 520-P, Go 520-G), but the pinned tree holds no .release-please-manifest.json and no release-please-config.json, so adoption has no release state to carry across and the release PR has no manifest to continue from; writing them for the test would invent them.';
 
+/** Why isaacus is not adopted yet: both its SDKs were refused (D107) until F46's T4. */
+const isaacusReason =
+  'Builds since 2027-01-01 (F46 T4): its last refused key is honoured. Its parity is not measured yet, so it is not adopted yet.';
+
 /** Who supplies a pin that carries its release files. */
 const releaseStateOwner =
   'Fixture re-pin (M7 close): pin an SDK commit that holds its release-please files, then add it here';
@@ -210,17 +214,18 @@ export const unadoptedFixtures: IUnadoptedFixture[] = [
   },
   {
     fixtureId: 'isaacus-python-12b6674c',
-    reason: 'Refused by later-phase keys (4 Config/NotYetHonoured); re-owned by D107.',
+    reason: isaacusReason,
     owner: phase3Owner,
   },
   {
     fixtureId: 'isaacus-typescript-3c85fd30',
-    reason: 'Refused by later-phase keys (4 Config/NotYetHonoured); re-owned by D107.',
+    reason: isaacusReason,
     owner: phase3Owner,
   },
   {
     fixtureId: 'grid-js-sdk-f876a478',
-    reason: 'Refused (2 Config/NotYetHonoured, 45 Unsupported/NotYetWritten); re-owned by D107.',
+    reason:
+      'Refused (1 Config/NotYetHonoured, 1 Pagination/MissingProperty, 45 Unsupported/NotYetWritten); re-owned by D107.',
     owner: phase3Owner,
   },
 ];

@@ -162,6 +162,22 @@ describe('the Python README and api.md', () => {
     expect(readme).toContain('client.with_options(max_retries=5).cards.replace(');
   });
 
+  it('prints the response_property of the nested_params example, and nothing without one (F46, T4)', async () => {
+    const model = withPythonPackages(await buildFixtureModel(readmeDirectory, ['python']));
+    const renderNested = (responseProperty: string | null): string => {
+      const readmeExamples = model.readmeExamples.map((example) =>
+        example.name === 'nested_params' ? { ...example, responseProperty } : example,
+      );
+      const { content } = readmeFileService.build({ ...model, readmeExamples });
+      return content.split('## Nested params\n')[1]?.split('\n## ')[0] ?? '';
+    };
+
+    expect(renderNested('label')).toMatch(
+      /response = client\.cards\.replace\([\s\S]*\)\nprint\(response\.label\)/u,
+    );
+    expect(renderNested(null)).not.toContain('print(');
+  });
+
   it('writes api.md in the Python form: no title, a Types fence, a Methods line', () => {
     const { content } = apiMdFileService.build(clientCore);
     expect(content.startsWith('# Cards\n')).toBe(true);

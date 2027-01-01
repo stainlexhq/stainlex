@@ -5,10 +5,14 @@ import type {
   IMethodCall,
 } from '@stainlex/writer-kit';
 
+import { defaultResultName } from '../constants/readme-example-names.constant.js';
 import { closingFence, openingFence } from '../constants/readme-fence.constant.js';
 import type { IReadmeOptionExampleText } from '../interfaces/i-readme-option-example-text.js';
 import type { IReadmeSectionContext } from '../interfaces/i-readme-section-context.js';
 import type { IReadmeSlotCall } from '../interfaces/i-readme-slot-call.js';
+
+/** A property name that reads as `.name`; any other reads as `['name']`. */
+const identifierPattern = /^[A-Za-z_$][\w$]*$/;
 
 /** The slot every other slot inherits from. */
 const defaultSlot: ReadmeExampleName = 'default';
@@ -72,6 +76,22 @@ export class ReadmeSnippetService {
   }
 
   /**
+   * Writes the lines that run a call, keep its result (`assign_to`) and log it, or the slot's
+   * `response_property` of it.
+   *
+   * @param slotCall - the slot's call.
+   */
+  renderResultLines(slotCall: IReadmeSlotCall): string[] {
+    const { assignTo, responseProperty } = slotCall.example;
+    const result = assignTo ?? defaultResultName;
+    const access = responseProperty === null ? '' : this.buildPropertyAccess(responseProperty);
+    return [
+      `const ${result} = await ${this.renderCall(slotCall.call)};`,
+      `console.log(${result}${access});`,
+    ];
+  }
+
+  /**
    * Writes the code of a section that sets an option on the client and, when the slot has a call,
    * the same option on one request.
    *
@@ -99,5 +119,14 @@ export class ReadmeSnippetService {
       this.clientConstructionRenderService.build(context.model, text.clientOptions),
       ...perRequest,
     ]);
+  }
+
+  /**
+   * Writes the access to a response property: `.name`, or `['name']` when it is not an identifier.
+   *
+   * @param property - the property's wire name.
+   */
+  private buildPropertyAccess(property: string): string {
+    return identifierPattern.test(property) ? `.${property}` : `['${property}']`;
   }
 }

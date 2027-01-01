@@ -140,6 +140,15 @@ Read from the hash-checked reference cache, no network. H is hypeman-ts `22f83f9
 |---|---|---|
 | H-M7 18 | `api.md` lists the plain-`string` event type of an unconfigured event stream (H-M7 5) under its resource's Types, `InstanceLogsResponse`, after `InstanceListResponse`. The method line shows the event's own type, not `Stream<…>` and not the alias: `logs(id, { ...params }) -> string` and `events(id, { ...params }) -> BuildEvent`. The TypeScript writer follows both, and H-M7 5's source form, for such a method. How Stainless shows a *configured* always-streaming method in `api.md` stays UNCONFIRMED (no pin has one); stainlex keeps `Stream<Event>` there | H `api.md:48,58,197`; `src/resources/instances/instances.ts:128-139,790`; `src/resources/builds.ts:50-61`; config `test/fixtures/config/real/kernel-hypeman-9f6b1712/stainless.yml:98` (no `streaming` block) |
 
+## A `DELETE` that returns nothing (2027-01-01, F46 T3)
+
+Measured, not read: GitHub's Parity job switched H's skipped mock tests on in scratch copies and recorded what both SDKs
+sent (81 requests). H is hypeman-ts `22f83f9d`.
+
+| Row | Observed behaviour | Location |
+|---|---|---|
+| H-M7 19 | A method whose success response has no content sends `Accept: */*`, as the schemaless JSON `DELETE` of CF does (erratum 40-R2). All eight are `DELETE`s: instances, builds, volumes, devices, ingresses, snapshots, images and an instance's snapshot schedule. Go and Python pins do the same, on `DELETE`s too ([Go output observed](go-output-observed-v1.md), `H:volume.go:62-72@8dd4897`; lumaai `generations.py:216,228,237@6360134`). Another verb is UNCONFIRMED; stainlex writes the same there, in all three targets | H's requests, `skipped-tests-result.json` of `hypeman-ts-22f83f9d` |
+
 ## Related
 
 - [TypeScript output observed](typescript-output-observed.md): AN-M2c rows 1 to 10 and every earlier row.

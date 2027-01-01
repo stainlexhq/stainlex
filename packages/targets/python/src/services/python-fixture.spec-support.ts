@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import {
   defaultInitialisms,
   type ICasingModel,
+  type IMethodModel,
   type IModelDefinition,
   type IModelTypeReference,
   type IPropertyModel,
@@ -10,6 +11,7 @@ import {
   type IUnionVariantModel,
   ModelNamingService,
   ModelWireUse,
+  ParameterLocation,
   PrimitiveKind,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -313,6 +315,7 @@ export function graftWebhooks(
  * The skeleton's client around a conformance fixture's `files` resource and models. The fixtures
  * declare no credential, so each method takes the skeleton's security, and the form-urlencoded
  * `forms` resource, which the writer refuses (F15), is left out.
+ * `files.upload` is there twice: as it is, and below a workspace as `upload_scoped` (`scopeUpload`).
  *
  * @param skeleton - the skeleton fixture's model, which names the client.
  * @param fixture - the uploads fixture's model.
@@ -330,9 +333,51 @@ export function graftUploads(skeleton: ISdkModel, fixture: ISdkModel): ISdkModel
       .filter(({ name }) => name === 'files')
       .map((resource) => ({
         ...resource,
-        methods: resource.methods.map((method) => ({ ...method, securityAlternatives })),
+        methods: [
+          ...resource.methods,
+          ...resource.methods
+            .filter(({ name }) => name === 'upload')
+            .map((method) => ({ ...scopeUpload(method), name: 'upload_scoped' })),
+        ].map((method) => ({ ...method, securityAlternatives })),
       })),
     models: fixture.models,
     multipartSettings: fixture.multipartSettings,
+  };
+}
+
+/**
+ * Puts an upload below a workspace, with a header beside it: a keyword path parameter
+ * `workspace_id` (`H resources/workspaces/sessions/messages.py` writes its upload so) and an
+ * optional `X-Trace-Id` header, neither of which is a field of the form.
+ *
+ * @param method - a multipart method.
+ * @returns the method, its path and parameters extended.
+ * @throws Error when the method has no parameter to copy.
+ */
+export function scopeUpload(method: IMethodModel): IMethodModel {
+  const purpose = method.parameters.find(({ name }) => name === 'purpose');
+  if (purpose === undefined) {
+    throw new Error(`method ${method.name} has no purpose`);
+  }
+  return {
+    ...method,
+    path: `/workspaces/{workspace_id}${method.path}`,
+    parameters: [
+      {
+        ...purpose,
+        name: 'workspace_id',
+        wireName: 'workspace_id',
+        location: ParameterLocation.path,
+        isRequired: true,
+      },
+      {
+        ...purpose,
+        name: 'X-Trace-Id',
+        wireName: 'X-Trace-Id',
+        location: ParameterLocation.header,
+        isRequired: false,
+      },
+      ...method.parameters,
+    ],
   };
 }

@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { basename, join, relative } from 'node:path';
 
 import { DiagnosticCollector, diagnosticCatalogue, FailOnThreshold } from '@stainlex/diagnostics';
+import type { IParityFixtureRequest } from '@stainlex/migrate';
 
 import type { BuildService } from '../../packages/core/src/services/build.service.js';
 import { FixtureTier } from './enums/fixture-tier.enum.js';
@@ -29,6 +30,7 @@ import {
   writeResultFile,
 } from './parity-run-support.js';
 import { createPreviewBuildService } from './preview-build-pipeline.js';
+import { recordSkippedTestFixture } from './skipped-test-fixtures.js';
 import { overlayCustomCode } from './typescript-parity-run.js';
 
 /** Each preview target's build service, created on first use. */
@@ -95,7 +97,7 @@ export class PreviewParityRun {
       return { refusal: null, result: null, parityCodes: [], pairingProbe };
     }
     await this.layCustomCode(repositoryPath, headDirectory);
-    const result = await parityRunner.run({
+    const request: IParityFixtureRequest = {
       fixture: this.input.fixtureId,
       target: this.target.targetKey,
       repositoryPath,
@@ -107,14 +109,19 @@ export class PreviewParityRun {
       testToolchain: null,
       resultPath,
       collector,
-    });
+    };
+    const result = await parityRunner.run(request);
     const outcome = restrictToFixtureChecks(
       result,
       collector.list().map(({ code }) => code),
       this.requireRow().checks,
     );
     noteParityResult(resultPath, outcome.result ?? result, this.input.baselineNote);
-    return { ...outcome, pairingProbe };
+    return {
+      ...outcome,
+      pairingProbe,
+      ...(await recordSkippedTestFixture(parityRunner, request)),
+    };
   }
 
   /**

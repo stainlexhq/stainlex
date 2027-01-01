@@ -142,18 +142,16 @@ export class TypeScriptWriter implements ISdkTargetWriter {
   }
 
   /**
-   * Lists the written resources and records their class names for the type scopes, so a `$shared`
-   * model of such a name is written `Shared.<name>` rather than imported beside the class (F21).
+   * Lists the written resources and records them for the type scopes, so a model named like a
+   * resource class is written through its module's namespace (`Shared.<name>`, F21;
+   * `<Resource>API.<name>`, H-M7 7) rather than imported beside the class.
    *
    * @param model - the written SDK model.
    * @returns the written resources, as `ResourceLayoutService.listWrittenResources` lists them.
    */
   private listWrittenResources(model: ISdkModel): IResourceLocation[] {
     const locations = this.parts.resourceLayoutService.listWrittenResources(model);
-    this.parts.typePositionService.recordResourceClassNames(
-      model.models,
-      new Set(locations.map(({ className }) => className)),
-    );
+    this.parts.typePositionService.recordResourceLocations(model.models, locations);
     return locations;
   }
 

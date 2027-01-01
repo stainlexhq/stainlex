@@ -30,10 +30,11 @@ export interface ITypeScope {
    */
   shadowedGlobalNames: ReadonlySet<string>;
   /**
-   * The `$shared` models named like a written resource class, which the file declaring that class
-   * cannot import by name, so the writer names them `Shared.<name>` in every file (F21; U-54).
-   * Empty unless the writer recorded the resource class names for these models
-   * (`TypePositionService.recordResourceClassNames`).
+   * The module namespace of each model named like a written resource class, which the file declaring
+   * that class cannot import by name, so the writer names it `<namespace>.<name>` in every file:
+   * `Shared.<name>` (F21; U-54) or `<Resource>API.<name>` (H-M7 7), as `mapModelNamespaces` decides.
+   * Empty unless the writer recorded the written resources for these models
+   * (`TypePositionService.recordResourceLocations`).
    */
-  sharedNamespaceModelNames: ReadonlySet<string>;
+  modelNamespaces: ReadonlyMap<string, string>;
 }

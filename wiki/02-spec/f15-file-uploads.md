@@ -340,3 +340,24 @@ response of another JSON type (`application/scim+json`) in Go and Python, and fo
 A JSON type is asked for without its `charset`, in every target: a JSON:API server answers 406 to one with a parameter it
 does not know. **Which `Accept` wins:** in Python the method's own over one in the client's `default_headers`, and a call's
 `extra_headers` over both; in Go one set by an option of the client over the method's, and a call's option over both.
+
+**Note, 2027-01-01 (F46 plan, T1): a parameter beside an upload is no form field.** The Python writer put every keyword
+argument of a multipart method in the form, so a path parameter that is not positional (`workspace_id` in
+`/workspaces/{workspace_id}/files`) was sent in the path and again as a form field. It now sends the body's fields alone, sync and
+async. What was checked beside it:
+- Python: a header was never in the form; a query parameter beside a multipart body stays refused
+  (`query and body parameters together`); a raw upload sends its query in the query alone (`python-petstore-v3-shapes.spec.ts`).
+- TypeScript, and the MCP server that calls it, take the path, the query and the headers out of the params before the body. Go
+  tags those fields so that its form encoder skips them, and refuses a query beside a multipart body. The CLI sorts its flags by
+  location. None had the fault.
+
+Specs: `upload-body.service.spec.ts` ("puts only the body fields"), `test_uploads.py` through `python-uploads.process.spec.ts`,
+`file-uploads.acceptance.spec.ts` ("are no form fields"), `go-path-field-scopes.process.spec.ts`.
+
+**Note, 2027-01-01 (F46): a raw body takes text and bytes in TypeScript, not only a file.** The one argument of a body sent as
+its bytes (`binary` and NDJSON) was typed `Uploadable`. hypeman-ts types it `string | ArrayBuffer | ArrayBufferView | Blob | DataView`
+(H-M7 4), so a caller who passes a string or a buffer did not compile. It is now that union **and** `Uploadable`: the pin's own example
+passes `fs.createReadStream(...)`, which its type refuses, and callers of stainlex's SDKs pass files already. So hypeman's two rows
+stay, as a wider type. The runtime already sent each of them as it is. hypeman's is the one raw body a TypeScript pin shows; that NDJSON
+takes the same is UNCONFIRMED. A file in a form is still `Uploadable`. Specs: `file-uploads.acceptance.spec.ts` ("a caller passes a
+raw body as"), `client-base.spec.ts` ("sends a DataView body as it is").

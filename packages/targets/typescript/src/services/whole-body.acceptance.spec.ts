@@ -332,7 +332,9 @@ describe('a whole non-object body beside other params in TypeScript (M2-Q30, CF-
     await client.tags.replaceNamed('p1', { account_id: 'a1', excludes: [{ address: 'x' }] });
 
     expect(tags).toContain('const { account_id: accountID, excludes } = params;');
-    expect(tags).toContain('{ body: excludes, ...options }');
+    expect(tags.replace(/\s+/g, ' ')).toContain(
+      "{ body: excludes, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]) }",
+    );
     expect(stubServer.received).toEqual([
       { method: 'PUT', url: '/accounts/a1/policies/p1/excludes', body: [{ address: 'x' }] },
     ]);

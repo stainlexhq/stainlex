@@ -274,10 +274,15 @@ export class UploadBodyService {
     ];
   }
 
-  /** The copy of the body, the extraction of its files and the multipart `Content-Type`. */
+  /**
+   * The copy of the body, the extraction of its files and the multipart `Content-Type`. The body is the
+   * body fields alone: a keyword path parameter is a keyword argument too, and travels in the path only.
+   */
   private renderMultipart(parts: IResourceMethodParts, upload: IUploadBodyParts): string[] {
     const paths = JSON.stringify(upload.filePaths);
-    const entries = parts.keywordArguments.map(({ name }) => `${JSON.stringify(name)}: ${name}`);
+    const entries = parts.keywordArguments
+      .filter(({ location }) => location === ParameterLocation.body)
+      .map(({ name }) => `${JSON.stringify(name)}: ${name}`);
     const filesVariable = this.toFilesVariable(parts);
     const arrayFormat =
       upload.nonDefaultArrayFormat === null

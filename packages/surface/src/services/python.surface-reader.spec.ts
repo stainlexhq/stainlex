@@ -214,6 +214,21 @@ describe('PythonSurfaceReader on the fixture SDKs', () => {
     expect(paths).not.toContain('DemoClient._internal');
   });
 
+  it('follows a resource declared as an annotated attribute, nested ones too, but no field of a model (F46, T5)', async () => {
+    const surface = await readFixture('annotated-resources');
+
+    expect(surface.symbols.map(({ path }) => path)).toEqual([
+      'DemoClient',
+      'DemoClient#orders',
+      'DemoClient#region',
+      'DemoClient.constructor',
+      'DemoClient.orders.items.list',
+      'DemoClient.orders.retrieve',
+      'Message',
+      'Message#author',
+    ]);
+  });
+
   it('lists a declaration once: members under its own name, aliases as symbols', async () => {
     const paths = (await readFixture('shapes')).symbols.map((symbol) => symbol.path);
 

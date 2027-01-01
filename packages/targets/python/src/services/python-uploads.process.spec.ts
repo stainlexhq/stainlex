@@ -90,6 +90,8 @@ describe('the generated uploads and request bodies, tested offline with pytest (
 
       for (const name of [
         'test_a_multipart_upload_sends_the_file_part_and_the_text_parts',
+        'test_a_path_parameter_and_a_header_beside_an_upload_are_no_form_fields',
+        'test_the_async_twin_sends_a_path_parameter_in_the_path_alone',
         'test_a_path_like_file_is_read_and_named_after_its_file',
         'test_a_call_with_no_file_is_still_multipart',
         'test_an_upload_from_a_stream_is_replayed_by_a_retry',

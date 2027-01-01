@@ -10,12 +10,10 @@ import {
 import type { IComposedTypeSource } from '@stainlex/writer-kit';
 
 import { toParamFormType } from '../constants/param-form-type.constant.js';
-import { listSharedNamespaceModelNames } from '../constants/shared-namespace.constant.js';
-import {
-  reservedTypeNames,
-  sharedNamespaceName,
-} from '../constants/reserved-type-names.constant.js';
+import { mapModelNamespaces } from '../constants/model-namespace.constant.js';
+import { reservedTypeNames } from '../constants/reserved-type-names.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
+import type { IResourceLocation } from '../interfaces/i-resource-location.js';
 import type { ITypeScope } from '../interfaces/i-type-scope.js';
 import type { TypeScriptNamingService } from './typescript-naming.service.js';
 
@@ -35,8 +33,8 @@ import type { TypeScriptNamingService } from './typescript-naming.service.js';
  *
  * The one thing it keeps is a memo of the scopes and Param forms it built, keyed by the SDK model's
  * models array, so each is built once per SDK model however many methods and files ask for it. Each
- * is a pure function of the models and the resource class names the writer records for them
- * (`recordResourceClassNames`, which drops a scope built before), so the memo never changes an
+ * is a pure function of the models and the written resources the writer records for them
+ * (`recordResourceLocations`, which drops a scope built before), so the memo never changes an
  * output. A scope `inspect()` builds before `write()` records them names every model unqualified,
  * which only the written text, not a finding, depends on.
  *
@@ -63,9 +61,9 @@ export class TypePositionService {
     Map<IModelDefinition, IModelDefinition | null>
   >();
 
-  private readonly resourceClassNames = new WeakMap<
+  private readonly resourceLocations = new WeakMap<
     readonly IModelDefinition[],
-    ReadonlySet<string>
+    readonly IResourceLocation[]
   >();
 
   /**
@@ -100,7 +98,7 @@ export class TypePositionService {
       shadowedGlobalNames: new Set(
         reservedTypeNames.filter((name) => models.some((model) => model.name === name)),
       ),
-      sharedNamespaceModelNames: this.listSharedNamespaceModelNames(models),
+      modelNamespaces: this.mapModelNamespaces(models),
     };
     scopes.set(position, built);
     return built;
@@ -136,33 +134,35 @@ export class TypePositionService {
   }
 
   /**
-   * Records the class names of the written resources for an SDK model's models, so every scope built
-   * for them names a `$shared` model of such a name `Shared.<name>` (`sharedNamespaceModelNames`).
-   * The writer records them before it writes a file; a scope already built for the models is dropped.
+   * Records the written resources for an SDK model's models, so every scope built for them names a
+   * model named like a resource class through its module's namespace (`modelNamespaces`). The writer
+   * records them before it writes a file; a scope already built for the models is dropped.
    *
    * @param models - the written SDK model's models.
-   * @param classNames - the class name of every written resource.
+   * @param locations - every written resource.
    */
-  recordResourceClassNames(
+  recordResourceLocations(
     models: readonly IModelDefinition[],
-    classNames: ReadonlySet<string>,
+    locations: readonly IResourceLocation[],
   ): void {
-    this.resourceClassNames.set(models, classNames);
+    this.resourceLocations.set(models, locations);
     this.builtScopes.delete(models);
   }
 
   /**
-   * Names a declared model as a file writes it: `Shared.<name>` for a `$shared` model named like a
-   * written resource class, else its name. A Stainless SDK names every shared model through
-   * `Shared` (grid-js-sdk-417cbde7 `src/resources/beneficial-owners.ts:44`); the writer does so only
-   * where the bare name could clash with that class (F21; U-54: no pin shows the clash).
+   * Names a declared model as a file writes it: `<namespace>.<name>` for a model named like a written
+   * resource class that it could clash with (`mapModelNamespaces`), else its name. A Stainless SDK
+   * names every shared model through `Shared` (grid-js-sdk-417cbde7
+   * `src/resources/beneficial-owners.ts:44`) and a parent's model in a sub-resource's file through the
+   * parent's module (H-M7 7); the writer does so only where the bare name could clash.
    *
    * @param name - the model's name as resolved for its position (`resolveModelName`).
    * @param scope - where the name is written.
    * @returns the name to write.
    */
   qualifyModelName(name: string, scope: ITypeScope): string {
-    return scope.sharedNamespaceModelNames.has(name) ? `${sharedNamespaceName}.${name}` : name;
+    const namespace = scope.modelNamespaces.get(name);
+    return namespace === undefined ? name : `${namespace}.${name}`;
   }
 
   /**
@@ -177,17 +177,14 @@ export class TypePositionService {
   }
 
   /**
-   * Lists the `$shared` models named like a resource class the writer recorded for these models,
-   * which every file names `Shared.<name>` and reaches through the shared file's namespace.
+   * Finds the module namespace of each model named like a resource class the writer recorded for
+   * these models, which every file names the model through.
    *
    * @param models - the SDK model's models.
-   * @returns the model names; none before the writer records the class names.
+   * @returns the namespaces, by model name; none before the writer records the resources.
    */
-  listSharedNamespaceModelNames(models: readonly IModelDefinition[]): ReadonlySet<string> {
-    return listSharedNamespaceModelNames(
-      models,
-      this.resourceClassNames.get(models) ?? new Set<string>(),
-    );
+  mapModelNamespaces(models: readonly IModelDefinition[]): ReadonlyMap<string, string> {
+    return mapModelNamespaces(models, this.resourceLocations.get(models) ?? []);
   }
 
   /**
@@ -512,16 +509,14 @@ export class TypePositionService {
   }
 
   /**
-   * Lists the root of an object's nested name when the root is a model written `Shared.<name>`
-   * (`Order` for `Order.Meta`), so the file writing it imports the shared file's namespace.
+   * Lists the root of an object's nested name when the root is a model written through its
+   * module's namespace (`Order` for `Shared.Order.Meta`), so the file writing it imports that namespace.
    */
   private listQualifiedNestedRootNames(
     reference: IObjectTypeReference,
     scope: ITypeScope,
   ): string[] {
     const [rootName] = reference.nestedName?.parentNames ?? [];
-    return rootName !== undefined && scope.sharedNamespaceModelNames.has(rootName)
-      ? [rootName]
-      : [];
+    return rootName !== undefined && scope.modelNamespaces.has(rootName) ? [rootName] : [];
   }
 }

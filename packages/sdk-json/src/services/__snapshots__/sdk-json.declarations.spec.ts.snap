@@ -8,7 +8,7 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) pets > (method) update_with_form | TSDeclFunction | updateWithForm(petID: number, query: PetUpdateWithFormParams | null | undefined = {}, options?: RequestOptions): APIPromise<Pet>
 (resource) pets > (method) find_by_status | TSDeclFunction | findByStatus(query: PetFindByStatusParams, options?: RequestOptions): APIPromise<PetFindByStatusResponse>
 (resource) pets > (method) find_by_tags | TSDeclFunction | findByTags(query: PetFindByTagsParams, options?: RequestOptions): APIPromise<PetFindByTagsResponse>
-(resource) pets > (method) upload_image | TSDeclFunction | uploadImage(petID: number, image: Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>
+(resource) pets > (method) upload_image | TSDeclFunction | uploadImage(petID: number, image: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>
 (resource) store > (method) inventory | TSDeclFunction | inventory(options?: RequestOptions): APIPromise<StoreInventoryResponse>
 (resource) store.orders > (method) create | TSDeclFunction | create(body: OrderCreateParams | null | undefined = {}, options?: RequestOptions): APIPromise<Order>
 (resource) store.orders > (method) retrieve | TSDeclFunction | retrieve(orderID: number, options?: RequestOptions): APIPromise<Order>
@@ -116,7 +116,13 @@ exports[`petstore-v3 (M20 task 1570) > writes the declarations of every language
 (resource) pets > (method) find_by_tags > (param) query > (property) tags | TSDeclProperty | tags: Array<string>
 (resource) pets > (method) find_by_tags > (response) | TSDeclTypeAlias | type PetFindByTagsResponse = Array<Pet>
 (resource) pets > (method) upload_image > (param) petID | TSDeclProperty | petID: number
-(resource) pets > (method) upload_image > (param) image | TSDeclProperty | image: Uploadable
+(resource) pets > (method) upload_image > (param) image | TSDeclProperty | image: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable
+(resource) pets > (method) upload_image > (param) image > (variant) 0 | TSDeclReference | string
+(resource) pets > (method) upload_image > (param) image > (variant) 1 | TSDeclReference | ArrayBuffer
+(resource) pets > (method) upload_image > (param) image > (variant) 2 | TSDeclReference | ArrayBufferView
+(resource) pets > (method) upload_image > (param) image > (variant) 3 | TSDeclReference | Blob
+(resource) pets > (method) upload_image > (param) image > (variant) 4 | TSDeclReference | DataView
+(resource) pets > (method) upload_image > (param) image > (variant) 5 | TSDeclReference | Uploadable
 (resource) pets > (method) upload_image > (param) query | TSDeclProperty | query: PetUploadImageParams | null | undefined
 (resource) pets > (method) upload_image > (param) query > (property) additionalMetadata | TSDeclProperty | additionalMetadata?: string
 (resource) pets > (method) upload_image > (response) | TSDeclReference | APIResponse

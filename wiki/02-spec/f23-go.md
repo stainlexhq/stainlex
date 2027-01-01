@@ -22,7 +22,7 @@ open_in_later_phase:
     reason: no pinned Go SDK shows one; the refusal stays by the user decision of 2026-12-06 (M7 close triage B-6, D116 and D119), and hypeman-go's regeneration 7 takes an optional query flag in its place (F46, 2026-12-08)
   - criterion: Acceptance 3, the wire-equality part on hypeman (check 3)
     owner: phase 4
-    reason: re-check on new evidence (D108, 2026-12-06)
+    reason: D108 (2026-12-05); new evidence of 2027-01-01, hypeman-go's switched-on mock tests send requests and none differs (F46's note of that date); the entry stays until D108 is closed by a decision
   - criterion: A top-level array response (refused); when written, return `m18-breaking-parity`'s SC 10b2 to the evaluation's array-of-strings response
     owner: phase 4
     reason: follow-up of M18 task 1360 (the F23 notes, 2026-12-23)

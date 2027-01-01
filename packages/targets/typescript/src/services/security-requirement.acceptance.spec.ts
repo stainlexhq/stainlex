@@ -474,8 +474,8 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
       options: [nullableTokenOption, nullableKeyOption],
     });
 
-    expect(contentOf(files, 'src/resources/pings.ts')).toContain(
-      "this._client.get('/pings', { ...options, __security: { bearerAuth: true } })",
+    expect(contentOf(files, 'src/resources/pings.ts').replace(/\s+/g, ' ')).toContain(
+      "this._client.get('/pings', { ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), __security: { bearerAuth: true }, })",
     );
   });
 
@@ -486,8 +486,8 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
       options: [nullableQueryKeyOption],
     });
 
-    expect(contentOf(files, 'src/resources/pings.ts')).toContain(
-      '{ ...options, __security: [{}, { apiKeyAuth: true }] }',
+    expect(contentOf(files, 'src/resources/pings.ts').replace(/\s+/g, ' ')).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), __security: [{}, { apiKeyAuth: true }], }",
     );
   });
 
@@ -497,7 +497,9 @@ describe('per-endpoint security in TypeScript (F11 contract 5)', () => {
       options: [nullableTokenOption],
     });
 
-    expect(contentOf(files, 'src/resources/pings.ts')).toContain('{ ...options, __security: {} }');
+    expect(contentOf(files, 'src/resources/pings.ts').replace(/\s+/g, ' ')).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), __security: {}, }",
+    );
   });
 
   it('a scheme the spec does not define stays in its alternative, so it is never read as {}', async () => {
@@ -671,8 +673,8 @@ describe('OAuth2 client credentials in TypeScript (F11 contract 6, task 45)', ()
     });
 
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
-    expect(contentOf(files, 'src/resources/pings.ts')).toContain(
-      "{ ...options, __security: { oAuth: ['read'] } }",
+    expect(contentOf(files, 'src/resources/pings.ts').replace(/\s+/g, ' ')).toContain(
+      "{ ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), __security: { oAuth: ['read'] }, }",
     );
     expect(contentOf(files, 'src/client.ts')).toContain(".get('oAuth');");
   });

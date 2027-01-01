@@ -99,6 +99,18 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [metadata], properties: { metadata: { type: object, properties: { main_module: { type: string } } }, script: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /workspaces/{workspace_id}/files:
+    post:
+      parameters:
+        - { name: workspace_id, in: path, required: true, schema: { type: string } }
+        - { name: dry_run, in: query, schema: { type: boolean } }
+        - { name: X-Trace-Id, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, title: { type: string } } }
+      responses: { '204': { description: ok } }
   /convert:
     post:
       requestBody:
@@ -195,6 +207,7 @@ paths:
 /** The methods every build binds; `/jsonl` and `/optional-lines` are bound only by the build that checks its refusal. */
 const uploadsMethods = [
   '      upload: post /files',
+  '      upload_scoped: { endpoint: "post /workspaces/{workspace_id}/files", positional_params: [] }',
   '      download: get /files/{file_id}/content',
   '      read_script: get /scripts/content',
   '      put_object: put /objects/{key}',
@@ -440,16 +453,39 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(test).toContain("test.skip('putWorker: only required params'");
   });
 
-  it('an octet-stream body is body: Uploadable with its Content-Type', async () => {
+  it('hypeman-ts-22f83f9d createFromArchive: an octet-stream body takes text, bytes, a Blob or an Uploadable, with its Content-Type (H-M7 4)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
     expect(resource).toContain(
-      'putRaw(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+      'putRaw(body: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/octet-stream' }, options?.headers]) }",
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/octet-stream', Accept: '*/*' }, options?.headers]) }",
     );
+  });
+
+  it('hypeman-ts-22f83f9d createFromArchive: a caller passes a raw body as a string, a buffer, a view, a Blob or a file', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const caller: IOutputFile = {
+      path: 'src/caller.ts',
+      content: `import type Client from './index';
+export async function send(client: Client, file: File, view: DataView): Promise<void> {
+  await client.files.putRaw('text');
+  await client.files.putRaw(new ArrayBuffer(1));
+  await client.files.putRaw(new Uint8Array(1));
+  await client.files.putRaw(view);
+  await client.files.putRaw(new Blob(['text']));
+  await client.files.putRaw(file);
+  await client.files.putRaw(new Response('text'));
+}
+`,
+    };
+
+    expect(compileStrictly([...files, caller], temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('a text/plain response is APIPromise<string>, and a text/plain body is body: string', async () => {
@@ -464,7 +500,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       'writeNote(body: string, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "buildHeaders([{ 'Content-Type': 'text/plain' }, options?.headers])",
+      "buildHeaders([{ 'Content-Type': 'text/plain', Accept: '*/*' }, options?.headers])",
     );
   });
 
@@ -474,22 +510,22 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
 
     expect(resource).toContain('body: stringifyQuery(body, queryFormat)');
     expect(resource).toContain(
-      "buildHeaders([{ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers])",
+      "buildHeaders([{ 'Content-Type': 'application/x-www-form-urlencoded', Accept: '*/*' }, options?.headers])",
     );
     expect(resource).toContain(
       "import { queryFormat, stringifyQuery } from '../internal/utils/query';",
     );
   });
 
-  it('an ndjson body is body: Uploadable sent raw with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
+  it('an ndjson body is sent raw, and takes what an octet-stream one does, with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
     expect(resource).toContain(
-      'lines(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+      'lines(body: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson' }, options?.headers]) }",
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson', Accept: '*/*' }, options?.headers]) }",
     );
   });
 
@@ -614,6 +650,26 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
   });
 
+  it('a path, a query and a header parameter beside an upload are no form fields (F46, T1)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const script = [
+      'let sent;',
+      'const fetch = async (url, init) => {',
+      "  sent = [new URL(url).pathname + new URL(url).search, new Headers(init.headers).get('x-trace-id'), [...init.body.keys()].join()].join(' ');",
+      '  return new Response(null, { status: 204 });',
+      '};',
+      'const Client = sdk.default.default ?? sdk.default;',
+      "const client = new Client({ token: 't', fetch, maxRetries: 0 });",
+      "const file = await sdk.toFile(Buffer.from('x'), 'a.txt');",
+      "await client.files.uploadScoped({ workspace_id: 'w1', dry_run: true, 'X-Trace-Id': 't1', file, title: 'a' });",
+      'process.stdout.write(sent);',
+    ].join(' ');
+
+    expect(runWithSdk(buildCommonJs(files), script)).toBe(
+      '/workspaces/w1/files?dry_run=true t1 file,title',
+    );
+  });
+
   it('a $client method with a positional file imports Uploadable into client.ts, and compiles', async () => {
     const model = await buildModel([], [...clientMethods, '      replace_avatar: put /avatar']);
     const files = await typeScriptWriter.write(model, context);
@@ -631,7 +687,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     const files = await typeScriptWriter.write(await buildModel(), context);
 
     expect(squash(contentOf(files, 'src/client.ts'))).toContain(
-      'multipartFormRequestOptions({ body, ...options }, this)',
+      "multipartFormRequestOptions({ body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]) }, this)",
     );
     // `upload_avatar`'s file sits inside its params, whose type is in `top-level.ts`.
     expect(contentOf(files, 'src/client.ts')).not.toContain('type Uploadable');

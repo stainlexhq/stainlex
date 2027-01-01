@@ -39,6 +39,14 @@ targets:
   typescript: { package_name: acme }
 `;
 /**
+ * The acme config with the model `cards` of `accounts`, which `accounts.cards.retrieve` returns:
+ * hypeman's `SnapshotSchedule` beside `instances.snapshot_schedule` (H-M7 7).
+ */
+const subresourceReturnConfig = clashConfig.replace(
+  'models: { cards: BankAccount }',
+  'models: { cards: Card }',
+);
+/**
  * The acme config with a model `accounts` declared in the resource `accounts`, whose class is
  * `Accounts`: hypeman's `Resources` beside the resource `resources` (H-M7 7).
  */
@@ -252,26 +260,54 @@ function contentOf(files: readonly IOutputFile[], path: string): string {
 }
 
 describe('a declared model named like a sub-resource class (F7, M5c task 494)', () => {
-  it('takes the Name/Collision fallback, which names the model and the class, instead of failing tsc', async () => {
-    const { files, diagnostics } = await buildFixture();
+  it('hypeman-ts-22f83f9d SnapshotSchedule2: the model keeps its name in the parent, the class is neither assigned nor exported there, and the class file names the model through the parent module, as H does', async () => {
+    const { files, diagnostics } = await buildFixture(subresourceReturnConfig);
 
-    expect(
-      diagnostics
-        .filter(({ code }) => code === 'Name/Collision')
-        .map(({ severity, message }) => [severity, message]),
-    ).toEqual([
-      [
-        'warning',
-        'The model accounts.cards would be named Cards, which is also the class name of a resource under accounts, so it is named Cards2.',
-      ],
-    ]);
-    expect(contentOf(files, 'src/resources/accounts/accounts.ts')).toMatch(
-      /export interface Cards2 \{/,
-    );
-    expect(contentOf(files, 'src/resources/accounts/cards.ts')).toMatch(
-      /export class Cards extends/,
-    );
+    expect(diagnostics.filter(({ code }) => code === 'Name/Collision')).toEqual([]);
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
+    expect(accountsFile).toMatch(/^export interface Cards \{$/m);
+    expect(accountsFile).toContain('cards: CardsAPI.Cards = new CardsAPI.Cards(this._client);');
+    expect(accountsFile).toContain('type Cards as Cards');
+    expect(accountsFile).not.toContain('Accounts.Cards = CardsAPI.Cards;');
+    expect(accountsFile).not.toContain('export import Cards =');
+    const cardsFile = contentOf(files, 'src/resources/accounts/cards.ts');
+    expect(cardsFile).toMatch(/^export class Cards extends APIResource \{$/m);
+    expect(cardsFile).toContain("import * as AccountsAPI from './accounts';");
+    expect(cardsFile).toContain('APIPromise<AccountsAPI.Cards>');
+    expect(contentOf(files, 'src/resources/accounts/index.ts')).not.toMatch(/\{ Cards\b/);
     expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it('with enable_treeshaking, a model named like a sub-resource class keeps its name too, and the SDK compiles', async () => {
+    const { files } = await buildFixture(
+      subresourceReturnConfig.replace(
+        'package_name: acme }',
+        'package_name: acme, options: { enable_treeshaking: true } }',
+      ),
+    );
+
+    const accountsFile = contentOf(files, 'src/resources/accounts/accounts.ts');
+    expect(accountsFile).toContain('Accounts.BaseCards = CardsAPI.BaseCards;');
+    expect(accountsFile).not.toContain('Accounts.Cards = CardsAPI.Cards;');
+    expect(compileStrictly(files, temporaryDirectory)).toEqual({ status: 0, output: '' });
+  });
+
+  it("hypeman-ts-22f83f9d SnapshotSchedule2: a caller's types name the model Acme.Cards and Acme.Accounts.Cards, and what the sub-resource returns is that model", async () => {
+    const { files } = await buildFixture(subresourceReturnConfig);
+    const caller: IOutputFile = {
+      path: 'src/caller.ts',
+      content: `import Acme from './index';
+export async function readCard(client: Acme): Promise<Acme.Cards> {
+  const nested: Acme.Accounts.Cards = await client.accounts.cards.retrieve('card');
+  return nested;
+}
+`,
+    };
+
+    expect(compileStrictly([...files, caller], temporaryDirectory)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('hypeman-ts-22f83f9d Resources2: a model named like its own resource class keeps its name; the class and the interface merge, and the class is not assigned to the client, as H does', async () => {

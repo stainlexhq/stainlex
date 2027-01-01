@@ -9,7 +9,7 @@ stainless_keys: [targets.typescript, targets.typescript.package_name, targets.ty
 open_in_later_phase:
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
-    reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; its check 2 had 61 rows on 2027-01-01 (D124), now classed by kind, of which 50 are expected after that day's mends (the note of that date)
 ---
 
 # F21 — TypeScript target
@@ -210,3 +210,30 @@ does (observed H-M7 1).
   difference, and closed, by [D272](../06-decisions/decision-log-phase-3-v2.md).
 
 **Note, 2027-01-01 (acceptance 1, the Deno row): the cause is Deno's, and the SDK now copes with it.** The full Deno row passes (142 passed, 0 failed, 16 excepted), so the open entry is removed. The proof is in the [status notes](f21-typescript-status.md).
+
+**Note, 2027-01-01 (F46 T3): a method with no response content sends `Accept: */*`.** It sent the runtime's default,
+`application/json`. hypeman-ts sends `*/*` on all eight of its `DELETE`s that return nothing
+([H-M7 19](../03-stainless-reference/typescript-output-observed-2.md)), and our Go and Python SDKs did already; the CLI sends
+through the Go SDK and the MCP server through this one. The rule is `resolveAcceptMediaType`, for every verb (UNCONFIRMED on
+any but `DELETE`). An `Accept` given with the call still wins; one in the client's default headers does not, as with every
+`Accept` a method writes (T12) and as in Python. Spec: `request-placement.acceptance.spec.ts`, "a response with no
+content is asked for with Accept: */*".
+
+**Acceptance 4, where it stands (2027-01-01).** Not met. On hypeman-ts, the one tier A TypeScript SDK with a measured verdict,
+check 1 passes with 0 and check 2 has 61 rows. Of the 81 requests its switched-on mock tests send, 8 differed, all by the
+`Accept` above; the next parity run has to show 0. isaacus builds now and is not measured yet; grid is refused (D107).
+
+**Note, 2027-01-01 (F46, second measurement at `c97e1ec96`): two kinds of hypeman's rows broke a caller's code, and are mended.**
+- **A model named like a sub-resource class of its resource keeps its name** (H-M7 7: `SnapshotSchedule` beside
+  `instances.snapshot_schedule`; it was `SnapshotSchedule2`). This replaces "is still renamed" in the round 4b note above. The
+  parent's namespace and index export the type; the class is neither assigned nor exported there (that the directory's own `index.ts`
+  leaves the class out is a choice, UNCONFIRMED), and every file names the model through the parent's module, as
+  `InstancesAPI.SnapshotSchedule` (`mapModelNamespaces`, the rule `Shared.<name>` already had). The SDK model decides it
+  (`isNameKeptBesideClass`), so Python and the other targets keep the name too; Python's class is `<Name>Resource` and never clashes.
+  The model is still renamed when another resource has the class name of its resource, as their modules would share one name. Specs:
+  `resource-class-clash.spec.ts`, `subresource-class-clash.acceptance.spec.ts`, `streaming.acceptance.spec.ts` ("imports its own module once").
+- **A raw body takes what the pin's does** ([F15](f15-file-uploads.md), H-M7 4).
+
+Acceptance 4 stays open: 61 rows were measured, 50 are expected next (none of them was seen to break ordinary calls). The requests are
+equal: 81 sent by the switched-on tests, 0 differ. isaacus-ts was measured for the first time: check 2 has 23 rows, all of them
+of the newer runtime; its 2 rows of check 1 were the harness's ([F46](f46-stainless-migration.md)).

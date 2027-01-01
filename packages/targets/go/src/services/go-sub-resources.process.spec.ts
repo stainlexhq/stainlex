@@ -591,18 +591,29 @@ describe('sub-resources on the Go surfaces (M7 task 636 B2, GH1, GA1)', () => {
   );
 
   it.each([
-    ['declared on the parent, as H writes it (v2)', 'parent-class-named', parentClassNamedConfig],
-    ['declared on the sub-resource, as K writes it (v1)', 'own-class-named', ownClassNamedConfig],
+    // The SDK model keeps the first name itself (H-M7 7) and renames the second, which Go gives back.
+    [
+      'declared on the parent, as H writes it (v2)',
+      'parent-class-named',
+      parentClassNamedConfig,
+      'VolumeTag',
+    ],
+    [
+      'declared on the sub-resource, as K writes it (v1)',
+      'own-class-named',
+      ownClassNamedConfig,
+      'VolumeTag2',
+    ],
   ])(
     'keeps the name of a model named like a sub-resource class, %s (task 639 Go 4d)',
     { timeout: goColdBuildTimeoutMs },
-    async (_shape, name, configYaml) => {
+    async (_shape, name, configYaml, modelName) => {
       requireGoModuleCache(repositoryRoot);
       const model = await buildModel(v1Spec, configYaml);
 
       const files = await writeAndRun(model, name, classNamedGoTest);
 
-      expect(model.models.map((definition) => definition.name)).toContain('VolumeTag2');
+      expect(model.models.map((definition) => definition.name)).toContain(modelName);
       const sources = files.map(({ content }) => content).join('\n');
       expect(sources).toContain('type VolumeTag struct {');
       expect(sources).toMatch(

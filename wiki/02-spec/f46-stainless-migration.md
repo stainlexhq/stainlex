@@ -7,15 +7,21 @@ phase: 2
 depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: Acceptance 3 wire-equality part on hypeman (check 3), and F21 acceptance 4
+  - criterion: Acceptance 3 on TypeScript, and F21 acceptance 4
     owner: phase 4
-    reason: D108; the baseline's tests send no request (H6), so a wire comparison proves nothing; checks 1 and 2 are where hypeman closes
-  - criterion: Fixtures refused by later-phase keys (isaacus TypeScript and Python, honcho, grid)
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; check 2 had 61 rows on 2027-01-01 (D124), classed by kind since, and 50 are expected after that day's mends
+  - criterion: isaacus TypeScript and Python, check 2, and a check 3 with requests in it
     owner: phase 4
-    reason: D107; the refusals are kept (P1) and acceptance closes on the fixtures that build
-  - criterion: Acceptance 3 on the Go fixtures and on the tier B baselines
+    reason: both build and were measured on 2027-01-01 (23 and 2 rows, all of a newer runtime); their baselines' tests send no request; whether such rows may be accepted is an open question for the owner
+  - criterion: honcho, check 2
     owner: phase 4
-    reason: hypeman-go is [0, 0, 1], its check 3 row phase 3 (D108); onebusaway-go's 7 check 2 rows are a measured runtime-generation difference (D120); anthropic-ts check 1 (D111) and anthropic-go (D112)
+    reason: it builds, passes checks 1 and 3 and has 17 rows; whether added optional arguments of a newer runtime may be accepted as lumaai's were (D109) is an open question for the owner
+  - criterion: grid, refused by later-phase keys and unwritten shapes
+    owner: phase 4
+    reason: D107; the refusal is kept (P1)
+  - criterion: Acceptance 3 on the tier B baselines
+    owner: phase 4
+    reason: anthropic-ts check 1 (D111) and anthropic-go (D112); whether tier B is a condition of this page is an open question for the owner
 ---
 
 # F46 — Stainless migration
@@ -249,3 +255,55 @@ and `adopt`. After the import only `stainlex.yml` is read ([F2](f02-config-file.
 so. The import keeps every key, so a project builds the same SDK before and after it (only
 `config_hash` in `.stats.yml` changes, since the schema comment is part of the hashed bytes), and `diff --breaking` across the
 commit that moves the files reports nothing (`import-build-compare.process.spec.ts`, task 1529).
+
+**Note, 2027-01-01 (T1, T5, T2, T4 and T3 of the closing plan).** Mended, each proved by a spec; the parity numbers are to be
+measured by GitHub's Parity job, so none is claimed here (measured since: the next note):
+- **A fault of the Python SDK** that honcho's requests showed: an upload sent its path parameter as a form field too
+  ([F15](f15-file-uploads.md), T1).
+- **Two rows of the measuring tool**, not of an SDK: `interface{}` against `any` in Go (T2), and the resources an older Python
+  client declares as annotated attributes (T5) ([F41](f41-breaking-change-detection.md)).
+- **isaacus's last refused key**, `readme.example_requests.nested_params.response_property` (T4,
+  [F34](f34-readme-and-repo-scaffolding.md)).
+- **Hypeman's requests can be compared** (T3; D108 stays until the numbers are read). `ParityRunnerService.recordSkippedTests`
+  switches the baseline's skipped mock tests on in the scratch copies alone, runs them on both SDKs, and writes
+  `skipped-tests-result.json` with the number of requests. Check 1 and the recorded verdicts still read the tests as the baseline
+  has them. It throws `WireRecordingUnavailableException` when no test was skipped or nothing was sent, so an empty recording never
+  passes; a test that fails on both SDKs is listed and is no difference. Spec: `parity-runner.skipped-tests.spec.ts`.
+
+**Status note, 2027-01-01: what GitHub's Parity job measured at `6fa38e6b9`.** Counts are `[check 1, check 2, check 3]`. They are in
+[output parity, 2](../04-migration/output-parity-2.md), and the page stays `in-progress`:
+- **hypeman-go** `[0, 0, 1]`: the one row is still the empty recording of its skipped tests (D108). Switched on, those tests send
+  requests, and **none differs**.
+- **hypeman-ts** `[0, 61, 1]`: switched on, its tests send 81 requests and 8 differ, all by `Accept` on a `DELETE` that returns nothing.
+  Mended since ([F21](f21-typescript.md)); the next run has to show 0. One of those tests fails on both SDKs, so it counts for nothing.
+- **honcho** passes check 3 (30 rows before). Check 2 still fails; its count was not printed (91 before).
+- **onebusaway-go** `[0, 0, 0]`, so no row rests on D120 any more.
+- **isaacus**, Python and TypeScript, builds and is refused by nothing. Its checks are not measured: the run stopped at the
+  refusal it expected. The expectations hold no count, so the next run fails on it and prints what to record.
+
+Per acceptance criterion:
+1. **Met.** `migrate` lists every key and the build reads an unchanged config (status note of 2026-12-06; its one open item, the mapped clone, closed by D110).
+2. **Met** on constructed layouts of hypeman-ts, lumaai-python and hypeman-go: 0 custom lines lost over 10 regenerations
+   (`m7-regeneration.spec.ts`, green in this run).
+3. **Open.** Go: hypeman-go has 0 public-API test failures, 0 surface rows and 0 differing requests. Python: lumaai-python under D109, and
+   honcho with 0 failures in checks 1 and 3. TypeScript: hypeman-ts has 0 public-API test failures (check 1), but 61 surface rows that nobody
+   has classed (D124).
+4. **Met** on the same three (D118; `m7-release-continuation.spec.ts` and its `-prerelease` twin, green in this run).
+5. **Met** (the hosted-reference check in the adopt acceptance spec, tasks 625 and 628).
+
+**Open questions for the owner.** None is decided here:
+1. Success metric M4 for Go asks for three SDKs, and one public Go SDK has both its spec and its config verifiable (ON-12). Keep three, or
+   take every verifiable one?
+2. Does M4 count check 1 alone, as [the metric](../00-orientation/success-metric.md) says, or all three checks, as D121 counts?
+3. May honcho's added optional arguments of a newer runtime be accepted, as lumaai's were (D109)?
+4. Are Anthropic's tier B baselines (D111, D112) a condition of this page?
+
+**Status note, 2027-01-01, later: what GitHub's Parity job measured at `c97e1ec96`.** The page stays `in-progress`.
+- **hypeman-ts** `[0, 61, 1]`; switched on, its tests send 81 requests and **none differs**. Two kinds of the 61 rows broke a caller's code
+  and are mended ([F21](f21-typescript.md), the note of this date). Expected next, not measured: `[0, 50, 1]`.
+- **honcho** `[0, 17, 0]`: 10 optional arguments of the client and the streams, 6 of `model_dump` and `model_dump_json`, 1 added export.
+- **isaacus, Python** `[0, 2, 1]`: the streams' optional `options`; its baseline's tests send no request.
+- **isaacus, TypeScript** `[2, 23, not run]`. The 2 were the harness's: `createTypescriptWriterCheck` also ran the two commands that check
+  the MCP server's package, which need the folder `CheckWorkspaceService` prepares. It leaves them out now, as the product's own
+  `listSdkCheckCommands` does, and the SDK's compile of the old tests is kept. Spec: `parity-typescript-writer-check.spec.ts`. Expected
+  next, not measured: `[0, 23, 1]`.

@@ -16,4 +16,10 @@ export interface IParityTestChecks {
    * and never as differences. Empty when none.
    */
   failingOnBaseline: string[];
+  /**
+   * How many requests the baseline's suite sent, which a recording of switched-on tests names
+   * (`ParityRunnerService.recordSkippedTests`); absent when the suite did not run and in every other
+   * result.
+   */
+  baselineRequestCount?: number;
 }

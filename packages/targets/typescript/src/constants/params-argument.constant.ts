@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IModelTypeReference,
   type IParameterModel,
+  isParameterRequiredInSignature,
   isParamsField,
   isPositionalArgument,
   type IUnionTypeReference,
@@ -246,6 +247,31 @@ export const resolveParamsArgument = (subject: string, method: IMethodModel): st
   }
   return argument;
 };
+
+/**
+ * Writes a method's positional arguments. One the caller may leave out is `name?: T`, or
+ * `name: T | undefined` before a required argument, which TypeScript does not allow after `?`.
+ *
+ * @param parameters - the positional parameters, in order.
+ * @param isParamsRequired - whether the params argument, which follows them, is required.
+ * @param describe - gives a parameter's argument name and its type, as TypeScript.
+ * @returns the arguments, in order.
+ */
+export const renderPositionalSignature = (
+  parameters: readonly IParameterModel[],
+  isParamsRequired: boolean,
+  describe: (parameter: IParameterModel) => readonly [string, string],
+): string[] =>
+  parameters.map((parameter, index) => {
+    const [name, type] = describe(parameter);
+    if (isParameterRequiredInSignature(parameter)) {
+      return `${name}: ${type}`;
+    }
+    const isRequiredLater =
+      isParamsRequired ||
+      parameters.slice(index + 1).some((later) => isParameterRequiredInSignature(later));
+    return isRequiredLater ? `${name}: ${type} | undefined` : `${name}?: ${type}`;
+  });
 
 /**
  * Writes a method's params argument. It defaults to `{}` when the caller need not pass it, and then

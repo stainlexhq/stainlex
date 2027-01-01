@@ -15,8 +15,8 @@ export interface IModelDefinition {
   name: string;
   /**
    * The type name the model had before the SDK model renamed it for sharing a resource class's name
-   * (`ModelDeclarationService.renameClassClashes`), for example `SnapshotSchedule` for a `name` of
-   * `SnapshotSchedule2`; `null` when it was not renamed. Read by a target whose resource classes
+   * (`ModelDeclarationService.renameClassClashes`), for example `ChannelData` for a `name` of
+   * `ChannelData2`; `null` when it was not renamed. Read by a target whose resource classes
    * never take a model's name, so it writes the model under this name (Go, task 639 Go 4d).
    */
   nameBeforeClassRename: string | null;

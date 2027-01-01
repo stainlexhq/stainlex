@@ -165,7 +165,8 @@ export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
   }
 
   /**
-   * Writes the nested-params section from the `nested_params` slot's call.
+   * Writes the nested-params section from the `nested_params` slot's call, its result logged when
+   * the slot has a `response_property`, as Python's section prints it (the form is UNCONFIRMED).
    *
    * @param context - the section context.
    * @returns the section, or `null` when the config sets no `nested_params` slot.
@@ -178,9 +179,11 @@ export class ReadmeAdvancedSectionService implements IReadmeSectionSource {
     return [
       '### Nested params',
       'Parameters that are objects or arrays are written as plain object and array literals, and the compiler checks them against the method.',
-      this.readmeSnippetService.fence([
-        `await ${this.readmeSnippetService.renderCall(slotCall.call)};`,
-      ]),
+      this.readmeSnippetService.fence(
+        slotCall.example.responseProperty === null
+          ? [`await ${this.readmeSnippetService.renderCall(slotCall.call)};`]
+          : this.readmeSnippetService.renderResultLines(slotCall),
+      ),
     ].join('\n\n');
   }
 

@@ -25,6 +25,10 @@ import type { TypePositionService } from './type-position.service.js';
  *   already uses (`export import Cards = CardsAPI.Cards;`, `export type Card = CardsAPI.Card;`), the
  *   form the client namespace takes (ruling OD-56), rather than the reference's named imports: no
  *   name of the child's can clash with one the parent's file declares.
+ * - A sub-resource class named like one of the resource's own types is neither set on the resource's
+ *   class nor re-exported: the name stays the type's, as hypeman-ts keeps `Instances.SnapshotSchedule`
+ *   the model (`src/resources/instances/instances.ts:670,1136-1195`, H-M7 7). The sub-resource's own
+ *   types still are, and the class is reached as `client.instances.snapshotSchedule`.
  * - Only direct sub-resources are re-exported; a grandchild is reached through its parent, as
  *   `Beta.Messages.Batches` is in the reference SDK.
  */
@@ -92,7 +96,7 @@ export class ResourceNamespaceService {
     model: ISdkModel,
   ): ITypeScriptDeclaration[] {
     return children.flatMap(({ className }) =>
-      this.listChildClassNames(className, model).map((childClassName) => ({
+      this.listChildClassNames(className, location, model).map((childClassName) => ({
         kind: TypeScriptDeclarationKind.assignment,
         name: `${location.className}.${childClassName}`,
         isExported: false,
@@ -104,9 +108,20 @@ export class ResourceNamespaceService {
     );
   }
 
-  /** Names the classes a parent carries for a sub-resource: its class, and with tree shaking its base. */
-  private listChildClassNames(className: string, model: ISdkModel): string[] {
-    return model.client.isTreeShakable ? [className, toBaseClassName(className)] : [className];
+  /**
+   * Names the classes a parent carries for a sub-resource: its class, and with tree shaking its base.
+   * One named like a type of the parent's own is left out.
+   *
+   * @param className - the sub-resource's class.
+   * @param parent - the resource that holds the sub-resource.
+   * @param model - the SDK model.
+   * @returns the class names, in order.
+   */
+  listChildClassNames(className: string, parent: IResourceLocation, model: ISdkModel): string[] {
+    const ownTypeNames = this.listExportedTypeNames(parent, model);
+    return [className, ...(model.client.isTreeShakable ? [toBaseClassName(className)] : [])].filter(
+      (name) => !ownTypeNames.includes(name),
+    );
   }
 
   /**
@@ -147,21 +162,25 @@ export class ResourceNamespaceService {
       heritage: null,
       members: [
         { docComment: null, code: `export { ${exported} };` },
-        ...children.map((child) => this.buildSubresourceExports(child, model)),
+        ...children.map((child) => this.buildSubresourceExports(child, location, model)),
       ],
       initializer: null,
     };
   }
 
-  /** Re-exports one sub-resource: its class, then each type its file exports. */
-  private buildSubresourceExports(child: IResourceLocation, model: ISdkModel): ITypeScriptMember {
+  /** Re-exports one sub-resource: its class (`listChildClassNames`), then each type its file exports. */
+  private buildSubresourceExports(
+    child: IResourceLocation,
+    parent: IResourceLocation,
+    model: ISdkModel,
+  ): ITypeScriptMember {
     const { className } = child;
     const importName = toModuleAlias(className);
     const fileOnlyTypeNames = this.listFileOnlyTypeNames(child);
     return {
       docComment: null,
       code: [
-        ...this.listChildClassNames(className, model).map(
+        ...this.listChildClassNames(className, parent, model).map(
           (childClassName) => `export import ${childClassName} = ${importName}.${childClassName};`,
         ),
         ...this.listExportedTypeNames(child, model)

@@ -86,7 +86,7 @@ function listCollisions(diagnostics: readonly IDiagnostic[]): string[] {
 }
 
 describe('resource class names in the type-name scope (F7, M5c task 494)', () => {
-  it('renames a model named like a sub-resource class, with Name/Collision, and keeps the class', async () => {
+  it('hypeman-ts-22f83f9d SnapshotSchedule2: keeps the name of a model named like a sub-resource class of its own resource, as H and hypeman-go do', async () => {
     const { model, diagnostics } = await buildInlineSdkModel(
       specYaml,
       buildConfig(`  accounts:
@@ -100,8 +100,34 @@ describe('resource class names in the type-name scope (F7, M5c task 494)', () =>
 `),
     );
 
-    expect(listModelNames(model)).toEqual(['Cards2']);
+    expect(listModelNames(model)).toEqual(['Cards']);
     expect(model.resources[0]?.subresources.map(({ name }) => name)).toEqual(['cards']);
+    expect(model.models[0]?.nameBeforeClassRename).toBeNull();
+    expect(listCollisions(diagnostics)).toEqual([]);
+  });
+
+  it('still renames it when another resource has the class name of its resource, since a file could not tell their modules apart', async () => {
+    const { model, diagnostics } = await buildInlineSdkModel(
+      specYaml,
+      buildConfig(`  accounts:
+    models: { cards: Account }
+    methods:
+      retrieve: get /accounts/{id}
+    subresources:
+      cards:
+        methods:
+          retrieve: get /cards/{id}
+  policies:
+    methods:
+      retrieve: get /policies/{id}
+    subresources:
+      accounts:
+        methods:
+          retrieve: get /accounts/{id}
+`),
+    );
+
+    expect(listModelNames(model)).toEqual(['Cards2']);
     expect(model.models.map(({ nameBeforeClassRename }) => nameBeforeClassRename)).toEqual([
       'Cards',
     ]);
@@ -182,8 +208,8 @@ describe('resource class names in the type-name scope (F7, M5c task 494)', () =>
 `),
     );
 
-    expect(listModelNames(model)).toEqual(['Policies2', 'Address']);
-    expect(listCollisions(diagnostics)).toHaveLength(1);
+    expect(listModelNames(model)).toEqual(['Policies', 'Address']);
+    expect(listCollisions(diagnostics)).toEqual([]);
   });
 
   it('numbers a normalizer V2 shared type named like a resource class', async () => {

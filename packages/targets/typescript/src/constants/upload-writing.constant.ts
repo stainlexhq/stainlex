@@ -1,7 +1,10 @@
 import {
   type IMethodModel,
+  type IParameterModel,
   isPositionalArgument,
+  ParameterLocation,
   PrimitiveKind,
+  RequestEncoding,
   type TypeReference,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -13,6 +16,36 @@ import {
  * this one file.
  */
 export const fileTestValueCode = "await toFile(Buffer.from('# my file contents'), 'README.md')";
+
+/**
+ * What a caller may pass as a raw body, one sent as its bytes under the operation's media type:
+ * what hypeman-ts takes, text, bytes or a `Blob` (`src/resources/volumes.ts:61-79`, H-M7 4), and what
+ * the SDK takes wherever a file goes, such as the read stream that method's own example passes and
+ * hypeman's type refuses. The runtime sends each of them (`isRawBody`, `bufferBinaryBody`; a string,
+ * as the method sets a `Content-Type`).
+ */
+const rawBodyTypeCode = 'string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable';
+
+/** The encodings whose body is one file parameter sent as its bytes. */
+const rawBodyEncodings: ReadonlyArray<RequestEncoding | null> = [
+  RequestEncoding.binary,
+  RequestEncoding.ndjson,
+];
+
+/**
+ * Writes the type of a raw body's argument (F15), which takes more than a file in a form does.
+ *
+ * @param method - the method.
+ * @param parameter - one of its positional parameters.
+ * @returns the type as TypeScript, or `null` for a parameter that is not a raw body.
+ */
+export const renderRawBodyType = (
+  method: IMethodModel,
+  parameter: IParameterModel,
+): string | null =>
+  rawBodyEncodings.includes(method.requestEncoding) && parameter.location === ParameterLocation.body
+    ? rawBodyTypeCode
+    : null;
 
 /**
  * Lists the types directly inside a type, where a file may sit: a list's items, an object's
