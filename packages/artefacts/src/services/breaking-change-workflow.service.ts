@@ -124,7 +124,7 @@ jobs:
   detect_breaking_changes:
     runs-on: ubuntu-latest
     name: detect-breaking-changes
-    # Stainlex-own, UNCONFIRMED: keeps forks out without naming the repository.
+    # Not for pull requests from forks.
     if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
       - name: Calculate fetch-depth

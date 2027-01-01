@@ -29,6 +29,7 @@ const jobPermissions: Readonly<Record<string, IWorkflowValues>> = {
   version: { contents: 'read' },
   build: { contents: 'read' },
   npm: { contents: 'read', 'id-token': 'write' },
+  action: { contents: 'write' },
   image: { contents: 'read', packages: 'write', 'id-token': 'write' },
   'github-release': { contents: 'write' },
 };
@@ -204,8 +205,8 @@ const releasedImages = [
  */
 const publishConditionPattern = /^\$\{\{ !inputs\.dry-run \|\| inputs\.rehearse \}\}$/u;
 
-/** The jobs a rehearsal runs on their dry-run path: it never publishes to npm and never un-drafts the Release. */
-const jobsDryRunInRehearsal = ['npm', 'github-release'];
+/** The jobs a rehearsal runs on their dry-run path: it never publishes to npm, never pushes the action and never un-drafts the Release. */
+const jobsDryRunInRehearsal = ['npm', 'action', 'github-release'];
 
 /** The step of the `version` job that refuses `rehearse` with `dry-run` unticked. */
 const runModeStepName = 'Check the run mode';
@@ -608,9 +609,9 @@ describe('the image job', () => {
     },
   );
 
-  it('a rehearsal runs npm and github-release on their dry-run path', () => {
+  it('a rehearsal runs npm, action and github-release on their dry-run path', () => {
     const dryRunJobs = releaseJobs.filter((job) => jobsDryRunInRehearsal.includes(job.id));
-    expect(dryRunJobs.map((job) => job.id).sort()).toEqual(['github-release', 'npm']);
+    expect(dryRunJobs.map((job) => job.id).sort()).toEqual([...jobsDryRunInRehearsal].sort());
     // No job condition skips them; their publish steps read `inputs.dry-run`, which a rehearsal always ticks.
     expect(dryRunJobs.filter((job) => job.if !== undefined)).toEqual([]);
     expect(imageJob?.if).toBeUndefined();
@@ -659,6 +660,49 @@ describe('the image job', () => {
     expect(check?.run).toContain('.rootfs.diff_ids');
     expect(check?.run).toMatch(/"\$\{pushed\}" != "\$\{tested\}"/u);
     expect(check?.run).toContain('exit 1');
+  });
+});
+
+describe('the action job', () => {
+  const actionJob = releaseJobs.find((job) => job.id === 'action');
+  const publishStep = actionJob?.steps.find(
+    (step) => step.run?.includes('tools/release/publish-action.sh') === true,
+  );
+
+  it('waits for npm, and so for the approval of its Environment, and only it may write beside the release', () => {
+    expect(actionJob?.needs).toEqual(['version', 'build', 'npm']);
+    const writers = releaseJobs.filter((job) => job.permissions?.contents === 'write');
+    expect(writers.map((job) => job.id).sort()).toEqual(['action', 'github-release']);
+  });
+
+  it('publishes the dist/ that build built, hidden folders too, and installs and builds nothing', () => {
+    const uploads = releaseJobs
+      .find((job) => job.id === 'build')
+      ?.steps.filter((step) => step.uses?.startsWith('actions/upload-artifact@') === true);
+    expect(uploads?.map((step) => step.with.name)).toEqual(['cli-tarball', 'action-dist']);
+    expect(uploads?.[1]?.with).toMatchObject({
+      path: 'apps/action/dist/',
+      'include-hidden-files': 'true',
+      'if-no-files-found': 'error',
+    });
+    expect(actionJob?.steps.map((step) => step.uses?.split('@')[0] ?? step.name)).toEqual([
+      'actions/checkout',
+      'actions/download-artifact',
+      'Publish the action',
+    ]);
+  });
+
+  it('passes --dry-run when dry-run is set, and the token to that one step alone', () => {
+    expect(publishStep?.env.DRY_RUN).toMatch(/^\$\{\{ inputs\.dry-run \}\}$/u);
+    expect(publishStep?.run).toContain('publish_flags+=(--dry-run)');
+    expect(publishStep?.env.GITHUB_TOKEN).toMatch(/^\$\{\{ github\.token \}\}$/u);
+  });
+
+  it('pushes tags that the v* trigger of this workflow never matches', () => {
+    const script = readFileSync(join(repositoryRoot, 'tools/release/publish-action.sh'), 'utf8');
+    const tags = [...script.matchAll(/^(?:moving_)?tag="(?<tag>[^"]+)"$/gmu)];
+    expect(tags).toHaveLength(2);
+    expect(tags.filter(({ groups }) => groups?.tag?.startsWith('action-v') !== true)).toEqual([]);
   });
 });
 

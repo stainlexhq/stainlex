@@ -93,14 +93,14 @@ Before the next `stainlex build --integrate`, leave the branch again, with `git 
 
 ## Step 4: copy the two release workflows
 
-The release action ships them in its `workflows/` folder. Save each one as `.github/workflows/stainlex-release.yml`. Commit it to `main`, then merge `main` into `next`, because GitHub reads the file from the branch that starts the run.
+The action has them in its [`workflows/` folder](https://github.com/stainlexhq/stainlex/tree/action-v0/workflows). Save each one as `.github/workflows/stainlex-release.yml`. Commit it to `main`, then merge `main` into `next`, because GitHub reads the file from the branch that starts the run.
 
 | Repository | File to copy |
 |---|---|
 | CLI | `stainlex-release.yml` |
 | Go SDK | `stainlex-release-go-cli.yml`, in place of `stainlex-release-go.yml` |
 
-Fill in the placeholders, and store the token as the secret `STAINLEX_RELEASE_TOKEN` in both repositories.
+Fill in what the top of each file asks for, and store the token as the secret `STAINLEX_RELEASE_TOKEN` in both repositories.
 
 **A private Go SDK.** Go must read it without the public module proxy. In both repositories, set `GOPRIVATE` to the SDK's module path and give git a token that can read the SDK's repository. In the Go SDK's workflow, do it in the job that runs the release action. In the CLI's, do it in `ci.yml` and `publish-release.yml`.
 

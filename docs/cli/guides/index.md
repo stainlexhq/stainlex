@@ -1,6 +1,6 @@
 ---
 title: Guides
-description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, host a status page and let your team sign in to it, keep a Postman collection up to date from GitHub Actions, and release a generated CLI."
+description: "Step-by-step guides: run stainlex monitor checks on a schedule on five platforms, keep run history, route alerts and use conditions, host a status page and let your team sign in to it, keep a Postman collection up to date from GitHub Actions, preview and build SDKs in GitHub Actions, and release a generated CLI."
 order: 1
 group: Guides
 ---
@@ -55,6 +55,7 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 
 | Guide | What it does |
 |---|---|
+| [Preview and build SDKs in GitHub Actions](sdk-github-action.md) | sets up the stainlex action: a preview on each pull request, a build on each push, the spec sync and release pull requests |
 | [Release a CLI](release-a-cli.md) | sets up the repositories of a Go SDK and its generated CLI, so each SDK release raises the CLI and each CLI release uploads its programs |
 
 ## API docs site

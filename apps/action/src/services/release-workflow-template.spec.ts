@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 import { pythonGoldenInterpreterVersion } from '@stainlex/surface';
 
+import { renderActionReference } from '../../tools/published-action.mjs';
 import {
   releaseWorkflowTemplate,
   renderReleaseWorkflow,
@@ -14,10 +12,7 @@ import { honouredActionInputs } from '../constants/action-inputs.constant.js';
 import { releaseModeInputs } from '../constants/release-mode.constant.js';
 import type { IWorkflowTemplate } from '../interfaces/i-workflow-template.js';
 
-const template = readFileSync(
-  fileURLToPath(new URL('../../templates/release-workflow.yml', import.meta.url)),
-  'utf8',
-);
+const template = releaseWorkflowTemplate;
 const workflow = parse(template) as IWorkflowTemplate;
 
 describe('the release workflow template', () => {
@@ -56,7 +51,7 @@ describe('the release workflow template', () => {
 
   it('passes only inputs the release mode reads, and its token is not GITHUB_TOKEN', () => {
     const steps = workflow.jobs.release?.steps ?? [];
-    const actionStep = steps.find((step) => step.uses?.endsWith('/release@<ref>') === true);
+    const actionStep = steps.find((step) => step.uses === renderActionReference('release'));
     const keys = Object.keys(actionStep?.with ?? {});
     expect(keys.sort()).toEqual(['config_path', 'github_token']);
     keys.forEach((key) => {
@@ -70,7 +65,7 @@ describe('the release workflow template', () => {
     const comments = template.replaceAll(/\n# ?/gu, ' ');
 
     expect(comments).toContain('A CLI copies this file');
-    expect(comments).toContain("a CLI's runs on the version tag");
+    expect(comments).toContain('The publish workflow starts on those.');
   });
 
   describe("rendered for the SDK's targets", () => {
@@ -102,7 +97,7 @@ describe('the release workflow template', () => {
         'astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2',
         `uv python install ${pythonGoldenInterpreterVersion}`,
         'actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e',
-        '<owner>/<repository>/release@<ref>',
+        renderActionReference('release'),
       ]);
       expect(renderReleaseWorkflow(['python', 'go'])).toContain(
         `STAINLEX_TOOLCHAIN_PYTHON=$(uv python find ${pythonGoldenInterpreterVersion})`,
@@ -115,7 +110,7 @@ describe('the release workflow template', () => {
       const { steps = [] } = (parse(text) as IWorkflowTemplate).jobs.release ?? {};
 
       expect(steps.filter(({ uses }) => uses === 'actions/checkout@v4').at(-1)?.with).toEqual({
-        repository: '<owner>/<cli-repository>',
+        repository: 'your-org/your-cli',
         path: '.stainlex-cli',
         'fetch-depth': 0,
         token: `\${{ secrets.STAINLEX_RELEASE_TOKEN }}`,
