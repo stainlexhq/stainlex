@@ -186,6 +186,7 @@ export { SdkModelBuilderService } from './services/sdk-model-builder.service.js'
 export { compareOrdinal, SdkModelDiffService } from './services/sdk-model-diff.service.js';
 export { hasPaginatedMethod } from './constants/paginated-method.constant.js';
 export { hasStreamingMethod } from './constants/streaming-method.constant.js';
+export { describeDefaultChange } from './services/describe-default-change.function.js';
 export type { ISdkDefaultChange } from './interfaces/i-sdk-default-change.js';
 export type { ISdkMethodChange } from './interfaces/i-sdk-method-change.js';
 export type { ISdkMethodEntry } from './interfaces/i-sdk-method-entry.js';
@@ -194,6 +195,7 @@ export { extensionCatalogue } from './constants/extension-catalogue.constant.js'
 export { honouredExtensions } from './constants/honoured-extensions.constant.js';
 export {
   goreleaserRegistry,
+  jsrRegistry,
   npmRegistry,
   pypiRegistry,
 } from './constants/package-registries.constant.js';

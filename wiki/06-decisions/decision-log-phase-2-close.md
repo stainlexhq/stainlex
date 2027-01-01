@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2, close
-count: 14
+count: 15
 date: 2026-12-08
 ---
 
@@ -250,3 +250,19 @@ The user's decision (2026-12-08).
   licence and its users take on no AGPL duty ([P5](../01-principles/principles.md), F46).
 - Unchanged: the licence a generated SDK carries is still read from its config, and `LicenseFileService` still writes
   it.
+
+### D273 — A changed timeout or retry default is shown where people decide, and is no break
+
+Ruled by the controller on 2027-01-01, for [F41](../02-spec/f41-breaking-change-detection.md), whose text counted "default behaviour changed"
+among the breaks.
+
+- **It gets no verdict.** The code of the users still compiles, and a major version for a longer timeout would help nobody
+  ([M6 design](../07-implementation/phase-2/m6-design-v1.md) §3.1 says the same). It never fails `diff --breaking` and never raises a version
+  by itself.
+- **It is seen where people decide:** a line `changed default client.timeoutMs: 60000 to 30000` in `stainlex diff`, in the preview comment and in
+  the release PR. The release PR reads it from the messages of the generated commits, and sums up several into one.
+- **"Any forge" is the script.** The generated workflow is GitHub's. The script it calls, `scripts/detect-breaking-changes`, needs git, a commit
+  and the SDK's own tools, and runs in any CI.
+
+**Options.** Judge each changed default a break; say nothing; show it without a verdict. **Cost if wrong.** Low: a user is surprised by a
+shorter timeout that the release PR named and nobody put into the release notes.

@@ -58,16 +58,22 @@ function contentAt(files: readonly IOutputFile[], path: string): string {
  *
  * @param target - the writer's target name.
  * @param collector - receives the diagnostics the build raises.
+ * @param isUv - whether a Python SDK is on uv, as the observed ones are, rather than on Rye.
  */
 function buildFor(
   target: string,
   collector = new DiagnosticCollector(diagnosticCatalogue),
+  isUv = true,
 ): readonly IOutputFile[] {
   const profile =
     target === 'typescript'
       ? createTypeScriptWriter().languageProfile
       : createStubLanguageProfile(target);
-  return new BreakingChangeWorkflowService(profile).build(model, configWith(true), collector);
+  return new BreakingChangeWorkflowService(profile).build(
+    { ...model, pythonTarget: { target: 'python', productionRepo: null, useUv: isUv } },
+    configWith(true),
+    collector,
+  );
 }
 
 /**
@@ -193,6 +199,27 @@ describe('BreakingChangeWorkflowService', () => {
     });
   });
 
+  it('a Python SDK on Rye is set up and checked by Rye, which holds its pyright', () => {
+    const files = buildFor('python', undefined, false);
+    const workflow = contentAt(files, workflowPath);
+
+    expect(parse(workflow)).toMatchObject({
+      jobs: {
+        detect_breaking_changes: {
+          steps: [
+            fetchDepthStep,
+            checkoutStep,
+            { name: 'Install Rye' },
+            { name: 'Install dependencies', run: 'rye sync --all-features' },
+            detectStep,
+          ],
+        },
+      },
+    });
+    expect(contentAt(files, scriptPath)).toContain('\nrye run python -m pyright\n');
+    expect(workflow + contentAt(files, scriptPath)).not.toMatch(/\buv\b/u);
+  });
+
   it('go sets up Go from go.mod and has no install step', () => {
     expect(parseWorkflow('go')).toMatchObject({
       jobs: {
@@ -265,7 +292,7 @@ describe('BreakingChangeWorkflowService', () => {
     }
   });
 
-  it('the script fails on a broken old test and passes on an added method, in the SDK toolchain', () => {
+  it('the script, with nothing of GitHub, fails on a broken old test and passes on an added method, in the SDK toolchain', () => {
     const sdk = join(temporaryRoot, 'sdk');
     const write = (path: string, content: string): void => {
       mkdirSync(dirname(join(sdk, path)), { recursive: true });
@@ -290,7 +317,14 @@ describe('BreakingChangeWorkflowService', () => {
     git(sdk, 'commit', '-q', '-m', 'base');
     const base = git(sdk, 'rev-parse', 'HEAD');
     const run = (): number | null =>
-      spawnSync('bash', [scriptPath, base], { cwd: sdk, encoding: 'utf8' }).status;
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `unset "\${!GITHUB_@}"; if env | grep -q "^GITHUB_"; then exit 8; fi; exec bash ${scriptPath} ${base}`,
+        ],
+        { cwd: sdk, encoding: 'utf8' },
+      ).status;
 
     // The tests are deleted and a method added: the base's tests come back and still compile.
     rmSync(join(sdk, 'tests'), { recursive: true });

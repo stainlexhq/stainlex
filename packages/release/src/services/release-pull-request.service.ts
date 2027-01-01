@@ -8,6 +8,7 @@ import {
   rootPackagePath,
 } from '../constants/release-files.constant.js';
 import {
+  changedDefaultsListHeading,
   changelogFileName,
   changelogTitle,
   computedVersionMarker,
@@ -22,6 +23,7 @@ import type { IReleasePullRequestParts } from '../interfaces/i-release-pull-requ
 import type { IReleasePullRequestPlan } from '../interfaces/i-release-pull-request-plan.js';
 import type { IReleasePullRequestSource } from '../interfaces/i-release-pull-request-source.js';
 import type { IVersionRules } from '../interfaces/i-version-rules.js';
+import { sumChangedDefaults } from './changed-defaults.function.js';
 
 /**
  * Keeps one release PR open from `next` to the release branch, at the next version and with its
@@ -42,6 +44,8 @@ import type { IVersionRules } from '../interfaces/i-version-rules.js';
  * - **Detected breaks.** A break F41 detected makes the bump breaking whatever the commits say:
  *   major from `1.0.0`, minor before it under `bump-minor-pre-major` (F38). The changelog is not
  *   changed by it; the break is listed in the body.
+ * - **Changed defaults.** A timeout or retry default that a generated commit changed has a line in the body and never
+ *   raises the version (D273). The commit's message is where the release reads it: the repository holds no SDK model.
  * - **Title override.** `ReleaseTitleService` decides whether a person's edit to the title sets the
  *   version; the branch and body are then rendered at it. The body's last line records the computed
  *   version that decision reads.
@@ -272,7 +276,7 @@ export class ReleasePullRequestService {
    * @param source - the release source, for the header and the breaks.
    * @param section - the changelog section.
    * @param computedVersion - recorded in the hidden last line.
-   * @returns the header, `---`, the section, the breaks when there are any, and the hidden line.
+   * @returns the header, `---`, the section, the breaks and the changed defaults when there are any, and the hidden line.
    */
   private formatBody(
     source: IReleasePullRequestSource,
@@ -285,6 +289,13 @@ export class ReleasePullRequestService {
         (detected) => `* \`${detected.symbol}\`: ${detected.reason ?? missingBreakReason}`,
       );
       blocks.push([detectedBreaksHeading, '', ...lines].join('\n'));
+    }
+    const defaults = sumChangedDefaults(source.commits);
+    if (defaults.length > 0) {
+      const lines = defaults.map(
+        ({ name, from, to }) => `* changed default \`${name}\`: ${from} to ${to}`,
+      );
+      blocks.push([changedDefaultsListHeading, '', ...lines].join('\n'));
     }
     blocks.push(
       `<!-- ${computedVersionMarker} ${computedVersion} ${plannedFromLabel} ${source.sourceCommit} -->`,

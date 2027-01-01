@@ -6,6 +6,12 @@
 export const npmRegistry = 'npm';
 
 /**
+ * The name of the JSR registry (F39): the `registry` of the TypeScript package's JSR entry, and of the
+ * publisher that writes its workflow. Declared once, like `npmRegistry`.
+ */
+export const jsrRegistry = 'jsr';
+
+/**
  * The name of the PyPI registry (F39, task 580): the `registry` of the Python package's PyPI entry,
  * and of the publisher that writes its workflow. Declared once, like `npmRegistry`.
  */

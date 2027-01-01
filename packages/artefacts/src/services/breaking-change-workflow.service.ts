@@ -13,6 +13,7 @@ import {
   breakingChangeWorkflowPath,
   goBreakingChangeTarget,
   pythonBreakingChangeTarget,
+  ryeBreakingChangeTarget,
   typescriptBreakingChangeTarget,
 } from '../constants/breaking-change-workflow.constant.js';
 import type { IBreakingChangeTarget } from '../interfaces/i-breaking-change-target.js';
@@ -49,7 +50,7 @@ export class BreakingChangeWorkflowService {
   /**
    * Builds the two files.
    *
-   * @param model - the SDK model, for the TypeScript package manager.
+   * @param model - the SDK model, for the package manager of TypeScript and of Python.
    * @param config - the validated config, for `codeflow.detect_breaking_changes`.
    * @param collector - receives one `Config/NotYetHonoured` Warning, naming the key and the target,
    *   when the key is on and the target has no compile check yet (only TypeScript, Python and Go
@@ -86,7 +87,7 @@ export class BreakingChangeWorkflowService {
   /**
    * Picks the language's setup, restored paths and check.
    *
-   * @param model - the SDK model, for the TypeScript package manager.
+   * @param model - the SDK model, for the package manager of TypeScript and of Python.
    * @returns the target, or `null` for a target with no compile check.
    */
   private resolveTarget(model: ISdkModel): IBreakingChangeTarget | null {
@@ -99,7 +100,9 @@ export class BreakingChangeWorkflowService {
         };
       }
       case 'python':
-        return pythonBreakingChangeTarget;
+        return model.pythonTarget?.useUv === true
+          ? pythonBreakingChangeTarget
+          : ryeBreakingChangeTarget;
       case 'go':
         return goBreakingChangeTarget;
       default:

@@ -39,6 +39,9 @@ export const plannedFromLabel = 'planned-from';
  */
 export const detectedBreaksHeading = '### Detected breaking changes';
 
+/** The heading of the release PR's list of changed timeout and retry defaults, which follows the breaks (D273). */
+export const changedDefaultsListHeading = '### Changed defaults';
+
 /**
  * What a detected break's line says when its acknowledging ignore entry gives no reason. Stainlex's
  * wording (UNCONFIRMED as anything Stainless wrote).

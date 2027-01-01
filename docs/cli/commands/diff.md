@@ -46,6 +46,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 
 - Run it inside a git repository. An unknown revision exits 2.
 - Without `--breaking`, `diff` prints `breaking` lines but exits 0, because it raises no `Breaking/*` diagnostics.
+- A changed timeout or retry default is printed as `changed default client.timeoutMs: 60000 to 30000`. The code of your users still compiles, so it has no verdict and never fails the run.
 - With `--breaking`, an unacknowledged break is an Error, and the command exits 1. Breaks acknowledged in `diagnostics.ignored` do not fail it.
 - `--sdk-repo` names the repository whose baseline tests the compile check uses. The default is the base build's own tests.
 - For Python, the baseline check type-checks with the pinned pyright in the same cached uv environment `build` uses; it never uses a `pyright` on `PATH`. Before checking, it imports `pytest`, `respx` and `pytest_asyncio` there, and a missing one is a `Toolchain/TestDependencyMissing` Error.

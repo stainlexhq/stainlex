@@ -117,6 +117,19 @@ describe('PreviewCommentRendererService: the Markdown', () => {
     expect(renderer.render(buildComment())).toBe(body);
   });
 
+  it('shows a changed default on its own line, with both values (D273)', () => {
+    const comment = buildComment();
+    const change = { subject: 'client', field: 'timeoutMs', baseValue: 60_000, headValue: 30_000 };
+    const modelDiff = {
+      ...comment.breaking.modelDiff,
+      changedDefaults: [{ ...change, configKeyPath: 'client_settings.default_timeout' }],
+    };
+
+    expect(
+      renderer.render({ ...comment, breaking: { ...comment.breaking, modelDiff } }).split('\n'),
+    ).toContain('- changed default `client.timeoutMs: 60000 to 30000`');
+  });
+
   it('round-trips the per-target commit messages through the parser the merge mode uses', () => {
     const comment = buildComment();
 

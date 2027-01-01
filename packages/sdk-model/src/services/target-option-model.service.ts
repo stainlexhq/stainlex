@@ -1,7 +1,6 @@
 import {
   type IGoOptionsConfig,
-  type INpmPublishConfig,
-  type IPypiPublishConfig,
+  type IPythonTargetConfig,
   type ISkippableTargetConfig,
   type IStainlessConfig,
   type ITargetsConfig,
@@ -10,9 +9,7 @@ import {
 } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
-import { npmRegistry, pypiRegistry } from '../constants/package-registries.constant.js';
 import { rootPackageDirectory } from '../constants/target-package-directory.constant.js';
-import { RegistryAuthMethod } from '../enums/registry-auth-method.enum.js';
 
 import type { IGoOptionsModel } from '../interfaces/i-go-options-model.js';
 import type { IGoTargetModel } from '../interfaces/i-go-target-model.js';
@@ -26,6 +23,7 @@ import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defa
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 
 import type { CliTargetModelService } from './cli-target-model.service.js';
+import type { RegistryPublishingModelService } from './registry-publishing-model.service.js';
 import type { TypeScriptTargetModelService } from './typescript-target-model.service.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
@@ -36,14 +34,8 @@ const packagedTargets = ['typescript', 'python', 'go'] as const satisfies Readon
 /** One of the targets `targetPackages` lists. */
 type PackagedTarget = (typeof packagedTargets)[number];
 
-/** The config key of the npm publish setting, where its finding is located. */
-const npmPublishKey = 'targets.typescript.publish.npm';
-
-/** The same setting as a deprecated `targets.node` config spells it, which validation renamed. */
-const nodeNpmPublishKey = 'targets.node.publish.npm';
-
-/** The config key of the PyPI publish setting, where its findings are located. */
-const pypiPublishKey = 'targets.python.publish.pypi';
+/** The deprecated key of the name on PyPI. */
+const pypiPackageNameKey = 'targets.python.publish.pypi.package_name';
 
 /**
  * Reads the TypeScript, Python and Go targets' package and options from the config (F22, F23, task
@@ -61,10 +53,12 @@ export class TargetOptionModelService {
    * @param typescriptTargetModelService - builds the TypeScript target model, its MCP server and the
    *   MCP package entry (F31).
    * @param cliTargetModelService - builds the CLI target model, which reads the Go model (F30).
+   * @param registryPublishingModelService - reads which registries a package is published to (F39).
    */
   constructor(
     private readonly typescriptTargetModelService: TypeScriptTargetModelService,
     private readonly cliTargetModelService: CliTargetModelService,
+    private readonly registryPublishingModelService: RegistryPublishingModelService,
   ) {}
 
   /**
@@ -90,10 +84,9 @@ export class TargetOptionModelService {
   > {
     const { config } = context;
     const typescriptTarget = this.typescriptTargetModelService.buildTypeScriptTarget(config);
-    const targetPackages = this.listTargetPackages(config, typescriptTarget?.mcpServer ?? null);
-    const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
-    this.reportTokenPublishing(targetPackages, context);
-    this.reportPypiPublishing(targetPackages, pythonTarget, context);
+    const targetPackages = this.listTargetPackages(context, typescriptTarget?.mcpServer ?? null);
+    const pythonTarget = this.buildPythonTarget(context, editionDefaults.isPythonUvDefault);
+    this.registryPublishingModelService.reportFindings(targetPackages, pythonTarget, context);
     const goTarget = this.buildGoTarget(config, editionDefaults);
     return {
       targetPackages,
@@ -111,14 +104,15 @@ export class TargetOptionModelService {
   /**
    * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
    * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
-   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579), Python's
+   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579) and `publish.jsr`, Python's
    * from `publish.pypi` (task 580). Each is the target's root package (`.`); the TypeScript
    * package is followed by its MCP server package when there is one (F31, M8 task 709).
    */
   private listTargetPackages(
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     mcpServer: IMcpServerModel | null,
   ): ITargetPackageModel[] {
+    const { config } = context;
     return Object.keys(config.targets ?? {}).flatMap((name) => {
       const target = packagedTargets.find((candidate) => candidate === name);
       const packageName = target === undefined ? undefined : config.targets?.[target]?.package_name;
@@ -129,7 +123,7 @@ export class TargetOptionModelService {
         target,
         packageName,
         directory: rootPackageDirectory,
-        registries: this.readRegistries(target, config),
+        registries: this.readRegistries(target, context),
         releaseAssetPattern: null,
       };
       const mcpServerPackages = this.typescriptTargetModelService.listMcpServerPackages(
@@ -141,14 +135,15 @@ export class TargetOptionModelService {
   }
 
   /**
-   * Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python.
+   * Reads the registries a target's package is published to: npm and JSR for TypeScript, PyPI for Python.
    * A skipped target is not generated, and `codeflow.publish_packages: false` turns registry
    * publishing off (F39, task 582), so either is published nowhere and raises no publishing finding.
    */
   private readRegistries(
     target: PackagedTarget,
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
   ): IRegistryPublishingModel[] {
+    const { config } = context;
     const targetConfig = config.targets?.[target];
     if (
       targetConfig === undefined ||
@@ -157,171 +152,22 @@ export class TargetOptionModelService {
     ) {
       return [];
     }
-    if (target === 'typescript') {
-      return this.readNpmPublishing(config);
-    }
-    return target === 'python' ? this.readPypiPublishing(config) : [];
-  }
-
-  /**
-   * Reads `targets.typescript.publish.npm`: `true` or the object form publishes, with
-   * `auth_method` defaulting to `access-token` (`targets/typescript.md`, the config reference,
-   * retrieved 2026-10-28); `false` or absent publishes nowhere.
-   *
-   * @returns the npm entry, or none.
-   */
-  private readNpmPublishing(config: IStainlessConfig): IRegistryPublishingModel[] {
-    const npm = config.targets?.typescript?.publish?.npm ?? false;
-    if (npm === false) {
-      return [];
-    }
-    return [this.toNpmPublishing(npm === true ? {} : npm, config.codeflow?.release_environment)];
-  }
-
-  /**
-   * Maps the object form of `publish.npm` (`{}` for `true`) to its registry entry.
-   *
-   * @param codeflowEnvironment - `codeflow.release_environment`, the default environment.
-   * @returns the entry: a token unless `auth_method` is `oidc`, and the environment or `null`.
-   */
-  private toNpmPublishing(
-    settings: INpmPublishConfig,
-    codeflowEnvironment: string | undefined,
-  ): IRegistryPublishingModel {
-    return {
-      registry: npmRegistry,
-      authMethod: this.toAuthMethod(settings.auth_method),
-      releaseEnvironment: settings.release_environment ?? codeflowEnvironment ?? null,
-    };
-  }
-
-  /** Maps a registry's `auth_method` to the model's: `oidc`, else a token (`access-token`, `api-token`). */
-  private toAuthMethod(authMethod: string | undefined): RegistryAuthMethod {
-    return authMethod === 'oidc' ? RegistryAuthMethod.oidc : RegistryAuthMethod.token;
-  }
-
-  /**
-   * Reads `targets.python.publish.pypi`: `true` or the object form publishes, with `auth_method`
-   * defaulting to `api-token` (`targets/python.md`, the config reference); `false` or absent
-   * publishes nowhere.
-   *
-   * @returns the PyPI entry, or none.
-   */
-  private readPypiPublishing(config: IStainlessConfig): IRegistryPublishingModel[] {
-    const pypi = config.targets?.python?.publish?.pypi ?? false;
-    if (pypi === false) {
-      return [];
-    }
-    return [this.toPypiPublishing(pypi === true ? {} : pypi, config.codeflow?.release_environment)];
-  }
-
-  /**
-   * Maps the object form of `publish.pypi` (`{}` for `true`) to its registry entry.
-   *
-   * @param codeflowEnvironment - `codeflow.release_environment`, the default environment.
-   * @returns the entry: a token unless `auth_method` is `oidc`, and the environment or `null`.
-   */
-  private toPypiPublishing(
-    settings: IPypiPublishConfig,
-    codeflowEnvironment: string | undefined,
-  ): IRegistryPublishingModel {
-    return {
-      registry: pypiRegistry,
-      authMethod: this.toAuthMethod(settings.auth_method),
-      releaseEnvironment: settings.release_environment ?? codeflowEnvironment ?? null,
-    };
-  }
-
-  /**
-   * Raises `TypeScript/PublishingWithoutOIDC` when the npm publish uses a token.
-   *
-   * @param targetPackages - the packages just read.
-   * @param context - the config document, which locates the finding, and the collector.
-   */
-  private reportTokenPublishing(
-    targetPackages: readonly ITargetPackageModel[],
-    context: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
-  ): void {
-    const isTokenPublished = targetPackages.some(({ registries }) =>
-      registries.some(({ authMethod }) => authMethod === RegistryAuthMethod.token),
-    );
-    if (!isTokenPublished) {
-      return;
-    }
-    const { positions } = context.configDocument;
-    context.collector.add({
-      code: 'TypeScript/PublishingWithoutOIDC',
-      severity: DiagnosticSeverity.warning,
-      message: 'npm publishing uses an NPM_TOKEN secret, not trusted (OIDC) publishing.',
-      location: {
-        spec: null,
-        config: positions.positionOf(npmPublishKey) ?? positions.positionOf(nodeNpmPublishKey),
-        surface: null,
-      },
-      target: 'typescript',
-      fix: `Set ${npmPublishKey}.auth_method to oidc once a trusted publisher for publish-npm.yml is set up on npm.`,
-    });
-  }
-
-  /**
-   * Raises the PyPI publishing findings: `Python/PublishingWithoutOIDC` (Warning) when the publish
-   * uses a token, and `Publish/OidcRequiresUv` (Error) when it uses OIDC and the SDK does not use
-   * uv, because PyPI trusted publishing runs through `uv publish` (F39).
-   *
-   * @param targetPackages - the packages just read.
-   * @param pythonTarget - the Python model, whose `useUv` the edition resolved.
-   * @param context - the config document, which locates the findings, and the collector.
-   */
-  private reportPypiPublishing(
-    targetPackages: readonly ITargetPackageModel[],
-    pythonTarget: IPythonTargetModel | null,
-    context: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
-  ): void {
-    const pypi = targetPackages
-      .flatMap(({ registries }) => registries)
-      .find(({ registry }) => registry === pypiRegistry);
-    if (pypi === undefined) {
-      return;
-    }
-    const { positions } = context.configDocument;
-    if (pypi.authMethod === RegistryAuthMethod.token) {
-      context.collector.add({
-        code: 'Python/PublishingWithoutOIDC',
-        severity: DiagnosticSeverity.warning,
-        message: 'PyPI publishing uses a PYPI_TOKEN secret, not trusted (OIDC) publishing.',
-        location: { spec: null, config: positions.positionOf(pypiPublishKey), surface: null },
-        target: 'python',
-        fix: `Set ${pypiPublishKey}.auth_method to oidc once a trusted publisher for publish-pypi.yml is set up on PyPI.`,
-      });
-    } else if (pythonTarget?.useUv !== true) {
-      const authMethodKey = `${pypiPublishKey}.auth_method`;
-      context.collector.add({
-        code: 'Publish/OidcRequiresUv',
-        severity: DiagnosticSeverity.error,
-        message: 'PyPI trusted (OIDC) publishing needs uv, and this SDK does not use it.',
-        location: {
-          spec: null,
-          config: positions.positionOf(authMethodKey) ?? positions.positionOf(pypiPublishKey),
-          surface: null,
-        },
-        target: 'python',
-        fix: 'Use edition python.2025-11-20 or later, or set targets.python.options.use_uv to true.',
-      });
-    }
+    return this.registryPublishingModelService.readRegistries(target, context);
   }
 
   /**
    * Builds the Python target model.
    *
-   * @param config - the validated config.
+   * @param context - the validated config, its document and the collector.
    * @param isUvDefault - whether the Python edition uses uv by default (`python.2025-11-20`).
    * @returns the model from `targets.python`, `client_settings.python` and
    *   `settings.python`, or `null` when `targets.python` is absent or skipped.
    */
   private buildPythonTarget(
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     isUvDefault: boolean,
   ): IPythonTargetModel | null {
+    const { config } = context;
     const python = config.targets?.python;
     if (python === undefined || this.isSkipped(python)) {
       return null;
@@ -334,7 +180,7 @@ export class TargetOptionModelService {
     return {
       target: 'python',
       packageName: python.package_name,
-      projectName: python.project_name,
+      projectName: this.readProjectName(python, context),
       productionRepo,
       repositorySlug: resolveRepositorySlug(productionRepo),
       useUv: this.resolveEditionDefault(options.use_uv, isUvDefault),
@@ -345,6 +191,35 @@ export class TargetOptionModelService {
       licenseClassifier: config.settings?.python?.license_classifier,
       defaultHttpLimits: this.readHttpLimits(config),
     };
+  }
+
+  /**
+   * Reads the name on PyPI: `project_name`, else its deprecated spelling `publish.pypi.package_name`, which raises
+   * Stainless's own `Python/PyPiPackageNameDeprecated` (Warning) wherever it is written (F39).
+   *
+   * @returns the name, or `undefined` when the config gives neither.
+   */
+  private readProjectName(
+    { project_name: projectName, publish }: IPythonTargetConfig,
+    { configDocument, collector }: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
+  ): string | undefined {
+    const deprecatedName =
+      typeof publish?.pypi === 'object' ? publish.pypi.package_name : undefined;
+    if (deprecatedName !== undefined) {
+      collector.add({
+        code: 'Python/PyPiPackageNameDeprecated',
+        severity: DiagnosticSeverity.warning,
+        message: `${pypiPackageNameKey} is deprecated${projectName === undefined ? '' : ', and targets.python.project_name is read instead'}.`,
+        location: {
+          spec: null,
+          config: configDocument.positions.positionOf(pypiPackageNameKey),
+          surface: null,
+        },
+        target: 'python',
+        fix: 'Move the name to targets.python.project_name.',
+      });
+    }
+    return projectName ?? deprecatedName;
   }
 
   /** Resolves an option an edition can turn on: the config's value, else `true` where the edition does. */

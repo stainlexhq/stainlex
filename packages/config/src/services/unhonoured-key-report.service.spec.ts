@@ -11,8 +11,13 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 import { describe, expect, it } from 'vitest';
 
 import { createConfigModule } from '../config.module.js';
+import { honouredKeys } from '../constants/honoured-keys.constant.js';
+import { keyOwnership } from '../constants/key-ownership.constant.js';
 import { publishedSpecKeys } from '../constants/published-spec-keys.constant.js';
 import type { INotYetHonouredOutcome } from '../interfaces/i-not-yet-honoured-outcome.js';
+import { KeyOwnershipRegistryService } from './key-ownership-registry.service.js';
+import { KeyPathService } from './key-path.service.js';
+import { UnhonouredKeyReportService } from './unhonoured-key-report.service.js';
 
 const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/config/', import.meta.url),
@@ -352,7 +357,18 @@ describe('UnhonouredKeyReportService', () => {
     expect(reportTargets('docs-target.yml', ['typescript', 'docs'])).toEqual([]);
   });
 
+  /** Every TypeScript key is honoured today, so the service is given the rules of a day when `publish.jsr` was not. */
   it('judges a targets.node key by the node target, not by Python', () => {
+    const service = new UnhonouredKeyReportService(
+      new KeyOwnershipRegistryService(keyOwnership, new KeyPathService()),
+      new KeyPathService(),
+      {
+        honouredKeys: honouredKeys.filter((keyPath) => !keyPath.includes('.publish.jsr')),
+        undocumentedEffectKeys: [],
+        publishedSpecKeys,
+        documentedDefaultKeys: new Map(),
+      },
+    );
     const report = (
       generatedTargets: readonly string[],
       selectedTargets?: readonly string[],
@@ -362,7 +378,7 @@ describe('UnhonouredKeyReportService', () => {
         join(fixtureDirectory, 'node-mcp-server.yml'),
         collector,
       );
-      configModule.unhonouredKeyReportService.report({
+      service.report({
         document,
         enabledTargets: generatedTargets,
         shippedTargets: ['typescript', 'python'],

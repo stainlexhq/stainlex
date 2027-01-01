@@ -153,14 +153,13 @@ codeflow: ${codeflowLine}
     );
   });
 
-  it('a jsr key is Config/NotYetHonoured and writes no JSR publish file', async () => {
-    const { outcome, exists } = await buildAcme('{ jsr: true }', null);
+  it('publish.jsr writes publish-jsr.yml, bin/publish-jsr and jsr.json, and no check for the doctor under OIDC', async () => {
+    const { outcome, read } = await buildAcme("{ jsr: { package_name: '@acme/sdk' } }", null);
 
-    expect(
-      outcome.diagnostics
-        .filter(({ code }) => code === 'Config/NotYetHonoured')
-        .map(({ location }) => location.config?.keyPath),
-    ).toContain('targets.typescript.publish.jsr');
-    expect(exists('.github/workflows/release-doctor.yml')).toBe(false);
+    expect(outcome.diagnostics.map(({ code }) => code)).not.toContain('Config/NotYetHonoured');
+    expect(read('.github/workflows/publish-jsr.yml')).toContain('id-token: write');
+    expect(read('bin/publish-jsr')).toContain('deno@');
+    expect(read('jsr.json')).toContain('"name": "@acme/sdk"');
+    expect(read('bin/check-release-environment')).not.toContain('JSR_TOKEN');
   });
 });

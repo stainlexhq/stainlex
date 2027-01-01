@@ -1,6 +1,7 @@
-import { compareOrdinal, type ISdkModelDiff } from '@stainlex/sdk-model';
+import { compareOrdinal, describeDefaultChange, type ISdkModelDiff } from '@stainlex/sdk-model';
 
 import {
+  changedDefaultsHeading,
   fixCommitType,
   generatedCommitDescription,
   generatedCommitScope,
@@ -84,8 +85,8 @@ export class CommitMessageService {
         ),
       },
       {
-        heading: 'Changed defaults:',
-        entries: diff.changedDefaults.map((change) => `${change.subject} (${change.field})`),
+        heading: changedDefaultsHeading,
+        entries: diff.changedDefaults.map(describeDefaultChange),
       },
     ];
     return sections

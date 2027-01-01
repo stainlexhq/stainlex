@@ -104,7 +104,7 @@ live in the production repo, not at Stainless ([raw 03 §4](../99-method/raw/03-
 
 | Registry | Secrets and variables | Workflow |
 |---|---|---|
-| JSR | OIDC repo link, or `JSR_TOKEN` | publish workflow |
+| JSR | OIDC repo link, or `JSR_TOKEN` | `publish-jsr.yml` |
 | Maven Central | `SONATYPE_USERNAME`, `SONATYPE_PASSWORD`, `GPG_SIGNING_KEY`, `GPG_SIGNING_PASSWORD` | publish workflow |
 | Go | none; tags only | none |
 | RubyGems | `GEM_HOST_API_KEY` | publish workflow |

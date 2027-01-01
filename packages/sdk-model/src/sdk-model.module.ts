@@ -39,11 +39,8 @@ import { ResourceMappingService } from './services/resource-mapping.service.js';
 import { ResourceTreeReportService } from './services/resource-tree-report.service.js';
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
-import { CliTargetModelService } from './services/cli-target-model.service.js';
 import { OpenApiPublicationModelService } from './services/openapi-publication-model.service.js';
 import { McpExposureService } from './services/mcp-exposure.service.js';
-import { TargetOptionModelService } from './services/target-option-model.service.js';
-import { TypeScriptTargetModelService } from './services/typescript-target-model.service.js';
 import { TestSettingsService } from './services/test-settings.service.js';
 import { SecurityRoleCheckService } from './services/security-role-check.service.js';
 import { SecuritySchemeAuthService } from './services/security-scheme-auth.service.js';
@@ -54,6 +51,7 @@ import { SpecReachabilityService } from './services/spec-reachability.service.js
 import { WebSocketEventService } from './services/web-socket-event.service.js';
 import { WebSocketMethodService } from './services/web-socket-method.service.js';
 import { WebhookUnwrapMethodService } from './services/webhook-unwrap-method.service.js';
+import { createTargetOptionModelService } from './target-option-model.module.js';
 
 /**
  * Wires the sdk-model package: constructs its services and hands them to the composition root.
@@ -121,10 +119,7 @@ export function createSdkModelModule(
     webhookUnwrapMethodService: mapping.webhookUnwrapMethodService,
     streamingHandlerService: shared.streamingHandlerService,
     testSettingsService: new TestSettingsService(keyPathService),
-    targetOptionModelService: new TargetOptionModelService(
-      new TypeScriptTargetModelService(),
-      new CliTargetModelService(),
-    ),
+    targetOptionModelService: createTargetOptionModelService(),
     openApiPublicationModelService: new OpenApiPublicationModelService(),
     documentedSchemaParts: createDocumentedSchemaParts(shared, openapiModule),
   });

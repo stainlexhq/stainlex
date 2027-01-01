@@ -1,5 +1,6 @@
 import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
 import { mcpHonouredKeys } from './mcp-honoured-keys.constant.js';
+import { registryHonouredKeys } from './registry-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
 import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
@@ -244,11 +245,14 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * the job runs in the named environment, and `access-token` (the default) raises
  * `TypeScript/PublishingWithoutOIDC`. `targets.node.publish.npm` (boolean only) is read as its twin.
  *
+ * `targets.typescript.publish.jsr` with its three keys is F39's (2027-01-01): the TypeScript output carries
+ * `jsr.json`, `.github/workflows/publish-jsr.yml` and `bin/publish-jsr`. `targets.node.publish.jsr` is its twin.
+ *
  * `targets.python.publish.pypi` with its `auth_method` and `release_environment` are F39's (M6 task
  * 580): the Python output carries `.github/workflows/publish-pypi.yml` and `bin/publish-pypi`, the
  * job runs in the named environment, `api-token` (the default) raises `Python/PublishingWithoutOIDC`
  * and `oidc` without uv raises `Publish/OidcRequiresUv`. `publish.pypi.package_name`, the deprecated
- * `project_name`, is not read here and stays unhonoured.
+ * `project_name`, is read when that is absent and raises `Python/PyPiPackageNameDeprecated`.
  *
  * `codeflow.publish_packages` and `codeflow.release_environment` are F39's (M6 task 582):
  * `publish_packages: false` publishes to no registry, so no publish workflow, script or release doctor
@@ -519,13 +523,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'targets.go.options.client_name',
   'targets.typescript.options.enable_treeshaking',
   'targets.node.options.enable_treeshaking',
-  'targets.typescript.publish.npm',
-  'targets.typescript.publish.npm.auth_method',
-  'targets.typescript.publish.npm.release_environment',
-  'targets.node.publish.npm',
-  'targets.python.publish.pypi',
-  'targets.python.publish.pypi.auth_method',
-  'targets.python.publish.pypi.release_environment',
+  ...registryHonouredKeys,
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',

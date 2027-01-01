@@ -46,15 +46,17 @@ change ([P2](../01-principles/principles.md)).
 
 - **The surface diff (Beyond Stainless).** Compare the old and new SDK model public surface and classify each
   change: removed or renamed method, type, field or error class; parameter made required; type narrowed;
-  enum value removed; default behaviour changed. This names the change even where a test happens not to
-  cover it. Additive changes (new optional parameter, new method, new enum value under open enums) are not
+  enum value removed. This names the change even where a test happens not to
+  cover it. A changed timeout or retry default is named too, in `stainlex diff`, the preview comment and the release PR,
+  and is no break ([D273](../06-decisions/decision-log-phase-2-close.md)). Additive changes (new optional parameter, new method, new enum value under open enums) are not
   breaking.
 - **Where results go.**
   - The preview PR comment ([F40](f40-preview-builds-and-ci.md)).
   - The release PR: a detected break marks the release breaking, so from `1.0.0` it bumps major
     ([F38](f38-versioning-and-release.md)).
   - The Studio's build view ([F43](f43-studio.md)) and `stainlex diff` ([F42](f42-stainlex-cli.md)).
-  - A generated `detect-breaking-changes` CI workflow that works on any forge.
+  - A generated `detect-breaking-changes` workflow for GitHub. The script it calls runs in any CI
+    ([D273](../06-decisions/decision-log-phase-2-close.md)).
 - **Acknowledgement.** An owner can accept a detected break with a reason, recorded in the release PR,
   so a deliberate break is declared rather than silent.
 - **Migration use.** The same compile check against the last Stainless build is the output-parity proof
@@ -281,6 +283,20 @@ supplies them. TypeScript: any new member of a class, since data types there are
 property with methods below it (`Library#reviews` with `Library.reviews.list`), since a `TypedDict` a caller builds is a
 class too. Go was right already (ON-34). Removing a resource or a sub-resource stays `breaking` in all three. The
 `resource-` cases of `m18-breaking-parity` hold this.
+
+**Note, 2027-01-01: every line examined.** Each line this page owns has a test, in the
+[proof of F39 and F41](../07-implementation/phase-2/f39-f41-proof-v1.md), which also lists what is not decided.
+- **Acceptance 1 to 5 run on Python and Go** (`test/e2e/m6-f41-breaking-python-go.e2e.spec.ts`), and a proxy there shows that
+  `diff --breaking` asks nothing of the network. The compile check of a broken Python SDK had never run end to end before.
+- **Faults mended.** A Go SDK got no `detect-breaking-changes` workflow, though the task 545 note says it does. A Python SDK on Rye got one
+  that could only fail, because it looked for pyright with uv: it uses Rye now. A Go type under a new name was reported as removed and added;
+  a type that names itself in its own members now pairs as a rename in every language.
+- **A changed timeout or retry default** is no break, and is shown where people decide
+  ([D273](../06-decisions/decision-log-phase-2-close.md)): `changed default client.timeoutMs: 60000 to 30000`, in `stainlex diff`, in the
+  preview comment and, new, in the release PR, which reads it from the messages of the generated commits.
+- **Corrections to the text above.** Python's check is pyright alone: mypy leaves the tests out. The generated workflow is
+  GitHub's; its script runs in any CI, and the guide [in any CI](../../docs/cli/guides/breaking-changes-in-ci.md) has a job for GitLab, which
+  was not run on GitLab. The `cli` target is not compared.
 
 ---
 
