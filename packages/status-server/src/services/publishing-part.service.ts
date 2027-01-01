@@ -26,7 +26,7 @@ interface IPublishers {
     isHeld: () => Promise<boolean>,
   ) => Pick<PublishPassService, 'publish'>;
   /** Catches a restored database up first. */
-  catchUp: Pick<RestoreCatchUpService, 'prepare'>;
+  catchUp: Pick<RestoreCatchUpService, 'drainReports' | 'prepare'>;
 }
 
 /** Publishes the page: once a minute, and at once after a change (F50, design part 1 §5.1). */
@@ -70,7 +70,10 @@ export class PublishingPartService implements ITickPart {
     const page = await readPage(this.store.reader);
     if (page === null) return;
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
-    if (!(await this.publishers.catchUp.prepare(page.id))) return;
+    const { catchUp } = this.publishers;
+    const isReady = await catchUp.prepare(page.id);
+    this.reports.note(catchUp.drainReports());
+    if (!isReady) return;
     // Before an import has brought the open incidents, the page would be green during an outage.
     if (await this.isHeld()) return;
     noteProgress();

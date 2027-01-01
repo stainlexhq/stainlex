@@ -1,3 +1,4 @@
+import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { OtherPagePublishedException } from '../exceptions/other-page-published.exception.js';
@@ -7,27 +8,21 @@ import type { IRestoreCatchUpParts } from '../interfaces/i-restore-catch-up-part
 import type { IRestoreFindings } from '../interfaces/i-restore-findings.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { callPublishStore } from './call-publish-store.function.js';
+import type { EmergencyFileService } from './emergency-file.service.js';
+import { buildTakenIn } from './emergency-report.function.js';
+import { isEmergencyId } from './publish-key.function.js';
 import type { PublishManifestService } from './publish-manifest.service.js';
 import { readSiteModel, toSiteModelKey } from './read-site-model.function.js';
 import { readMarkedRevision } from './read-marked-revision.function.js';
 import type { RestoreFindingService } from './restore-finding.service.js';
 import type { TakeBackService } from './take-back.service.js';
 
-/** @returns the text of a file as JSON: one that is damaged, and that a person has decided about, as a string. */
-function toDocumentJson(text: string): string {
-  try {
-    JSON.parse(text);
-    return text;
-  } catch {
-    return JSON.stringify(text);
-  }
-}
-
 /** The services whose steps the catch-up puts in order. */
 interface ICatchUpServices {
   manifests: Pick<PublishManifestService, 'readState'>;
   takeBacks: TakeBackService;
   findings: RestoreFindingService;
+  files: Pick<EmergencyFileService, 'readDocument'>;
 }
 
 /**
@@ -47,6 +42,9 @@ interface ICatchUpServices {
  * here meanwhile, in an old copy, is shown to an owner.
  */
 export class RestoreCatchUpService {
+  /** What nobody was told yet. */
+  private readonly reports: IDiagnostic[] = [];
+
   /**
    * @param parts - the database and the public store.
    * @param services - read what is public, write what the database lacks, and compare the two.
@@ -80,6 +78,11 @@ export class RestoreCatchUpService {
     const { components, groups, incidents, linkedPages } = found;
     const missing = [...incidents, ...groups, ...components, ...linkedPages];
     return missing.length === 0 && found.unknownPageCount === 0;
+  }
+
+  /** @returns what the team should hear of since this was last asked: changes made without the admin that came back with the page. */
+  drainReports(): IDiagnostic[] {
+    return this.reports.splice(0);
   }
 
   /**
@@ -119,13 +122,18 @@ export class RestoreCatchUpService {
       );
     }
     const model = await readSiteModel(this.parts.target, manifest, this.parts.isSiteModel);
+    if (model !== null && model.page.id !== pageId) {
+      throw new OtherPagePublishedException(name, model.page.name);
+    }
+    const editionRevision = await readMarkedRevision(
+      this.parts.store.reader,
+      pageId,
+      manifest.adminChangeMark,
+    );
     if (model === null) {
       const action = `read "${toSiteModelKey(manifest)}"`;
       throw new PublishFailedException(action, 'there is no such file.');
     }
-    if (model.page.id !== pageId) throw new OtherPagePublishedException(name, model.page.name);
-    const { reader } = this.parts.store;
-    const editionRevision = await readMarkedRevision(reader, pageId, manifest.adminChangeMark);
     return { manifest, model, editionRevision };
   }
 
@@ -158,22 +166,50 @@ export class RestoreCatchUpService {
     ]);
   }
 
-  /** Notes the changes made without the admin that are on the page already, so that nobody takes them in again. */
-  private async noteEmergencyFiles({ emergencyIds }: ISiteModel): Promise<void> {
+  /**
+   * Notes the changes made without the admin that are on the page already, so that nobody takes them in again.
+   *
+   * @remarks
+   * Whoever has the key of the store can have written them, so each is checked as in every other way in. One that does not count is
+   * left to the next pass, which finds it in the store and lets it wait for a person.
+   */
+  private async noteEmergencyFiles(model: ISiteModel): Promise<void> {
+    const documents = await this.readHeldDocuments(model);
     const seenAt = this.clock.now().getTime();
-    for (const id of emergencyIds) {
-      const key = `emergency/${id}.json`;
-      const file = await callPublishStore(`read "${key}"`, () => this.parts.target.read(key));
-      await this.parts.store.outsideWrites.write([
+    let notedCount = 0;
+    for (const [id, documentJson] of documents) {
+      const [changedRows = 0] = await this.parts.store.outsideWrites.write([
         {
           // One that waited when the backup was made was taken in or decided about since.
           sql: `INSERT INTO emergencyEntry (id, state, documentJson, seenAt) VALUES (?1, 'takenIn', ?2, ?3)
   ON CONFLICT (id) DO UPDATE SET state = excluded.state, reason = NULL
   WHERE state = 'conflict' AND NOT EXISTS (SELECT 1 FROM change WHERE change.id = excluded.id)`,
-          values: [id, toDocumentJson(file?.text ?? '{}'), seenAt],
+          values: [id, documentJson, seenAt],
         },
       ]);
+      notedCount += changedRows;
     }
+    if (notedCount > 0) this.reports.push(buildTakenIn(notedCount));
+  }
+
+  /** Reads the files of `emergency/` that the page holds and that count, as JSON by their ids. */
+  private async readHeldDocuments({
+    emergencyIds,
+    page,
+  }: ISiteModel): Promise<ReadonlyMap<string, string>> {
+    const ids = emergencyIds.filter(isEmergencyId);
+    const held = new Map<string, string>();
+    if (ids.length === 0) return held;
+    const { target } = this.parts;
+    const listed = await callPublishStore('list "emergency/"', () => target.list('emergency/'));
+    const context = { pageId: page.id, files: new Map(listed.map((file) => [file.key, file])) };
+    for (const id of ids) {
+      const document = await this.services.files.readDocument(id, context);
+      // A server that took it in has deleted the file.
+      if (document === null) held.set(id, '{}');
+      else if (document.file !== null) held.set(id, JSON.stringify(document.file));
+    }
+    return held;
   }
 }
 

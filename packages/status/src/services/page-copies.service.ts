@@ -10,7 +10,7 @@ import type { IOldPageStore, IPageMoveRequest } from '../interfaces/i-page-move.
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { toShellLine } from './npx-line.function.js';
-import { isRecordedChange } from './publish-key.function.js';
+import { isEmergencyId, isRecordedChange, toEmergencyKey } from './publish-key.function.js';
 import { parseManifest } from './publish-manifest.service.js';
 import { parseSiteModelText } from './site-model-text.function.js';
 
@@ -101,7 +101,7 @@ export class PageCopiesService {
       text = await readModelText(source, manifest);
     }
     const model = parseSiteModelText(text, this.isSiteModel);
-    const changeKeys = model.emergencyIds.map((id) => `emergency/${id}.json`);
+    const changeKeys = model.emergencyIds.filter(isEmergencyId).map(toEmergencyKey);
     return { source, manifest, model, changeKeys };
   }
 }

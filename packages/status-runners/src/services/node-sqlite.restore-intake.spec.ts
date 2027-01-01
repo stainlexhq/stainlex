@@ -12,6 +12,8 @@ import {
   copyFile,
   minuteMs,
   openRequest,
+  readEvent,
+  say,
 } from '@stainlex/status/test-support/emergency-intake-requests';
 import { IntakeWorld } from '@stainlex/status/test-support/emergency-intake-world';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
@@ -20,6 +22,7 @@ import { readManifest } from '@stainlex/status/test-support/publish-pass-fixture
 import { requestAs } from '@stainlex/status/test-support/status-incidents-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { emergencyFaults } from '../../../status/src/constants/emergency-faults.constant.js';
 import type { EmergencyFile } from '../../../status/src/interfaces/i-emergency-file.js';
 import { NodeSqliteStatusDatabase } from './node-sqlite.status-database.js';
 
@@ -252,6 +255,46 @@ describe('a restored page that catches up (F50, tasks 1742 and 1769)', () => {
     await store.outsideWrites.deleteOldChanges('page', world.page.clock.nowMs, 500);
     world.wait(minuteMs);
     expect((await world.publish()).result).toBe('unchanged');
+  });
+
+  it('checks the files that the page holds already, and goes on after one that is no change', async () => {
+    const { backup, world: lost } = await loseDisk();
+    const planted = 'plantedfile1';
+    // No database reads a list this deep.
+    await lost.putFile(`{"incidentId":${'['.repeat(2_000)}${']'.repeat(2_000)}}`, planted);
+    const { site } = await readManifest(lost.target);
+    const model = await lost.readModel();
+    const emergencyIds = [...model.emergencyIds, planted, '../publish'];
+    const body = new TextEncoder().encode(JSON.stringify({ ...model, emergencyIds }));
+    await lost.target.write(`site/${site}.json`, body, {
+      ...{ contentType: 'application/json', cacheControl: '' },
+    });
+
+    const world = await lost.restore(await openFile(backup));
+    const catchUp = world.createCatchUp();
+    await catchUp.prepare('page');
+    expect(catchUp.drainReports()).toMatchObject([
+      {
+        code: 'Status/EmergencyTakenIn',
+        message: expect.stringMatching(
+          /^1 change made without .* If nobody of your team made it/,
+        ) as string,
+      },
+    ]);
+    expect(await world.buildServer().publish()).toMatchObject({ result: 'published' });
+    const fault = { id: planted, state: 'conflict', reason: emergencyFaults.unreadable };
+    expect((await world.readEntries()).filter(({ state }) => state === 'conflict')).toEqual([
+      fault,
+    ]);
+
+    world.wait(minuteMs);
+    const later = await world.write(openRequest);
+    world.wait(minuteMs);
+    await world.write(say(later.incidentId, 'It is over.', true));
+    await world.buildServer().publish();
+    const entries = await world.readEntries();
+    expect(entries.filter(({ state }) => state === 'conflict')).toEqual([fault]);
+    expect((await readEvent(world, later.incidentId)).resolvedAtMs).not.toBeNull();
   });
 
   it('refuses an old copy without the mark, also one that was restored once', async () => {
