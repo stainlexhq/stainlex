@@ -55,6 +55,7 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 
 | Guide | What it does |
 |---|---|
+| [Check an SDK for breaking changes in any CI](breaking-changes-in-ci.md) | the script that compiles your last public API tests against the new SDK, the GitHub workflow that calls it, and a job for GitLab CI |
 | [Release a CLI](release-a-cli.md) | sets up the repositories of a Go SDK and its generated CLI, so each SDK release raises the CLI and each CLI release uploads its programs |
 
 ## API docs site

@@ -49,7 +49,8 @@ import { createCheckerVenv } from './python-typecheck-support.js';
  * - **Acceptance 3** commits the two builds as the release `v1.3.0` and `next`, finds the breaks as the action's
  *   `release` mode does (`createReleaseBreakFinder`) and opens the release PR on the scripted GitHub API.
  * - **The generated script** runs in the SDK repository as its workflow runs it. Rye, which has no offline install, is
- *   a stand-in that gives the seeded pyright the script's `rye run python -m pyright`; Go is the real one.
+ *   a stand-in that gives the seeded pyright the script's `rye run python -m pyright`; Go is the real one. No `GITHUB_`
+ *   variable is left, so it runs as it would in the CI of any forge (D273).
  * - **Offline:** every child gets a proxy that records and refuses what is asked of a host beyond this machine.
  */
 const scratchRoot = resolveSuiteScratchRoot('m6-f41-breaking-python-go');
@@ -338,7 +339,7 @@ describe.each(languages)('F41 acceptance on $target', (language) => {
   );
 
   it(
-    'the script of the generated workflow fails on the renamed model and passes on the added parameter',
+    'the script of the generated workflow, with nothing of GitHub, fails on the renamed model and passes on the added parameter',
     async () => {
       const repository = commitBaseline('workflow');
       const base = git(repository, ['rev-parse', 'HEAD']);
@@ -362,10 +363,10 @@ describe.each(languages)('F41 acceptance on $target', (language) => {
           'bash',
           [
             '-c',
-            `stubs='${toPosix(stubs)}'; if command -v cygpath > /dev/null; then stubs="$(cygpath -u "$stubs")"; fi; PATH="$stubs:$PATH" exec bash ./scripts/detect-breaking-changes ${base}`,
+            `unset "\${!GITHUB_@}"; if env | grep -q "^GITHUB_"; then exit 8; fi; stubs='${toPosix(stubs)}'; if command -v cygpath > /dev/null; then stubs="$(cygpath -u "$stubs")"; fi; PATH="$stubs:$PATH" exec bash ./scripts/detect-breaking-changes ${base}`,
           ],
           repository,
-          resolveSeededCheckEnvironment(repositoryRoot),
+          { ...resolveSeededCheckEnvironment(repositoryRoot), GITHUB_SHA: 'of the caller' },
         );
       };
 

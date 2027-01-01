@@ -292,7 +292,7 @@ describe('BreakingChangeWorkflowService', () => {
     }
   });
 
-  it('the script fails on a broken old test and passes on an added method, in the SDK toolchain', () => {
+  it('the script, with nothing of GitHub, fails on a broken old test and passes on an added method, in the SDK toolchain', () => {
     const sdk = join(temporaryRoot, 'sdk');
     const write = (path: string, content: string): void => {
       mkdirSync(dirname(join(sdk, path)), { recursive: true });
@@ -317,7 +317,14 @@ describe('BreakingChangeWorkflowService', () => {
     git(sdk, 'commit', '-q', '-m', 'base');
     const base = git(sdk, 'rev-parse', 'HEAD');
     const run = (): number | null =>
-      spawnSync('bash', [scriptPath, base], { cwd: sdk, encoding: 'utf8' }).status;
+      spawnSync(
+        'bash',
+        [
+          '-c',
+          `unset "\${!GITHUB_@}"; if env | grep -q "^GITHUB_"; then exit 8; fi; exec bash ${scriptPath} ${base}`,
+        ],
+        { cwd: sdk, encoding: 'utf8' },
+      ).status;
 
     // The tests are deleted and a method added: the base's tests come back and still compile.
     rmSync(join(sdk, 'tests'), { recursive: true });
