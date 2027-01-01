@@ -1571,7 +1571,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 <div class="stack"><section class="panel"><div class="panel-header"><h2 class="panel-title">Where to get the key</h2></div>
 <div class="panel-body small"><ul class="import-notes"><li>An owner of your Statuspage account makes it there. Statuspage shows it once.</li><li>It opens everything in the account, so give it an end.</li><li>You need it again on the day you switch. Delete it at Statuspage once you have moved.</li></ul><p><a class="panel-link" href="https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/" rel="noreferrer">How to make one, by Atlassian</a></p></div>
 </section>
-<p class="small"><a href="/import?again=yes&amp;from=other">Is your page at another service?</a></p></div></div>
+<p class="small"><a class="panel-link" href="/import?again=yes&amp;from=other">Is your page at another service?</a></p></div></div>
 </div></main>
 </body>
 </html>

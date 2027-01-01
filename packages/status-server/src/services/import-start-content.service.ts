@@ -60,7 +60,7 @@ export class ImportStartContentService {
     const where = safeHtml`<div class="panel-body small">${renderNotes(keySteps)}<p><a class="panel-link" href="${helpUrl}" rel="noreferrer">${help}</a></p></div>`;
     return safeHtml`<div class="columns"><div class="stack">${form}</div>
 <div class="stack">${renderPanel(words.where, where)}${renderFacts(facts)}
-<p class="small"><a href="${importServicePath}">${words.otherService}</a></p></div></div>`;
+<p class="small"><a class="panel-link" href="${importServicePath}">${words.otherService}</a></p></div></div>`;
   }
 
   /**
