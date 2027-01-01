@@ -31,6 +31,7 @@ import {
 } from './e2e-support.js';
 import type { IF41DiffRun } from './interfaces/i-f41-diff-run.js';
 import type { IF41LanguageCase } from './interfaces/i-f41-language-case.js';
+import { f38Languages } from './m6-f38-languages.js';
 import {
   commitOnNext,
   createReleaseServices,
@@ -265,7 +266,11 @@ describe.each(languages)('F41 acceptance on $target', (language) => {
     'f41-acceptance-3: a break at 1.3.0 gives a PR titled release: 2.0.0 that lists it',
     async () => {
       const headSdk = await buildSdk(writeProject('head', renameModel));
-      const history = createSdkHistory(join(root, 'history'), '1.3.0', baseSdk);
+      const releaseLanguage = f38Languages.find(({ target }) => target === language.target);
+      if (releaseLanguage === undefined) {
+        throw new Error(`no release settings for ${language.target}`);
+      }
+      const history = createSdkHistory(join(root, 'history'), '1.3.0', releaseLanguage, baseSdk);
       commitOnNext(history, 'fix(api): api update', headSdk);
       const runner = new ChildProcessService(new EnvService(), childProcessKillGraceMs);
       const breaks = await createReleaseBreakFinder(
