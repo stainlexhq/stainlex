@@ -22,12 +22,17 @@ import {
  * The writes of a pass on the test's page: 2 notes in the database, 6 files, `publish.json`, `live.json`, and its file in
  * `passes/`, which is created and deleted.
  */
-const writesOfOnePass = 13;
+const writesOfFirstPass = 13;
+
+/** The same for a page that was published before: its older model is deleted. */
+const writesOfLaterPass = writesOfFirstPass + 1;
 
 /** What a stop test does. */
 interface IStopTest {
   /** Opens the page before the pass that is stopped. */
   open: OpenRig;
+  /** How many writes that pass makes. */
+  writeCount: number;
   /** Looks at the store after a stop, and runs the next pass. */
   recover: (rig: IPublishRig, stop: IStop) => Promise<void>;
 }
@@ -36,7 +41,7 @@ interface IStopTest {
  * Stops a pass at its first write, its second and so on, until one gets to its end; first with that write not done, then
  * with it done and its answer lost.
  */
-async function stopAtEveryWrite({ open, recover }: IStopTest): Promise<void> {
+async function stopAtEveryWrite({ open, recover, writeCount }: IStopTest): Promise<void> {
   for (const isWritten of [false, true]) {
     let atWrite = 0;
     let isStopped = true;
@@ -53,7 +58,7 @@ async function stopAtEveryWrite({ open, recover }: IStopTest): Promise<void> {
       expect(isRejected).toBe(isStopped);
       if (isStopped) await recover(rig, { atWrite, isWritten });
     }
-    expect(atWrite - 1).toBe(writesOfOnePass);
+    expect(atWrite - 1).toBe(writeCount);
   }
 }
 
@@ -116,12 +121,16 @@ export function defineStopTests(openNew: OpenRig, openPublished: OpenRig): void 
     await changeEverything(rig);
     return rig;
   };
+  const openings = [
+    { open: openNew, writeCount: writesOfFirstPass },
+    { open: openChanged, writeCount: writesOfLaterPass },
+  ];
 
   it('ends with the same files after a stop at every write', async () => {
-    for (const open of [openNew, openChanged]) {
-      const readWanted = rememberWanted(open);
+    for (const opening of openings) {
+      const readWanted = rememberWanted(opening.open);
       await stopAtEveryWrite({
-        open,
+        ...opening,
         recover: async (rig, { atWrite }) => {
           await expectWholePage(rig.target);
           const { serial } = await buildPass(rig).publish();
@@ -134,9 +143,9 @@ export function defineStopTests(openNew: OpenRig, openPublished: OpenRig): void 
   });
 
   it('never gives a serial number a reader may have seen to another page', async () => {
-    for (const open of [openNew, openChanged]) {
+    for (const opening of openings) {
       await stopAtEveryWrite({
-        open,
+        ...opening,
         recover: async (rig, { atWrite }) => {
           const seenSerial = (await readFrontModel(rig.target))?.serial ?? 0;
           await changePage(rig, 'later', renameIncident('outage000001', 'It is worse'));
@@ -159,6 +168,7 @@ export function defineStopTests(openNew: OpenRig, openPublished: OpenRig): void 
         await changePage(rig, 'mistake', renameIncident('slowreports1', 'A mistake'));
         return rig;
       },
+      writeCount: writesOfLaterPass,
       recover: async (rig) => {
         await changePage(rig, 'back', renameIncident('slowreports1', 'Reports are slow to load'));
         await buildPass(rig).publish();

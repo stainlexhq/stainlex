@@ -34,6 +34,26 @@ describe('removeHiddenHtml (F50, task 1907)', () => {
     for (const [text, visible] of cases) expect(removeHiddenHtml(text), text).toBe(visible);
   });
 
+  it('drops what a browser takes for a comment or never draws', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['a<? note ?>b<?php echo "x" ?>c<?>d', 'abcd'],
+      ['a<! note >b<!DOCTYPE html>c<![CDATA[ note ]]>d<!>e', 'abcde'],
+      ['a</ note >b</3 note>c</>d</\n"note">e', 'abcde'],
+      // It ends at the first `>`, in quotes too, and goes to the end without one.
+      ['a<? "x > y" ?>b', 'a y" ?>b'],
+      ['Seen. <? note <b>x</b', 'Seen. x</b'],
+      ['Seen. <! note', 'Seen. '],
+      ['<3 <!', '<3 '],
+      ['a<div hidden><? </div> ?>x</div>b', 'ab'],
+      ['a<input type="hidden" value="note">b<INPUT value=x TYPE = HID&#68;EN>c', 'abc'],
+      ['a<o:p hidden>x</o:p>b<my_note style="display:none">x</my_note>c', 'abc'],
+      ['a<div popover>x</div>b<rp>x</rp>c', 'abc'],
+      ['a<meter value="1">x</meter>b<progress>x</progress>c', 'abc'],
+      ['a<meta name="x" content="note">b<link title="note">c<param value="note">d', 'abcd'],
+    ];
+    for (const [text, visible] of cases) expect(removeHiddenHtml(text), text).toBe(visible);
+  });
+
   it('drops what a style hides', () => {
     const styles = [
       ...['visibility:hidden', 'visibility: collapse', 'content-visibility:hidden', 'opacity: 0'],
@@ -93,7 +113,8 @@ describe('removeHiddenHtml (F50, task 1907)', () => {
         '<b style="color:#333;opacity:0.9;line-height:0;width:100%;margin:-4px">x</b>',
         '</script>',
       ],
-      ...['<div never ends hidden', '<3 <!'],
+      ...['<div never ends hidden', '<3', 'a </', '`<? echo 1 ?>` and `</ x>`'],
+      ...['<https://example.com/hidden>', '<help@example.com>', '<input type="text" value="x">'],
     ];
     for (const text of kept) expect(removeHiddenHtml(text), text).toBe(text);
   });
@@ -120,6 +141,16 @@ describe('removeHiddenHtml (F50, task 1907)', () => {
       ],
       ...['`', '```', '```\n`', '<p a=', 'a=" ', ' ', '</', '<p hidden><b>', '<b hidden></b>'],
       ...['<script><!--<script></script>', '<!-- --!', '<p style="/*', '<svg/>', '<svg><svg/>'],
+      ...[
+        '<?',
+        '</ ',
+        '<!x',
+        '<a:',
+        '<a<a',
+        `<${'a'.repeat(50)}`,
+        '<div hidden><?',
+        '<input type=',
+      ],
       ...['<b style="translate:', '<b style="margin:-', '<b style="color:rgba(0,'],
     ];
     const startedAt = readThreadTimeMs();

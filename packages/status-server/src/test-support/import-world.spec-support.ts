@@ -28,6 +28,7 @@ import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatusImport } from '../status-import.module.js';
 import { AdminAccess } from './admin-access.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
+import { noRestore, silentReports } from './idle-publishing.spec-support.js';
 import {
   type IStandInAccount,
   readRecordedAccount,
@@ -225,9 +226,10 @@ export class ImportWorld {
             ...{ store, target, isHeld, isEmergencyFile: null },
             settings: { pageId, publicUrl: 'https://status.example.com', generator: '0.0.0-test' },
           }),
-        catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) },
+        catchUp: noRestore,
       },
       parts,
+      silentReports,
     );
   }
 

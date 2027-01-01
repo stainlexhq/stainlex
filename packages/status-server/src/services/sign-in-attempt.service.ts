@@ -8,13 +8,12 @@ import type { IReturnedSignIn } from '../interfaces/i-returned-sign-in.js';
 import type { ISignInAttemptRow } from '../interfaces/i-sign-in-attempt-row.js';
 import type { IStartedSignIn } from '../interfaces/i-started-sign-in.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 import { hashText } from './hash-text.function.js';
 import { resolveReturnPath } from './return-path.function.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
-const cookiePattern = new RegExp(
-  String.raw`(?:^|;\s*)${signInAttemptRules.cookieName}=([\w-]{43})(?:;|$)`,
-);
+const cookiePattern = toCookiePattern(signInAttemptRules.cookieName, String.raw`[\w-]{43}`);
 
 /** @returns the secret of the browser; `undefined` for one that started no sign-in lately. */
 function readBrowserSecret(request: Request): string | undefined {

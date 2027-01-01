@@ -12,6 +12,16 @@ export interface IMachineSize {
   readonly cpus: string;
 }
 
+/** What the kernel counted for the container. */
+export interface IContainerMemory {
+  /** The most it had, in bytes, with the files it read, which the kernel drops when memory is short. */
+  readonly peak: number;
+  /** The most of it that the kernel cannot take back, in bytes: looked at ten times a second from the start. */
+  readonly heldAtMost: number;
+  /** How many processes the kernel ended since there was no memory left. */
+  readonly oomKills: number;
+}
+
 /** Runs `docker`, and gives what it printed. */
 function docker(...args: readonly string[]): string {
   return execFileSync('docker', args, { encoding: 'utf8', maxBuffer: 64_000_000 });
@@ -19,6 +29,27 @@ function docker(...args: readonly string[]): string {
 
 /** The folder of the server in the container. It is a volume, since a folder of Windows or macOS is far slower than a disk. */
 const folder = '/state';
+
+/** The file in which the container notes the most memory it held. */
+const heldFile = 'held-at-most';
+
+/**
+ * Starts the server as the image does, with a shell beside it that notes the most memory the container held. The server cannot do that
+ * itself: it does nothing else while it draws the page, which is when it holds most. The shell counts for the container too.
+ */
+const serveAndWatch = `most=0
+while :; do
+  held=0
+  while read -r name bytes; do
+    case $name in
+      anon | shmem | kernel | sock) held=$((held + bytes)) ;;
+      slab_reclaimable) held=$((held - bytes)) ;;
+    esac
+  done < /sys/fs/cgroup/memory.stat
+  if [ "$held" -gt "$most" ]; then most=$held; echo "$most" > ${folder}/${heldFile}; fi
+  sleep 0.1
+done &
+exec stainlex status "$@"`;
 
 /** Whether Docker runs on this machine itself, and not in a virtual machine as on Windows and macOS. */
 const sharesNetwork = platform() === 'linux';
@@ -93,7 +124,8 @@ export class StatusContainer implements IStatusHost {
     const line = [
       ...['run', '--rm', '--name', this.name, '--network', network],
       ...['--memory', memory, '--memory-swap', memory, '--cpus', cpus],
-      ...['--volume', `${this.name}:${folder}`, '--workdir', folder, ...variables, this.image],
+      ...['--volume', `${this.name}:${folder}`, '--workdir', folder, ...variables],
+      ...['--entrypoint', 'sh', this.image, '-c', serveAndWatch, 'sh'],
       ...args.map((arg) => this.toInside(arg)),
     ];
     return new TestProcess('docker', line, { folder: this.hostFolder, environment: {} });
@@ -125,15 +157,15 @@ export class StatusContainer implements IStatusHost {
     docker('exec', this.sideName, 'touch', `${folder}/${name}`);
   }
 
-  /** @returns what the kernel says of the memory of the container: the most it had, the files it read included, and whether it ran out. */
-  describeMemory(): string {
-    const files = ['memory.peak', 'memory.events', 'memory.stat'].map(
-      (file) => `/sys/fs/cgroup/${file}`,
-    );
-    return docker('exec', this.name, 'cat', ...files)
-      .split('\n')
-      .filter((line) => /^(?:\d+|(?:anon|file|oom|oom_kill) \d+)$/u.test(line))
-      .join(', ');
+  /** @returns the memory of the container so far. */
+  readMemory(): IContainerMemory {
+    const files = ['memory.peak', 'memory.events'].map((file) => `/sys/fs/cgroup/${file}`);
+    const text = docker('exec', this.name, 'cat', ...files);
+    return {
+      peak: Number(/^\d+$/mu.exec(text)?.[0]),
+      heldAtMost: Number(this.readFile(heldFile)),
+      oomKills: Number(/^oom_kill (\d+)$/mu.exec(text)?.[1]),
+    };
   }
 
   /** Deletes the containers and the volume. */

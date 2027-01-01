@@ -42,6 +42,13 @@ services:
 configs:
   caddyfile:
     content: |
+      # Only when a CDN or another proxy is in front of this one: put its address ranges here, take the # away, and count it in
+      # trustedProxies of status.yml. Without this, everybody seems to have its address. Never trust every address.
+      # {
+      #   servers {
+      #     trusted_proxies static 192.0.2.0/24
+      #   }
+      # }
       # __STAINLEX_PROXY_SITES__
 
 volumes:

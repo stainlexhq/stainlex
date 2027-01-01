@@ -103,11 +103,10 @@ function defineDeleteTests(openNew: OpenRig): void {
   const openDeleted = async (): Promise<IPublishRig> => {
     const rig = { ...(await openNew()), documentSource: recordDocumentSource };
     await buildPass(rig).publish();
-    // An older model stays for its day after any other change.
     await changePage(rig, 'other', renameIncident('outage000001', 'It is worse'));
     await buildPass(rig).publish();
-    // Seven files name it: its own two, both history pages, the front page and two models; publish.json lists the two.
-    expect(await listFilesWithDeleted(rig.target)).toHaveLength(8);
+    // Six files name it: its own two, both history pages, the front page and the model; publish.json lists the two.
+    expect(await listFilesWithDeleted(rig.target)).toHaveLength(7);
     await deleteIncident(rig, deletedId);
     return rig;
   };
@@ -130,6 +129,45 @@ function defineDeleteTests(openNew: OpenRig): void {
       await buildPass(rig).publish();
       const place = `stopped at ${String(stop.atWrite)}`;
       expect(await listFilesWithDeleted(rig.target), place).toEqual([]);
+      await expectAsListed(rig.target);
+      return processSwitch.isStopped;
+    });
+  });
+}
+
+/** Defines the test of a text that was corrected. */
+function defineCorrectionTest(openNew: OpenRig): void {
+  const wrongWords = 'The order of Ada Example fails';
+
+  const openCorrected = async (): Promise<IPublishRig> => {
+    const rig = { ...(await openNew()), documentSource: recordDocumentSource };
+    await changePage(rig, 'wrong', renameIncident('outage000001', wrongWords));
+    await buildPass(rig).publish();
+    await changePage(rig, 'right', renameIncident('outage000001', 'Some orders fail'));
+    return rig;
+  };
+  const listWrongFiles = async ({ target }: IPublishRig): Promise<string[]> =>
+    [...(await readFiles(target))]
+      .filter(([, text]) => text.includes(wrongWords))
+      .map(([key]) => key);
+
+  it('takes a corrected text out of every public file in one pass, stopped after every write', async () => {
+    const wholeRig = await openCorrected();
+    expect(await listWrongFiles(wholeRig)).not.toEqual([]);
+    await buildPass(wholeRig).publish();
+    expect(await listWrongFiles(wholeRig)).toEqual([]);
+
+    await stopEveryWrite(async (stop) => {
+      const rig = await openCorrected();
+      const processSwitch = new ProcessSwitch(stop);
+      await runUntilStopped(rig, processSwitch);
+      // Whatever it got to, the live list names a model that is there.
+      const { site } = await readManifest(rig.target);
+      const place = `stopped at ${String(stop.atWrite)}`;
+      expect(await rig.target.read(`site/${site}.json`), place).not.toBeNull();
+      await waitSinceNewestFile(rig, 2 * minuteMs);
+      await buildPass(rig).publish();
+      expect(await listWrongFiles(rig), place).toEqual([]);
       await expectAsListed(rig.target);
       return processSwitch.isStopped;
     });
@@ -172,7 +210,7 @@ function defineOthersTests(openPublished: OpenRig): void {
     expect(result).toBe(PublishResult.published);
     expect(diagnostics).toMatchObject([{ code: 'Status/ForeignFile', severity: 'warning' }]);
     expect(diagnostics[0]?.message).toContain(
-      ': api/v2/summary.json, history/2026-11, index.html. They were put back.',
+      'They were put back. If nobody of your team did it, give the store of publishTo a new key. The files: api/v2/summary.json, history/2026-11, index.html.',
     );
     await expectAsListed(rig.target);
     const after = await readFiles(rig.target);
@@ -309,6 +347,7 @@ function defineLateWriteTest(openPublished: OpenRig): void {
  */
 export function defineCleaningTests(openNew: OpenRig, openPublished: OpenRig): void {
   defineDeleteTests(openNew);
+  defineCorrectionTest(openNew);
   defineUnlistedTest(openNew);
   defineOthersTests(openPublished);
   defineDeadWriterTest(openNew, openPublished);

@@ -1,27 +1,39 @@
 import { logLine } from '@stainlex/status';
 
 import { requestRates } from '../constants/request-rates.constant.js';
-import { signUpRates } from '../constants/sign-up-rates.constant.js';
+import { signUpDayBucket, signUpRates } from '../constants/sign-up-rates.constant.js';
 import { subscriberWords } from '../constants/subscriber-words.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
+import type { IRequestRate } from '../interfaces/i-request-rate.js';
 import type { ISignUpLimitParts } from '../interfaces/i-sign-up-limit-parts.js';
 import { toAddressBlock } from './address-block.function.js';
 import { formatMoment } from './format-moment.function.js';
 
-/** The ways to become a subscriber that are counted for the whole page, each by itself. */
-const pageCounts = {
+/** A count for the whole page, and what the team hears when it is full. */
+interface IPageCount {
+  bucketParts: readonly string[];
+  rate: IRequestRate;
+  reportBucket: string;
+  reportRate: IRequestRate;
+  alert: (typeof subscriberWords)['pauseAlert'];
+}
+
+/** The ways to become a subscriber that are counted for the whole page in an hour, each by itself. */
+const hourCounts = {
   signUp: {
-    ...{ bucket: 'signUpPage', rate: signUpRates.page },
-    ...{ reportBucket: 'signUpPauseReport', alert: subscriberWords.pauseAlert },
+    ...{ bucketParts: ['signUpPage'], rate: signUpRates.page, alert: subscriberWords.pauseAlert },
+    ...{ reportBucket: 'signUpPauseReport', reportRate: signUpRates.pauseReport },
   },
   invite: {
-    ...{ bucket: 'invitePage', rate: signUpRates.invites },
-    ...{ reportBucket: 'invitePauseReport', alert: subscriberWords.invitePauseAlert },
+    ...{
+      bucketParts: ['invitePage'],
+      rate: signUpRates.invites,
+      alert: subscriberWords.invitePauseAlert,
+    },
+    ...{ reportBucket: 'invitePauseReport', reportRate: signUpRates.pauseReport },
   },
-} as const;
-
-type PageWay = keyof typeof pageCounts;
+} as const satisfies Readonly<Record<string, IPageCount>>;
 
 /**
  * Keeps anybody from having us write to thousands of strangers (F50, design part 2 §10.1). The limit for one address is with
@@ -53,12 +65,18 @@ export class SignUpLimitService {
   }
 
   /**
-   * Counts a sign-up on the page, whoever it is for, and tells the team when there are too many. Ask before the answer.
+   * Counts a sign-up on the page, whoever it is for, in its hour and its day, and tells the team when there are too many. Ask
+   * before the answer.
    *
+   * @param dayRate - how many the page takes in a day, as `toSignUpDayRate` says.
    * @throws {RequestRefusedException} 429 with `Retry-After` while sign-up is paused.
    */
-  async countSignUp(): Promise<void> {
-    await this.countForPage('signUp');
+  async countSignUp(dayRate: IRequestRate): Promise<void> {
+    await this.countForPage(hourCounts.signUp);
+    await this.countForPage({
+      ...{ bucketParts: signUpDayBucket, rate: dayRate, alert: subscriberWords.dayPauseAlert },
+      ...{ reportBucket: 'signUpDayPauseReport', reportRate: signUpRates.dayPauseReport },
+    });
   }
 
   /**
@@ -67,34 +85,36 @@ export class SignUpLimitService {
    * @throws {RequestRefusedException} 429 with `Retry-After` while nobody can be added by the API. The form on the page goes on.
    */
   async countInvite(): Promise<void> {
-    await this.countForPage('invite');
+    await this.countForPage(hourCounts.invite);
   }
 
-  private async countForPage(way: PageWay): Promise<void> {
-    const { bucket, rate } = pageCounts[way];
+  private async countForPage(pageCount: IPageCount): Promise<void> {
     try {
-      await this.parts.rateLimits.count(rate, [bucket]);
+      await this.parts.rateLimits.count(pageCount.rate, pageCount.bucketParts);
     } catch (error) {
       if (error instanceof RequestRefusedException) {
         const waitSeconds = Number(error.headers.get('Retry-After'));
-        this.parts.runAfterAnswer(() => this.reportPause(way, waitSeconds));
+        this.parts.runAfterAnswer(() => this.reportPause(pageCount, waitSeconds));
       }
       throw error;
     }
   }
 
-  /** Tells the team once an hour, in the log too. It never rejects: nobody waits for it. */
-  private async reportPause(way: PageWay, waitSeconds: number): Promise<void> {
+  /** Tells the team once for each pause, in the log too. It never rejects: nobody waits for it. */
+  private async reportPause(
+    { alert, rate, reportBucket, reportRate }: IPageCount,
+    waitSeconds: number,
+  ): Promise<void> {
     const { alerts, clock, rateLimits, reportFailure } = this.parts;
-    const { alert, rate, reportBucket } = pageCounts[way];
-    const { maxRequests } = rate;
+    const { maxRequests, windowMs } = rate;
     // Without the database the message may come twice, which is better than never.
-    const isFirst = await rateLimits
-      .isWithinRate(signUpRates.pauseReport, [reportBucket])
-      .catch(() => true);
+    const isFirst = await rateLimits.isWithinRate(reportRate, [reportBucket]).catch(() => true);
     if (!isFirst) return;
     const until = formatMoment(clock.now().getTime() + waitSeconds * 1_000);
-    reportFailure(logLine`${alert.title} until ${until}: ${maxRequests} in an hour`);
+    const hours = windowMs / 3_600_000;
+    reportFailure(
+      logLine`${alert.title} until ${until}: ${maxRequests} in ${hours === 1 ? 'an hour' : `${String(hours)} hours`}`,
+    );
     const { text, title } = alert;
     await alerts.tell({ title, text: text(maxRequests, until), link: null });
   }

@@ -72,7 +72,7 @@ exports[`stainlex status import statuspage (F50, task 1808) > says word for word
       "code": null,
       "count": 5,
       "title": "5 maintenances",
-      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and will run here. Status updates about them are off until you switch them on here.",
+      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and starts by itself here. Status updates about them are off until you switch them on here.",
       "names": [],
       "unnamedCount": 0
     },
@@ -569,7 +569,7 @@ What comes over:
   7 components. With their order, descriptions and start dates, and 1 group.
   Uptime of 6 components. One total for each day, 2 Oct 2026 to 30 Dec 2026. Later days are worked out here.
   10 incidents. With all updates, at the same addresses. The history goes back to 5 Feb 2024. 3 are still open, and will be open here.
-  5 maintenances. Here they are called planned downtime. 2 are going on. 1 is still to come, and will run here. Status updates about them are off until you switch them on here.
+  5 maintenances. Here they are called planned downtime. 2 are going on. 1 is still to come, and starts by itself here. Status updates about them are off until you switch them on here.
   1 postmortem. Shown with the incident, as at Statuspage.
   3 templates. With their texts and components.
   2 email subscribers. With the components they chose.
@@ -1047,7 +1047,7 @@ exports[`stainlex status import statuspage (F50, task 1808) > says word for word
       "code": null,
       "count": 5,
       "title": "5 maintenances",
-      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and planned here. Status updates about them are off until you switch them on here.",
+      "text": "Here they are called planned downtime. 2 are going on. 1 is still to come, and starts by itself here. Status updates about them are off until you switch them on here.",
       "names": [],
       "unnamedCount": 0
     },

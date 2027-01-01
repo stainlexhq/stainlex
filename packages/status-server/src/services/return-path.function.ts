@@ -1,4 +1,5 @@
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 
 /**
  * The characters a path of ours is made of. Everything else is refused, not repaired: a browser drops a tab or a line
@@ -10,7 +11,7 @@ const pathPattern = /^\/[\w\-.~%!$&'()*+=:@/?]*$/;
 const signInPattern = /^\/sign-(?:in|out)(?:[/?]|$)/;
 
 /** Our cookie in the header `Cookie`. */
-const cookiePattern = new RegExp(String.raw`(?:^|;\s*)${returnPathRules.cookieName}=([^;]*)`);
+const cookiePattern = toCookiePattern(returnPathRules.cookieName, '[^;]*');
 
 /** @returns whether a text is a path of this host and nothing else. */
 function isOwnPath(text: string): boolean {
@@ -63,15 +64,16 @@ export function buildReturnCookie(path: string | null): string {
  *
  * @param request - the request that ended the sign-in.
  * @param path - what {@link resolveReturnPath} gave.
- * @param sessionCookie - the header `Set-Cookie` of the session.
+ * @param sessionCookies - the headers `Set-Cookie` of the session, as `SessionService.startSession` gave them.
  * @returns the answer.
  */
 export function buildSignedInAnswer(
   request: Request,
   path: string | null,
-  sessionCookie: string,
+  sessionCookies: readonly string[],
 ): Response {
-  const headers = new Headers({ Location: path ?? '/', 'Set-Cookie': sessionCookie });
+  const headers = new Headers({ Location: path ?? '/' });
+  sessionCookies.forEach((cookie) => headers.append('Set-Cookie', cookie));
   if (cookiePattern.test(request.headers.get('Cookie') ?? '')) {
     headers.append('Set-Cookie', buildReturnCookie(null));
   }

@@ -61,7 +61,15 @@ export function toEmergencyKey(id: string): string {
  */
 export function readEmergencyId(key: string): string | null {
   const id = emergencyKeyPattern.exec(key)?.[1];
-  return id !== undefined && newStatusIdPattern.test(id) ? id : null;
+  return id !== undefined && isEmergencyId(id) ? id : null;
+}
+
+/**
+ * @param id - what a public file calls the id of a change made without the admin. Whoever has the key of the store can have written it.
+ * @returns whether it can be one, so that its key is that of a file in `emergency/`.
+ */
+export function isEmergencyId(id: string): boolean {
+  return newStatusIdPattern.test(id);
 }
 
 /**

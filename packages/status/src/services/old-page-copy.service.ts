@@ -11,7 +11,12 @@ import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
 import type { IStoreListing } from '../interfaces/i-store-listing.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { listImageKeys } from './list-image-keys.function.js';
-import { isOldFileKey, readRecordId, toEmergencyKey } from './publish-key.function.js';
+import {
+  isEmergencyId,
+  isOldFileKey,
+  readRecordId,
+  toEmergencyKey,
+} from './publish-key.function.js';
 import { parseManifest } from './publish-manifest.service.js';
 import { PublishWriteService } from './publish-write.service.js';
 import { readLinkedPages } from './read-linked-pages.function.js';
@@ -119,7 +124,9 @@ export class OldPageCopyService {
       values: [JSON.stringify(emergencyIds)],
     });
     const knownIds = new Set(known.map(({ id }) => id));
-    const keys = emergencyIds.filter((id) => !knownIds.has(id)).map(toEmergencyKey);
+    const keys = emergencyIds
+      .filter((id) => isEmergencyId(id) && !knownIds.has(id))
+      .map(toEmergencyKey);
     return readPageFiles(
       source,
       keys.filter((key) => !stored.has(key)),

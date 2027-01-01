@@ -101,7 +101,11 @@ $ docker compose exec status stainlex status subscribers delete ada@example.com 
 $ docker compose exec status stainlex status subscribers delete ada@example.com
 ```
 
-They get no more emails, and the address, the choice and the list of emails are gone from the database. What stays:
+They get no more status updates, and the address, the choice and the list of emails are gone from the database.
+
+**One kind of email can still reach them.** Anybody can type their address into the sign-up form, and they can do it themselves to come back. The address then gets a mail that asks whether they want the updates, at most three in 24 hours. Nothing else follows unless they press the button in it, and a sign-up that nobody confirms is deleted after 7 days.
+
+What stays:
 
 - **The code made from the address.** Without it, the next import or a restored backup could bring them back.
 - **Your backups,** for up to 14 more days. If you bring one back, the person is taken out again before any email goes out, as long as `backupTo` names the same store.
@@ -118,7 +122,7 @@ Put these into your own words. Leave out what is not so for you.
 - What you keep: the email address, what the person chose, and when and how they agreed.
 - What for: status updates about your company, and nothing else.
 - Who has it: your host, your store for the backups, and your email provider, each by name.
-- How long: until the person leaves, and in backups for up to 14 days more. After that only a code made from the address, so that they are not written to again.
+- How long: until the person leaves, and in backups for up to 14 days more. After that only a code made from the address, so that no old list and no backup brings them back.
 - How to leave, and how to see or delete the data: by the link in each email, or by writing to you.
 - If the list came from Atlassian Statuspage or Instatus: that you moved it, and when.
 

@@ -164,6 +164,29 @@ describe('ImportPreviewService (F50, task 1802)', () => {
     expect(maintenances).toContain('2 are going on');
   });
 
+  it.each([
+    [[true], '1 is still to come, and starts by itself here.'],
+    [[false], '1 is still to come, and somebody has to start it here.'],
+    [[false, false], '2 are still to come, and somebody has to start them here.'],
+    [
+      [true, false],
+      '2 are still to come: 1 starts by itself here, and somebody has to start the other one.',
+    ],
+    [[true, true], '2 are still to come, and start by themselves here.'],
+  ])('says which maintenances start by themselves: %j', async (switches, said) => {
+    const account = readRecordedAccount();
+    const planned = account.incidents.find(({ status }) => status === 'scheduled');
+    if (planned === undefined) throw new Error('None is planned.');
+    const incidents = switches.map((isOn, place) => ({
+      ...{ ...planned, id: `planned0000${String(place)}`, scheduled_auto_in_progress: isOn },
+    }));
+    const line = findLine(await preview({ ...account, incidents }), ImportSubject.maintenances);
+    for (const text of [line.text, line.doneText]) {
+      expect(text).toContain(said);
+      expect(text).not.toContain('will run here');
+    }
+  });
+
   it('lists what cannot be carried', async () => {
     const report = await preview();
 

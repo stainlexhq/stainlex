@@ -1,4 +1,4 @@
-import { DiagnosticSeverity, type IDiagnostic } from '@stainlex/diagnostics';
+import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { emergencyFaults } from '../constants/emergency-faults.constant.js';
@@ -16,6 +16,7 @@ import type { EmergencyChangeService } from './emergency-change.service.js';
 import { orderEmergencyFiles } from './emergency-fields.function.js';
 import type { EmergencyFileService } from './emergency-file.service.js';
 import { describeMisfit, isPassingFault } from './emergency-refusal.function.js';
+import { buildConflict, buildTakenIn } from './emergency-report.function.js';
 
 /** How many files are read at a time. */
 const batchSize = 8;
@@ -190,33 +191,4 @@ function isOpen(row: IKnownEntryRow | undefined): boolean {
     isWritten === 0 &&
     reason !== emergencyFaults.tooFarAhead
   );
-}
-
-/** @returns the note that changes were added. */
-function buildTakenIn(count: number): IDiagnostic {
-  const changes = count === 1 ? '1 change' : `${String(count)} changes`;
-  return buildReport(
-    'Status/EmergencyTakenIn',
-    DiagnosticSeverity.note,
-    `${changes} made without the admin ${count === 1 ? 'is' : 'are'} in the database now. Subscribers were not told.`,
-  );
-}
-
-/** @returns the report of a file that waits for a person. */
-function buildConflict(id: string, reason: string, isOnPage: boolean): IDiagnostic {
-  const place = isOnPage ? 'Its text is on the page.' : 'It is not on the page.';
-  return buildReport(
-    'Status/EmergencyConflict',
-    DiagnosticSeverity.error,
-    `The change ${id}, made without the admin, could not be added as it is, because ${reason} ${place} Open the change log in the admin and decide about it.`,
-  );
-}
-
-function buildReport(
-  code: IDiagnostic['code'],
-  severity: DiagnosticSeverity,
-  message: string,
-): IDiagnostic {
-  const location = { spec: null, config: null, surface: null };
-  return { code, severity, message, location, target: null, fix: null };
 }

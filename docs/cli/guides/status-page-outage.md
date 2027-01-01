@@ -135,7 +135,7 @@ If there is more than one, the command lists them. Add the id after `start`, `fi
 - **By itself,** the server reads what you did without it, adds it to its database, and publishes the page again. Readers see no difference. Nobody is emailed. Until it has read all of it, planned downtime neither starts nor ends.
 - **A change that did not fit waits on Home** as a conflict, with what it says and why. This happens when two people did different things at the same moment, or when a computer's clock was wrong. Nothing is lost, and nothing else waits for it.
 - **For each conflict,** press **Look at it**. If the change is still needed, make it in the admin. Then press **I did it by hand**. If it is not needed, press **Discard**.
-- **Home says "What you save now is not published":** somebody has put an old copy of the database in place. Stop the server, and run [`stainlex status restore`](../commands/status-restore.md) on that file. Then start the server, and do what Home says.
+- **Home says "What you save now is not published":** somebody has put an old copy of the database in place. Stop the server, and run [`stainlex status restore`](../commands/status-restore.md) on that file. Then start the server, and do what Home says. **If nobody of your team replaced the database,** somebody else may have the key of the page's store. Make a new key first, give it to the server, and put an earlier version of `publish.json` back.
 
 ## The page's store is down too
 

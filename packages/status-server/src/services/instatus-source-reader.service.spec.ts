@@ -569,7 +569,7 @@ describe('InstatusSourceReader: what it cannot read (F50, task 1908)', () => {
 
   it('stages nothing that readers do not see, of no text', async () => {
     const hide = (text: JsonValue | undefined): string =>
-      `${text as string}<!-- secret --><i hidden>secret</i>`;
+      `${text as string}<!-- secret --><i hidden>secret</i><? secret ?><i popover>secret</i>`;
     const hideUpdates = (row: IJsonObject): IJsonObject => ({
       ...row,
       name: `${row.name as string} <!-- secret -->`,

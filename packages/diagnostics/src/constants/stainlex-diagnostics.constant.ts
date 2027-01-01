@@ -244,7 +244,7 @@ export const stainlexDiagnostics: readonly IDiagnosticDefinition[] = [
   { code: 'Status/AdminUnreachable', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'The CLI got no answer; prints the same command with `--without-admin`' },
   { code: 'Status/FeedQuiet', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'The monitor\'s feed says nothing after `nextRunBy`, the time by which its next run was due' },
   { code: 'Status/CheckUnknown', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'A component names a check the feed does not have, or one that cannot run' },
-  { code: 'Status/ProxyNotTrusted', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'Requests carry `X-Forwarded-For` and `trustedProxies` is 0' },
+  { code: 'Status/ProxyNotTrusted', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'Requests carry `X-Forwarded-For` and `trustedProxies` is 0, or fewer addresses arrive than it counts' },
   { code: 'Status/AlwaysOnline', allowedSeverities: [DiagnosticSeverity.note], owner: 'F50', meaning: 'Cloudflare serves the page; its Always Online setting must be off' },
   { code: 'Status/AlertFailed', allowedSeverities: [DiagnosticSeverity.warning], owner: 'F50', meaning: 'The team could not be alerted on one channel' },
   { code: 'Status/SignInMethodInvalid', allowedSeverities: [DiagnosticSeverity.error], owner: 'F50', meaning: 'A shared Microsoft issuer, a missing domain, an issuer that does not answer as itself' },

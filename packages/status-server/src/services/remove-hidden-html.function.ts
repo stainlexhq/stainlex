@@ -23,18 +23,25 @@ const rawTags: ReadonlySet<string> = new Set([
 
 /** Other elements that no browser shows, or only when what they stand for fails. */
 const unseenTags: ReadonlySet<string> = new Set([
-  ...['template', 'datalist', 'object', 'audio', 'video', 'canvas', 'svg'],
+  ...['template', 'datalist', 'object', 'audio', 'video', 'canvas', 'svg', 'meter', 'progress'],
+  ...['rp', 'area', 'base', 'link', 'meta', 'param', 'source', 'track'],
 ]);
 
 /** The names of classes that hide something, when nobody knows any. */
 const noClasses: ReadonlySet<string> = new Set();
+
+/**
+ * What the standard calls a bogus comment: `<?` and `<!`, and `</` before anything but a letter. At the end of the text `</` is text
+ * (https://html.spec.whatwg.org/multipage/parsing.html#end-tag-open-state, retrieved 2027-01-01).
+ */
+const bogusCommentStart = /<(?:[!?]|\/[^a-z])/iy;
 
 /** The attributes of a tag: a name, and a value in quotes of either kind or in none. */
 const attributeParts = /([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
 
 /**
  * Takes out of a text what no reader sees where it is shown as HTML (F50, task 1907): comments, elements that no browser shows, and
- * those with `hidden` or a style that hides them ({@link isHidingStyle}). A team writes notes to itself there.
+ * those with `hidden`, `popover` or a style that hides them ({@link isHidingStyle}). A team writes notes to itself there.
  *
  * @remarks
  * What is hidden and has no end goes to the end of the text, as in a browser: too little is better than a note in public. In code
@@ -84,7 +91,8 @@ function findHiddenEnd(
   start: number,
   hidingClasses: ReadonlySet<string>,
 ): number | null {
-  if (text.startsWith('<!--', start)) return findCommentEnd(text, start);
+  const commentEnd = findCommentEnd(text, start);
+  if (commentEnd !== null) return commentEnd;
   const tag = readTag(text, start);
   if (tag === null || tag.isClosing) return null;
   if (rawTags.has(tag.name)) return findRawEnd(text, tag);
@@ -94,9 +102,15 @@ function findHiddenEnd(
     : findElementEnd(text, tag);
 }
 
-/** `<!-->` is a whole comment, and `--!>` ends one too. */
-function findCommentEnd(text: string, start: number): number {
-  const ends = /--!?>/g;
+/**
+ * `<!-->` is a whole comment, and `--!>` ends one too. A bogus one ends at the next `>`, in quotes or not.
+ *
+ * @returns where the comment ends that begins at a place; `null` when none does.
+ */
+function findCommentEnd(text: string, start: number): number | null {
+  bogusCommentStart.lastIndex = start;
+  if (!bogusCommentStart.test(text)) return null;
+  const ends = text.startsWith('<!--', start) ? /--!?>/g : />/g;
   ends.lastIndex = start + 2;
   return ends.exec(text) === null ? text.length : ends.lastIndex;
 }
@@ -157,8 +171,7 @@ function isOfKind(tag: ITag | null, name: string): tag is ITag {
 
 /** @returns where to read on in a hidden element: behind a comment, a script, a style or another tag. */
 function findInnerEnd(text: string, start: number, tag: ITag | null, within: string): number {
-  if (text.startsWith('<!--', start)) return findCommentEnd(text, start);
-  if (tag === null) return start + 1;
+  if (tag === null) return findCommentEnd(text, start) ?? start + 1;
   const isRaw = rawTags.has(tag.name) && !tag.isClosing;
   return isRaw && !(within === 'svg' && endsWithSlash(tag)) ? findRawEnd(text, tag) : tag.end;
 }
@@ -173,9 +186,9 @@ function endsWithSlash({ attributes }: ITag): boolean {
   return attributes.endsWith('/') && attributes.replaceAll(attributeParts, '').endsWith('/');
 }
 
-/** @returns the tag that begins at a place; `null` when none does. */
+/** @returns the tag that begins at a place; `null` when none does, as in `<https://example.com>`, an address of Markdown. */
 function readTag(text: string, start: number): ITag | null {
-  const names = /<(\/?)([a-z][a-z\d-]*)(?=[\s/>])/iy;
+  const names = /<(\/?)([a-z](?:(?!:\/\/)[^\s/<>])*)(?=[\s/>])/iy;
   names.lastIndex = start;
   const [opening = '', slash = '', name = ''] = names.exec(text) ?? [];
   if (opening === '') return null;
@@ -217,10 +230,12 @@ function isHidden({ attributes, name }: ITag, hidingClasses: ReadonlySet<string>
   return (
     unseenTags.has(name) ||
     names.includes('hidden') ||
+    names.includes('popover') ||
     (name === 'dialog' && !names.includes('open')) ||
     parts.some(([, , ...values], place) => {
       const value = values.join('');
       if (names[place] === 'class') return hasClass(value, hidingClasses);
+      if (names[place] === 'type') return name === 'input' && isHiddenType(value);
       return names[place] === 'style' && isHidingStyle(value);
     })
   );
@@ -230,4 +245,9 @@ function isHidden({ attributes, name }: ITag, hidingClasses: ReadonlySet<string>
 function hasClass(written: string, classes: ReadonlySet<string>): boolean {
   const names = decodeCharacters(written).toLowerCase().split(/\s+/);
   return names.some((name) => classes.has(name));
+}
+
+/** @returns whether a field is one that no browser shows. */
+function isHiddenType(written: string): boolean {
+  return decodeCharacters(written).toLowerCase() === 'hidden';
 }

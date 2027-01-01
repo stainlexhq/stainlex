@@ -11,7 +11,11 @@ import {
   testOnlyHttpsCertificate,
   testOnlyHttpsPrivateKey,
 } from '../../packages/status-runners/src/services/test-only-https.spec-support.js';
-import { type IMachineSize, StatusContainer } from './status-page-container.ts';
+import {
+  type IContainerMemory,
+  type IMachineSize,
+  StatusContainer,
+} from './status-page-container.ts';
 import { type ILoadSize, seedLoad } from './status-page-seed.ts';
 import { MailStage } from '../e2e/f50-mail-stage.ts';
 import { PublicAddress, S3PageStore } from '../e2e/f50-page-store.ts';
@@ -306,8 +310,8 @@ export class LoadStage {
   }
 
   /** @returns what the kernel says of the container's memory; `null` without a container. */
-  describeContainer(): string | null {
-    return this.container?.describeMemory() ?? null;
+  readContainerMemory(): IContainerMemory | null {
+    return this.container?.readMemory() ?? null;
   }
 
   /** @returns how large each public file is. */

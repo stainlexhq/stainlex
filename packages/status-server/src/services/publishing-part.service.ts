@@ -11,6 +11,7 @@ import {
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import type { IUnpublishedRevisionRow } from '../interfaces/i-unpublished-revision-row.js';
 import { isPublishingHeld } from './import-hold.function.js';
+import type { PublishReportService } from './publish-report.service.js';
 import { readPage } from './read-page.function.js';
 
 /** What the part publishes with. */
@@ -25,7 +26,7 @@ interface IPublishers {
     isHeld: () => Promise<boolean>,
   ) => Pick<PublishPassService, 'publish'>;
   /** Catches a restored database up first. */
-  catchUp: Pick<RestoreCatchUpService, 'prepare'>;
+  catchUp: Pick<RestoreCatchUpService, 'drainReports' | 'prepare'>;
 }
 
 /** Publishes the page: once a minute, and at once after a change (F50, design part 1 §5.1). */
@@ -46,11 +47,13 @@ export class PublishingPartService implements ITickPart {
    * @param store - the store of the open database.
    * @param publishers - make the publisher of a page, once its id is known, and what comes before its pass.
    * @param parts - the clock, and the randomness for the publisher's id, when a page fails before its first pass began.
+   * @param reports - brings what a pass found to the log and to the team.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly publishers: IPublishers,
     private readonly parts: IStatusModuleParts,
+    private readonly reports: Pick<PublishReportService, 'note' | 'tellFindings'>,
   ) {}
 
   private get nowMs(): number {
@@ -67,7 +70,10 @@ export class PublishingPartService implements ITickPart {
     const page = await readPage(this.store.reader);
     if (page === null) return;
     // After a restore the page stays as it is until an owner has looked at what it no longer shows.
-    if (!(await this.publishers.catchUp.prepare(page.id))) return;
+    const { catchUp } = this.publishers;
+    const isReady = await catchUp.prepare(page.id);
+    this.reports.note(catchUp.drainReports());
+    if (!isReady) return;
     // Before an import has brought the open incidents, the page would be green during an outage.
     if (await this.isHeld()) return;
     noteProgress();
@@ -76,7 +82,8 @@ export class PublishingPartService implements ITickPart {
       () => this.noteProgress?.(),
       () => this.isHeld(),
     );
-    await this.pass.publish();
+    const { diagnostics } = await this.pass.publish();
+    this.reports.note(diagnostics);
     await this.store.outsideWrites.write([
       {
         sql: `UPDATE publication SET failingSince = NULL, lastError = NULL
@@ -84,6 +91,11 @@ export class PublishingPartService implements ITickPart {
         values: [page.id],
       },
     ]);
+  }
+
+  /** {@inheritDoc ITickPart.tellFindings} */
+  tellFindings(): Promise<void> {
+    return this.reports.tellFindings();
   }
 
   /** Notes since when publishing fails, and why it did the last time. {@inheritDoc ITickPart.noteFailure} */

@@ -31,5 +31,8 @@ export const accountSignInRate: IRequestRate = { maxRequests: 5, windowMs: 60 * 
  */
 export const signInMailRate: IRequestRate = { maxRequests: 20, windowMs: 60 * minuteMs };
 
+/** The same for one browser in which the person has signed in before. They do not count for {@link signInMailRate}. */
+export const knownBrowserMailRate: IRequestRate = { maxRequests: 5, windowMs: 60 * minuteMs };
+
 /** Lines in the host's log about one mailbox that has had all of {@link signInMailRate}. */
 export const fullMailboxReportRate: IRequestRate = { maxRequests: 1, windowMs: 60 * minuteMs };

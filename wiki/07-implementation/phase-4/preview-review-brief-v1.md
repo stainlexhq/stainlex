@@ -101,7 +101,7 @@ Please spend your time here first.
 
 - **The `execute` tool of the MCP servers that stainlex generates.** It is another product and has a review of its own. Please leave it out.
 - The rest of stainlex: the SDK generator, the CLI for other tasks, the monitor itself but for what the admin reads of it.
-- Email to subscribers and the import from Statuspage. They do not exist yet, and get a second review.
+- Email to subscribers and the import from Statuspage. They came with 0.6, after this brief, and get a second review (task 1813).
 - Any machine of ours, of our users or of a provider. **Attack only what you started yourself.**
 
 ## 8. What you give back

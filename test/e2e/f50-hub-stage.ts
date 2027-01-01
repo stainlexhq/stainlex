@@ -160,6 +160,7 @@ export class HubStage {
       guardedFetch: this.pages.createFetch(),
       restoreCatchUp: createStatusModule(access.parts).createRestoreCatchUp({
         ...{ store, target, isSiteModel: emergencyValidators.siteModel },
+        isEmergencyFile: emergencyValidators.emergencyFile,
       }),
       isEmergencyFile: emergencyValidators.emergencyFile,
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },

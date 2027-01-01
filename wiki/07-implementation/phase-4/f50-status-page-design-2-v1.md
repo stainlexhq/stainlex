@@ -301,8 +301,8 @@ never from the request's `Host` header. Any mix can be on at once.
 The user chose it. NIST does not accept email as a second channel ([raw 16
 §5.1](../../99-method/raw/16-status-page-market-research.md)), so it is held tightly: only for people already added;
 valid 15 minutes, once; it works only in the browser that asked for it; opening it shows a button, since mail scanners
-open links; the answer to "send me a link" is the same for any address. Teams with a provider can leave it out. Passkeys
-come in R4.
+open links; the answer to "send me a link" is the same for any address. A browser in which the person has signed in has five links an hour
+of its own (since 2027-01-01), by a cookie that only the page's key can make. Teams with a provider can leave it out. Passkeys come in R4.
 
 ### 9.5 The first owner, and getting in without the provider
 
@@ -341,8 +341,8 @@ so.
 
 **Against abuse** (someone signing up thousands of strangers): one confirmation per address in 10 minutes and three a
 day; ten sign-ups per IP address an hour; a hidden field that people do not fill; and one limit for the whole page, 500
-confirmations an hour, after which sign-up pauses and the team is told. No outside CAPTCHA, which would send every
-visitor's data to a third party.
+confirmations an hour and, since 2027-01-01, half of `perDay` in a day (50 without it), after which sign-up pauses and the team is told. Once
+half of the day's are used, news goes before the links to confirm. No outside CAPTCHA, which would send every visitor's data to a third party.
 
 ### 10.2 The queue
 

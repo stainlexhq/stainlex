@@ -162,7 +162,9 @@ async function runThroughGate(
         allowedCalls: policy.allowedMethods.map(({ callName }) => callName),
       },
     });
-    return toToolResult(result, mask);
+    // The code itself sees only that the connection ended.
+    const errors = [result.errors, ...gate.problems].filter((text) => text !== '').join('\n');
+    return toToolResult({ ...result, errors }, mask);
   } finally {
     signal.removeEventListener('abort', closeGate);
     await gate.close();
