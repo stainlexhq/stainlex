@@ -34,9 +34,11 @@ import { RateLimitService } from '../services/rate-limit.service.js';
 import { RefusalPageService } from '../services/refusal-page.service.js';
 import { RequestForgeryGuardService } from '../services/request-forgery-guard.service.js';
 import { RequestHandlerService } from '../services/request-handler.service.js';
+import { buildSignedInAnswer } from '../services/return-path.function.js';
 import { RouteTableService } from '../services/route-table.service.js';
-import { SessionService } from '../services/session.service.js';
+import type { SessionService } from '../services/session.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
+import { createSessionService } from '../session.module.js';
 import { createStatusServerModule } from '../status-server.module.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 
@@ -153,8 +155,8 @@ function createSignIn(sessions: SessionService): IOpenRoute {
     handle: async (request, { parameters }): Promise<Response> => {
       const memberId = await readField(request, 'memberId');
       const method = parameters.get('method') ?? '';
-      const cookie = await sessions.startSession(request, memberId, method);
-      return new Response(null, { status: 303, headers: { 'Set-Cookie': cookie } });
+      const cookies = await sessions.startSession(request, memberId, method);
+      return buildSignedInAnswer(request, null, cookies);
     },
   };
 }
@@ -285,7 +287,8 @@ export class AdminAccess {
     // Nobody needs the file after a power cut, and waiting for the disk after each write takes most of a long spec's time.
     await database.readAll({ sql: 'PRAGMA synchronous = OFF', values: [] });
     const store = createStatusModule(this.parts).createStore(database);
-    const sessions = new SessionService(store, new WebCryptoSecretSource(), this.clock);
+    const secretSource = new WebCryptoSecretSource();
+    const sessions = createSessionService(store, { ...this.parts, secretSource });
     const rateLimits = new RateLimitService(store, this.clock);
     const forgeryGuard = new RequestForgeryGuardService(`${adminOrigin}/`);
     const forms = new AdminFormService();
@@ -294,10 +297,7 @@ export class AdminAccess {
       new RouteTableService(createRoutes(sessions)),
       new AccessGuardService({
         ...{ sessions, forgeryGuard, rateLimits },
-        keys: new ApiKeyService(store, {
-          ...this.parts,
-          secretSource: new WebCryptoSecretSource(),
-        }),
+        keys: new ApiKeyService(store, { ...this.parts, secretSource }),
         members: new MemberService(store.reader, this.parts.random),
       }),
       new RefusalPageService({

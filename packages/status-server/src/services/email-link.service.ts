@@ -50,7 +50,7 @@ export class EmailLinkService {
     const emailAddress = typedAddress.trim();
     await rateLimits.countAccountSignIn(emailAddress.toLowerCase(), clientAddress);
     const browserSecret = readBrowserSecret(request) ?? secretSource.createSecret();
-    runAfterAnswer(() => this.sendLink(emailAddress, browserSecret));
+    runAfterAnswer(() => this.sendLink(request, emailAddress, browserSecret));
     return `${emailLinkRules.cookieName}=${browserSecret}; ${cookieRules}`;
   }
 
@@ -87,10 +87,10 @@ export class EmailLinkService {
    *
    * @param request - the request, with the cookie of the browser.
    * @param token - the token of the address.
-   * @returns the value of the header `Set-Cookie` of the session; `null` when the link does not work, another request was
+   * @returns the values of the headers `Set-Cookie` of the session; `null` when the link does not work, another request was
    *   first, or the person may not sign in this way any more.
    */
-  async signIn(request: Request, token: string): Promise<string | null> {
+  async signIn(request: Request, token: string): Promise<readonly string[] | null> {
     const holder = await this.findHolder(request, token);
     if (holder === null || !(await this.useUp(token))) {
       return null;
@@ -119,14 +119,19 @@ export class EmailLinkService {
   }
 
   /** Sends a link when somebody may have one. Nobody waits for it, so what goes wrong is reported and goes no further. */
-  private async sendLink(emailAddress: string, browserSecret: string): Promise<void> {
-    const { method, rateLimits, secretSource, reportFailure } = this.parts;
+  private async sendLink(
+    request: Request,
+    emailAddress: string,
+    browserSecret: string,
+  ): Promise<void> {
+    const { knownBrowsers, method, rateLimits, secretSource, reportFailure } = this.parts;
     try {
       const member = await method.findInvited(emailAddress);
       if (member === null) {
         return;
       }
-      if (!(await rateLimits.countSignInMail(member.id))) {
+      const knownBrowser = await knownBrowsers.readSecret(request, member.id);
+      if (!(await rateLimits.countSignInMail(member.id, knownBrowser))) {
         await this.reportFullMailbox(member.id);
         return;
       }

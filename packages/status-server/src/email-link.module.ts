@@ -2,6 +2,7 @@ import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import { EmailLinkService } from './services/email-link.service.js';
 import { EmailLinkSignInMethod } from './services/email-link.sign-in-method.js';
+import { KnownBrowserService } from './services/known-browser.service.js';
 import { MemberMatchService } from './services/member-match.service.js';
 import type { MemberService } from './services/member.service.js';
 import { RateLimitService } from './services/rate-limit.service.js';
@@ -34,6 +35,7 @@ export function createEmailLinks(
     ),
     rateLimits: new RateLimitService(store, clock),
     matches: new MemberMatchService(store, members, clock, random),
+    knownBrowsers: new KnownBrowserService(store.reader, secretSource),
     sessions,
     secretSource,
     clock,

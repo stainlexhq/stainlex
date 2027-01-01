@@ -64,15 +64,16 @@ export function buildReturnCookie(path: string | null): string {
  *
  * @param request - the request that ended the sign-in.
  * @param path - what {@link resolveReturnPath} gave.
- * @param sessionCookie - the header `Set-Cookie` of the session.
+ * @param sessionCookies - the headers `Set-Cookie` of the session, as `SessionService.startSession` gave them.
  * @returns the answer.
  */
 export function buildSignedInAnswer(
   request: Request,
   path: string | null,
-  sessionCookie: string,
+  sessionCookies: readonly string[],
 ): Response {
-  const headers = new Headers({ Location: path ?? '/', 'Set-Cookie': sessionCookie });
+  const headers = new Headers({ Location: path ?? '/' });
+  sessionCookies.forEach((cookie) => headers.append('Set-Cookie', cookie));
   if (cookiePattern.test(request.headers.get('Cookie') ?? '')) {
     headers.append('Set-Cookie', buildReturnCookie(null));
   }

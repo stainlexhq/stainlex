@@ -144,6 +144,7 @@ describe('the page a person wanted before the sign-in (F50, task 1759)', () => {
     expect(answer.headers.get('Location')).toBe(wanted);
     expect(answer.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^__Host-session=[\w-]{43};/),
+      expect.stringMatching(/^__Host-known-browser=/),
       expect.stringMatching(/^__Host-return-to=;.*Max-Age=0$/),
     ]);
     expect((await useLink('')).headers.get('Location')).toBe('/');

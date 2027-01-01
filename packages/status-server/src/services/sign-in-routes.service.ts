@@ -93,14 +93,14 @@ export class SignInRoutesService {
   /** Uses the link up, and starts the session. */
   private async signIn(request: Request, { parameters }: IRouteContext): Promise<Response> {
     const token = parameters.get('token') ?? '';
-    const cookie =
+    const cookies =
       (await this.parts.emailLinks?.signIn(request, token)) ??
       (await this.signInByHostLink(request, token));
-    return buildSignedInAnswer(request, readReturnPath(request), cookie);
+    return buildSignedInAnswer(request, readReturnPath(request), cookies);
   }
 
-  /** @returns the session's cookie for the person of a link that the host made. */
-  private async signInByHostLink(request: Request, token: string): Promise<string> {
+  /** @returns the cookies of the session for the person of a link that the host made. */
+  private async signInByHostLink(request: Request, token: string): Promise<readonly string[]> {
     const { id } = await this.parts.links.useLink(token);
     return this.parts.sessions.startSession(request, id, signInLinkRules.method);
   }

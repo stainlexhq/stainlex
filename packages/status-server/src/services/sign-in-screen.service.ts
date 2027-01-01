@@ -180,10 +180,10 @@ ${emailLink?.renderForm() ?? ''}
 
   /** Lets the person in whom the provider sent back. */
   private async comeBack(provider: ISignInProvider, request: Request): Promise<Response> {
-    const { path, cookie } = await this.parts.signIns.finish(provider, request);
-    return cookie === null
+    const { path, cookies } = await this.parts.signIns.finish(provider, request);
+    return cookies === null
       ? this.redirect(path ?? '/')
-      : buildSignedInAnswer(request, path, cookie);
+      : buildSignedInAnswer(request, path, cookies);
   }
 
   /** Does one step of a sign-in at the provider with this name, and draws the page of a refusal. */

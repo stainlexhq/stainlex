@@ -4,6 +4,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import {
   accountSignInRate,
   fullMailboxReportRate,
+  knownBrowserMailRate,
   requestRates,
   signInMailRate,
 } from '../constants/request-rates.constant.js';
@@ -97,13 +98,18 @@ export class RateLimitService {
   }
 
   /**
-   * Counts a mail with a sign-in link, for the mailbox alone, whoever asks for it.
+   * Counts a mail with a sign-in link, for the mailbox, whoever asks for it. A browser in which the person has signed in before has
+   * some mails of its own, which nobody else can use up.
    *
    * @param memberId - the person it goes to, `member.id`.
+   * @param knownBrowser - the browser, as `KnownBrowserService.readSecret` gives it; `null` for any other.
    * @returns whether it may go out. Do not show a no to whoever asked: it tells that the address is known.
    */
-  async countSignInMail(memberId: string): Promise<boolean> {
-    return this.isWithinRate(signInMailRate, ['signInMail', memberId]);
+  async countSignInMail(memberId: string, knownBrowser: string | null): Promise<boolean> {
+    const hasOwnMail =
+      knownBrowser !== null &&
+      (await this.isWithinRate(knownBrowserMailRate, ['knownBrowserMail', memberId, knownBrowser]));
+    return hasOwnMail || this.isWithinRate(signInMailRate, ['signInMail', memberId]);
   }
 
   /**

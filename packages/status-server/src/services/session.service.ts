@@ -10,6 +10,7 @@ import type { ISessionRow } from '../interfaces/i-session-row.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
 import { toCookiePattern } from './cookie-pattern.function.js';
 import { hashText } from './hash-text.function.js';
+import type { KnownBrowserService } from './known-browser.service.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
 const cookiePattern = toCookiePattern(sessionRules.cookieName, String.raw`[\w-]{43}`);
@@ -34,11 +35,13 @@ export class SessionService {
    * @param store - where the sessions are.
    * @param secrets - makes the secrets.
    * @param clock - the only source of now.
+   * @param knownBrowsers - remembers in which browsers somebody has signed in.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly secrets: ISecretSource,
     private readonly clock: IClock,
+    private readonly knownBrowsers: KnownBrowserService,
   ) {}
 
   /**
@@ -48,11 +51,16 @@ export class SessionService {
    * @param request - the request that ends the sign-in. The session its browser had is over, whoever's it was.
    * @param memberId - the person, `member.id`.
    * @param method - how they signed in, such as `google`: the name of the `ISignInMethod`.
-   * @returns the value of the header `Set-Cookie` for the answer. It holds the secret: it goes nowhere else.
+   * @returns the values of the headers `Set-Cookie` for the answer, that of the session first. It holds the secret: it goes nowhere
+   *   else.
    * @throws {RequestRefusedException} 403 when there is no such person, or they are disabled, or they are no owner and a
    *   restored page waits for one.
    */
-  async startSession(request: Request, memberId: string, method: string): Promise<string> {
+  async startSession(
+    request: Request,
+    memberId: string,
+    method: string,
+  ): Promise<readonly string[]> {
     const token = this.secrets.createSecret();
     const nowMs = this.clock.now().getTime();
     const [startedSessions] = await this.store.outsideWrites.write([
@@ -80,7 +88,10 @@ export class SessionService {
     if (startedSessions !== 1) {
       throw await this.explainRefusal(memberId);
     }
-    return this.buildCookie(token, sessionRules.lifetimeMs / 1000);
+    return [
+      this.buildCookie(token, sessionRules.lifetimeMs / 1000),
+      ...(await this.knownBrowsers.buildCookies(memberId)),
+    ];
   }
 
   /** @returns the refusal of somebody who may not come in, which says so when it is only until an owner has looked. */

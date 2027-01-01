@@ -301,8 +301,8 @@ never from the request's `Host` header. Any mix can be on at once.
 The user chose it. NIST does not accept email as a second channel ([raw 16
 §5.1](../../99-method/raw/16-status-page-market-research.md)), so it is held tightly: only for people already added;
 valid 15 minutes, once; it works only in the browser that asked for it; opening it shows a button, since mail scanners
-open links; the answer to "send me a link" is the same for any address. Teams with a provider can leave it out. Passkeys
-come in R4.
+open links; the answer to "send me a link" is the same for any address. A browser in which the person has signed in has five links an hour
+of its own (since 2027-01-01), by a cookie that only the page's key can make. Teams with a provider can leave it out. Passkeys come in R4.
 
 ### 9.5 The first owner, and getting in without the provider
 

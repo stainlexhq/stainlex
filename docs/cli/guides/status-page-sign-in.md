@@ -162,7 +162,7 @@ email:
 
 - The link works once, for 15 minutes, and only in the browser that asked for it. It opens a page with a button, and only the button signs in.
 - The screen says the same for every address, so nobody learns who is on your team. If no mail comes, check under **People and keys** that the address is there and that the person signs in no other way. Then look at the log of the server.
-- You can ask for five links an hour for one address.
+- You can ask for five links an hour for one address, and a mailbox gets 20 an hour at most. If somebody else uses those up, a browser in which you have signed in during the last half year still gets five an hour. In any other browser, use a provider or a [link from the server](#when-nothing-else-works).
 
 ## When nothing else works
 
