@@ -102,6 +102,8 @@ describe('the service that a page is imported from (F50, task 1910)', () => {
     for (const mark of [statuspageLogo, instatusLogo]) {
       expect(first.split(mark.toString())).toHaveLength(2);
     }
+    expect(first).toContain(`">${statuspageLogo.toString()}Atlassian Statuspage</span></a>`);
+    expect(first).toContain(`">${instatusLogo.toString()}Instatus</span></a>`);
     expect(start).toContain(`${instatusLogo.toString()}Instatus</span></h1>`);
     expect(start).not.toContain(statuspageLogo.toString());
   });
