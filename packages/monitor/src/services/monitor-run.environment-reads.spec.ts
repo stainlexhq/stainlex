@@ -130,4 +130,32 @@ describe('{{env.NAME}} in a baseUrl and in the variables of a check (F48, 2027-0
     expect(report.checks[0]?.steps[0]?.request?.url).toBe('{{env.API_BASE_URL}}echo');
     expect(JSON.stringify(report)).not.toContain('hidden-tenant-77');
   });
+
+  it("resolves and masks one in a check's own variable", async () => {
+    const token = 'tok-check-variable-secret';
+    const { requests, report } = await runChecks(
+      [
+        {
+          path: 'monitors/echo.monitor.yml',
+          text: [
+            'name: echo',
+            'schedule: { every: 1h }',
+            'variables: { token: "{{env.API_TOKEN}}" }',
+            'steps:',
+            '  - request:',
+            '      method: GET',
+            '      url: https://api.example.test/echo',
+            '      headers: { authorization: "Bearer {{token}}" }',
+            '    assert: [{ source: status, is: equals, value: 200 }]',
+            '',
+          ].join('\n'),
+        },
+      ],
+      { API_TOKEN: token },
+    );
+
+    expect(requests[0]?.headers.authorization).toBe(`Bearer ${token}`);
+    expect(JSON.stringify(report)).not.toContain(token);
+    expect(JSON.stringify(report)).toContain('{{env.API_TOKEN}}');
+  });
 });

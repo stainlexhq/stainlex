@@ -61,7 +61,10 @@ export const monitorCheckFileSchema: SchemaObject = {
     },
     retries: { type: 'integer', minimum: 0, maximum: 3 },
     timeoutMs: timeoutMsSchema,
-    variables: stringMapSchema,
+    variables: {
+      ...stringMapSchema,
+      description: 'Values for {{name}}; each may read {{env.NAME}}, and no other template.',
+    },
     steps: { type: 'array', minItems: 1, maxItems: maxCheckSteps, items: monitorStepSchema },
     unconverted: { type: 'array', minItems: 1, items: markerSchema('field') },
   },

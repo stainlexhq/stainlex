@@ -69,7 +69,7 @@ What it found, and what was done:
 
 | Finding | Result |
 |---|---|
-| `{{env.NAME}}` in `baseUrl` ended as `network: Invalid URL` | `baseUrl` takes no template. A check that reads such a one is skipped with `Monitor/CheckFileInvalid`, which names the field and the way to do it, before anything is sent |
+| `{{env.NAME}}` in `baseUrl` ended as `network: Invalid URL` | It is resolved, and so is one in a check's own `variables`, by the maintainer's ruling of 2027-01-01. Its value is masked in reports. A missing variable names the field. Any other template in a `baseUrl`, and a value that is no http address, are refused by name before anything is sent: `check-preflight.service.spec.ts`, `monitor-run.service.spec.ts`, `template-resolver.service.spec.ts` |
 | A variable set to an empty text counted as set | It counts as missing: "not set or empty" |
 | `init --help` did not name `--ci` | The help of `--target` names it. It is no option of its own there, as that list is also the input of the MCP tool |
 | The workflow carried words of this wiki, such as UNCONFIRMED and F48 | They are gone from every file the monitor writes for a user, the import report included. What is unconfirmed about the providers stays in [raw 12](../../99-method/raw/12-serverless-runner-facts.md) |
@@ -88,5 +88,3 @@ it on. Under SIGTERM `npx` ends and the daemon stays behind.
 - `hasKey` holds only for an object. Runscope's `has_key` with an index on a list (`"0"` on `lines`, as the synthetic
   `order-history` has it) therefore fails after the import. Whether Runscope allows that is UNCONFIRMED; a real export
   would tell.
-- A check's own `variables` are sent as written: `{{env.NAME}}` in one is required before the run, but not resolved. The
-  guide says so now. Whether it should be resolved is a question for the maintainer.

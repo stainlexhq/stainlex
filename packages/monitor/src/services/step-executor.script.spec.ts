@@ -85,13 +85,13 @@ async function startServer(path: string): Promise<IScriptedServerHandle> {
   return handle;
 }
 
-/** A step context whose environment holds the secret, exposed as the environment variable `apiKey`. */
+/** A step context whose environment holds the secret, exposed as `apiKey` by the environment's variables and as `ownKey` by the check's. */
 function contextOf(secret: string): IStepContext {
   return {
     scope: {
       builtIns: {},
       environmentVariables: { apiKey: '{{env.API_KEY}}' },
-      checkVariables: {},
+      checkVariables: { ownKey: '{{env.API_KEY}}' },
       extracted: {},
       environment: { API_KEY: secret },
     },
@@ -213,7 +213,8 @@ describe('StepExecutorService scripts (F48, task 959)', () => {
           scripts: {
             after: [
               "const original = variables.get('apiKey');",
-              'const literals = [\'{{env.API_KEY}}\', "{{env.API_KEY}}", `{{env.API_KEY}}`];',
+              "const own = variables.get('ownKey');",
+              'const literals = [own, \'{{env.API_KEY}}\', "{{env.API_KEY}}", `{{env.API_KEY}}`];',
               "log(literals.every((literal) => literal === original) ? 'same' : 'differs');",
               "log('{{env.API_KEY}}');",
             ].join('\n'),

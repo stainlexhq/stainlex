@@ -105,7 +105,7 @@ Templates: `{{name}}` reads a variable, `{{env.NAME}}` reads an environment vari
 environment's base URL, and `\{{` writes a literal `{{`. There are no other expressions. An unresolved `{{name}}` fails
 the step as `unresolvedVariable`. They work in every value of a request (`url`, `path`, `headers`, `query`, `basicAuth`
 and the body, but not its keys), in `with`, in the `value` of an assertion, in the `variables` of a `use` step and in an
-environment's `headers`. An environment's `variables` read `{{env.NAME}}` only. So does a `baseUrl`. A check's own `variables` are sent as written.
+environment's `headers`. The `variables` of a check or an environment, and a `baseUrl`, read `{{env.NAME}}` only.
 
 **Assertions** are `{ source, path | name, is, value }`. Sources: `status`, `header` (with `name`), `json` (with
 `path`), `text`, `responseTime` (milliseconds), `responseSize` (bytes). Operators: `empty`, `notEmpty`, `equals`, `notEquals`, `contains`,

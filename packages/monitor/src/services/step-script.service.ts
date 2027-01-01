@@ -132,20 +132,20 @@ export class StepScriptService {
   }
 
   /**
-   * Every variable a template could read, by the resolver's precedence: built-ins, then the environment's (their
-   * `{{env.NAME}}` reads resolved), then the check's, then extracted values.
+   * Every variable a template could read, by the resolver's precedence: built-ins, then the environment's, then the
+   * check's (the `{{env.NAME}}` reads of both resolved), then extracted values.
    */
   private listVariables(scope: IVariableScope): Record<string, string> {
-    const environmentVariables = Object.fromEntries(
-      Object.entries(scope.environmentVariables).map(([name, value]) => [
+    const written = { ...scope.environmentVariables, ...scope.checkVariables };
+    const resolved = Object.fromEntries(
+      Object.entries(written).map(([name, value]) => [
         name,
         this.resolveEnvironmentReads(value, scope.environment),
       ]),
     );
     return {
       ...scope.builtIns,
-      ...environmentVariables,
-      ...scope.checkVariables,
+      ...resolved,
       ...scope.extracted,
     };
   }
