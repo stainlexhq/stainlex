@@ -1,14 +1,16 @@
 import { ImportSource } from '../enums/import-source.enum.js';
 import type { SafeHtml } from '../services/safe-html.function.js';
+import { instatusLogo } from './instatus-logo.constant.js';
 import { statuspageLogo } from './statuspage-logo.constant.js';
 
 /**
- * The mark of each service that may be shown beside its name.
+ * The mark of each service that is shown beside its name.
  *
  * @remarks
- * Instatus has none here on purpose: its terms want its permission for any use of its logo but the badges of its own product
- * (https://instatus.com/policies/terms, 8.2, read on 2026-12-31). Its name stands alone.
+ * The terms of Instatus ask for a permission that we do not have. The maintainer decided on 2027-01-01 to show its mark all the same, only
+ * to say which service is meant: `packages/status-server/logos/NOTICE`. Without its line here, its name stands alone.
  */
 export const importSourceMarks: ReadonlyMap<ImportSource, SafeHtml> = new Map([
   [ImportSource.statuspage, statuspageLogo],
+  [ImportSource.instatus, instatusLogo],
 ]);

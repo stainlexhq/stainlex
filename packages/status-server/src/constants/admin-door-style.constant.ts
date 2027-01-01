@@ -31,6 +31,7 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 .door-wide h1 + .muted { margin-bottom: var(--status-space-6); }
 .statuspage-name { white-space: nowrap; }
 .statuspage-name svg { width: 1rem; height: 1rem; margin-inline: 0.125rem 0.375rem; vertical-align: -0.1875rem; }
+.import-services .statuspage-name svg { margin-inline-start: 0; }
 h1 .statuspage-name svg { width: 1.5rem; height: 1.5rem; margin-inline: 0.125rem 0.5rem; vertical-align: -0.25rem; }
 .import-live { max-width: 44rem; }
 .import-notes { display: grid; gap: var(--status-space-2); padding-left: 1.125rem; list-style: disc; }

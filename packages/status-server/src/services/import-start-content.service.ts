@@ -35,7 +35,7 @@ export class ImportStartContentService {
       return safeHtml`<li><div><a class="row-title" href="${address}">${renderSourceName(source, name)}</a><p>${need}</p></div>${renderIcon('chevron')}</li>
 `;
     });
-    return renderPanel(serviceWords.label, safeHtml`<ul class="rows">${rows}</ul>`);
+    return renderPanel(serviceWords.label, safeHtml`<ul class="rows import-services">${rows}</ul>`);
   }
 
   /**
