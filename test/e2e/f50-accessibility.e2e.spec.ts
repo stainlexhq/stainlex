@@ -25,6 +25,7 @@ const tours = [
     'the API, conflicts, a restored page and a viewer',
     StatusAccessTour.visitUpkeep.bind(StatusAccessTour),
   ],
+  ['the import from Instatus', StatusAccessTour.visitImport.bind(StatusAccessTour)],
   ['the drafts of the monitor', StatusAccessTour.visitDrafts.bind(StatusAccessTour)],
   ["the admin's screens", StatusAccessTour.visitAdmin.bind(StatusAccessTour)],
   [

@@ -1,9 +1,13 @@
 import type { IAdminHandlerOptions } from '../../packages/status-server/src/interfaces/i-admin-handler-options.js';
 import { AdminAccess } from '../../packages/status-server/src/test-support/admin-access.spec-support.js';
 import { FeedWorld } from '../../packages/status-server/src/test-support/feed-world.spec-support.js';
+import { instatusPerson } from '../../packages/status-server/src/test-support/instatus-people-world.spec-support.js';
+import { readInstatusAccount } from '../../packages/status-server/src/test-support/instatus-stand-in.spec-support.js';
+import { InstatusWorld } from '../../packages/status-server/src/test-support/instatus-world.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
 import { doorOptions, listDoorStates, listSetUpStates } from './status-access-doors.ts';
 import { listDraftStates, listWithdrawnStates } from './status-access-drafts.ts';
+import { listImportStates } from './status-access-import.ts';
 import { accentColours, StatusAccessPages } from './status-access-pages.ts';
 import {
   fillAdmin,
@@ -155,6 +159,22 @@ export class StatusAccessTour {
         await admin.close();
         await world.close();
       }
+    }
+    return tour.faults;
+  }
+
+  /** Looks at an import from Instatus, from the choice of the service to the report. */
+  static async visitImport(browser: HeadlessBrowser, look: AccessLook): Promise<AccessFaults> {
+    const tour = new StatusAccessTour(browser, look);
+    const people = [{ ...instatusPerson('ada') }];
+    const world = await InstatusWorld.open({ ...readInstatusAccount(), people });
+    const admin = await serveAdmin(world.access);
+    try {
+      await tour.visitStates(listImportStates(world), new AdminVisitor(browser, admin.address));
+    } finally {
+      await browser.goTo('about:blank');
+      await admin.close();
+      await world.close();
     }
     return tour.faults;
   }
