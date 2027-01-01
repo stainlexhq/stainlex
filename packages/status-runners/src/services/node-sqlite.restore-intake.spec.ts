@@ -260,7 +260,7 @@ describe('a restored page that catches up (F50, tasks 1742 and 1769)', () => {
   it('checks the files that the page holds already, and goes on after one that is no change', async () => {
     const { backup, world: lost } = await loseDisk();
     const planted = 'plantedfile1';
-    // No database reads a list this deep.
+    // Deeper than any list of ours.
     await lost.putFile(`{"incidentId":${'['.repeat(2_000)}${']'.repeat(2_000)}}`, planted);
     const { site } = await readManifest(lost.target);
     const model = await lost.readModel();
