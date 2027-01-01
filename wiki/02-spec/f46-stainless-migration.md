@@ -9,13 +9,13 @@ stainless_keys: []
 open_in_later_phase:
   - criterion: Acceptance 3 on TypeScript, and F21 acceptance 4
     owner: phase 4
-    reason: hypeman-ts passes check 1 and has 61 open check 2 rows (D124); 8 of its 81 switched-on requests differed on 2027-01-01, by one cause that is mended since and has to be measured again
-  - criterion: isaacus TypeScript and Python, first measurement
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; check 2 had 61 rows on 2027-01-01 (D124), classed by kind since, and 50 are expected after that day's mends
+  - criterion: isaacus TypeScript and Python, check 2, and a check 3 with requests in it
     owner: phase 4
-    reason: both build since 2027-01-01, so D107 no longer holds for them; the next parity run prints their first counts
+    reason: both build and were measured on 2027-01-01 (23 and 2 rows, all of a newer runtime); their baselines' tests send no request; whether such rows may be accepted is an open question for the owner
   - criterion: honcho, check 2
     owner: phase 4
-    reason: it builds and passes checks 1 and 3; whether added optional arguments of a newer runtime may be accepted as lumaai's were (D109) is an open question for the owner
+    reason: it builds, passes checks 1 and 3 and has 17 rows; whether added optional arguments of a newer runtime may be accepted as lumaai's were (D109) is an open question for the owner
   - criterion: grid, refused by later-phase keys and unwritten shapes
     owner: phase 4
     reason: D107; the refusal is kept (P1)
@@ -297,3 +297,13 @@ Per acceptance criterion:
 2. Does M4 count check 1 alone, as [the metric](../00-orientation/success-metric.md) says, or all three checks, as D121 counts?
 3. May honcho's added optional arguments of a newer runtime be accepted, as lumaai's were (D109)?
 4. Are Anthropic's tier B baselines (D111, D112) a condition of this page?
+
+**Status note, 2027-01-01, later: what GitHub's Parity job measured at `c97e1ec96`.** The page stays `in-progress`.
+- **hypeman-ts** `[0, 61, 1]`; switched on, its tests send 81 requests and **none differs**. Two kinds of the 61 rows broke a caller's code
+  and are mended ([F21](f21-typescript.md), the note of this date). Expected next, not measured: `[0, 50, 1]`.
+- **honcho** `[0, 17, 0]`: 10 optional arguments of the client and the streams, 6 of `model_dump` and `model_dump_json`, 1 added export.
+- **isaacus, Python** `[0, 2, 1]`: the streams' optional `options`; its baseline's tests send no request.
+- **isaacus, TypeScript** `[2, 23, not run]`. The 2 were the harness's: `createTypescriptWriterCheck` also ran the two commands that check
+  the MCP server's package, which need the folder `CheckWorkspaceService` prepares. It leaves them out now, as the product's own
+  `listSdkCheckCommands` does, and the SDK's compile of the old tests is kept. Spec: `parity-typescript-writer-check.spec.ts`. Expected
+  next, not measured: `[0, 23, 1]`.

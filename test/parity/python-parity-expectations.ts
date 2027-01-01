@@ -1,7 +1,7 @@
 import { ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { firstMeasurementReason, phase3Owner } from './parity-run-support.js';
+import { isaacusReason, phase3Owner } from './parity-run-support.js';
 
 /** Why honcho's check 2 rows are open: whether any may be accepted is the owner's question. */
 const honchoSurfaceReason =
@@ -53,13 +53,13 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // `readme.example_requests.nested_params.response_property` (F34). 2 → 1 (task 1375):
     // `openapi.code_samples` is a Note, as it changes the published spec, not the SDK (F36, F2).
     // 1 → 0 (F46 T4, measured 2027-01-01): `response_property` is honoured (F34), so the build writes the SDK.
-    // That run stopped at the refusal it expected, so the checks are NOT MEASURED: the empty lists
-    // fail the next run, which prints the statuses and counts to record here.
+    // First measurement, 2027-01-01: check 1 passes; check 2's two rows are the optional `options` argument
+    // of `Stream` and `AsyncStream`; check 3's one row is that the baseline's tests send no request.
     refusingCodes: [],
-    checkStatuses: [],
-    differenceCounts: [],
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
+    differenceCounts: [0, 2, 1],
     owner: phase3Owner,
-    ownerReason: firstMeasurementReason,
+    ownerReason: isaacusReason,
     ownersByCheck: [],
   },
   {
@@ -105,11 +105,12 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // 2026-12-30: check 3 40 → 30. The nullable date-time query parameter `expires_at` of `POST /v2/keys` is sent as
     // H sends it, `2019-12-27T18:11:19.117000+00:00`; it had a space for the `T`. Five requests, each two rows.
     // 2027-01-01: check 3 30 → 0 and passes. An upload no longer sends its path parameter as a form field
-    // too (F15, F46 T1): fifteen requests, each two rows. Check 2 still fails; that run stopped at check 3's
-    // status, so its count is NOT MEASURED since the surface reader follows annotated resources (F41,
-    // F46 T5). 91 is the count before that, and is expected to fall: the next run prints it.
+    // too (F15, F46 T1): fifteen requests, each two rows. Check 2 91 → 17, measured 2027-01-01: the surface
+    // reader follows annotated resources (F41, F46 T5). The 17 left are 10 of the client's and the streams'
+    // optional arguments (`content`, `files`, `options`), 6 of `model_dump` and `model_dump_json`, and the added
+    // export `types.MessageSearchOptions`.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
-    differenceCounts: [0, 91, 0],
+    differenceCounts: [0, 17, 0],
     owner: phase3Owner,
     ownerReason: honchoSurfaceReason,
     ownersByCheck: [],

@@ -292,6 +292,10 @@ export function mapBaselinePackages(
  *   from its pinned lockfile: each package the configs name, and each the baseline's tests import,
  *   resolves there first; `null` to resolve from stainlex's installation alone.
  * @returns the writer check.
+ * @remarks
+ * A command that checks a package beside the SDK, such as the MCP server's, is left out
+ * (`ITargetCheckCommand.workspace`): it runs in a folder `CheckWorkspaceService` prepares, and checks
+ * none of the baseline's tests. The SDK's own compile command, which does, is kept.
  */
 export async function createTypescriptWriterCheck(
   configPath: string,
@@ -302,7 +306,7 @@ export async function createTypescriptWriterCheck(
   return {
     checkCommands: typeScriptWriter
       .resolveCheckCommands(model)
-      .filter(({ step }) => step === TargetCheckStep.lint),
+      .filter(({ step, workspace }) => step === TargetCheckStep.lint && workspace === undefined),
     buildConfigFiles: (sdkPath, configDirectory): readonly IScratchFile[] => {
       const files = typeScriptWriter
         .buildCheckConfigFiles(model, {

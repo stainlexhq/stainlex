@@ -91,3 +91,8 @@ From GitHub's Parity job at `6fa38e6b9`. It replaces the verdict column of the t
 
 **Criterion 1 (metric M4) is still not met.** How many SDKs Go needs, and whether check 1 alone counts, are open questions for the
 owner ([F46](../02-spec/f46-stainless-migration.md), the note of this date).
+
+**Measured again the same day, at `c97e1ec96`**, and it replaces these rows of the table: hypeman-ts `[0, 61, 1]` with 81 requests and
+none different; honcho `[0, 17, 0]`; isaacus-py `[0, 2, 1]`; isaacus-ts `[2, 23, not run]`, whose 2 were the harness's own. After the mends
+of that day `[0, 50, 1]` is expected for hypeman-ts and `[0, 23, 1]` for isaacus-ts, neither measured yet
+([F46](../02-spec/f46-stainless-migration.md), the last note).
