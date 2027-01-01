@@ -170,7 +170,7 @@ methods, and keep your client's own question before each call switched on for me
 
 Each run is a separate Deno process that ends with the run. Deno lets it reach only the server itself, which passes allowed
 requests on to your API. It has no other network, starts no programs and writes no files. It may read only package files: the
-server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds with its whole answer, and a result 100,000 characters. A stream or a download that takes longer than 30 seconds is ended.
+server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds with its whole answer, and a result 100,000 characters. A stream or a download that takes longer than 30 seconds is ended, and the result says so.
 
 The code may take 512 MB of memory for its objects, and its process 1 GB in all. The second limit is not exact: the server reads the memory about four times a second and stops the process above it, so quick code can have more for a moment. On macOS, memory that the system has compressed or moved to the disk is not counted. Where the server cannot read the memory, it runs no code; on Windows it needs PowerShell for that. If others use your server, set a limit from outside too, such as `docker run --memory=4g`, with a `--max-code-runs` that fits it.
 

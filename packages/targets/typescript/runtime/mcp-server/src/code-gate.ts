@@ -94,13 +94,11 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   const server = createServer((request, response) => {
     const seconds = sandboxLimits.requestMilliseconds / 1000;
     const timer = setTimeout(() => {
-      refuse(
-        response,
-        new GateRefusal(
-          504,
-          `The request took longer than ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and was ended. Ask for less in one request.`,
-        ),
-      );
+      const reason = `The request took longer than ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and was ended. Ask for less in one request.`;
+      if (response.headersSent) {
+        problems.add(reason);
+      }
+      refuse(response, new GateRefusal(504, reason));
     }, sandboxLimits.requestMilliseconds);
     response.once('close', () => {
       clearTimeout(timer);

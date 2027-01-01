@@ -17,7 +17,7 @@ d74a8769fb0d047dc36765688daef774f3d2ea63b665bd18ee1b0fdfcd4f642d  packages/mcp-s
 79ba5d5b62488b5a099816813ed412d6fd2502bd36389a6866533ed01e1ea838  packages/mcp-server/src/caller-permissions.ts
 95d3f4ceadc3fd68d60eeda95d6143e6028dcdb69abd8daafc7ce2486022e0a4  packages/mcp-server/src/caller.ts
 eb266201e90a548bc26ffa88e995719a0ac9c2e47fa16b3829cd070fb1bc0d38  packages/mcp-server/src/code-environment.ts
-fe8bbab45bfbb86491bda4eb34cfb3962df127c5c16547b2a3ea2ce45afeffee  packages/mcp-server/src/code-gate.ts
+f4cc6c1462011582129f8a47132a6103db2b00e3a8194a1d607a978b4f545717  packages/mcp-server/src/code-gate.ts
 4dd22104094834268aa351868a7c65c3c7d457357d8c08e2aa04ca95804eafe1  packages/mcp-server/src/code-limits.ts
 5df897df2ff2a4d503817ea3e35ea1793f4f11bfdd8da9ff39aa10dfc1dba453  packages/mcp-server/src/code-run-places.ts
 5f3997de89a45ad0d1d4914cb7017c70bb44e81c8fa3204dd02b00f5637d3632  packages/mcp-server/src/code-tool-runner.ts
@@ -55,7 +55,7 @@ c2845ba73051f03f535e289ddaa469f4c42083db4a401f137f688a55230d6635  packages/mcp-s
 fd02deb2c2bc7cc00deca8659a76a7b5ad5dba593d61142f4f218bca9f245e18  packages/mcp-server/src/methods-resolver.ts
 72aecb24034fe8c42a7949d462f3cea700c27865baa46ef2d687036c4d30d852  packages/mcp-server/src/oauth-resource.ts
 363c63481e55f04f73e4ea3737550af703bb85da4de0d8100c08625cec291704  packages/mcp-server/src/options.ts
-ea97b0e64399acb1552c799cd0bbf7f61d131c9cf18c5982663032edc77d0985  packages/mcp-server/src/request-rules.ts
+6f3023f32251c798da30230b736e6fc92ee0ca4cc840c5f90cc8d55450f0f29a  packages/mcp-server/src/request-rules.ts
 e5486927432554dcdc0a93cd56b6a99b38265f10faf0cfe897b45f5185f2e7d2  packages/mcp-server/src/request-templates.ts
 6e9ebd16867fa8c18c2fd5dc3a1a4e3df7faf55d6d0dbf7169d3b38784dadc60  packages/mcp-server/src/running-calls.ts
 3fa686fb266244d54cae3166ab2e514a8bca11c623bdc5de0a2b88d47c5c0439  packages/mcp-server/src/secret-mask.ts

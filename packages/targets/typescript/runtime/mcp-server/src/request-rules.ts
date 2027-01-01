@@ -16,8 +16,11 @@ export const methodFieldPattern = /^_(?:http_?)?method$/i;
 /** The content type of a form with no files in it. */
 const plainFormType = 'application/x-www-form-urlencoded';
 
+/** The content types of JSON with one document on each line. */
+const jsonLinesPattern = /ndjson|jsonl/;
+
 /** The content types that Laravel reads fields from as JSON: `application/json`, and any other with such a part. */
-const jsonTypePattern = /[/+]json/;
+const jsonTypePattern = /[/+]json|ndjson/;
 
 /**
  * Whether a server may read fields from a body: from a form, JSON, or a body in several parts. Rack, under Rails, also
@@ -62,7 +65,9 @@ export async function readFieldNames(
       const fields = await new Response(bytes, { headers: { 'content-type': type } }).formData();
       return [...fields.keys()];
     }
-    return lowerType.includes('multipart/') ? readPartNames(bytes, type) : readJsonNames(bytes);
+    return lowerType.includes('multipart/') ?
+        readPartNames(bytes, type)
+      : readJsonNames(bytes, jsonLinesPattern.test(lowerType));
   } catch {
     return undefined;
   }
@@ -71,15 +76,30 @@ export async function readFieldNames(
 /**
  * Lists the names at the top level of JSON. Those deeper inside are data to every server.
  *
+ * @param mayBeLines whether the body may be several documents, one on each line. No server reads a field from those, as
+ *   they are not one document together. A body of one line is.
  * @throws Error when it is not valid JSON in UTF-8, which another reader could still find a field in.
  */
-function readJsonNames(bytes: ArrayBuffer): string[] {
+function readJsonNames(bytes: ArrayBuffer, mayBeLines: boolean): string[] {
   const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   if (text.trim() === '') {
     return [];
   }
+  const lines = text.split('\n').filter((line) => line.trim() !== '');
+  if (mayBeLines && lines.length > 1 && !isJson(text)) {
+    return [];
+  }
   const value: unknown = JSON.parse(text);
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.keys(value) : [];
+}
+
+function isJson(text: string): boolean {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

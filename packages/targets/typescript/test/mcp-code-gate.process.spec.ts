@@ -229,6 +229,30 @@ function describeFieldsOfOtherBodies(): void {
         toPart("Content-Disposition: inline; name*=utf-8''a"),
         /cannot be read/u,
       ],
+      [
+        'one line of JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{"_method":"DELETE"}\n',
+        /another HTTP method/u,
+      ],
+      [
+        'one line of NDJSON',
+        { 'Content-Type': 'application/x-ndjson' },
+        '{"_method":"DELETE"}',
+        /another HTTP method/u,
+      ],
+      [
+        'one document over several lines, sent as JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{\n"_method":"DELETE"\n}',
+        /another HTTP method/u,
+      ],
+      [
+        'one broken line of JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{"a":\n',
+        /cannot be read/u,
+      ],
       ['no part', { 'Content-Type': relatedType }, 'name', /cannot be read/u],
       ['parts without a boundary', { 'Content-Type': 'multipart/mixed' }, 'a', /cannot be read/u],
     ])('is refused when it is %s', async (_what, headers, text, reason) => {
@@ -246,6 +270,9 @@ function describeFieldsOfOtherBodies(): void {
       ['a list', jsonType, '[{"_method":"a"}]'],
       ['a text', jsonType, '"_method"'],
       ['nothing', jsonType, ''],
+      ['several lines', 'application/jsonl', '{"a":1}\n{"_method":"a"}\r\n\n[2]\n'],
+      ['several lines', 'application/x-ndjson', '{ "a": "é" }\n{"a":2}'],
+      ['one line', 'application/x-ndjson', '{"a":1}\n'],
       [
         'parts',
         relatedType,
@@ -298,6 +325,7 @@ function describeTimeLimit(): void {
       };
 
       await expect(send('GET', '/pets')).rejects.toThrow();
+      expect([...gate.problems]).toEqual([expect.stringMatching(/longer than 1 second/u)]);
     });
 
     it('ends a request whose form does not arrive in time', async () => {
