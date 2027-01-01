@@ -15,6 +15,7 @@ import { pipeline } from 'node:stream';
 import { sandboxLimits } from './code-limits';
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
+import { createDecoders } from './gate-answers';
 import { FormRefusal, GateForms } from './gate-forms';
 import type { CallPolicy } from './methods-resolver';
 import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules';
@@ -247,7 +248,7 @@ async function buildOutgoing(
   const headers = {
     ...ownHeaders,
     ...sentHeaders,
-    // Compressed, an answer could hide a credential from the mask.
+    // An answer that is compressed all the same is decoded before the mask (`gate-answers.ts`).
     'accept-encoding': 'identity',
     ...(isChunked ? { 'transfer-encoding': 'chunked' } : {}),
   };
@@ -340,7 +341,15 @@ function send(
     );
   });
   call.once('response', (answer) => {
+    const encoding = answer.headers['content-encoding'] ?? '';
+    const decoders = createDecoders(encoding);
     try {
+      if (decoders === undefined) {
+        throw new GateRefusal(
+          502,
+          `The API answered with data compressed in a way that this server cannot read (${encoding}). This result cannot be read here; tell the user so.`,
+        );
+      }
       response.writeHead(answer.statusCode ?? 502, buildAnswerHeaders(answer, target, mask));
     } catch (error) {
       answer.destroy();
@@ -349,7 +358,7 @@ function send(
     }
     // At once, so that the code can start on a stream before its first event.
     response.flushHeaders();
-    pipeline(answer, mask.createStream(), response, () => undefined);
+    pipeline([answer, ...decoders, mask.createStream(), response], () => undefined);
   });
   response.once('close', () => {
     call.destroy();
@@ -380,8 +389,11 @@ function buildAnswerHeaders(
   mask: SecretMask,
 ): OutgoingHttpHeaders {
   const headers: OutgoingHttpHeaders = {};
+  // Of an answer that is decoded, the length is another one.
+  const isDecoded = answer.headers['content-encoding'] !== undefined;
   for (const [name, value] of Object.entries(answer.headers)) {
-    if (value !== undefined && !refusedAnswerHeaders.has(name)) {
+    const isOfEncoding = isDecoded && /^content-(?:encoding|length)$/.test(name);
+    if (value !== undefined && !isOfEncoding && !refusedAnswerHeaders.has(name)) {
       headers[name] = mask.maskText(String(value));
     }
   }

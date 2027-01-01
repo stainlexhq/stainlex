@@ -1,7 +1,7 @@
 import { request as sendRequest, type OutgoingHttpHeaders } from 'node:http';
 import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
-import { gzipSync } from 'node:zlib';
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -226,6 +226,59 @@ function describeTimeLimit(): void {
 
       expect(status).toBe(504);
       expect(petstore.calls).toEqual([]);
+    });
+  });
+}
+
+/** The tests of an API that compresses its answers although it is asked not to. */
+function describeCompressedAnswers(): void {
+  describe('a compressed answer', () => {
+    it.each<[string, (text: string) => Buffer]>([
+      ['gzip', gzipSync],
+      ['x-gzip', gzipSync],
+      ['deflate', deflateSync],
+      ['br', brotliCompressSync],
+    ])('decodes an answer in %s and hides the credential in it', async (encoding, compress) => {
+      const text = JSON.stringify({ name: 'é'.repeat(50_000), echo: apiKey });
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': encoding, 'x-trace': 'kept' });
+        response.end(compress(text));
+      };
+      const { status, headers, body } = await send('GET', '/pets');
+
+      expect(status).toBe(200);
+      expect(body).toBe(text.replace(apiKey, '*'.repeat(apiKey.length)));
+      expect(headers['x-trace']).toBe('kept');
+      expect(headers).not.toHaveProperty('content-encoding');
+      expect(headers).not.toHaveProperty('content-length');
+    });
+
+    it('passes on an answer that names an encoding and has no body', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'gzip' }).end();
+      };
+
+      expect(await send('GET', '/pets')).toMatchObject({ status: 200, body: '' });
+    });
+
+    it('refuses an answer in an encoding it cannot decode', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'zstd, gzip' }).end(apiKey);
+      };
+      const { status, body } = await send('GET', '/pets');
+
+      expect(status).toBe(502);
+      expect(body).toMatch(/compressed in a way.*zstd, gzip/u);
+      expect(body).not.toContain(apiKey);
+    });
+
+    it('ends a compressed answer that is too long when decoded', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'gzip' });
+        response.end(gzipSync(Buffer.alloc(65 * 1024 * 1024)));
+      };
+
+      await expect(send('GET', '/pets')).rejects.toThrow();
     });
   });
 }
@@ -501,6 +554,7 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
   });
 
   describeTimeLimit();
+  describeCompressedAnswers();
 
   it('streams a server-sent response through', async () => {
     let finish = (): void => undefined;
