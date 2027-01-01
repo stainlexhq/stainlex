@@ -32,7 +32,10 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
       `${String(count)} of the subscribers were added before 29 February 2024, perhaps without being asked.`,
   },
   [ImportSource.instatus]: {
-    service: { name: 'Instatus', need: 'You need an API key with the role Member.' },
+    service: {
+      name: 'Instatus',
+      need: 'You need an API key. To read the subscribers it needs more than the role Editor.',
+    },
     start: {
       note: 'Your page comes over from Instatus: components, uptime, incidents, maintenances, templates and confirmed subscribers.',
       // UNCONFIRMED: that the role Member is enough. Seen is only that Editor is not (raw 20 §1).
