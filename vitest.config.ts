@@ -58,6 +58,7 @@ const processSpecs = [
   'packages/migrate/src/services/parity-runner.baseline-compile.spec.ts',
   'packages/migrate/src/services/parity-runner.typescript.spec.ts',
   'packages/migrate/src/services/parity-runner.jest.spec.ts',
+  'packages/migrate/src/services/parity-runner.skipped-tests.spec.ts',
   'packages/migrate/src/services/adopt.acceptance.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.spec.ts',
   'packages/monitor/src/services/deno.script-sandbox.security.spec.ts',

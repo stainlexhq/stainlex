@@ -363,5 +363,6 @@ export function compareSuiteRecordings(
     checks: [toCheckOutcome(ParityCheckKind.compiledTests, runDifferences), ...wire.checks],
     differences: [...runDifferences, ...wire.differences],
     failingOnBaseline,
+    baselineRequestCount: baseline.requests.length,
   };
 }

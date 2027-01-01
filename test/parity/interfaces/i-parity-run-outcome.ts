@@ -16,4 +16,10 @@ export interface IParityRunOutcome {
   parityCodes: string[];
   /** The tier C pairing probe's outcome; `null` for a row that is not tier C or when the build refused. */
   pairingProbe: IPairingProbeOutcome | null;
+  /**
+   * What the baseline's skipped mock tests send once they are switched on in the scratch copies
+   * (F46, T3): a recording of its own, which no recorded verdict counts. Absent for a fixture not in
+   * `skippedTestFixtures`, and when the build refused.
+   */
+  skippedTestsResult?: IParityResult;
 }

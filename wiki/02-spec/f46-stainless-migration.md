@@ -249,3 +249,17 @@ and `adopt`. After the import only `stainlex.yml` is read ([F2](f02-config-file.
 so. The import keeps every key, so a project builds the same SDK before and after it (only
 `config_hash` in `.stats.yml` changes, since the schema comment is part of the hashed bytes), and `diff --breaking` across the
 commit that moves the files reports nothing (`import-build-compare.process.spec.ts`, task 1529).
+
+**Note, 2027-01-01 (T1, T5, T2, T4 and T3 of the closing plan).** Mended, each proved by a spec; the parity numbers are to be
+measured by GitHub's Parity job, so none is claimed here:
+- **A fault of the Python SDK** that honcho's requests showed: an upload sent its path parameter as a form field too
+  ([F15](f15-file-uploads.md), T1).
+- **Two rows of the measuring tool**, not of an SDK: `interface{}` against `any` in Go (T2), and the resources an older Python
+  client declares as annotated attributes (T5) ([F41](f41-breaking-change-detection.md)).
+- **isaacus's last refused key**, `readme.example_requests.nested_params.response_property` (T4,
+  [F34](f34-readme-and-repo-scaffolding.md)).
+- **Hypeman's requests can be compared** (T3; D108 stays until the numbers are read). `ParityRunnerService.recordSkippedTests`
+  switches the baseline's skipped mock tests on in the scratch copies alone, runs them on both SDKs, and writes
+  `skipped-tests-result.json` with the number of requests. Check 1 and the recorded verdicts still read the tests as the baseline
+  has them. It throws `WireRecordingUnavailableException` when no test was skipped or nothing was sent, so an empty recording never
+  passes; a test that fails on both SDKs is listed and is no difference. Spec: `parity-runner.skipped-tests.spec.ts`.

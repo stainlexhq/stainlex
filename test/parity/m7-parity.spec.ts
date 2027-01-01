@@ -10,6 +10,7 @@ import { goParityRefusals } from './go-parity-refusals.js';
 import { goParityTarget } from './go-parity-run.js';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import type { IParityRunOutcome } from './interfaces/i-parity-run-outcome.js';
+import { skippedTestFixtures } from './skipped-test-fixtures.js';
 import { pythonParityExpectations } from './python-parity-expectations.js';
 import { pythonParityInputs } from './python-parity-inputs.js';
 import { PreviewParityRun } from './preview-parity-run.js';
@@ -86,6 +87,26 @@ function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityE
   );
   expect(countDifferences(outcome)).toEqual(expectation.differenceCounts);
   expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
+}
+
+/**
+ * Holds the separate recording of a fixture's skipped mock tests (F46, T3) to parity: it names the
+ * requests the baseline sent, and neither check 1 nor check 3 finds a difference on them. An empty
+ * recording has already thrown. Any other fixture has none.
+ *
+ * @param outcome - the run's outcome.
+ * @param fixtureId - the fixture.
+ */
+function expectSkippedTestsRecorded(outcome: IParityRunOutcome, fixtureId: string): void {
+  const { skippedTestsResult } = outcome;
+  expect(skippedTestsResult !== undefined).toBe(skippedTestFixtures.includes(fixtureId));
+  if (skippedTestsResult !== undefined) {
+    const { baselineRequestCount = 0, differences, failingOnBaseline } = skippedTestsResult;
+    const summary = `${String(baselineRequestCount)} requests from the baseline's switched-on tests, ${String(failingOnBaseline.length)} tests failing on both SDKs`;
+    expect(baselineRequestCount, summary).toBeGreaterThan(0);
+    expect(differences, summary).toEqual([]);
+    expect(skippedTestsResult.hasParity, summary).toBe(true);
+  }
 }
 
 /**
@@ -172,6 +193,7 @@ describe('M7 parity proof: TypeScript (task 633)', () => {
         const outcome = await new TypescriptParityRun(input).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expectSkippedTestsRecorded(outcome, input.fixtureId);
       },
       fixtureTimeoutMs,
     );
@@ -258,6 +280,7 @@ describe('M7 parity proof: Go (task 635)', () => {
         const outcome = await new PreviewParityRun(input, goParityTarget).run();
 
         expectRecordedVerdict(outcome, expectation);
+        expectSkippedTestsRecorded(outcome, input.fixtureId);
         expectRecordedPairing(outcome, input.fixtureId);
         expect(outcome.refusal?.refusingCodes.flatMap(({ messages }) => messages) ?? []).toEqual(
           goParityRefusals.get(input.fixtureId) ?? [],
