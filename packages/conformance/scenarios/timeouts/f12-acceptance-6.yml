@@ -35,3 +35,12 @@ divergences:
             x-stainless-read-timeout: { equals: '60' }
             x-stainless-timeout: { absent: true }
       outcomes: [{ error: { kind: timeout } }, { result: { id: c1 } }]
+  - target: go
+    editions: [go.2027-01-01]
+    # Go sends x-stainless-timeout for any timeout a request has (H internal/requestconfig/requestconfig.go:188-194@8dd4897),
+    # so for the 60 s default of the stainlex-defined edition too (F20 acceptance 4).
+    expect:
+      requests:
+        - { method: GET, path: /cards/export, headers: { x-stainless-timeout: { equals: '2' } } }
+        - { method: GET, path: /cards/c1, headers: { x-stainless-timeout: { equals: '60' } } }
+      outcomes: [{ error: { kind: timeout } }, { result: { id: c1 } }]

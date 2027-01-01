@@ -16,6 +16,8 @@ export enum EditionSwitch {
   typescriptPnpm = 'typescriptPnpm',
   /** The Go target makes nullable map and array items pointers (edition `go.2026-04-15`, F23). */
   goNullableMapItems = 'goNullableMapItems',
+  /** The Go client has a default request timeout (the stainlex-defined edition `go.2027-01-01`, F23). */
+  goDefaultRequestTimeout = 'goDefaultRequestTimeout',
   /** The Python target uses uv, not Rye, as its package manager (edition `python.2025-11-20`, F22). */
   pythonUv = 'pythonUv',
 }

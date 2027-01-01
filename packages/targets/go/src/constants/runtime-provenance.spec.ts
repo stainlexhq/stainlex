@@ -43,12 +43,14 @@ const emptySlots = new Map(
     'client-options',
     'request-defaults',
     'retry-decision',
+    'retry-wait',
     'retry-imports',
     'idempotency-header',
     'escape-html',
     'log-credentials',
     'security-schemes',
     'oauth-scopes',
+    'default-request-timeout',
     goSseHandlersSlot,
     goJsonLinesHandlersSlot,
     ...goSurfaceTemplateSlots[GoSurface.v2].keys(),
@@ -138,7 +140,7 @@ describe.each([GoSurface.v1, GoSurface.v2])(
 );
 
 describe('the optional runtime files (M5c task 458-P, review N2)', () => {
-  it('are all shipped by an SDK that needs each: OAuth2 client credentials, an idempotency header and per-endpoint security (auth-oauth)', async () => {
+  it('are all shipped by an SDK that needs each: OAuth2 client credentials, an idempotency header, per-endpoint security and a default request timeout (auth-oauth)', async () => {
     const fixture = join(repositoryRoot, 'packages/conformance/fixtures/auth-oauth');
     const directory = mkdtempSync(join(tmpdir(), 'stainlex-go-optional-'));
     try {
@@ -147,7 +149,7 @@ describe('the optional runtime files (M5c task 458-P, review N2)', () => {
         join(directory, 'stainless.yml'),
         readFileSync(join(fixture, 'stainless.yml'), 'utf8').replace(
           /targets:[\s\S]*$/,
-          'targets:\n  go: { package_name: authco, options: { go_module_path_override: conformance.invalid/authco-go, enable_v2: true } }\n',
+          'targets:\n  go: { package_name: authco, edition: go.2027-01-01, options: { go_module_path_override: conformance.invalid/authco-go, enable_v2: true } }\n',
         ),
       );
       const model = await buildFixtureModel(directory, ['go']);

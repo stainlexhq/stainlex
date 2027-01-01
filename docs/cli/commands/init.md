@@ -52,6 +52,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - **A Stainless config in another folder.** `init` looks in the working directory only. Name a config elsewhere: `stainlex init --config api/stainless.yml`. Files, spec and lint are then found from the working directory, and the last line names the `--config` to pass from now on. Without the flag, `init` stops and prints this command when a folder below holds a Stainless config git tracks. It never guesses a second config for such a project.
 - `--config` takes nothing else, because `init` writes `stainlex.yml` and does not read one. Name the spec with `--spec`.
 - `--target <name>` is repeatable and names the targets the config enables: `typescript`, `python`, `go` or `cli`, which needs `go` beside it ([Generate a CLI for your API](../../targets/cli.md)). Without it, only `typescript` is enabled. Where the spec does not name something a target needs, `init` guesses it and prints one note per guess: the Python and Go package names, the Go module paths of the Go SDK (`github.com/<org>/<org>-go`) and of the CLI (`github.com/<org>/<org>-cli`), version 2 of the Go SDK (`enable_v2: true`, in a note of its own, because an SDK that starts on version 1 can leave it only by breaking its users), and the server URL (`https://api.example.com`). Check each before you publish. A title no SDK can be named after, such as `123 Go!` or `Class`, gets `sdk` added, with a note. A server URL the spec writes relative, such as `/v1`, is kept, and is the error `Environment/InvalidURL` until you make it absolute in `stainlex.yml`. Python and Go are opt-in because a config guessed from a real spec can still hit shapes their writers do not write yet; run `stainlex lint` and read what it reports. A name stainlex has no writer for exits 2 before anything is written.
+- **Requests of a new Go SDK time out after 60 seconds.** `init` writes `edition: go.2027-01-01` for a new Go target, and that edition sets the limit for each attempt. [How to change it or switch it off](#the-timeout-of-a-go-sdk).
 - Each enabled target gets an `output_path` of `sdks/<target>` in `.stainlex/workspace.json`, under `targets.<target>.output_path`. It is where `build` writes that target; edit it there. Where a config already exists, no workspace file is written, so set the paths yourself.
 - An import moves the Stainless files to their stainlex names with `git mv`, and leaves the files of the other tools in place. It never commits, and it prints the commands that undo it.
 - The undo is printed for your shell: PowerShell on Windows, and a POSIX shell everywhere else, Git Bash included.
@@ -64,6 +65,27 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - More than one kind of project in the directory is an error that lists each with the `--from` value to pass.
 - A guess needs a spec: `--spec`, `openapi_spec` in `.stainlex/workspace.json`, or an `openapi.yml` or `openapi.json` in the working directory.
 - `--format pretty` lists what was imported and the files written, then the lint output. Any other format prints the same document as `lint`.
+
+## The timeout of a Go SDK
+
+With the edition `go.2027-01-01`, each attempt of a request ends after 60 seconds. Streams and raw responses, whose body your user reads, have no such limit.
+
+- **Another limit:** set `client_settings.default_timeout`, in milliseconds or as `PT30S`. It applies to your SDKs in the other languages too.
+- **No limit:** set `default_request_timeout: false`:
+
+  ```yaml
+  targets:
+    go:
+      edition: go.2027-01-01
+      options:
+        default_request_timeout: false
+  ```
+
+- **In their own code,** users of the SDK pass `option.WithRequestTimeout(...)` to the client or to one call. `0` removes the limit.
+
+**An existing Go SDK does not change.** Without an edition, or with an older one, requests have no limit unless the code sets one. To get the new behaviour, set `edition: go.2027-01-01`.
+
+**A fault that the older editions keep:** there, `option.WithRequestTimeout` also counts the wait before a retry. When your API answers "try again in 60 seconds" and the timeout is 30 seconds, the call ends with a timeout instead of trying again. The edition `go.2027-01-01` counts only the attempt. The older editions stay as they are, so that no SDK changes by itself.
 
 ## Examples
 

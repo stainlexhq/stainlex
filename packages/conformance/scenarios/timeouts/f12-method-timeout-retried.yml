@@ -17,7 +17,7 @@ expect:
   outcomes: [{ error: { kind: timeout } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go ends the call at the first attempt that times out (`send` in runtime/common/internal/requestconfig),
     # where the other targets retry it (F12 contracts 3 and 6). That is settled and stays (F12's note of
     # 2026-12-26). The CLI does as its Go SDK does.

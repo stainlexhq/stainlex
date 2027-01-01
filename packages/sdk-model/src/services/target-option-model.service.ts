@@ -94,7 +94,7 @@ export class TargetOptionModelService {
     const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
     this.reportTokenPublishing(targetPackages, context);
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
-    const goTarget = this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault);
+    const goTarget = this.buildGoTarget(config, editionDefaults);
     return {
       targetPackages,
       typescriptTarget,
@@ -337,7 +337,7 @@ export class TargetOptionModelService {
       projectName: python.project_name,
       productionRepo,
       repositorySlug: resolveRepositorySlug(productionRepo),
-      useUv: this.resolveUseUv(options.use_uv, isUvDefault),
+      useUv: this.resolveEditionDefault(options.use_uv, isUvDefault),
       useEagerIterables: options.use_eager_iterables,
       pythonVersionRange: options.python_version_range,
       websocketsExtraName: options.websockets_extra_name,
@@ -347,24 +347,24 @@ export class TargetOptionModelService {
     };
   }
 
-  /** Resolves `use_uv`: the config's value, else `true` where the edition defaults to uv. */
-  private resolveUseUv(useUv: boolean | undefined, isUvDefault: boolean): boolean | undefined {
-    if (useUv === undefined && isUvDefault) {
-      return true;
-    }
-    return useUv;
+  /** Resolves an option an edition can turn on: the config's value, else `true` where the edition does. */
+  private resolveEditionDefault(
+    value: boolean | undefined,
+    isEditionDefault: boolean,
+  ): boolean | undefined {
+    return value ?? (isEditionDefault ? true : undefined);
   }
 
   /**
    * Builds the Go target model.
    *
    * @param config - the validated config.
-   * @param isNullableMapItemsDefault - whether the Go edition makes `nullable_map_items` default to true.
+   * @param editionDefaults - which Go options the edition makes default to true.
    * @returns the model from `targets.go`, or `null` when it is absent or skipped.
    */
   private buildGoTarget(
     config: IStainlessConfig,
-    isNullableMapItemsDefault: boolean,
+    { isNullableMapItemsDefault, isGoRequestTimeoutDefault }: ITargetEditionDefaults,
   ): IGoTargetModel | null {
     const go = config.targets?.go;
     if (go === undefined || this.isSkipped(go)) {
@@ -374,15 +374,22 @@ export class TargetOptionModelService {
       go.production_repo,
       config.organization.github_org,
     );
+    const goOptions = this.readGoOptions(go.options);
     return {
       target: 'go',
       packageName: go.package_name,
       modulePath: go.module_path,
       productionRepo,
       repositorySlug: resolveRepositorySlug(productionRepo),
-      ...this.readGoOptions(go.options),
-      nullableMapItems:
-        go.options?.nullable_map_items ?? (isNullableMapItemsDefault ? true : undefined),
+      ...goOptions,
+      nullableMapItems: this.resolveEditionDefault(
+        goOptions.nullableMapItems,
+        isNullableMapItemsDefault,
+      ),
+      defaultRequestTimeout: this.resolveEditionDefault(
+        goOptions.defaultRequestTimeout,
+        isGoRequestTimeoutDefault,
+      ),
     };
   }
 
@@ -423,6 +430,7 @@ export class TargetOptionModelService {
       escapeHtmlInJson: options.escape_html_in_json,
       nullableMapItems: options.nullable_map_items,
       backCompatOptionsFieldName: options.back_compat_options_field_name,
+      defaultRequestTimeout: options.default_request_timeout,
     };
   }
 

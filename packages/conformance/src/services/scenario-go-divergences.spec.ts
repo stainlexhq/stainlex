@@ -52,8 +52,8 @@ function goDivergenceOf({ scenario }: ILoadedScenario): IDivergence {
 }
 
 describe('the Go divergences of the shipped scenarios (M5b task 462)', () => {
-  it('there are four Go editions, and f12-acceptance-3 diverges under all of them', async () => {
-    expect(goEditions).toHaveLength(4);
+  it('there are five Go editions, and f12-acceptance-3 diverges under all of them', async () => {
+    expect(goEditions).toHaveLength(5);
 
     const divergence = goDivergenceOf(await loadShipped('retries/f12-acceptance-3'));
 
@@ -76,7 +76,7 @@ describe('the Go divergences of the shipped scenarios (M5b task 462)', () => {
     'escapeHatches/f18-acceptance-4',
     'escapeHatches/f18-log-query-api-key',
     'escapeHatches/f18-log-oauth-token-request',
-  ])('%s diverges for Go under all four editions with an absent-only log', async (key) => {
+  ])('%s diverges for Go under every Go edition with an absent-only log', async (key) => {
     const loaded = await loadShipped(key);
     const divergence = goDivergenceOf(loaded);
 
@@ -87,7 +87,7 @@ describe('the Go divergences of the shipped scenarios (M5b task 462)', () => {
     expect(divergence.expect.logs?.absent).toEqual(loaded.scenario.expect.logs?.absent);
   });
 
-  it('f12-acceptance-5 diverges for Go under all four editions: the Go retry key, the rest as the scenario', async () => {
+  it('f12-acceptance-5 diverges for Go under every Go edition: the Go retry key, the rest as the scenario', async () => {
     const loaded = await loadShipped('idempotency/f12-acceptance-5');
     const divergence = goDivergenceOf(loaded);
 

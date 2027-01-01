@@ -8,6 +8,7 @@ import {
 import { readMultipartSettings } from '../constants/multipart-settings.constant.js';
 import { listPropertyOnlyNullableReferences } from '../constants/nullable-component.constant.js';
 import { applySchemaPropertyOrder } from '../constants/schema-property-order.constant.js';
+import { resolveTargetEditionDefaults } from '../constants/target-edition-defaults.constant.js';
 import type { IClientModel } from '../interfaces/i-client-model.js';
 import type { IDeclaredModel } from '../interfaces/i-declared-model.js';
 import type { IEndpoint } from '../interfaces/i-endpoint.js';
@@ -195,22 +196,10 @@ export class SdkModelBuilderService {
     | 'documentedSchemas'
   > {
     return {
-      ...this.parts.targetOptionModelService.buildTargets(context, {
-        isNullableMapItemsDefault: this.parts.editionService.isSwitchOn(
-          EditionSwitch.goNullableMapItems,
-          source.editions,
-          source.config,
-          'go',
-        ),
-        isPythonUvDefault: this.parts.editionService.isSwitchOn(
-          EditionSwitch.pythonUv,
-          source.editions,
-          source.config,
-          'python',
-        ),
-        cliEdition:
-          source.editions.byTarget.find(({ target }) => target === 'cli')?.edition ?? null,
-      }),
+      ...this.parts.targetOptionModelService.buildTargets(
+        context,
+        resolveTargetEditionDefaults(this.parts.editionService, source),
+      ),
       openapiPublication: this.parts.openApiPublicationModelService.buildPublication(
         context.config,
         source.spec,

@@ -104,6 +104,7 @@ describe('the Python and Go target option models (task 320)', () => {
         '      escape_html_in_json: true',
         '      nullable_map_items: true',
         '      back_compat_options_field_name: false',
+        '      default_request_timeout: false',
       ],
     );
 
@@ -126,6 +127,7 @@ describe('the Python and Go target option models (task 320)', () => {
       escapeHtmlInJson: true,
       nullableMapItems: true,
       backCompatOptionsFieldName: false,
+      defaultRequestTimeout: false,
     });
   });
 
@@ -156,6 +158,7 @@ describe('the Python and Go target option models (task 320)', () => {
       );
 
       expect(model.goTarget?.nullableMapItems).toBe(nullableMapItems);
+      expect(model.goTarget?.defaultRequestTimeout).toBeUndefined();
       expect(model.client.timeoutMs).toBe(baseline.model.client.timeoutMs);
     },
   );
@@ -173,6 +176,26 @@ describe('the Python and Go target option models (task 320)', () => {
 
     expect(model.goTarget?.nullableMapItems).toBe(false);
   });
+
+  it.each([
+    { options: '{}', defaultRequestTimeout: true },
+    { options: '{ default_request_timeout: false }', defaultRequestTimeout: false },
+  ])(
+    'go.2027-01-01 with options $options resolves defaultRequestTimeout to $defaultRequestTimeout (F20 acceptance 4)',
+    async ({ options, defaultRequestTimeout }) => {
+      const { model } = await buildWith(
+        [],
+        [
+          '  go:',
+          '    package_name: acme',
+          '    edition: go.2027-01-01',
+          `    options: ${options}`,
+        ],
+      );
+
+      expect(model.goTarget?.defaultRequestTimeout).toBe(defaultRequestTimeout);
+    },
+  );
 
   it('keeps the options of a target that names no package_name', async () => {
     const { model } = await buildWith(

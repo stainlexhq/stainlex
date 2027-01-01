@@ -47,6 +47,7 @@ reproducible (P3).
 | `typescript.2025-10-10` | Default package manager changes from yarn to pnpm | `targets.typescript.options.package_manager: yarn` | [F21](f21-typescript.md) |
 | `python.2025-10-08` | Initial Python edition | — | [F22](f22-python.md) |
 | `python.2025-11-20` | Default package manager changes from Rye to uv. This is a prerequisite for PyPI OIDC | `targets.python.options.use_uv: false` | [F22](f22-python.md) |
+| `go.2027-01-01` (defined by stainlex) | Requests of the Go client time out after `client_settings.default_timeout`, else 60 s | `targets.go.options.default_request_timeout: false` | [F23](f23-go.md) |
 
 - **Other target editions:**
   - Editions for Go (e.g. `go.2026-04-15`), Java, Kotlin, Ruby, PHP, C#, Terraform, CLI, OpenAPI and MCP
@@ -152,3 +153,20 @@ that lands with [F21](f21-typescript.md) (config plan ruling F2), so F3 stays `i
 **2026-11-10 (M3 task 240, D86): status `built`.** Acceptance 1 to 4 pass: `f3-acceptance-1` and `-3` (`edition.service.spec.ts`), `-2` (`normalizer.acceptance.spec.ts`), `-4` (`core.module.spec.ts`) and the output half `f3-acceptance-1-output` (task 234). Nothing the page owns is open.
 
 **2026-11-13 (M6b task 580): the `pythonUv` switch.** The registry table's `python.2025-11-20` row (Rye to uv) is now the edition switch `pythonUv`, owned by [F22](f22-python.md): `EditionService.isSwitchOn(pythonUv, ...)` is true on `python.2025-11-20` or later unless `targets.python.options.use_uv: false` opts out. The SDK model resolves `IPythonTargetModel.useUv` from the config value, else from the switch, and [F39](f39-publishing.md) reads that: PyPI trusted publishing (`auth_method: oidc`) on an SDK that does not use uv raises `Publish/OidcRequiresUv`. The switch is honoured, so it raises no `Config/NotYetHonoured`.
+
+**2027-01-01 (F20 acceptance 4, [D114](../06-decisions/decision-log-phase-2-close.md)): the first edition stainlex defines, `go.2027-01-01`.** The controller confirmed both names on 2027-01-01.
+- **Naming.** The rule above is enough: `<target>.<date>`, dated after Stainless's last edition of that target, never a date
+  Stainless published. It needs no marker of its own. The registry row and the table say who defined it.
+- **Told apart from Stainless's.** By the table above, which marks each edition stainlex defines. No date is shared today:
+  Stainless's last Go edition is `go.2026-04-15`. If Stainless ever published a date stainlex already uses, the file decides. In
+  `stainlex.yml` the name keeps stainlex's meaning, because projects already rely on it. In an imported `stainless.yml` it means
+  Stainless's: that edition gets a row of its own, named with the suffix `-stainless`, and the import writes that name.
+  Nothing of this is built until such a date exists.
+- **What it switches on.** One thing, `goDefaultRequestTimeout`. Like every edition it includes the older ones of its target, so
+  `nullable_map_items` is on too; that changes no written output today ([F23](f23-go.md)).
+- **Opt-out.** `targets.go.options.default_request_timeout: false`, a stainlex-only key (`stainlex_keys` of F23). `true` turns
+  the timeout on under an older edition.
+- **Who gets it.** A config that names no Go edition, or one of Stainless's four, builds the same bytes as before. Only a config
+  that names `go.2027-01-01` changes. `stainlex init` writes the newest verified edition for a **new** project, as this page
+  asks, so a new Go project names it from the start, in a line its owner sees and can change.
+- **Tests.** `edition.service.spec.ts` (`f20-acceptance-4`, the opt-out, the config with no edition) and `auth-guess.service.spec.ts`.

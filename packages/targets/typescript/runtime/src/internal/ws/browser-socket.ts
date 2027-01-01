@@ -49,6 +49,10 @@ export const openBrowserSocket = (url: URL, listeners: WebSocketSocketListeners)
   );
   // A browser's error event says nothing about the cause, by design, so the error is generic.
   socket.addEventListener('error', () => listeners.onError(new Error('WebSocket error')));
-  socket.addEventListener('close', (event) => listeners.onClose(event.code, event.reason));
+  // Deno gives a dropped connection the close code 0, where the WebSocket standard says 1006
+  // (https://github.com/denoland/deno/issues/37147). No socket closes with 0, so it is read as 1006.
+  socket.addEventListener('close', (event) =>
+    listeners.onClose(event.code === 0 ? 1006 : event.code, event.reason),
+  );
   return socket;
 };

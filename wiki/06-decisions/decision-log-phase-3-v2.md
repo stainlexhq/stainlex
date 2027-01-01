@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 3, planning pack v2
-count: 4
+count: 5
 date: 2026-12-24
 ---
 
@@ -10,7 +10,7 @@ These are the maintainer's decisions of 2026-12-24 that open the second phase-3 
 open-source SDK generator with the full functionality of Stainless: the generated MCP server (F31), the generated CLI
 (F30), the generated docs site (F45 with F36), the stainlex MCP server (F47) and the move to `stainlex.yml`. They
 continue the numbering after D163 ([decision log — phase 3, F49](decision-log-phase-3-f49.md)). Each entry says what
-it costs if wrong. D240, from the 0.4.3 hotfix, was added later.
+it costs if wrong. D240, from the 0.4.3 hotfix, and D272, on the TypeScript target, were added later.
 
 ### D164 — Least brain work to use (P11)
 
@@ -64,3 +64,15 @@ Hotfix 0.4.3 (2026-12-28), on the maintainer's brief; the number and wording wai
 fail the build of a spec that builds today.
 
 **Cost if wrong.** Low. One amendment row and one call; a run with `--fail-on warning` may newly fail.
+
+### D272 — A TypeScript resource namespace lists every model its file exports
+
+Ruled by the controller on 2027-01-01. It closes `resource-namespace-omits-model`, open on [F21](../02-spec/f21-typescript.md) since M4.
+
+- In the Anthropic SDK, two models that a resource file exports are missing from that resource's namespace:
+  `WebSearchToolResultErrorCode` and `BetaIterationsUsage`. The records hold no rule that explains both.
+- Stainlex keeps listing them. This is an **accepted difference**: we export one name more and never one fewer, so no code of a user breaks.
+- **What would open it again:** one SDK built from a config we have, whose resource file exports a declared model that its
+  namespace leaves out. That model's entry in the config, beside that of a model that is kept, shows the trigger.
+
+**Options.** Guess a rule from two cases; leave it open; accept it. **Cost if wrong.** Low: a name too many in a namespace.

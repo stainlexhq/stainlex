@@ -1,5 +1,9 @@
 import { ReadmeSectionKind } from '@stainlex/writer-kit';
 
+/** The sentence of Timeouts that says a request has no default timeout, as the template writes it. */
+export const goNoDefaultTimeoutSentence =
+  'Requests do not time out by default; use context to configure a timeout for a request lifecycle.';
+
 /**
  * The lines of the Go README sections whose text is the same on both surfaces, as the template writes
  * them, with `{{package}}` for the root package and `{{importPath}}` for the module path. A code block
@@ -40,7 +44,7 @@ export const goSharedReadmeText: Readonly<Partial<Record<ReadmeSectionKind, read
   [ReadmeSectionKind.timeouts]: [
     '### Timeouts',
     '',
-    'Requests do not time out by default; use context to configure a timeout for a request lifecycle.',
+    goNoDefaultTimeoutSentence,
     '',
     'Note that if a request is [retried](#retries), the context timeout does not start over.',
     'To set a per-retry timeout, use `option.WithRequestTimeout()`.',

@@ -25,7 +25,7 @@ divergences:
       outcomes: [{ result: [{ id: r1 }] }]
       logs: { present: [GET /records/search?api_key=<REDACTED>], absent: [secret_q] }
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
     # v1 too: O's only logger is the opt-in WithDebugLog (O option/middleware.go:21@f279718); no client option,
     # log_level included, turns it on.

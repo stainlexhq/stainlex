@@ -6,8 +6,8 @@ import type { IGoOptionsModel } from './i-go-options-model.js';
  *
  * @remarks
  * Built whenever `targets.go` is present and not skipped. Every field is filled only from the
- * config, except `nullableMapItems`, which the Go edition defaults (M5b task 444); no other default
- * is applied here. `target` is `go`, and `packageName` is `targets.go.package_name`.
+ * config, except `nullableMapItems` and `defaultRequestTimeout`, which the Go edition defaults; no other
+ * default is applied here. `target` is `go`, and `packageName` is `targets.go.package_name`.
  */
 export interface IGoTargetModel extends IConfiguredTargetModel, IGoOptionsModel {
   /**

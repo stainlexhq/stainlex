@@ -402,7 +402,13 @@ describe('ScenarioRunService', () => {
 const goContext: IScenarioRunContext = { ...context, target: 'go' };
 
 /** Every edition the registry has for `go`. */
-const everyGoEdition = ['go.2025-10-08', 'go.2026-2-3', 'go.2026-03-10', 'go.2026-04-15'];
+const everyGoEdition = [
+  'go.2025-10-08',
+  'go.2026-2-3',
+  'go.2026-03-10',
+  'go.2026-04-15',
+  'go.2027-01-01',
+];
 
 /**
  * A `go` divergence whose route `GET /things` answers `{ id: 'b' }` and whose expectation is that one

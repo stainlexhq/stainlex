@@ -126,7 +126,7 @@ at the start of phase 3, together with build vs buy.
 - [ ] F7 `X`/`XParam` (40 rows): Anthropic and Cloudflare contradict each other. Do not build "both-sided means Param".
 - [ ] F7 `param_model` and `force_params_generation`: no source.
 - [x] F21 `nullable-model-alias` (3): four pins agree, fixed in M7 parity round 5 (2026-12-06; F21 note).
-- [ ] F21 `resource-namespace-omits-model` (2): observed with no rule.
+- [x] F21 `resource-namespace-omits-model` (2): observed with no rule; accepted as a difference (D272, 2027-01-01).
 - [ ] F8 `x-stainless-param: false`: no source.
 - [x] F11 `duplicateAuthHeader` (an addition to design §5, from task 308's provenance result): the openai-node file read (b7fe31a0) is a Castiron file, so the provenance check failed.
   A lead only: v7.0.0 (cf810ed5) carries the Stainless banner and `options.__security ?? { bearerAuth: true }`. M5c task

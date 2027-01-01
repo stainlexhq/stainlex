@@ -17,7 +17,7 @@ expect:
   outcomes: [{ error: { kind: status, status: 404, errorClass: not_found } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # The last attempt's error is raised, as one apierror.Error with no class per status
     # (H internal/apierror/apierror.go:17-37@8dd4897; v1 the same, O internal/apierror/apierror.go:16-40@f279718).
     expect:

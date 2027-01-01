@@ -36,7 +36,7 @@ divergences:
                 },
             }
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's status error is `<METHOD> "<url>": <status> <status text> <raw body>`, and H's Error type has no
     # request ID (H internal/apierror/apierror.go:17-37@8dd4897). A adds a RequestID read from `request-id`
     # (A internal/apierror/apierror.go:26, 39-41@80df704); whether that is A's customisation or a later

@@ -29,4 +29,6 @@ export interface IGoOptionsConfig {
   readonly nullable_map_items?: boolean;
   /** `false` makes the `Options` field of clients private. */
   readonly back_compat_options_field_name?: boolean;
+  /** Whether requests have a default timeout: a stainlex-only key, the opt-out of `go.2027-01-01` (F3). */
+  readonly default_request_timeout?: boolean;
 }

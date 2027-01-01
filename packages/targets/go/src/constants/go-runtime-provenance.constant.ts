@@ -89,6 +89,11 @@ const commonEntries: readonly IRuntimeProvenanceEntry[] = [
     clause: RuntimeAdmissionClause.contract,
   },
   {
+    path: 'internal/requestconfig/defaulttimeout.go',
+    citation: `H internal/requestconfig/requestconfig.go:84${hypeman} (the RequestOptionFunc type WithDefaultRequestTimeout is built on). Written to the F12 contract (a 60 s timeout of one attempt, F20 acceptance 4), which none of H, A, L, O and K has, so only the stainlex-defined Go edition ships it. Its exported name lives inside internal/, so it is never a public shape (M5 design 3.0.1, decision 1)`,
+    clause: RuntimeAdmissionClause.contract,
+  },
+  {
     path: 'packages/jsonl/jsonl.go',
     citation: `A betamessagebatch.go:176-193${anthropic} (a bannered file that calls jsonl.NewStream and returns *jsonl.Stream), A packages/jsonl/jsonl.go:13-62${anthropic} (Stream, NewStream, Next, Current, Err and Close, the names and signatures taken). The bodies are written fresh to F14 (contract 6: each line that is not blank one value, the on_event data and fallthrough handlers in its slot), and Close is safe on a stream made with an error (M5 design 3.0.2, clause c, task 456)`,
     clause: RuntimeAdmissionClause.c,

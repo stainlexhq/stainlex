@@ -1,15 +1,11 @@
 ---
 id: F20
 title: Target contract and conformance suite
-status: in-progress
+status: built
 area: target
 phase: 1
 depends_on: [F3, F4, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19]
 stainless_keys: [targets, "targets.*.skip"]
-open_in_later_phase:
-  - criterion: Acceptance 4, second half, only the stainlex-defined Go edition introduces the 60 s default
-    owner: phase 4
-    reason: D114 (the user, 2026-12-06); no stainlex edition naming scheme exists and minting one is an F3 design (M5 design decision 5); the first half is met (M5b task 470)
 ---
 
 # F20 — Target contract and conformance suite
@@ -113,7 +109,7 @@ keeps the behaviour its users already rely on ([P2](../01-principles/principles.
 |---|---|---|---|
 | Ruby | 409 is not retried | divergence | not retried |
 | Ruby | First backoff is 0 s (quadratic formula `0.5·n²`) | divergence | reproduced |
-| Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced |
+| Go | No default timeout; the caller's `context` deadline governs | divergence | reproduced; the stainlex-defined `go.2027-01-01` adds it |
 | Go | `Retry-After` has no upper bound in the reproduced vintage (H and O honour any value, floored at 0; K caps it below one minute, the contract's 60 s) | divergence | reproduced; the Go scenario waits the 61 s it is sent (evidence: [F23](f23-go.md) retry values, `H requestconfig.go:273-326, :363-366@8dd4897`, `O :369-370@f279718`, `K :363@4b86a0d`) |
 | Go | No logger and no log level: the observed Go output has no `logLevel`/`logger` option (observed absence; the debug-log middleware in `option/middleware.go` is not a logger option, and what it prints is UNCONFIRMED) | divergence | reproduced; the F18 logging scenarios expect no log line (evidence: [F18](f18-escape-hatches.md) options table, `<PREFIX>_LOG` UNCONFIRMED for Go; [Go output observed, part 2](../03-stainless-reference/go-output-observed-v1-2.md) `option/middleware.go`) |
 | Python | A method's `default_request_options.timeout` applies only while the client's own timeout is the default, so a constructor or `copy` timeout beats it (contract 2 has the method win) | divergence | reproduced (evidence: `A resources/completions.py:387-388@40155da`; [F22 client-core notes](f22-python-client-core.md)) |
@@ -359,3 +355,25 @@ npm package. This supersedes design 3 §9.5's "`tools/seeds/*.json` ship in the 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
 
 **Note, 2026-12-25 (D129, D168).** Acceptance 4, second half (a stainlex Go edition introduces the 60 s default; D114): its owner is `phase 4`, as the open-entry list says. D129's carry-over table moves it with the Studio, and D168 applies that table unchanged.
+
+**Note, 2027-01-01 (acceptance 4, second half; [D114](../06-decisions/decision-log-phase-2-close.md)): built.** `go.2027-01-01`, the first edition stainlex defines ([F3](f03-editions.md)), is the only Go edition with a default timeout; the entry leaves `open_in_later_phase`.
+- **What is written.** `DefaultClientOptions` starts with `requestconfig.WithDefaultRequestTimeout()`, whose runtime file
+  (`internal/requestconfig/defaulttimeout.go`) ships under this edition only. The value is the client's timeout of
+  [F12](f12-retries-timeouts-idempotency.md): `client_settings.default_timeout`, else 60 s. The README says so.
+- **Streams are left out.** Go's request timeout runs until the response body is closed, so 60 s would end a longer stream. A
+  call whose body the caller reads (a stream, a raw `*http.Response`) gets no default, and keeps the 10-minute limit on headers.
+- **The wait before a retry is not limited.** The reproduced runtime counts that wait against the attempt's timeout, so a
+  `Retry-After` of a minute would end in a timeout under a 60 s default. `f12-acceptance-3` under this edition showed it.
+  This edition waits on the caller's context instead. The older editions keep the reproduced line.
+- **Who wins.** A client's, a method's or a call's `WithRequestTimeout` replaces the default, and `0` removes it.
+- **What stays different from the contract.** Go sends `X-Stainless-Timeout` for any timeout, so for this one too
+  (`f12-acceptance-6` records it), and doesn't retry an attempt that timed out (F12, 2026-12-26). The other recorded Go
+  divergences hold under this edition too, so the 18 scenarios that list Go's editions list it.
+- **Tests.** `go-edition.acceptance.spec.ts` (`f20-acceptance-4`: no timeout under Stainless's four; only `client.go`,
+  `requestconfig.go` and the new runtime file differ under stainlex's; none with the opt-out), `go-readme-example.service.spec.ts` (the README) and
+  `go-default-timeout.process.spec.ts` (a Go program on both surfaces).
+- **The suite under this edition** (local, 2027-01-01, the edition written into every fixture for the run): v2, 92 of 92
+  written scenarios (18 recorded divergences, and `f12-acceptance-6`); v1, the client, errors, escape hatches, retries and timeouts
+  scenarios, 35 of 35. The shipped fixtures name no Go edition, so CI runs the suite under the oldest.
+
+**Note, 2027-01-01: `built`.** Acceptance 1, 2, 3, 5 and 6 are met since the M3 close, for each target whose writer has landed, and acceptance 4 with the note above. Nothing that this page owns is open.
