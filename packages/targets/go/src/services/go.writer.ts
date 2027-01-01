@@ -31,6 +31,7 @@ import {
 import { goCommentMarker, goTarget } from '../constants/go-target.constant.js';
 import { listWrittenResources } from '../constants/go-written-scope.constant.js';
 import { recordWholeBodyUse } from '../constants/go-whole-body-use.constant.js';
+import { listNestedParamsNotes } from '../constants/go-readme-example.constant.js';
 import { GoSurface } from '../enums/go-surface.enum.js';
 import type { IGoDeclarationSource } from '../interfaces/i-go-declaration-source.js';
 import type { IGoSdkContext } from '../interfaces/i-go-sdk-context.js';
@@ -149,6 +150,7 @@ export class GoWriter implements ISdkTargetWriter {
         ...this.parts.goTestFileService.listFindings(sdk),
         ...this.parts.goExampleTestService.listFindings(sdk),
         ...this.parts.goReadmeExampleService.listFindings(sdk),
+        ...listNestedParamsNotes(sdk.model),
       ],
     };
   }

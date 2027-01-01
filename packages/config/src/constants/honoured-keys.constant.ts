@@ -207,7 +207,8 @@ import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
  * and each example slot the writer shows with the keys it reads. Every rendered slot's `type`,
  * `endpoint` and `params`; `assign_to` and `response_property` on `default` and `headline` (the usage
  * example assigns and logs the result), `assign_to` on `errors` and `pagination` (the caught error's
- * result and each item); and `errors.example_properties`. Task 133a adds the `streaming` slot's and
+ * result and each item); and `errors.example_properties`. `response_property` on `nested_params` is
+ * printed by TypeScript and Python; Go's README has no such section and says so in a Note. Task 133a adds the `streaming` slot's and
  * the `file_uploads` slot's `type`, `endpoint` and `params`, and `file_uploads.file_param` and
  * `file_path`. M3 task 233 adds the `streaming` slot's `assign_to` (the stream variable's name) and a
  * method's `docs.response_property`, checked against the response before build. A slot key the
@@ -467,6 +468,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'readme.example_requests.nested_params.type',
   'readme.example_requests.nested_params.endpoint',
   'readme.example_requests.nested_params.params',
+  'readme.example_requests.nested_params.response_property',
   'readme.example_requests.http_agent.type',
   'readme.example_requests.http_agent.endpoint',
   'readme.example_requests.http_agent.params',

@@ -1,4 +1,10 @@
-import { ReadmeSectionKind } from '@stainlex/writer-kit';
+import type { ISdkModel } from '@stainlex/sdk-model';
+import {
+  DiagnosticSeverity,
+  type ITargetWarning,
+  readmeBlockOmittedCode,
+  ReadmeSectionKind,
+} from '@stainlex/writer-kit';
 
 import { GoReadmeBlock } from '../enums/go-readme-block.enum.js';
 import type { IGoReadmeExampleSection } from '../interfaces/i-go-readme-example-section.js';
@@ -128,3 +134,21 @@ export const goReadmeExampleSections: readonly IGoReadmeExampleSection[] = [
     ],
   },
 ];
+
+/**
+ * Reports a `nested_params` example, which the Go README leaves out: no pinned Go README has the
+ * nested-params section that TypeScript and Python write.
+ *
+ * @param model - the SDK model.
+ * @returns one `Unsupported/ReadmeBlockOmitted` Note when the config sets the slot, else none.
+ */
+export const listNestedParamsNotes = ({ readmeExamples }: ISdkModel): ITargetWarning[] =>
+  readmeExamples
+    .filter(({ name }) => name === 'nested_params')
+    .map(({ name }) => ({
+      code: readmeBlockOmittedCode,
+      severity: DiagnosticSeverity.note,
+      specPointer: null,
+      configKeyPath: `readme.example_requests.${name}`,
+      description: `The ${name} example, its response_property included, is left out, because the Go README has no section for nested params`,
+    }));

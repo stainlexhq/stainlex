@@ -15,9 +15,6 @@ import {
 } from '../interfaces/i-readme-section-builders.js';
 import type { ReadmeSnippetService } from './readme-snippet.service.js';
 
-/** A property name that reads as `.name`; any other reads as `['name']`. */
-const identifierPattern = /^[A-Za-z_$][\w$]*$/;
-
 /** The title a `readme_title` that is only the product name is given. */
 const titleSuffix = 'API Library';
 
@@ -130,16 +127,10 @@ export class ReadmeSectionService implements IReadmeSectionSource {
       this.readmeSnippetService.findSlotCall(context, 'headline') ??
       this.readmeSnippetService.findSlotCall(context, 'default');
     if (slotCall !== null) {
-      const result = slotCall.example.assignTo ?? defaultResultName;
-      const logged =
-        slotCall.example.responseProperty === null
-          ? result
-          : `${result}${this.buildPropertyAccess(slotCall.example.responseProperty)}`;
       code.push(
         '',
         'async function main() {',
-        `  const ${result} = await ${this.readmeSnippetService.renderCall(slotCall.call)};`,
-        `  console.log(${logged});`,
+        ...this.readmeSnippetService.renderResultLines(slotCall).map((line) => `  ${line}`),
         '}',
         '',
         'main();',
@@ -336,14 +327,5 @@ export class ReadmeSectionService implements IReadmeSectionSource {
     return context.model.readme.includeAttribution
       ? `This SDK was generated with [stainlex](${stainlexSiteUrl}), the open-source Stainless alternative.`
       : null;
-  }
-
-  /**
-   * Writes the access to a response property: `.name`, or `['name']` when it is not an identifier.
-   *
-   * @param property - the property's wire name.
-   */
-  private buildPropertyAccess(property: string): string {
-    return identifierPattern.test(property) ? `.${property}` : `['${property}']`;
   }
 }
