@@ -13,9 +13,6 @@ open_in_later_phase:
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
     reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
-  - criterion: `nullable-model-alias` (3): one instance, no rule
-    owner: phase 4
-    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
   - criterion: `resource-namespace-omits-model` (2): observed with no rule
     owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
@@ -204,5 +201,17 @@ does (observed H-M7 1).
 **Note, 2026-12-25 (D129, D168).** The Deno reconnect row `f14-websocket-browser-reconnect` (D115) stays owned by `phase 3`: F31's code tool needs a pinned, seeded Deno, and phase 3 now holds F31. It is the only phase 2 carry-over item that does not move to phase 4.
 
 **Note, 2026-12-25 (D129, D168).** Wire equality for acceptance 3 and 4 (D108) and Bun's owner (proposed at the phase 2 close, no ruling) are owned by `phase 4`. Bun has no recorded run on the Node 20 floor; the owner is still a proposal, not a ruling.
+
+**Note, 2027-01-01 (the two naming differences of M4 task 308).** Read from the wiki's records only.
+- **`nullable-model-alias` (3): a rule explains all three, and it is built** since 2026-12-06 (AN-M7 9): a nullable component
+  used only as properties is declared without `null`, and each property that refers to it takes the `null`. The three recorded
+  lines are one declaration and its two uses (AN `beta/messages/messages.ts:1163,1572,3027`), and three more pins agree. Tests:
+  `model-definition.service.spec.ts` (`task ants5`, `fix round 2`) and `test-values.acceptance.spec.ts`. The open entry was
+  left over, so it is removed. A nullable component with a mixed use stays UNCONFIRMED; no recorded case has one.
+- **`resource-namespace-omits-model` (2): no rule holds.** The record is two names, `WebSearchToolResultErrorCode` and
+  `BetaIterationsUsage`, in one SDK whose real config is not public. It doesn't say what the two share that the models
+  kept in the namespace lack. **The one observation that decides:** an SDK built from a config we have, whose resource file exports a
+  declared model that its namespace leaves out. That model's entry in the config, beside a kept one's, shows the trigger.
+  Until then stainlex lists every model the file exports: a name more than the reference, never one fewer.
 
 **Note, 2027-01-01 (acceptance 1, the Deno row): the cause is found, and it is Deno's.** The proof is in the [status notes](f21-typescript-status.md).
