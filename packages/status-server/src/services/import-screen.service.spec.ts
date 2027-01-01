@@ -237,6 +237,31 @@ describe('ImportScreenService (F50, task 1808)', () => {
     ).toContainEqual({ state: 'unconfirmed' });
   }, 60_000);
 
+  it('imports only what the open preview showed, when another page was read in another window', async () => {
+    const active = createPeople(3, { created_at: '2023-05-01T10:00:00Z' });
+    const account = changeAccount({ active });
+    screens = await ImportScreens.start(account);
+    await screens.readAccount();
+    const opened = await screens.readHtml();
+    account.page = { ...account.page, id: 'page00000002', name: 'Harbour' };
+    await screens.readAccount(standInKey, '/import?again=yes');
+
+    const answer = await screens.postSaved(opened, importForms.apply, { oldSubscribers: 'keep' });
+    await screens.finishWork();
+
+    expect(answer.status).toBe(422);
+    const html = await answer.text();
+    expect(readWords(html)).toContain('Another reading has taken the place of the one you saw.');
+    expect(readWords(html)).toContain('Import Harbour from Statuspage');
+    // The answer was about the people of the other page.
+    expect(html).not.toMatch(/name="oldSubscribers"[^>]* checked/u);
+    expect(await count('page')).toBe(0);
+
+    await screens.postSaved(html, importForms.apply, { oldSubscribers: 'keep' });
+    await screens.finishWork();
+    expect(await screens.query('SELECT name FROM page')).toEqual([{ name: 'Harbour' }]);
+  }, 60_000);
+
   it('shows what somebody has to look at after a second import', async () => {
     screens = await ImportScreens.start();
     await screens.readAccount();

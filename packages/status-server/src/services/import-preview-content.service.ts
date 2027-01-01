@@ -36,12 +36,12 @@ export class ImportPreviewContentService {
     // The reason comes first: on a phone the form is below all the lists.
     return obstacle === null
       ? safeHtml`<div class="columns">${lists}
-<div class="stack">${this.renderForm(report.question, member, choice, error)}</div></div>`
+<div class="stack">${this.renderForm(report, member, choice, error)}</div></div>`
       : safeHtml`${renderMessage({ tone: 'bad', isQuiet: true, ...obstacle })}${lists}`;
   }
 
   private renderForm(
-    question: IImportQuestion | null,
+    { importId, question }: IImportReport,
     member: ISignedInMember,
     choice: OldSubscriberChoice | null,
     error: string | undefined,
@@ -49,7 +49,11 @@ export class ImportPreviewContentService {
     const { button, consequence, title } = words.apply;
     return this.forms.renderForm({
       ...{ path: importPath, member, title, consequence, buttonLabel: button },
-      hiddenFields: new Map([['action', 'apply']]),
+      // Another window may have read another page since: then this one is not what its reader agrees to.
+      hiddenFields: new Map([
+        ['action', 'apply'],
+        ['importId', importId],
+      ]),
       sections: question === null ? [] : [this.renderQuestion(question, choice, error)],
     });
   }

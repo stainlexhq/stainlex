@@ -112,6 +112,11 @@ export class ImportScreenService {
     const { importer, runs } = this.parts;
     const standing = await importer.standings.find();
     if (standing.stage !== ImportStage.read) return toScreen();
+    if (readText(form, 'importId') !== standing.importId) {
+      const preview = await this.toPreview(request, member, standing);
+      const message = renderMessage({ tone: 'ask', ...words.apply.replaced });
+      return this.respond(member, { ...preview, message }, 422);
+    }
     const report = await importer.previews.createReport(standing.importId);
     const sent = readOptionalText(form, 'oldSubscribers');
     const choice = Object.values(OldSubscriberChoice).find((one) => one === sent) ?? null;

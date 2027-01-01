@@ -45,15 +45,21 @@ interface IComingPass {
   run: IArrivalRun;
   /** What was answered about those who may never have been asked; `null` for nothing. */
   choice: OldSubscriberChoice | null;
-  /** The components and groups that are here, or come over with the same import, each with the group it has at Statuspage. */
-  partIds: ReadonlyMap<string, string | null>;
+  /** The components and groups that are here, or come over with the same import. */
+  parts: ReadonlyMap<string, IPart>;
 }
 
 /** A component or a group. */
-interface IPartRow extends Pick<IImportItem, 'externalId'> {
+interface IPart {
   /** The group it has at Statuspage; `null` without one, and for what is only here. */
   groupId: string | null;
+  isGroup: 0 | 1;
+  /** Whether this import has read it; else it is only here. */
+  isRead: 0 | 1;
 }
+
+/** The same with its id. */
+interface IPartRow extends Pick<IImportItem, 'externalId'>, IPart {}
 
 /** A row of the lists. */
 type ComingItem = IImportItem<(typeof comingKinds)[number]>;
@@ -145,16 +151,17 @@ export class ImportSubscriberService {
       arrivals.open(beforeWrite !== null),
       choices.find(importId),
       store.reader.readAll<IPartRow>({
-        sql: `SELECT externalId, documentJson ->> 'group_id' AS groupId FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
-  UNION ALL SELECT id, NULL FROM component UNION ALL SELECT id, NULL FROM componentGroup`,
+        // What was read comes last, so it goes before what is here.
+        sql: `SELECT id AS externalId, NULL AS groupId, 0 AS isGroup, 0 AS isRead FROM component
+  UNION ALL SELECT id, NULL, 1, 0 FROM componentGroup
+  UNION ALL SELECT externalId, documentJson ->> 'group_id', COALESCE(documentJson ->> 'group', kind = '${ImportItemKind.componentGroup}'), 1
+    FROM importItem WHERE importId = ?1 AND kind IN ('${ImportItemKind.component}', '${ImportItemKind.componentGroup}')
+  ORDER BY isRead`,
         values: [importId],
       }),
     ]);
-    const partIds = new Map<string, string | null>();
-    for (const { externalId, groupId } of parts) {
-      partIds.set(externalId, groupId ?? partIds.get(externalId) ?? null);
-    }
-    return { importId, beforeWrite, run, choice, partIds };
+    const partsById = new Map(parts.map((part) => [part.externalId, part]));
+    return { importId, beforeWrite, run, choice, parts: partsById };
   }
 
   /** Goes through the people who come over, then through those who left. */
@@ -203,7 +210,7 @@ export class ImportSubscriberService {
   /** @returns somebody of the lists; `null` for one of whom Statuspage does not say where they are told. */
   private readItem(
     { document, kind }: ComingItem,
-    { choice, partIds }: IComingPass,
+    { choice, parts }: IComingPass,
   ): IComingPerson | 'unusable' | null {
     const channel = findStatuspageChannel(document);
     if (channel === null) return null;
@@ -214,7 +221,7 @@ export class ImportSubscriberService {
       kind === ImportItemKind.activeSubscriber && channel === SubscriberChannel.email;
     const isOld = isActiveByEmail && createdAt < everybodyAskedSinceMs;
     const state = resolveState(channel, kind, isOld && choice !== OldSubscriberChoice.keep);
-    const place = { address, channel, state, ...readScope(document, partIds) };
+    const place = { address, channel, state, ...readScope(document, parts) };
     return { isOld, person: this.toPerson(document, place, isOld) };
   }
 
@@ -247,14 +254,20 @@ export class ImportSubscriberService {
  */
 function readScope(
   { components }: Pick<IStatuspageSubscriber, 'components'>,
-  partIds: ReadonlyMap<string, string | null>,
+  parts: ReadonlyMap<string, IPart>,
 ): Pick<ComingPlace, 'componentIds' | 'isWholePage'> {
   const isWholePage = components === undefined || components === null;
   // The reference calls it a text, which would be the id of nothing.
-  const chosenIds = [components ?? []].flat().filter((id) => partIds.has(id));
+  const chosenIds = [components ?? []].flat();
   // A group with a component of its own beside it stands for nothing more, also when the team has moved that one here.
-  const namedGroupIds = new Set(chosenIds.map((id) => partIds.get(id)));
-  return { componentIds: chosenIds.filter((id) => !namedGroupIds.has(id)), isWholePage };
+  const namedGroupIds = new Set(chosenIds.map((id) => parts.get(id)?.groupId));
+  // Of one that was not read nobody knows the group it had, so no group counts then: less is right, and more is not.
+  const isAnyUnread = chosenIds.some((id) => parts.get(id)?.isRead !== 1);
+  const componentIds = chosenIds.filter((id) => {
+    const part = parts.get(id);
+    return part !== undefined && !namedGroupIds.has(id) && !(isAnyUnread && part.isGroup === 1);
+  });
+  return { componentIds, isWholePage };
 }
 
 /** @returns a time as Statuspage writes it, or another one when it does not say. */
