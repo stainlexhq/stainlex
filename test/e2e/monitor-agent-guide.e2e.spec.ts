@@ -88,6 +88,18 @@ describe('the monitor agent guide (F48, task 972)', () => {
         path: '/health',
         responses: [{ action: ScriptedAction.respond, status: 200, body: { status: 'ok' } }],
       },
+      {
+        method: 'POST',
+        path: '/orders',
+        responses: [{ action: ScriptedAction.respond, status: 201, body: { id: 'ord-7' } }],
+      },
+      {
+        method: 'GET',
+        path: '/orders/ord-7',
+        responses: [
+          { action: ScriptedAction.respond, status: 200, body: { id: 'ord-7', item: 'coffee' } },
+        ],
+      },
     ]);
   });
 
@@ -189,6 +201,32 @@ describe('the monitor agent guide (F48, task 972)', () => {
         isFailing: false,
         checks: [{ name: 'health', status: 'passed' }],
       });
+    },
+    testTimeoutMs,
+  );
+
+  it(
+    "runs the guide's check that creates and reads back, with the Bearer token of a variable",
+    async () => {
+      const roundTrip = fencedBlocks('yaml')[1] ?? '';
+      const checkDirectory = join(scratchDirectory, 'round-trip');
+      mkdirSync(checkDirectory, { recursive: true });
+      writeFileSync(join(checkDirectory, 'order-round-trip.monitor.yml'), roundTrip);
+      const outcome = await runCli(
+        scratchDirectory,
+        ['monitor', 'run', '--dir', checkDirectory, '--no-notify'],
+        undefined,
+        { API_BASE_URL: server.origin, API_TOKEN: 'token-of-the-guide' },
+      );
+      expect(outcome.stdout).toContain('1 of 1 checks passed');
+      const calls = server
+        .listRecordedRequests()
+        .filter(({ headers }) => headers.authorization === 'Bearer token-of-the-guide');
+      expect(calls.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        'POST /orders',
+        'GET /orders/ord-7',
+      ]);
+      expect(JSON.parse(calls[0]?.body ?? '')).toEqual({ item: 'coffee', quantity: 2 });
     },
     testTimeoutMs,
   );

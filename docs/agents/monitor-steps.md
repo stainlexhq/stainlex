@@ -3,7 +3,7 @@ title: stainlex monitor, reusing steps and Basic auth, a guide for AI agents
 ---
 # stainlex monitor: reusing steps and Basic auth
 
-This page extends [the monitor guide](monitor.md), section 2. Read that first.
+This page extends [the monitor guide](monitor.md), sections 2 and 3. Read that first.
 
 ## A `use` step
 
@@ -60,6 +60,33 @@ is: equals, value: "{{count}}" }` holds for `"remaining": 5` when `count` is `5`
 follows the same rule: `notEquals`, `contains` on an array and `hasValue`. Text against text stays text (`"01234"` does
 not equal `"1234"`), and `contains` and `notContains` on a string, `hasKey` and header `equals` read the value as
 text.
+
+## The headers stainlex sends
+
+So that you can tell monitor traffic apart in your own logs, every check request (`request` and `call` steps; not
+Slack, not the Runscope API) carries four default headers:
+
+| Header | Value |
+|---|---|
+| `user-agent` | `stainlex-monitor/<stainlex CLI version>` |
+| `x-stainlex-monitor-check` | the check's `name` |
+| `x-stainlex-monitor-step` | the 1-based step number |
+| `x-stainlex-monitor-attempt` | the attempt number, 1 for the first |
+
+Precedence, lowest first: these defaults, then the environment's `headers`, then the step's `headers`. A header of the
+same name (case-insensitive) replaces the default, including `user-agent`:
+
+```yaml
+steps:
+  - request:
+      method: GET
+      path: /v1/cards
+      headers:
+        user-agent: acme-synthetic-check
+        x-request-source: monitor
+```
+
+The values carry no secret. These header names are provisional until the names page is settled.
 
 ## Diagnostics
 
