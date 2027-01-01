@@ -86,7 +86,8 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
 
 /** What only the report of an import from Instatus has a line for (`instatus-report.spec.ts`). */
 const ofInstatus: readonly ImportSubject[] = [
-  ...[ImportSubject.hiddenEvents, ImportSubject.unknownThings, ImportSubject.ownPercentages],
+  ...[ImportSubject.hiddenEvents, ImportSubject.keptEvents],
+  ...[ImportSubject.unknownThings, ImportSubject.ownPercentages],
   ...[
     ImportSubject.repeatedMaintenances,
     ImportSubject.unprovenMaintenances,

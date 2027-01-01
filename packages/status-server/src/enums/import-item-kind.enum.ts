@@ -14,6 +14,8 @@ export enum ImportItemKind {
   hiddenComponent = 'hiddenComponent',
   /** An incident or a planned maintenance, with all its updates. */
   incident = 'incident',
+  /** An incident or a maintenance that is private at the service by now and is on the page here. Only its name here is kept. */
+  hiddenEvent = 'hiddenEvent',
   /** A maintenance that is not over, read by itself: the list leaves out what it does at its start and end. */
   openMaintenance = 'openMaintenance',
   /** The list of planned maintenances of a service that has one. Its rows are `incident`. */

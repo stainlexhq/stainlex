@@ -49,7 +49,7 @@ You set up a new page beside the old one, import into it, compare the two, and p
 
 **A cache can be late.** Instatus lets its public list of components be kept for up to three minutes. If you hide a component there, wait five minutes before you import. A component that recovered within those minutes can come over as down: its next change, or the next import, corrects that.
 
-**What came over before is not taken back.** If you hide something at Instatus after an import, it stays here, and readers see it. The report names such components, postmortems and maintenances. It does not name an incident that you made private since. Delete here what nobody should see.
+**What came over before is not taken back.** If you hide something at Instatus after an import, it stays here, and readers see it. The report names such incidents, components, postmortems and maintenances, an incident by its name here. Delete here what nobody should see.
 
 ## Before you start
 
@@ -142,7 +142,7 @@ $ docker compose exec -e INSTATUS_API_KEY status stainlex status import instatus
 - **Nobody is told:** no status update about old incidents, and none about planned downtime that came over. For downtime to come, switch its emails on yourself.
 - **The page is published once your incidents are here,** so that it does not look well during an outage.
 - **If it stops in the middle,** nothing is lost. Press **Go on** on the screen, or run the command again. Do not wait long: after ten minutes, or twenty while the import is at work again, the page is published as it is, and incidents may be missing. The admin's first screen says so.
-- **If you stopped an import of another page before this one,** the result names what that one left here. Delete it if it does not belong on this page.
+- **If you stopped an import of another page,** before this one or while this one was stopped, the result names what that one left here. Delete it if it does not belong on this page.
 
 **Then set the time zone** under **Look and settings**. Instatus does not give it, and a new page begins in UTC. Import again after that: the uptime of each day is worked out anew.
 

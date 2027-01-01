@@ -14,6 +14,7 @@ import { ImportImageService } from './services/import-image.service.js';
 import { ImportIncidentService } from './services/import-incident.service.js';
 import { ImportConsentService } from './services/import-consent.service.js';
 import { ImportLeaseService } from './services/import-lease.service.js';
+import { ImportLeftFactsService } from './services/import-left-facts.service.js';
 import { ImportLeftoverService } from './services/import-leftover.service.js';
 import { ImportLeaverService } from './services/import-leaver.service.js';
 import { ImportMissingService } from './services/import-missing.service.js';
@@ -127,6 +128,7 @@ export function createImportSources(
       new InstatusAccountService(clientParts),
       staging,
       {
+        leftFacts: new ImportLeftFactsService(store.reader),
         postmortems: new InstatusPostmortemService(publicPages, proofs),
         maintenances: new InstatusMaintenanceService(publicPages, proofs),
         publicComponents: new InstatusPublicComponentService(publicPages, staging, store.reader),

@@ -65,6 +65,8 @@ export interface IImportUptimeFacts {
 export interface IImportLeftFacts {
   /** Incidents and maintenances that the public page does not show. Only their number may be told. */
   hiddenEventCount: number;
+  /** Those of them that are here already, by their names here. They stay as they are, and readers see them. */
+  keptEvents: INamedThings;
   /** Maintenances that were not found on the public page: private ones, those that were called off, and any that could not be read. */
   unprovenMaintenances: INamedThings;
   /** Those of them that are here already. They stay as they are. */

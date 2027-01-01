@@ -37,7 +37,7 @@ export interface IImportListProgress {
   repeatedCount?: number;
   /** When the last page was read, in milliseconds since 1970. This and the next three are left out for Statuspage. */
   readAtMs?: number;
-  /** How many of its things the public page does not show. Nothing else is kept of them. */
+  /** How many of its things the public page does not show. Nothing else is kept of them, unless they are here already. */
   hiddenCount?: number;
   /** Those with a state that nobody here knows. They stay behind. */
   unknownThings?: INamedThings;
@@ -84,6 +84,7 @@ export interface IImportDocuments {
   [ImportItemKind.componentGroup]: StagedComponentGroup;
   [ImportItemKind.hiddenComponent]: IStagedNamedThing;
   [ImportItemKind.incident]: IStagedIncident;
+  [ImportItemKind.hiddenEvent]: IStagedNamedThing;
   /** `null` before it is read, and when it was deleted meanwhile. */
   [ImportItemKind.openMaintenance]: IStagedIncident | null;
   [ImportItemKind.maintenance]: IStagedIncident;

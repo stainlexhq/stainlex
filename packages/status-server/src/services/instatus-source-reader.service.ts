@@ -22,6 +22,7 @@ import type {
 } from '../interfaces/i-instatus-reading.js';
 import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
 import type { IImportSourceReader } from '../ports/import-source-reader.port.js';
+import type { ImportLeftFactsService } from './import-left-facts.service.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import type { InstatusAccountService } from './instatus-account.service.js';
 import {
@@ -43,6 +44,8 @@ import type { OutageUptimeService } from './outage-uptime.service.js';
 
 /** What the reader of Instatus works with besides. */
 interface IInstatusReaderParts {
+  /** Knows what is here of that which stays behind. */
+  leftFacts: Pick<ImportLeftFactsService, 'listKeptEvents'>;
   /** Finds out which maintenances everybody can see. */
   maintenances: InstatusMaintenanceService;
   /** Reads who is subscribed. */
@@ -61,18 +64,18 @@ interface IListTurn extends IInstatusList {
   components: PublicComponents;
 }
 
-const nothingTaken: IInstatusTaking = { items: [], hiddenCount: 0, unknownNames: [] };
+const nothingTaken: IInstatusTaking = { items: [], hiddenIds: [], unknownNames: [] };
 
 /** @returns how far a list is, with what of it stays behind so far. */
 function toProgress(
   before: IImportListProgress | undefined,
-  { hiddenCount, unknownNames }: IInstatusTaking,
+  { hiddenIds, unknownNames }: IInstatusTaking,
   fields: Pick<IImportListProgress, 'isRefused' | 'lastIds' | 'nextPage' | 'readAtMs'>,
 ): IImportListProgress {
   const known = before?.unknownThings ?? { count: 0, names: [] };
   return {
     ...fields,
-    hiddenCount: (before?.hiddenCount ?? 0) + hiddenCount,
+    hiddenCount: (before?.hiddenCount ?? 0) + hiddenIds.length,
     unknownThings: {
       count: known.count + unknownNames.length,
       names: [...known.names, ...unknownNames].slice(0, importRules.namedAtMost),
@@ -86,7 +89,7 @@ function toProgress(
  * @remarks
  * - **What the public page does not show never comes into the staging table,** in no field: Instatus lists private incidents and their
  *   outages among the others. They are counted, and nobody's name is kept; of the last page that came the ids wait until the next one
- *   is here.
+ *   is here. One that is on the page here, since it was public at an earlier import, is named for the team as it is called here.
  * - **A component that the public page does not show stays behind,** and its name is kept for the team.
  * - Each thing is turned into the shape that the rest of the import knows (`instatus-thing.function.ts`), field by field.
  * - **A list that the page can do without stays behind when it has no end,** as one that the key may not read. The report names both.
@@ -188,7 +191,7 @@ export class InstatusSourceReader implements IImportSourceReader {
     const answer = await client.read(path, before?.lastIds);
     const isRefused = isOptional && isRoleRefused(answer);
     const rows = isRefused ? [] : requireInstatusRows(path, answer);
-    const { publicComponents, uptimes } = this.parts;
+    const { leftFacts, publicComponents, uptimes } = this.parts;
     // Before anything of the answer is staged: a draft never is.
     const shown = { components, ...(await this.listProven(run, kind, rows)) };
     const firstPosition = (page - 1) * instatusApi.pageSize + 1;
@@ -202,6 +205,7 @@ export class InstatusSourceReader implements IImportSourceReader {
       importId,
       [
         ...(await uptimes.withStatusStart(importId, [...aligned, ...latest.items])),
+        ...(await leftFacts.listKeptEvents(taking.hiddenIds)),
         ...toListItems(kind, isLast, toProgress(before, taking, step)),
       ],
       latest.removed,

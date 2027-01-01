@@ -36,8 +36,8 @@ export interface IInstatusPublicThings {
 /** What became of the rows of one answer. */
 export interface IInstatusTaking {
   items: readonly IImportItem[];
-  /** How many the public page does not show. */
-  hiddenCount: number;
+  /** The ids of those that the public page does not show. They are not staged. */
+  hiddenIds: readonly string[];
   /** What those are called that have a state nobody here knows. */
   unknownNames: readonly string[];
 }

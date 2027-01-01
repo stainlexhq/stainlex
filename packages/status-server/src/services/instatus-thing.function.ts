@@ -117,12 +117,11 @@ export function takeInstatusRows(
   firstPosition: number,
   shown: IInstatusPublicThings,
 ): IInstatusTaking {
-  const taken = rows
-    .flatMap((row, place) => listThings[kind](row, firstPosition + place, shown))
-    .map(takeThing);
+  const things = rows.flatMap((row, place) => listThings[kind](row, firstPosition + place, shown));
+  const taken = things.map(takeThing);
   return {
     items: taken.filter((one) => one !== null && typeof one !== 'string'),
-    hiddenCount: taken.filter((one) => one === null).length,
+    hiddenIds: things.filter((_thing, place) => taken[place] === null).map(({ row }) => row.id()),
     unknownNames: taken.filter((one) => typeof one === 'string'),
   };
 }

@@ -68,7 +68,7 @@ const linesByRow: ReadonlyMap<string, readonly ImportSubject[]> = new Map([
     'Incidents, maintenances, all updates, what is open or planned',
     [
       ...[ImportSubject.incidents, ImportSubject.maintenances, ImportSubject.emptyEvents],
-      ...[ImportSubject.hiddenEvents, ImportSubject.repeatedMaintenances],
+      ...[ImportSubject.hiddenEvents, ImportSubject.keptEvents, ImportSubject.repeatedMaintenances],
       ImportSubject.unprovenMaintenances,
       ...[ImportSubject.unknownThings, ImportSubject.updateAuthors],
     ],
@@ -254,6 +254,62 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
       text: 'They stay as they are here, and readers see them. Delete them here if nobody should.',
     });
     expect(JSON.stringify(report)).not.toContain('everybody will see them');
+  });
+
+  it('names the incidents that were made private there after they came over, as they are called here', async () => {
+    await world.importAll();
+    const row = world.instatus.account.incidents.find(
+      ({ id }) => id === 'cm0checkoutslow0000000000',
+    );
+    Object.assign(row ?? {}, { visibilityState: 'UNPUBLISHED', name: 'Secret since' });
+    world.access.clock.advance(3_700_000);
+    const { importId } = await world.read();
+    const report = await world.importer.previews.createReport(importId);
+    if (report === null) throw new Error('There is no report.');
+
+    expect(findLine(report, ImportSubject.hiddenEvents)).toMatchObject({ count: 3, names: [] });
+    expect(findLine(report, ImportSubject.keptEvents)).toMatchObject({
+      ...{ count: 1, names: ['Checkout is slow'], title: '1 of them is here already' },
+      text: 'They stay as they are here, and readers see them. Delete them here if nobody should.',
+    });
+    // Of the others nothing is kept but their number, and of this one nothing that only the team knows there.
+    const staged = JSON.stringify(await world.readRows());
+    expect(staged).not.toContain('Secret since');
+    const others = world.instatus.account.incidents.filter(
+      ({ id, visibilityState }) => visibilityState !== 'PUBLISHED' && id !== row?.id,
+    );
+    expect(others).toHaveLength(2);
+    for (const { id } of others) expect(staged).not.toContain(id);
+
+    const { lines } = await world.importAll();
+    expect(lines.find(({ subject }) => subject === ImportSubject.keptEvents)?.names).toEqual([
+      'Checkout is slow',
+    ]);
+    const { reader } = world.access.server.store;
+    const sql = "SELECT name FROM incident WHERE id = 'cm0checkoutslow0000000000'";
+    expect(await reader.readAll({ sql, values: [] })).toEqual([{ name: 'Checkout is slow' }]);
+  });
+
+  it('names no incident any more that is public there again', async () => {
+    await world.importAll();
+    const row = world.instatus.account.incidents.find(
+      ({ id }) => id === 'cm0checkoutslow0000000000',
+    );
+    Object.assign(row ?? {}, { visibilityState: 'UNPUBLISHED' });
+    world.access.clock.advance(3_700_000);
+    const stop = new AbortController();
+    world.onRequest = (path): void => {
+      if (path.includes('/templates')) stop.abort();
+    };
+    await world.read(stop.signal);
+    world.onRequest = (): void => undefined;
+    Object.assign(row ?? {}, { visibilityState: 'PUBLISHED' });
+    world.access.clock.advance(3_700_000);
+
+    const report = await preview();
+
+    expect(findLine(report, ImportSubject.keptEvents).count).toBe(0);
+    expect(findLine(report, ImportSubject.hiddenEvents).count).toBe(2);
   });
 
   it('says that a postmortem stays here when nobody can find it at Instatus any more', async () => {

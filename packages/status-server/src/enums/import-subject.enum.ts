@@ -56,8 +56,9 @@ export enum ImportSubject {
   audience = 'audience',
   logs = 'logs',
   shortLinks = 'shortLinks',
-  /** From here on only for Instatus (task 1910): incidents that its public page does not show. */
+  /** From here on only for Instatus (task 1910): incidents that its public page does not show, and those of them that are here. */
   hiddenEvents = 'hiddenEvents',
+  keptEvents = 'keptEvents',
   /** Components that it does not show, and those of them that are here from an import before. */
   hiddenComponents = 'hiddenComponents',
   keptComponents = 'keptComponents',

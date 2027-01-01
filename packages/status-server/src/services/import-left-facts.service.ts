@@ -3,11 +3,18 @@ import type { IStatusReader } from '@stainlex/status';
 import { importGaps } from '../constants/import-gaps.constant.js';
 import { importRules } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportLeftFacts } from '../interfaces/i-import-facts.js';
 import type { IImportItem } from '../interfaces/i-import-item.js';
 import type { INamedThings } from '../interfaces/i-import-report.js';
 import { toNamedThings } from './import-facts.function.js';
+
+/** An incident or a maintenance here. */
+interface IEventRow {
+  id: string;
+  name: string;
+}
 
 /** A row with a name. */
 interface INameRow {
@@ -57,7 +64,8 @@ export class ImportLeftFactsService {
     source: ImportSource,
     lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
   ): Promise<IImportLeftFacts> {
-    const { hiddenComponent, incident, maintenance, notice, unprovenMaintenance } = ImportItemKind;
+    const { hiddenComponent, hiddenEvent, incident, maintenance, notice, unprovenMaintenance } =
+      ImportItemKind;
     const [
       notices,
       ownPercentages,
@@ -68,6 +76,7 @@ export class ImportLeftFactsService {
       keptComponents,
       unprovenMaintenances,
       keptMaintenances,
+      keptEvents,
     ] = await Promise.all([
       this.readNames(importId, notice, 'TRUE'),
       this.readNames(importId, incident, hasOwnPercentage),
@@ -78,17 +87,39 @@ export class ImportLeftFactsService {
       this.readNames(importId, hiddenComponent, isComponentHere),
       this.readNames(importId, unprovenMaintenance, 'TRUE'),
       this.readNames(importId, unprovenMaintenance, isEventHere),
+      this.readNames(importId, hiddenEvent, isEventHere),
     ]);
     const eventKinds: readonly string[] = [incident, maintenance];
     return {
       ...{ notices, ownPercentages, repeatedMaintenances, notGiven: importGaps[source] },
       ...{ unprovenPostmortems, keptPostmortems, hiddenComponents, keptComponents },
-      ...{ unprovenMaintenances, keptMaintenances },
+      ...{ unprovenMaintenances, keptMaintenances, keptEvents },
       hiddenEventCount: lists
         .filter(({ externalId }) => eventKinds.includes(externalId))
         .reduce((sum, { document }) => sum + (document.hiddenCount ?? 0), 0),
       unknownThings: joinUnknownThings(lists),
     };
+  }
+
+  /**
+   * Finds those of some private incidents and maintenances that are on the page here, from an import before. Their names are the ones
+   * that readers see here: what is written of them at the service by now is for the team there.
+   *
+   * @param ids - the ids of what the public page of the service does not show.
+   * @returns a row for the staging table of each that is here.
+   */
+  async listKeptEvents(
+    ids: readonly string[],
+  ): Promise<ReadonlyArray<IImportItem<ImportItemKind.hiddenEvent>>> {
+    if (ids.length === 0) return [];
+    const rows = await this.reader.readAll<IEventRow>({
+      sql: 'SELECT id, name FROM incident WHERE id IN (SELECT value FROM json_each(?1)) ORDER BY id',
+      values: [JSON.stringify(ids)],
+    });
+    return rows.map(({ id, name }) => ({
+      ...{ kind: ImportItemKind.hiddenEvent, externalId: id, state: ImportItemState.read },
+      document: { id, name },
+    }));
   }
 
   /** Reads what some rows are called. The condition is a text of ours. */

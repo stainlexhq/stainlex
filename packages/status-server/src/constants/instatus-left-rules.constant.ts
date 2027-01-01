@@ -68,6 +68,14 @@ export const instatusLeftRules: readonly IImportReportRule[] = [
     text: () => 'They are private at Instatus, so they stay there. Only their number was kept.',
   },
   {
+    subject: ImportSubject.keptEvents,
+    count: ({ left: { keptEvents } }) => keptEvents.count,
+    title: (count) => `${countThings(count, 'of them is', 'of them are')} here already`,
+    text: () =>
+      'They stay as they are here, and readers see them. Delete them here if nobody should.',
+    names: ({ left: { keptEvents } }) => keptEvents.names,
+  },
+  {
     subject: ImportSubject.hiddenComponents,
     count: ({ left: { hiddenComponents } }) => hiddenComponents.count,
     title: (count) => `${countThings(count, 'component')} that your page does not show`,

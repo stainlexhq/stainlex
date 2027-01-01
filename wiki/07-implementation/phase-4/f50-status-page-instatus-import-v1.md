@@ -148,6 +148,7 @@ Everything else follows today's rule: what is new is added, what nobody changed 
   `private` nor `secureLink` was in the list.
 - **Settled 2026-12-31** ([raw 21 §1][r21]): a private incident **is in the list**, as `UNPUBLISHED`, and so are its outages. The field decides; the public page is not asked, which saves a request for each incident. IN-4 stands by itself with it.
   A private incident is counted in the report, never named: "4 incidents that your page does not show stayed at Instatus".
+  **Since 2027-01-01** one that was made private after it came over is named, by its name here, as the components are: "1 of them is here already". It stays here until somebody deletes it.
 - Every incident, update and maintenance holds addresses (`user`, `uniqueEmail`) and a `description` that Instatus wrote by itself. The reader copies named fields into the staging, never a whole answer.
 
 ### 5.4 Uptime
