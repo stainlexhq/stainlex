@@ -353,3 +353,11 @@ async. What was checked beside it:
 
 Specs: `upload-body.service.spec.ts` ("puts only the body fields"), `test_uploads.py` through `python-uploads.process.spec.ts`,
 `file-uploads.acceptance.spec.ts` ("are no form fields"), `go-path-field-scopes.process.spec.ts`.
+
+**Note, 2027-01-01 (F46): a raw body takes text and bytes in TypeScript, not only a file.** The one argument of a body sent as
+its bytes (`binary` and NDJSON) was typed `Uploadable`. hypeman-ts types it `string | ArrayBuffer | ArrayBufferView | Blob | DataView`
+(H-M7 4), so a caller who passes a string or a buffer did not compile. It is now that union **and** `Uploadable`: the pin's own example
+passes `fs.createReadStream(...)`, which its type refuses, and callers of stainlex's SDKs pass files already. So hypeman's two rows
+stay, as a wider type. The runtime already sent each of them as it is. hypeman's is the one raw body a TypeScript pin shows; that NDJSON
+takes the same is UNCONFIRMED. A file in a form is still `Uploadable`. Specs: `file-uploads.acceptance.spec.ts` ("a caller passes a
+raw body as"), `client-base.spec.ts` ("sends a DataView body as it is").

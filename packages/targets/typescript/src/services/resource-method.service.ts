@@ -13,6 +13,7 @@ import {
 import {
   isParamsBodyRequired,
   renderParamsArgument,
+  renderPositionalSignature,
   resolveParamsArgument,
 } from '../constants/params-argument.constant.js';
 import { resolveAcceptMediaType } from '../constants/accept-media-type.constant.js';
@@ -22,6 +23,7 @@ import {
   findWrittenStreaming,
   resolveSplitParamsBase,
 } from '../constants/streaming-method.constant.js';
+import { renderRawBodyType } from '../constants/upload-writing.constant.js';
 import { TypePosition } from '../enums/type-position.enum.js';
 import type { IMethodArguments } from '../interfaces/i-method-arguments.js';
 import type { IMethodOwner } from '../interfaces/i-method-owner.js';
@@ -364,18 +366,15 @@ export class ResourceMethodService {
     requestScope: ITypeScope,
     isParamsRequired: boolean,
   ): string[] {
-    const positional = method.parameters.filter(isPositionalArgument);
-    return positional.map((parameter, index) => {
-      const name = this.parts.typeScriptNamingService.toParameterName(parameter.name, casing);
-      const type = this.parts.typeDeclarationService.renderType(parameter.type, requestScope);
-      const isRequiredLater =
-        isParamsRequired ||
-        positional.slice(index + 1).some((later) => isParameterRequiredInSignature(later));
-      if (isParameterRequiredInSignature(parameter)) {
-        return `${name}: ${type}`;
-      }
-      return isRequiredLater ? `${name}: ${type} | undefined` : `${name}?: ${type}`;
-    });
+    return renderPositionalSignature(
+      method.parameters.filter(isPositionalArgument),
+      isParamsRequired,
+      (parameter) => [
+        this.parts.typeScriptNamingService.toParameterName(parameter.name, casing),
+        renderRawBodyType(method, parameter) ??
+          this.parts.typeDeclarationService.renderType(parameter.type, requestScope),
+      ],
+    );
   }
 
   /**

@@ -446,13 +446,19 @@ Upload image of the pet.
 ## Signature
 
 ```typescript
-uploadImage(petID: number, image: Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>
+uploadImage(petID: number, image: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, query: PetUploadImageParams | null | undefined = {}, options?: RequestOptions): APIPromise<APIResponse>
 ```
 
 ## Parameters
 
 - **`petID`** `number` (required): ID of pet to update · Constraints: `format: int64`
-- **`image`** `Uploadable` (required)
+- **`image`** `string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable` (required)
+  - `string`
+  - `ArrayBuffer`
+  - `ArrayBufferView`
+  - `Blob`
+  - `DataView`
+  - `Uploadable`
 - **`query`** `PetUploadImageParams | null | undefined` (optional)
   - **`additionalMetadata`** `string` (optional): Additional Metadata
 

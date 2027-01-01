@@ -453,16 +453,39 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     expect(test).toContain("test.skip('putWorker: only required params'");
   });
 
-  it('an octet-stream body is body: Uploadable with its Content-Type', async () => {
+  it('hypeman-ts-22f83f9d createFromArchive: an octet-stream body takes text, bytes, a Blob or an Uploadable, with its Content-Type (H-M7 4)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
     expect(resource).toContain(
-      'putRaw(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+      'putRaw(body: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
       "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/octet-stream', Accept: '*/*' }, options?.headers]) }",
     );
+  });
+
+  it('hypeman-ts-22f83f9d createFromArchive: a caller passes a raw body as a string, a buffer, a view, a Blob or a file', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const caller: IOutputFile = {
+      path: 'src/caller.ts',
+      content: `import type Client from './index';
+export async function send(client: Client, file: File, view: DataView): Promise<void> {
+  await client.files.putRaw('text');
+  await client.files.putRaw(new ArrayBuffer(1));
+  await client.files.putRaw(new Uint8Array(1));
+  await client.files.putRaw(view);
+  await client.files.putRaw(new Blob(['text']));
+  await client.files.putRaw(file);
+  await client.files.putRaw(new Response('text'));
+}
+`,
+    };
+
+    expect(compileStrictly([...files, caller], temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 
   it('a text/plain response is APIPromise<string>, and a text/plain body is body: string', async () => {
@@ -494,12 +517,12 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     );
   });
 
-  it('an ndjson body is body: Uploadable sent raw with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
+  it('an ndjson body is sent raw, and takes what an octet-stream one does, with the x-ndjson Content-Type (CF-TS indexes.ts:210-223)', async () => {
     const files = await typeScriptWriter.write(await buildModel(), context);
     const resource = squash(contentOf(files, 'src/resources/files.ts'));
 
     expect(resource).toContain(
-      'lines(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
+      'lines(body: string | ArrayBuffer | ArrayBufferView | Blob | DataView | Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
       "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson', Accept: '*/*' }, options?.headers]) }",

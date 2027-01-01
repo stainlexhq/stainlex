@@ -390,6 +390,7 @@ describe('BaseStainlexClient raw bodies (F15, AN-M2b 8)', () => {
     ['a Blob', (): RequestInit['body'] => new Blob(['raw']), null],
     ['an ArrayBuffer', (): RequestInit['body'] => new TextEncoder().encode('raw').buffer, null],
     ['a typed array', (): RequestInit['body'] => new TextEncoder().encode('raw'), null],
+    ['a DataView', (): RequestInit['body'] => new DataView(new TextEncoder().encode('raw').buffer), null],
   ])('sends %s body as it is, with no JSON Content-Type', async (_kind, makeBody, contentTypePrefix) => {
     const server = scriptServer();
 
