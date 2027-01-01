@@ -153,7 +153,7 @@ divergences:
                 equals: "GET \"https://production.conformance.invalid/cards/c500\": 500 Internal Server Error\n{\n  \"message\": \"no 500\"\n}",
               }
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go has one error type for every status, whose message is `<METHOD> "<url>": <status> <status text> <raw body>`
     # (H internal/apierror/apierror.go:17-37@8dd4897; v1 the same, O internal/apierror/apierror.go:16-40@f279718).
     expect:

@@ -29,7 +29,7 @@ divergences:
             }
       origins: [https://api.conformance.invalid]
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go has one exported error type, for a status (go-output-observed-v1, "Errors"), and A returns a stream's error
     # event as a plain error whose text carries the event's data as sent (A packages/ssestream/ssestream.go:172-174@80df704),
     # with the line feed the decoder appends to each data line (A :97): a client error with no class.

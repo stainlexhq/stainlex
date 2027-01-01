@@ -47,7 +47,8 @@ const behaviourNotWrittenCode = 'Unsupported/BehaviourNotWritten';
  * policy, and a resource's deprecation. An option's default and server variable and the omitted Stainless headers
  * are refused instead (`listClientBehaviourRefusals`, task 463). How a Go SDK writes each is F23's M5 work. The Go runtime's own defaults already match
  * F12's retry policy (H:internal/requestconfig/requestconfig.go@8dd4897) and Go sets no timeout
- * (F23, settled 2026-11-10), so only a configured value warns.
+ * (F23, settled 2026-11-10), so only a configured value warns, and no timeout does once
+ * `defaultRequestTimeout` writes it.
  */
 export class GoBehaviourWarningService {
   /**
@@ -63,7 +64,7 @@ export class GoBehaviourWarningService {
    */
   listWarnings(model: ISdkModel): ITargetWarning[] {
     return [
-      ...this.listClientWarnings(model.client),
+      ...this.listClientWarnings(model),
       ...listWrittenResources(model.resources).flatMap((resource) =>
         this.listResourceWarnings(resource),
       ),
@@ -150,14 +151,16 @@ export class GoBehaviourWarningService {
   }
 
   /** The client's options, environments, headers and request policy. */
-  private listClientWarnings(client: IClientModel): ITargetWarning[] {
+  private listClientWarnings({ client, goTarget: goOptions }: ISdkModel): ITargetWarning[] {
+    const isTimeoutWritten =
+      goOptions?.defaultRequestTimeout === true || client.timeoutMs === timeoutDefaultMs;
     const descriptions = [
       ...client.options.flatMap((option) => this.describeOptionBehaviours(option)),
       ...client.environments
         .filter(({ baseUrl }) => baseUrl.includes('{'))
         .map(({ name }) => `environment ${name} server variable`),
       ...client.defaultHeaders.map(({ name }) => `default header ${name}`),
-      ...(client.timeoutMs === timeoutDefaultMs ? [] : ['the configured timeout']),
+      ...(isTimeoutWritten ? [] : ['the configured timeout']),
       ...(this.isDefaultRetryPolicy(client) ? [] : ['the configured retry policy']),
     ];
     return descriptions.map((description) => this.toWarning(`client: ${description}`, null));

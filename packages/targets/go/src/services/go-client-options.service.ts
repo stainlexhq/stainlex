@@ -80,19 +80,22 @@ export class GoClientOptionsService {
    * `internal/requestconfig/finalerror.go`, which ends a call whose token request failed, when a
    * scheme fetches an OAuth2 client-credentials token; `internal/requestconfig/idempotency.go`
    * when the client has an idempotency header; `internal/requestconfig/security.go` under
-   * per-endpoint security.
+   * per-endpoint security; `internal/requestconfig/defaulttimeout.go` when requests have a default timeout.
    *
    * @param context - the SDK.
    * @returns the files' paths in the SDK.
    */
   listOptionalFilePaths(context: IGoSdkContext): string[] {
-    const { client } = context.model;
+    const { client, goTarget } = context.model;
     return [
       ...(client.securitySchemes.some(isTokenScheme)
         ? ['option/oauth.go', 'internal/requestconfig/finalerror.go']
         : []),
       ...(client.idempotencyHeader === null ? [] : ['internal/requestconfig/idempotency.go']),
       ...(hasSecuritySelection(client) ? ['internal/requestconfig/security.go'] : []),
+      ...(goTarget?.defaultRequestTimeout === true
+        ? ['internal/requestconfig/defaulttimeout.go']
+        : []),
     ];
   }
 
@@ -102,7 +105,8 @@ export class GoClientOptionsService {
    * @param context - the SDK.
    * @returns `idempotency-header`: the constant naming the idempotency header, or an empty text;
    *   `security-schemes`: the table `WithSecurity` selects from; `oauth-scopes`: the scopes a
-   *   token is asked for, the request's selected alternative's under per-endpoint security.
+   *   token is asked for, the request's selected alternative's under per-endpoint security;
+   *   `default-request-timeout`: the constant holding the client's timeout (F12).
    */
   buildOptionalSlots(context: IGoSdkContext): ReadonlyMap<string, string> {
     const { client } = context.model;
@@ -117,6 +121,10 @@ export class GoClientOptionsService {
       ],
       ['security-schemes', ['var securitySchemes = []securityScheme{', ...rows, '}'].join('\n')],
       ['oauth-scopes', this.buildOAuthScopes(client)],
+      [
+        'default-request-timeout',
+        `const defaultRequestTimeout = ${String(client.timeoutMs)} * time.Millisecond`,
+      ],
     ]);
   }
 
@@ -143,6 +151,27 @@ export class GoClientOptionsService {
       '\t\t\treturn sendResult{err: final.Err, cancel: cancel}',
       '\t\t}',
       decision,
+    ].join('\n');
+  }
+
+  /**
+   * The `retry-wait` slot of `send`: the `select` opener of the wait before a retry, whose cases stay in
+   * the template. With a default request timeout the wait ends with the caller's context, not with the
+   * attempt's: a `Retry-After` of a minute would outlast the 60 s default (F12 contract 6, F20
+   * acceptance 4). Without one the line is H's own, whose wait a caller's `WithRequestTimeout` cuts short.
+   *
+   * @param context - the SDK.
+   * @returns the slot's text.
+   */
+  buildRetryWait(context: IGoSdkContext): string {
+    return [
+      ...(context.model.goTarget?.defaultRequestTimeout === true
+        ? [
+            '\t\t// The timeout limits an attempt, not the wait for the next one.',
+            '\t\tctx = cfg.Request.Context()',
+          ]
+        : []),
+      '\t\tselect {',
     ].join('\n');
   }
 

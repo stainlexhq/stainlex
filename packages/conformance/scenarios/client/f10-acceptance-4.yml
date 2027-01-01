@@ -10,7 +10,7 @@ expect:
   outcomes: [{ error: { kind: client, message: { pattern: Ambiguous URL } } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's NewClient validates nothing (H client.go:34-61@8dd4897). ACME_BASE_URL becomes WithBaseURL, which
     # sets BaseURL, while an environment sets only DefaultBaseURL, used when BaseURL is unset
     # (H option/requestoption.go:28-40, 265-266; internal/requestconfig/requestconfig.go:215-217, 382-383).

@@ -174,7 +174,7 @@ describe('AuthGuessService', () => {
       topLevel: '2026-05-06',
       byTarget: [
         { target: 'typescript', edition: 'typescript.2025-10-10' },
-        { target: 'go', edition: 'go.2025-10-08' },
+        { target: 'go', edition: 'go.2027-01-01' },
       ],
     });
   });

@@ -39,7 +39,7 @@ divergences:
             user-agent: { pattern: /CLI }
       outcomes: [{ result: { id: c1 } }]
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's language header is `go` (H internal/requestconfig/requestconfig.go:71@8dd4897, A the same; v1: O :72@f279718).
     expect:
       requests:

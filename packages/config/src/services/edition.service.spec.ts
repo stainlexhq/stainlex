@@ -369,23 +369,44 @@ describe('EditionService', () => {
       ).toEqual([]);
     });
 
-    it('no Go edition row switches on anything but goNullableMapItems, so none sets a default timeout', () => {
+    it('f20-acceptance-4: only the stainlex-defined edition, the last row, switches the default timeout on', () => {
       const goRows = editionRegistry.filter(({ scope }) => scope === 'go');
 
-      expect(goRows.map(({ edition }) => edition)).toEqual([
-        'go.2025-10-08',
-        'go.2026-2-3',
-        'go.2026-03-10',
-        'go.2026-04-15',
+      expect(goRows.map(({ edition, switchesOn }) => [edition, switchesOn])).toEqual([
+        ['go.2025-10-08', []],
+        ['go.2026-2-3', []],
+        ['go.2026-03-10', []],
+        ['go.2026-04-15', [EditionSwitch.goNullableMapItems]],
+        ['go.2027-01-01', [EditionSwitch.goDefaultRequestTimeout]],
       ]);
-      expect(goRows.flatMap(({ switchesOn }) => switchesOn)).toEqual([
+    });
+
+    it('go.2027-01-01 keeps the older switches, and default_request_timeout: false opts out of its own only', () => {
+      expect(goSwitchesOf('go.2027-01-01')).toEqual([
         EditionSwitch.goNullableMapItems,
+        EditionSwitch.goDefaultRequestTimeout,
       ]);
+      expect(
+        goSwitchesOf('go.2027-01-01', {
+          go: { package_name: 'acme', options: { default_request_timeout: false } },
+        }),
+      ).toEqual([EditionSwitch.goNullableMapItems]);
+    });
+
+    it('a config that names no Go edition keeps the oldest, so no default timeout', () => {
+      const config: IStainlessConfig = { organization, targets: { go: { package_name: 'acme' } } };
+      const { editions } = resolveConfig(config);
+
+      expect(editions.byTarget).toEqual([{ target: 'go', edition: 'go.2025-10-08' }]);
+      expect(
+        editionService.isSwitchOn(EditionSwitch.goDefaultRequestTimeout, editions, config, 'go'),
+      ).toBe(false);
     });
   });
 
   it.each([
     'go.2025-10-08',
+    'go.2027-01-01',
     'java.2025-10-08',
     'kotlin.2025-10-08',
     'ruby.2025-10-08',
@@ -765,7 +786,16 @@ describe('EditionService.reportResolvedEditions', () => {
   it('names the newest verified edition of a scope, skipping later unverified rows', () => {
     expect(editionService.newestVerifiedEdition(topLevelEditionScope)).toBe('2026-05-06');
     expect(editionService.newestVerifiedEdition('typescript')).toBe('typescript.2025-10-10');
-    expect(editionService.newestVerifiedEdition('go')).toBe('go.2025-10-08');
+    expect(editionService.newestVerifiedEdition('go')).toBe('go.2027-01-01');
     expect(editionService.newestVerifiedEdition('cobol')).toBeNull();
+
+    // Without stainlex's own Go edition, the scope ends in three unverified rows.
+    const stainlessOnlyService = new EditionService(
+      editionRegistry.filter(({ edition }) => edition !== 'go.2027-01-01'),
+      new EditionSwitchDiagnosticService(editionSwitchDefinitions),
+      new KeyPathService(),
+      ambiguousKeyPlacements,
+    );
+    expect(stainlessOnlyService.newestVerifiedEdition('go')).toBe('go.2025-10-08');
   });
 });

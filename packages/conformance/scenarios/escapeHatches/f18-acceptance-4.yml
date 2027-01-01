@@ -27,7 +27,7 @@ divergences:
         present: [GET /accounts/acc_1 HTTP/1.1, 'Authorization: Bearer <REDACTED>']
         absent: [secret_k]
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go has no logger (F20), so it logs no line and nothing can leak: the log checks only the absences.
     expect:
       requests:

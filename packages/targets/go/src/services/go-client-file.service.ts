@@ -150,7 +150,7 @@ export class GoClientFileService {
    * @param context - the SDK.
    * @returns the text of each slot by name: the surface's own lines (`goSurfaceTemplateSlots`),
    *   then `client`, `config-fields`, `clone-fields`, `client-options`, `request-defaults`,
-   *   `retry-decision`, `retry-imports` and `escape-html`: `escape_html_in_json` (default true,
+   *   `retry-decision`, `retry-wait`, `retry-imports` and `escape-html`: `escape_html_in_json` (default true,
    *   config-reference-targets.md:129) as the fallback JSON encoder's `SetEscapeHTML`
    *   (O:internal/requestconfig/requestconfig.go:144@f279718, the default). Only params with no
    *   encoding of their own reach that encoder; whether `false` also changes what `apijson` and
@@ -200,6 +200,7 @@ export class GoClientFileService {
       ['client-options', this.goClientOptionsService.buildOptionFunctions(context)],
       ['request-defaults', this.goClientOptionsService.buildRequestDefaults(context)],
       ['retry-decision', this.goClientOptionsService.buildRetryDecision(context)],
+      ['retry-wait', this.goClientOptionsService.buildRetryWait(context)],
       ['retry-imports', this.goClientOptionsService.buildRetryImports(context)],
       [
         'escape-html',
@@ -292,12 +293,18 @@ export class GoClientFileService {
     ]);
   }
 
-  /** The options `DefaultClientOptions` starts from: the HTTP client, then the first environment. */
+  /**
+   * The options `DefaultClientOptions` starts from: the HTTP client, the default request timeout when the
+   * edition or the config turns it on (F20 acceptance 4), then the first environment.
+   */
   private buildDefaultOptions(context: IGoSdkContext): string[] {
     const { environments } = context.model.client;
     const [firstEnvironment] = environments;
     return [
       'option.WithHTTPClient(defaultHTTPClient())',
+      ...(context.model.goTarget?.defaultRequestTimeout === true
+        ? ['requestconfig.WithDefaultRequestTimeout()']
+        : []),
       ...(firstEnvironment === undefined
         ? []
         : [

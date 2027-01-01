@@ -8,7 +8,7 @@ expect:
   outcomes: [{ error: { kind: client, message: { pattern: ACME_API_KEY } } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's NewClient validates nothing: it reads ACME_API_KEY only when set, and a request goes out with
     # no credentials (H client.go:34-61@8dd4897; v1 the same, O client.go:54-80@f279718).
     routes:

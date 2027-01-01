@@ -24,7 +24,7 @@ expect:
   outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's Retry-After is uncapped in the reproduced vintage (F20), so 61 s is waited, not ignored
     # (v1 too: O internal/requestconfig/requestconfig.go:277-330, 367-371@f279718).
     timeoutMs: 90000

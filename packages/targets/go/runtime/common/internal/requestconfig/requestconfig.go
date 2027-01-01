@@ -444,7 +444,7 @@ func (cfg *RequestConfig) send(handler middlewareNext) sendResult {
 		if res != nil && res.Body != nil {
 			_ = res.Body.Close()
 		}
-		select {
+		// stainlex:slot retry-wait
 		case <-ctx.Done():
 			return sendResult{err: ctx.Err(), cancel: cancel, isInterrupted: true}
 		case <-time.After(retryDelay(res, retryCount)):

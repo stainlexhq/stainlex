@@ -8,6 +8,7 @@ import {
   goUsageSentence,
 } from '../constants/go-readme-example.constant.js';
 import {
+  goNoDefaultTimeoutSentence,
   goSharedReadmeText,
   goTokenMiddlewareWarning,
 } from '../constants/go-shared-readme-text.constant.js';
@@ -28,6 +29,9 @@ const surfaceReadmeText: Readonly<
   [GoSurface.v1]: goV1ReadmeText,
   [GoSurface.v2]: goV2ReadmeText,
 };
+
+/** A README names a timeout in seconds, while the SDK model holds milliseconds. */
+const millisecondsPerSecond = 1000;
 
 /** Wraps a block's lines in a `go` code fence. */
 const fenceGo = (code: readonly string[]): string => ['```go', ...code, '```'].join('\n');
@@ -141,8 +145,8 @@ export class GoReadmeService {
 
   /**
    * Writes a section whose text holds more than the module's names: the introduction, the
-   * installation, the requirements, the usage, the middleware and the versioning, whose feedback link
-   * names the repository.
+   * installation, the requirements, the usage, the timeouts, the middleware and the versioning, whose
+   * feedback link names the repository.
    *
    * @param kind - a kind of the plan.
    * @param model - the SDK model.
@@ -169,6 +173,7 @@ export class GoReadmeService {
       [ReadmeSectionKind.requirements]: () =>
         `## Requirements\n\nThis library requires Go ${goVersion}+.`,
       [ReadmeSectionKind.usage]: () => `## Usage\n\n${goUsageSentence}`,
+      [ReadmeSectionKind.timeouts]: () => this.buildTimeouts(model),
       [ReadmeSectionKind.middleware]: () => this.buildMiddleware(model, identity),
       [ReadmeSectionKind.versioning]: () => this.buildVersioning(identity),
     };
@@ -195,6 +200,27 @@ export class GoReadmeService {
       `<a href="${goDocumentationHost}/${modulePath}"><img src="${goDocumentationHost}/badge/${modulePath}.svg" alt="Go Reference"></a>`,
       `The ${libraryName} library provides convenient access to the ${restApi}\nfrom applications written in Go.`,
     ].join('\n\n');
+  }
+
+  /**
+   * Writes the Timeouts section, which names the client's default timeout when its requests have one
+   * (`defaultRequestTimeout`, F20 acceptance 4).
+   *
+   * @param model - the SDK model, whose Go options say whether requests time out by default.
+   * @returns the section.
+   */
+  private buildTimeouts(model: ISdkModel): string {
+    const text = (goSharedReadmeText[ReadmeSectionKind.timeouts] ?? []).join('\n');
+    return model.goTarget?.defaultRequestTimeout === true
+      ? text.replace(
+          goNoDefaultTimeoutSentence,
+          [
+            `Each attempt of a request times out after ${String(model.client.timeoutMs / millisecondsPerSecond)} s by default. A request whose`,
+            'response body you read yourself, such as a stream, has no default timeout. `option.WithRequestTimeout(0)`',
+            'removes the default. Use context to configure a timeout for a request lifecycle.',
+          ].join('\n'),
+        )
+      : text;
   }
 
   /**

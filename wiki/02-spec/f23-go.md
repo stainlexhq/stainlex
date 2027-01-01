@@ -6,6 +6,7 @@ area: target
 phase: 2
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F34, F35]
 stainless_keys: [targets.go, targets.go.package_name, targets.go.module_path, targets.go.options.go_module_path_override, targets.go.options.option_package_name, targets.go.options.client_name, targets.go.options.go_language_version, targets.go.options.code_style, targets.go.options.enable_v2, targets.go.options.union_property_getters, targets.go.options.subtle_union_naming, targets.go.options.remove_params_suffix, targets.go.options.path_param_encoding, targets.go.options.escape_html_in_json, targets.go.options.nullable_map_items, targets.go.options.back_compat_options_field_name, x-stainless-go-rename-response-model, x-stainless-nominal]
+stainlex_keys: [targets.go.options.default_request_timeout]
 open_in_later_phase:
   - criterion: Webhooks and WebSockets, client option `default` or `server_variable`, `omit_stainless_headers`, v1 SSE and JSON Lines
     owner: phase 4
@@ -90,7 +91,8 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
   Written (M5b task 444): all four are accepted verbatim; `go.2026-2-3` and `go.2026-03-10` raise
   `Config/UnverifiedEdition` and switch nothing on, so they behave as `go.2025-10-08`; `go.2026-04-15` raises it too (its
   other changes are UNCONFIRMED) and switches on `nullable_map_items` by default (`nullable_map_items: false` opts out),
-  carried on the Go target model. No Go edition sets a default timeout.
+  carried on the Go target model. No Stainless Go edition sets a default timeout; stainlex's own `go.2027-01-01` does, and
+  `default_request_timeout: false`, a stainlex-only option, opts out ([F3](f03-editions.md)).
 - **Enum nominal types.** `x-stainless-nominal`, owned here and parsed by [F8](f08-openapi-extensions.md), makes an
   enum a distinct Go type.
 
@@ -100,7 +102,7 @@ It is one of the three v1 SDK targets ([D3](../06-decisions/decision-log.md)), a
 |---|---|
 | [F10](f10-client-and-environments.md) Client and environments | `NewClient(opts ...option.RequestOption)`; `option.WithEnvironmentSandbox()`; `option.WithBaseURL` and `<PREFIX>_BASE_URL` |
 | [F11](f11-authentication.md) Authentication | `option.WithAPIKey(...)` and friends, read from environment variables by default |
-| [F12](f12-retries-timeouts-idempotency.md) Retries, timeouts, idempotency | `option.WithMaxRetries`, `option.WithRequestTimeout` (per attempt); **no default timeout**, the `context` deadline governs |
+| [F12](f12-retries-timeouts-idempotency.md) Retries, timeouts, idempotency | `option.WithMaxRetries`, `option.WithRequestTimeout` (per attempt); **no default timeout** but under `go.2027-01-01`, the `context` deadline governs |
 | [F13](f13-pagination.md) Pagination | `iter := client.X.ListAutoPaging(ctx, p); for iter.Next() { iter.Current() }; iter.Err()`; `page.GetNextPage()` |
 | [F14](f14-streaming-and-websockets.md) Streaming and WebSockets | `stream := client.X.NewStreaming(ctx, p)` with the same `Next/Current/Err` shape |
 | [F15](f15-file-uploads.md) Uploads | `io.Reader`, plus a `File(reader, name, contentType)` helper |

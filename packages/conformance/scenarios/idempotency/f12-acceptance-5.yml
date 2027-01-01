@@ -25,7 +25,7 @@ expect:
   outcomes: [{ result: { id: c1 } }, { result: { id: c1 } }]
 divergences:
   - target: go
-    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15]
+    editions: [go.2025-10-08, go.2026-2-3, go.2026-03-10, go.2026-04-15, go.2027-01-01]
     # Go's retry key is `stainless-go-retry-<uuid4>`: the runtime's language token is `go` (H
     # internal/requestconfig/requestconfig.go:71@8dd4897; v1 the same, O :72@f279718; the prefix is UNCONFIRMED,
     # F12 note 2026-11-22).

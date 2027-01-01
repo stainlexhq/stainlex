@@ -273,6 +273,22 @@ describe('GoReadmeExampleService (M18 task 1339): the README code blocks and the
     );
   });
 
+  it('names the client timeout under Timeouts only when requests have a default one (F20 acceptance 4)', async () => {
+    const withDefault = await renderSection(
+      cardsConfig(', default_request_timeout: true', readmeExamples),
+      ReadmeSectionKind.timeouts,
+    );
+    const without = await renderSection(
+      cardsConfig('', readmeExamples),
+      ReadmeSectionKind.timeouts,
+    );
+
+    expect(without).toContain('Requests do not time out by default;');
+    expect(withDefault).not.toContain('do not time out by default');
+    expect(withDefault).toContain('Each attempt of a request times out after 60 s by default.');
+    expect(listBlocks(withDefault)).toEqual(listBlocks(without));
+  });
+
   it('writes the request-option, errors, timeouts, retries and raw-response blocks around the slot calls', async () => {
     const config = cardsConfig('', readmeExamples);
     const requestOptions = await renderSection(config, ReadmeSectionKind.requestOptions);

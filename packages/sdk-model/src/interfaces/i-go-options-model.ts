@@ -29,10 +29,15 @@ export interface IGoOptionsModel {
   escapeHtmlInJson?: boolean;
   /**
    * Whether nullable items in maps and arrays are pointers: `nullable_map_items`, else `true` when
-   * the Go edition turns it on by default (`go.2026-04-15`, F3). The only option resolved here;
-   * every other field is filled from the config alone.
+   * the Go edition turns it on by default (`go.2026-04-15`, F3). It and `defaultRequestTimeout` are the
+   * only options resolved here; every other field is filled from the config alone.
    */
   nullableMapItems?: boolean;
   /** Whether the `Options` field of clients is public: `back_compat_options_field_name`. */
   backCompatOptionsFieldName?: boolean;
+  /**
+   * Whether the client limits each attempt to its own timeout (`IClientModel.timeoutMs`):
+   * `default_request_timeout`, else `true` when the Go edition turns it on by default (`go.2027-01-01`, F3).
+   */
+  defaultRequestTimeout?: boolean;
 }

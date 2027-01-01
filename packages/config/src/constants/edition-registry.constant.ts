@@ -19,7 +19,8 @@ export const topLevelEditionScope = 'topLevel';
  *   per-endpoint credential selection (M2a protocol tasks 42 and 43), `typescriptPnpm` by F21's
  *   default package manager (M2c task 107), and `goNullableMapItems` by F23 (M5b task 444): the
  *   Go model carries the resolved `nullable_map_items`, and the Go writer refuses the map and nullable
- *   shapes it would change (`GoTypeService`), so no written output differs yet.
+ *   shapes it would change (`GoTypeService`), so no written output differs yet. `goDefaultRequestTimeout`
+ *   is honoured by F23 too: the Go writer sets the client's timeout in `DefaultClientOptions`.
  * - `normalizerV2` has a caveat: Stainless documents only some of what V2 changes, so while it is on
  *   one `Config/NormalizerV2Unverified` Warning says undocumented differences may remain (D34). It
  *   replaces G49's Error for that switch.
@@ -69,6 +70,13 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
     isHonoured: true,
     caveat: null,
   },
+  [EditionSwitch.goDefaultRequestTimeout]: {
+    behaviour: 'A default request timeout',
+    features: 'F23',
+    severity: DiagnosticSeverity.error,
+    isHonoured: true,
+    caveat: null,
+  },
   [EditionSwitch.pythonUv]: {
     behaviour: 'uv as the default package manager',
     features: 'F22',
@@ -100,8 +108,11 @@ export const editionSwitchDefinitions: Readonly<Record<EditionSwitch, IEditionSw
  *   but no source says all they change (D38), so using one raises `Config/UnverifiedEdition`. An
  *   initial edition changes nothing, so it is verified. `go.2026-2-3` and `go.2026-03-10` list no
  *   switch and no opt-out, so they behave as `go.2025-10-08`. `go.2026-04-15` switches on
- *   `goNullableMapItems`, the one change the editions reference documents for it. No Go edition
- *   changes a default timeout: Go has no default request timeout (F23).
+ *   `goNullableMapItems`, the one change the editions reference documents for it. No Stainless Go
+ *   edition changes a default timeout: Go has no default request timeout (F23).
+ * - `go.2027-01-01` is the first edition stainlex defines: dated after Stainless's last and never a date
+ *   it published (F3). It switches on `goDefaultRequestTimeout` (F20 acceptance 4). A project gets it only by
+ *   naming it; `init` names it for a new project, as it names every scope's newest verified edition.
  */
 export const editionRegistry: readonly IEditionDefinition[] = [
   {
@@ -215,6 +226,14 @@ export const editionRegistry: readonly IEditionDefinition[] = [
     optOutKeyPath: 'targets.go.options.nullable_map_items',
     optOutValues: [false],
     isVerified: false,
+  },
+  {
+    edition: 'go.2027-01-01',
+    scope: 'go',
+    switchesOn: [EditionSwitch.goDefaultRequestTimeout],
+    optOutKeyPath: 'targets.go.options.default_request_timeout',
+    optOutValues: [false],
+    isVerified: true,
   },
   {
     edition: 'java.2025-10-08',
