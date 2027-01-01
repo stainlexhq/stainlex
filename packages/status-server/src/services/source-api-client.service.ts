@@ -10,7 +10,7 @@ import type {
   ISourceAnswer,
   ISourceApiClientParts,
 } from '../interfaces/i-source-api-client-parts.js';
-import { isRepeatedPage, readListPage } from './list-page.function.js';
+import { isBeyondAnyList, isRepeatedPage, readListPage } from './list-page.function.js';
 import { resolveBusyWaitMs, resolveSpentWaitMs } from './source-wait.function.js';
 
 /** The longest of one wait. A longer one is several, so that a lease, which lasts two minutes, is renewed in between. */
@@ -32,7 +32,8 @@ const unauthorizedStatus = 401;
  * again, and after the fifth time it stops with a sentence that says so. A service that says that no request remains is not asked
  * before it takes one again.
  *
- * **A list that gives the same page under the next number has no end,** and every list is read until an empty page. So that stops it too.
+ * **A list that gives the same rows under the next number, in any order, has no end,** and neither has one of more pages than any account
+ * has. Every list is read until an empty page, so that stops it too.
  */
 export class SourceApiClient {
   /** Before then nothing is asked. */
@@ -54,15 +55,19 @@ export class SourceApiClient {
    * Reads one thing.
    *
    * @param path - what, below the address of the API. It must hold no secret.
+   * @param idsBefore - of a list that goes on after a stop: `lastIds` of the page before.
    * @returns the answer: 200, or a refusal that is about this one thing. Rejects with the signal's reason after a stop.
-   * @throws {SourceUnreadableException} when the key is refused, or the trouble does not pass.
+   * @throws {SourceUnreadableException} when the key is refused, the trouble does not pass, or the list has no end.
    */
-  async read(path: string): Promise<ISourceAnswer> {
+  async read(path: string, idsBefore?: string): Promise<ISourceAnswer> {
     const { busyWaitMs, failureWaitMs, intervalMs, source, triesAtMost } = this.parts.api;
+    if (isBeyondAnyList(path)) this.refuseEndless(path);
     for (let tryNumber = 1; ; tryNumber += 1) {
       const exchange = await this.request(path);
       const trouble = findPassingTrouble(this.parts.api, exchange);
-      if (trouble === null) return this.takeAnswer(path, toAnswer(source, path, exchange));
+      if (trouble === null) {
+        return this.takeAnswer(path, toAnswer(source, path, exchange), idsBefore);
+      }
       if (tryNumber === triesAtMost) {
         throw new SourceUnreadableException(source, trouble, path, exchange.status);
       }
@@ -107,17 +112,23 @@ export class SourceApiClient {
   }
 
   /** Makes sure that a list goes on. @returns the answer. */
-  private takeAnswer(path: string, answer: ISourceAnswer): ISourceAnswer {
+  private takeAnswer(
+    path: string,
+    answer: ISourceAnswer,
+    idsBefore: string | undefined,
+  ): ISourceAnswer {
     const page = readListPage(path, answer.document);
-    if (isRepeatedPage(this.lastPage, page)) {
-      const { answerUnknown } = SourceProblem;
-      throw new SourceUnreadableException(
-        this.parts.api.source,
-        ...([answerUnknown, path, answer.status] as const),
-      );
-    }
-    this.lastPage = page ?? this.lastPage;
-    return answer;
+    if (page === null) return answer;
+    if (isRepeatedPage(this.lastPage, page, idsBefore)) this.refuseEndless(path);
+    this.lastPage = page;
+    return { ...answer, lastIds: page.ids };
+  }
+
+  private refuseEndless(path: string): never {
+    throw new SourceUnreadableException(
+      this.parts.api.source,
+      ...([SourceProblem.listEndless, path, 200] as const),
+    );
   }
 
   /** Settles that nothing is asked for some time from now. */

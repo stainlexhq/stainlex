@@ -190,6 +190,7 @@ export class ImportFactsService {
       unreadCount: Math.max(0, countUnread(counted, people) - unusablePeopleCount),
       peopleGap: findPeopleGap(lists),
       refusedLists: toRefusedLists(lists),
+      endlessLists: toRefusedLists(lists.filter(({ document }) => document.isEndless === true)),
     };
   }
 

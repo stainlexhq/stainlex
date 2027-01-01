@@ -2,10 +2,14 @@ import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { IAccountPage } from '../interfaces/i-import-run.js';
-import type { ISourceApiClientParts } from '../interfaces/i-source-api-client-parts.js';
+import type {
+  ISourceAnswer,
+  ISourceApiClientParts,
+} from '../interfaces/i-source-api-client-parts.js';
 import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { toHostAddress } from './host-address.function.js';
 import { isPrivatePage } from './import-facts.function.js';
+import { isEndlessList } from './list-page.function.js';
 import { requireRows } from './source-answer.function.js';
 import { SourceApiClient } from './source-api-client.service.js';
 
@@ -40,7 +44,7 @@ export class StatuspageAccountService {
     const pages = new Map<string, IAccountPage>();
     for (let number = 1; ; number += 1) {
       const path = `/pages?per_page=${String(statuspageApi.pageSize)}&page=${String(number)}`;
-      const answer = await client.read(path);
+      const answer = await client.read(path).catch(toNothingNew);
       if (refusedStatuses.includes(answer.status)) {
         throw new SourceUnreadableException(
           statuspageApi.source,
@@ -56,6 +60,12 @@ export class StatuspageAccountService {
       rows.forEach((row) => pages.set(row.id, toAccountPage(row as unknown as IStatuspagePage)));
     }
   }
+}
+
+/** @returns an empty page for a list that gives the same one again; throws for any other failure. */
+function toNothingNew(error: unknown): ISourceAnswer {
+  if (!isEndlessList(error)) throw error;
+  return { status: 200, document: [] };
 }
 
 /** @returns what the import needs of a page: a domain of its own is where its readers go. */

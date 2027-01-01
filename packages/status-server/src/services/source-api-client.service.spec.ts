@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
+import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import {
   type IStandInAnswer,
@@ -10,6 +11,7 @@ import {
   statuspageOrigin,
 } from '../test-support/statuspage-stand-in.spec-support.js';
 import { SourceApiClient } from './source-api-client.service.js';
+import { StatuspageAccountService } from './statuspage-account.service.js';
 
 const pagePath = '/pages/page00000001';
 
@@ -183,19 +185,46 @@ describe('SourceApiClient (F50, task 1801)', () => {
     expect(second - first).toBe(240_000);
   });
 
-  it('stops when a list has no end, since it gives the same page again and again', async () => {
+  it('stops when a list has no end, since it gives the same rows again and again', async () => {
     const rows = [{ id: 'component001' }, { id: 'component002' }];
     answerAlways({ status: 200, body: rows });
     const client = createClient();
 
     expect((await client.read('/list?per_page=2&page=1')).document).toEqual(rows);
+    answerAlways({ status: 200, body: rows.toReversed() });
     await expect(client.read('/list?per_page=2&page=2')).rejects.toMatchObject({
-      problem: SourceProblem.answerUnknown,
+      problem: SourceProblem.listEndless,
     });
     // Another list may have the same rows, and the end of one is as empty as that of another.
-    expect((await client.read('/other?per_page=2&page=1')).document).toEqual(rows);
+    expect((await client.read('/other?per_page=2&page=1')).document).toHaveLength(2);
     answerAlways({ status: 200, body: [] });
     await client.read('/list?per_page=2&page=3');
     expect((await client.read('/list?per_page=2&page=4')).document).toEqual([]);
+  });
+
+  it('knows after a stop what the page before had', async () => {
+    answerAlways({ status: 200, body: [{ id: 'component002' }, { id: 'component001' }] });
+    const { lastIds } = await createClient().read('/list?page=1');
+
+    await expect(createClient().read('/list?page=2', lastIds)).rejects.toMatchObject({
+      problem: SourceProblem.listEndless,
+    });
+    expect((await createClient().read('/list?page=2', '["other"]')).lastIds).toBe(lastIds);
+  });
+});
+
+describe('StatuspageAccountService (F50, hub design H7)', () => {
+  it('takes a list of pages that is the same again for the whole of it', async () => {
+    const { access, pause, statuspage } = world;
+    const page = readRecorded<IStatuspagePage>('page');
+    answerAlways({ status: 200, body: [page] });
+    const accounts = new StatuspageAccountService({
+      ...{ clock: access.clock, httpRequester: statuspage, pause },
+    });
+
+    const { signal } = new AbortController();
+    const pages = await accounts.listPages({ apiKey: standInKey, signal });
+
+    expect(pages.map(({ id }) => id)).toEqual([page.id]);
   });
 });

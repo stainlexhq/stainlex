@@ -18,4 +18,6 @@ export enum SourceProblem {
   formUnknown = 'formUnknown',
   /** It answered something that this release cannot read. */
   answerUnknown = 'answerUnknown',
+  /** It gave the same rows of a list again and again, or more pages than any account has. */
+  listEndless = 'listEndless',
 }

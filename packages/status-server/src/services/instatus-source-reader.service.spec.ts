@@ -603,7 +603,34 @@ describe('InstatusSourceReader: what it cannot read (F50, task 1908)', () => {
         : null;
     };
 
-    expect((await readFailure()).problem).toBe(SourceProblem.answerUnknown);
+    expect((await readFailure()).problem).toBe(SourceProblem.listEndless);
     expect(world.instatus.paths.length).toBeLessThan(20);
+  });
+
+  it('goes on without a list that the page can do without when it has no end, and says so', async () => {
+    const { templates } = world.instatus.account;
+    world.instatus.answerFirst = (path): IStandInAnswer | null => {
+      if (world.instatus.paths.length > 60) return { status: 401, body: {} };
+      return path.includes('/templates?') ? { status: 200, body: templates } : null;
+    };
+
+    const { importId, isComplete } = await world.read();
+
+    expect(isComplete).toBe(true);
+    const { endlessLists, refusedLists } = await world.readFacts(importId);
+    expect(endlessLists).toEqual([ImportItemKind.template]);
+    expect([...refusedLists].sort()).toEqual(
+      [ImportItemKind.metric, ImportItemKind.template].sort(),
+    );
+    const kinds = (await world.readRows()).map(({ kind }) => kind);
+    expect(kinds).not.toContain(ImportItemKind.template);
+    expect(kinds).toContain(ImportItemKind.notice);
+    const report = await world.importer.previews.createReport(importId);
+    const line = report?.lines.find(({ subject }) => subject === ImportSubject.refusedLists);
+    expect(line).toMatchObject({
+      title: 'What Instatus did not give',
+      text: 'The same rows came again and again, without an end, so nothing of it was taken: Templates. Your key or your plan there does not allow the others.',
+      count: 2,
+    });
   });
 });
