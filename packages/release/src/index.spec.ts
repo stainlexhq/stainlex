@@ -24,6 +24,7 @@ describe('@stainlex/release', () => {
       'GoRegistryPublisher',
       'GoreleaserRegistryPublisher',
       'ImplicitVersionFilesService',
+      'JsrRegistryPublisher',
       'MaturityLadderService',
       'MaturityRung',
       'NpmRegistryPublisher',

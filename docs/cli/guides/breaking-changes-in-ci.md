@@ -47,8 +47,8 @@ For another SDK, change the image and the install line:
 | SDK | Needs | Install |
 |---|---|---|
 | TypeScript with pnpm | Node.js 24 | `npm install --global pnpm`, then `pnpm install` |
-| Python on uv | uv | `uv sync --all-extras` |
-| Python on Rye | Rye | `rye sync --all-features` |
+| Python on uv | uv | `uv sync`, with all extras |
+| Python on Rye | Rye | `rye sync`, with all features |
 | Go | Go, at the version in `go.mod` | none |
 
 ## When it fails
