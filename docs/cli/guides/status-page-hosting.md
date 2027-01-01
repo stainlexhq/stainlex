@@ -220,6 +220,7 @@ heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 - `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
 - `subscriberUrl` lets readers [sign up for status updates](#let-readers-sign-up-for-status-updates). It needs `email`.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
+- Your team also hears when somebody else changes the files of the page, when a second server publishes it, and when a change [without the admin](status-page-outage.md) gets on the page. If nobody of your team did it, give the store of `publishTo` a new key.
 - `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
 
 Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.

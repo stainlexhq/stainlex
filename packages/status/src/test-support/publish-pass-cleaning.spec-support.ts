@@ -210,7 +210,7 @@ function defineOthersTests(openPublished: OpenRig): void {
     expect(result).toBe(PublishResult.published);
     expect(diagnostics).toMatchObject([{ code: 'Status/ForeignFile', severity: 'warning' }]);
     expect(diagnostics[0]?.message).toContain(
-      ': api/v2/summary.json, history/2026-11, index.html. They were put back.',
+      'They were put back. If nobody of your team did it, give the store of publishTo a new key. The files: api/v2/summary.json, history/2026-11, index.html.',
     );
     await expectAsListed(rig.target);
     const after = await readFiles(rig.target);

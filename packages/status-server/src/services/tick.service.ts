@@ -154,7 +154,12 @@ export class TickService {
         telling: alerts.tellStopped(part.configPart, reason),
       };
     }
-    return { outcome: TickPartOutcome.done, telling: alerts.tellBack(part.configPart) };
+    return { outcome: TickPartOutcome.done, telling: this.tellDone(part) };
+  }
+
+  /** Tells the team that a part works again, if it was told of a stop, and what the run found. */
+  private async tellDone(part: ITickPart): Promise<void> {
+    await Promise.all([this.services.alerts.tellBack(part.configPart), part.tellFindings?.()]);
   }
 
   /** @returns whether the part ran, which it does not while its work is under way here or elsewhere; rejects when it failed. */

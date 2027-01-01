@@ -37,6 +37,7 @@ import { LinkedPageReaderService } from './services/linked-page-reader.service.j
 import { LinkedPageTroubleService } from './services/linked-page-trouble.service.js';
 import { MailPauseService } from './services/mail-pause.service.js';
 import { MailTroubleService } from './services/mail-trouble.service.js';
+import { PublishReportService } from './services/publish-report.service.js';
 import { PublishingPartService } from './services/publishing-part.service.js';
 import { RetentionPartService } from './services/retention-part.service.js';
 import { SendSwitchService } from './services/send-switch.service.js';
@@ -172,6 +173,7 @@ export function createTickLoop(
         }),
     },
     { clock, random },
+    new PublishReportService(alerts, clock, adminUrl, reportFailure),
   );
   const feeds = new FeedPartService({
     reader: store.reader,
