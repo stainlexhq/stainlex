@@ -59,7 +59,7 @@ export class StatusEmergencyService {
     request: IStatusEmergencyPublishRequest,
     target: IPublishTarget,
   ): Promise<IPageMoveOutcome> {
-    const { clock, httpRequester, pageStoreService, validators } = this.parts;
+    const { clock, httpRequester, pageStoreService, timer, validators } = this.parts;
     const publisher = this.createPublisher(request, target);
     if (request.movedFrom === null) {
       return {
@@ -71,7 +71,7 @@ export class StatusEmergencyService {
     }
     if (!request.isDryRun) await pageStoreService.assertFits(target, request.storeAddress);
     const { publicUrl } = request.movedFrom;
-    return new PageMoveService(validators.siteModel, clock).move({
+    return new PageMoveService(validators.siteModel, clock, timer).move({
       publisher: { publish: () => publisher.publish(request.isPlain) },
       ...{ target, targetAddress: request.storeAddress },
       oldStore: this.openOldStore(request.movedFrom),

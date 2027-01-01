@@ -202,7 +202,6 @@ async function publishAsAdmin(
     files: [],
     keptFiles: {},
     isChanged: false,
-    isTextWithdrawn: false,
   });
   const edition = {
     writer: 'admin',

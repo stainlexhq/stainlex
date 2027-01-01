@@ -93,7 +93,7 @@ there. Windows counts what processes share too, and the budget is for the image,
    minutes, so the team was told that publishing failed, although it went on and ended well. The same was to be expected after an import of years
    of incidents, or when the store has lost its files. With the near store it took 15 s here, and 2 minutes in the small container.
 2. **An open incident wrote a new edition each minute** (mended, see §5). While a component is down, its uptime falls, and with it changes the model: about 10
-   writes a minute instead of 1, and one more `site/<hash>.json` of 0.6 MB, which stays for a day. The run by hand had 34 more of them than the
+   writes a minute instead of 1, and one more `site/<hash>.json` of 0.6 MB in the store. The run by hand had 34 more of them than the
    ten updates, one a minute, and 42 MB of public files at its end. An incident that is open for a whole day then has 14,000 writes and 0.9 GB in the store. §18 counts neither. It
    costs money and no reader notices.
 3. **Updates in quick succession slow the emails down.** With one every ten seconds only 5 to 7 emails went out in a second, since the server

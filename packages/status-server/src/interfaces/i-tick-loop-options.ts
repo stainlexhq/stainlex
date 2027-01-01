@@ -38,7 +38,7 @@ export interface ITickLoopOptions
   /** What the emails to subscribers go out with; without it nobody can sign up, and nothing is sent. */
   subscriberMail?: ISubscriberMailOptions | null;
   /** Catches a restored database up with the public page before it is published. */
-  restoreCatchUp: Pick<RestoreCatchUpService, 'prepare'>;
+  restoreCatchUp: Pick<RestoreCatchUpService, 'drainReports' | 'prepare'>;
   /** Tells the team of a part that stops or is back. */
   alerts: TeamAlertService;
   /** Sends the heartbeat. */

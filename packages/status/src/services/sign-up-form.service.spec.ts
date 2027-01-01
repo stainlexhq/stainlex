@@ -30,9 +30,9 @@ function readPolicy(page: string): string {
 describe('SignUpFormService (F50, task 1786)', () => {
   it('offers the feeds when the port is down', () => {
     const page = draw();
-    const failure = judgeSignUp(null);
+    const failure = judgeSignUp(null, null);
     expect(failure).toBe('unreachable');
-    expect([502, 503, 504, 200, 204, 400, 429].map(judgeSignUp)).toEqual([
+    expect([502, 503, 504, 200, 204, 400, 429].map((status) => judgeSignUp(status, null))).toEqual([
       ...['unreachable', 'unreachable', 'unreachable', null, null, 'refused', 'tooMany'],
     ]);
 
@@ -49,6 +49,22 @@ describe('SignUpFormService (F50, task 1786)', () => {
     // And the feeds are on the page itself, which needs no server.
     const panel = page.slice(page.indexOf('id="get-updates"'));
     expect(panel).toMatch(/href="[^"]*\/history\.rss"[^]*href="[^"]*\/history\.atom"/);
+  });
+
+  it('says that sign-up is open again tomorrow while it is paused for the day', () => {
+    const waits = [null, '', 'soon', '60', '3600', '3601', '86400'];
+    expect(waits.map((wait) => judgeSignUp(429, wait))).toEqual([
+      ...['tooMany', 'tooMany', 'tooMany', 'tooMany', 'tooMany', 'tooManyToday', 'tooManyToday'],
+    ]);
+
+    const readMessage = (outcome: string): string =>
+      new RegExp(`data-status-sign-up-failure="${outcome}" hidden>(.*?)</p>`).exec(draw())?.[1] ??
+      '';
+    expect(readMessage('tooManyToday')).toContain(
+      '<b>No more sign-ups today.</b> Sign-up is open again tomorrow. The RSS and Atom feeds work meanwhile.',
+    );
+    expect(readMessage('tooManyToday')).not.toContain('in an hour');
+    expect(readMessage('tooMany')).toContain('Try again in an hour.');
   });
 
   it('is on the page only while there is an address for it', () => {

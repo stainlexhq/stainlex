@@ -96,7 +96,7 @@ subscriberUrl: ${stage.subscriberUrl}
 publishTo: '${page.store.address}'
 backupTo: ./${backupFolder}
 trustedProxies: 1
-email: { smtpUrl: '{{env.SMTP_URL}}', from: '${mailFrom}', perSecond: ${String(perSecond)} }
+email: { smtpUrl: '{{env.SMTP_URL}}', from: '${mailFrom}', perSecond: ${String(perSecond)}, perDay: 5000 }
 `,
     );
     page.hostVariables = {

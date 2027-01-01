@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { toSubscriberAddress } from './subscriber-address.function.js';
+import { toCountedMailbox, toSubscriberAddress } from './subscriber-address.function.js';
 
 describe('toSubscriberAddress (F50, task 1786)', () => {
   it.each([
@@ -26,5 +26,16 @@ describe('toSubscriberAddress (F50, task 1786)', () => {
     ...['a..b@example.com', `${'a'.repeat(65)}@example.com`, `a@${'b.'.repeat(130)}example`],
   ])('refuses %j', (typed) => {
     expect(toSubscriberAddress(typed)).toBeNull();
+  });
+});
+
+describe('toCountedMailbox', () => {
+  it.each([
+    ['ada+work@example.com', 'ada@example.com'],
+    ['ada+a+b@example.com', 'ada@example.com'],
+    ['ada@example.com', 'ada@example.com'],
+    ['+ada@example.com', '+ada@example.com'],
+  ])('counts %s as %s', (address, mailbox) => {
+    expect(toCountedMailbox(address)).toBe(mailbox);
   });
 });

@@ -4,8 +4,9 @@ import { basename, dirname, join } from 'node:path';
 
 import { sandboxLimits } from './code-limits';
 import { logVariable, openVariables, sdkPackageName } from './code-settings';
-import type { CodeRequest, CodeResult } from './code-tool-types';
+import { readProcessLine, type CodeRequest, type CodeResult } from './code-tool-types';
 import { pickSystemVariables } from './deno-path';
+import { watchMemory, type StopWatch } from './memory-watch';
 
 /** Starts a process, as Node's `spawn` does. */
 export type SpawnProcess = (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
@@ -30,9 +31,12 @@ const outputLimit = sandboxLimits.resultCharacters * 3 * 6 + 10_000;
 /** How V8 says that the heap is full, in what it writes and in how the process ends. */
 const heapMessagePattern = /out of memory|heap limit/i;
 
+/** How long the end of a process may come after the end of its memory readings. */
+const endMilliseconds = 2000;
+
 /**
- * Runs submitted code in a Deno process of its own, and stops that process when it is done, takes too long, writes too
- * much or is no longer waited for.
+ * Runs submitted code in a Deno process of its own, and stops that process when it is done, takes too long, takes too
+ * much memory, writes too much or is no longer waited for.
  *
  * @param start starts the process. A test can give its own.
  * @returns what the code gave. A run that failed gives a result too, whose errors say what to change.
@@ -165,7 +169,7 @@ function stopWithServer(): void {
 
 let isStoppedWithServer = false;
 
-/** Hands the process its request, and waits for its result or for a reason to stop it. */
+/** Hands the process its request once its memory is watched, and waits for its result or for a reason to stop it. */
 function watch(child: ChildProcess, { request, signal }: CodeRun): Promise<CodeResult> {
   if (!isStoppedWithServer) {
     isStoppedWithServer = true;
@@ -186,8 +190,32 @@ function watch(child: ChildProcess, { request, signal }: CodeRun): Promise<CodeR
         `The code ran longer than ${sandboxLimits.runMilliseconds / 1000} seconds and was stopped. Do less in one call: fetch fewer pages, or split the work over several calls.`,
       );
     }, sandboxLimits.runMilliseconds);
+    let stopWatch: StopWatch | undefined;
+    let endTimer: NodeJS.Timeout | undefined;
+    let isRequestSent = false;
+    const startWatch = (pid: number): StopWatch =>
+      watchMemory(pid, {
+        onReading: (megabytes) => {
+          if (megabytes > sandboxLimits.processMegabytes) {
+            stop(describeFullMemory());
+          } else if (!isRequestSent) {
+            isRequestSent = true;
+            child.stdin?.end(JSON.stringify(request));
+          }
+        },
+        onEnd: () => {
+          // Most often the process has ended, and this is told first.
+          endTimer = setTimeout(() => {
+            stop(
+              'This server cannot read how much memory the code takes, so the code was stopped. Ask whoever runs the server to check that it may start PowerShell on Windows, or ps on macOS.',
+            );
+          }, endMilliseconds);
+        },
+      });
     const finish = (result: CodeResult): void => {
       clearTimeout(timer);
+      clearTimeout(endTimer);
+      stopWatch?.();
       signal.removeEventListener('abort', onAbort);
       runningSandboxes.delete(child);
       resolve(result);
@@ -198,6 +226,11 @@ function watch(child: ChildProcess, { request, signal }: CodeRun): Promise<CodeR
     for (const name of ['stdout', 'stderr'] as const) {
       child[name]?.setEncoding('utf8').on('data', (text: string) => {
         output[name] += text;
+        // Only until the code is sent, as it can write such a line too.
+        const pid = stopWatch === undefined ? readProcessLine(output.stdout) : undefined;
+        if (pid !== undefined) {
+          stopWatch = startWatch(pid);
+        }
         if (output[name].length > outputLimit) {
           output[name] = output[name].slice(0, outputLimit);
           stop('The code wrote too much and was stopped. Return the result from run instead of printing it.');
@@ -217,7 +250,6 @@ function watch(child: ChildProcess, { request, signal }: CodeRun): Promise<CodeR
     });
     // A process that ends before it has read everything closes the pipe. How it ended says more than that.
     child.stdin?.on('error', () => undefined);
-    child.stdin?.end(JSON.stringify(request));
   });
 }
 
@@ -256,10 +288,16 @@ function readResult(output: string): CodeResult | undefined {
 /** Says why there is no result, from how the process ended. */
 function describeExit(errors: string, exit: number | NodeJS.Signals | null): string {
   if (heapMessagePattern.test(errors)) {
-    return `The code needed more than ${sandboxLimits.heapMegabytes} MB of memory and was stopped. Keep only the fields you need, and work through long lists page by page.`;
+    return describeFullMemory();
   }
   const detail = errors.trim() === '' ? '' : `\n\n${errors.trim()}`;
   return `The code ended without a result (exit ${exit ?? 'unknown'}). Return the result from run, and do not end the process yourself.${detail}`;
+}
+
+/** Says that the code took too much memory: for its objects, which Deno limits, or in all, which the server does. */
+function describeFullMemory(): string {
+  const { heapMegabytes, processMegabytes } = sandboxLimits;
+  return `The code needed more than ${heapMegabytes} MB of memory for its objects, or ${processMegabytes} MB in all, and was stopped. Keep only the fields you need, and work through long lists page by page.`;
 }
 
 /** Makes the result of a run that failed before it had one. */

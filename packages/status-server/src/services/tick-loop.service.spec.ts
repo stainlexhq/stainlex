@@ -74,6 +74,26 @@ describe('TickLoopService (F50, task 1748)', () => {
     expect(world.logLines).toEqual([]);
   });
 
+  it('tells the log and the team once that somebody else changed a published file', async () => {
+    const { loop, target } = await world.buildServer({ teamAlerts: { slackWebhook } });
+    start(loop);
+    await until(() => world.isPublished());
+
+    for (let minute = 0; minute < 3; minute += 1) {
+      const body = new TextEncoder().encode('Buy cheap things here');
+      await target.write('index.html', body, { contentType: 'text/html', cacheControl: '' });
+      await passTime(60_000);
+      await until(() => !world.readFrontPage().includes('cheap'));
+      await until(() => world.isPublished());
+    }
+    await until(() => world.httpRequester.count(slackWebhook) > 0);
+
+    expect(world.httpRequester.count(slackWebhook)).toBe(1);
+    expect(world.logLines).toEqual([
+      expect.stringMatching(/^Status\/ForeignFile: .* a new key\. The files: index\.html\.$/),
+    ]);
+  });
+
   it('runs a job once with two copies of the server', async () => {
     const servers = [await world.buildServer(), await world.buildServer()];
     let openGate: () => void = () => undefined;

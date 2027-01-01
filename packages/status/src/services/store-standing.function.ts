@@ -81,7 +81,7 @@ export function findForeignFiles({
     {
       code: 'Status/ForeignFile',
       severity: DiagnosticSeverity.warning,
-      message: `Somebody else changed or deleted published files of the status page: ${named}${others > 0 ? ` and ${String(others)} more` : ''}. They were put back. If nobody of your team did it, give the store of publishTo a new key.`,
+      message: `Somebody else changed or deleted published files of the status page. They were put back. If nobody of your team did it, give the store of publishTo a new key. The files: ${named}${others > 0 ? ` and ${String(others)} more` : ''}.`,
       location: { spec: null, config: null, surface: null },
       target: null,
       fix: null,

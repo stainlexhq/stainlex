@@ -1,6 +1,7 @@
 import { request as sendRequest, type OutgoingHttpHeaders } from 'node:http';
 import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,6 +84,322 @@ function sendRaw(text: string): Promise<string> {
       resolve(answer);
     });
     socket.on('error', reject);
+  });
+}
+
+const formType = 'application/x-www-form-urlencoded';
+const multipartType = 'multipart/form-data; boundary=edge';
+
+/** Writes a form with one field as multipart. */
+const toMultipart = (name: string, value: string): string =>
+  `--edge\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n--edge--\r\n`;
+
+/** The tests of the forms that code sends, which can hold a field that chooses another method. */
+function describeForms(): void {
+  describe('a form', () => {
+    it.each<[string, OutgoingHttpHeaders, string | Buffer, RegExp]>([
+      [
+        'chooses another method',
+        { 'Content-Type': formType },
+        'name=Rex&_method=DELETE',
+        /another HTTP method/u,
+      ],
+      [
+        'chooses one in several parts',
+        { 'Content-Type': multipartType },
+        toMultipart('_method', 'DELETE'),
+        /another HTTP method/u,
+      ],
+      ['chooses one and has no type', {}, '_method=DELETE', /another HTTP method/u],
+      [
+        'is compressed',
+        { 'Content-Type': formType, 'Content-Encoding': 'gzip' },
+        gzipSync('name=Rex'),
+        /cannot be read/u,
+      ],
+      ['is broken', { 'Content-Type': multipartType }, 'name=Rex', /cannot be read/u],
+      [
+        'is too long',
+        { 'Content-Type': formType },
+        `name=${'x'.repeat(8 * 1024 * 1024)}`,
+        /larger than 8 MB/u,
+      ],
+    ])('refuses a form that %s', async (_what, headers, form, reason) => {
+      const { status, body } = await send('POST', '/pets', { headers, body: form });
+
+      expect(status).toBe(403);
+      expect(body).toMatch(reason);
+      expect(petstore.calls).toEqual([]);
+    });
+
+    it.each<[string, OutgoingHttpHeaders, string]>([
+      ['a form', { 'Content-Type': formType }, 'name=R%65x+%C3%A9&&tag=&method=a'],
+      [
+        'a form in several parts',
+        { 'Content-Type': multipartType },
+        toMultipart('photo', '_method'),
+      ],
+      ['a chunked form', { 'Content-Type': formType, 'Transfer-Encoding': 'chunked' }, 'name=Rex'],
+      ['an empty form', { 'Content-Type': formType }, ''],
+      ['JSON', { 'Content-Type': 'application/json' }, '{"name":"Rex"}'],
+    ])('sends %s on unchanged', async (_what, headers, text) => {
+      expect((await send('POST', '/pets', { headers, body: text })).status).toBe(200);
+      expect(petstore.calls[0]?.body.toString()).toBe(text);
+      expect(petstore.calls[0]?.headers['content-type']).toBe(headers['Content-Type']);
+    });
+
+    it('holds only so much of forms at once, and has room again when they are sent', async () => {
+      const headers = { 'Content-Type': formType };
+      const body = `name=${'x'.repeat(7 * 1024 * 1024)}`;
+      const held = Promise.withResolvers<undefined>();
+      petstore.answer = (response): void => {
+        void held.promise.then(() => response.end('{}'));
+      };
+      const first = Array.from({ length: 4 }, () => send('POST', '/pets', { headers, body }));
+      await vi.waitFor(() => {
+        expect(petstore.calls).toHaveLength(4);
+      }, 20_000);
+      const refused = await send('POST', '/pets', { headers, body });
+      held.resolve(undefined);
+
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatch(/fewer at once/u);
+      expect((await Promise.all(first)).map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+      expect((await send('POST', '/pets', { headers, body })).status).toBe(200);
+    });
+  });
+}
+
+const jsonType = 'application/json';
+const relatedType = 'multipart/related; boundary=edge';
+
+/** Writes one part of a body in several parts, with a header of its own. */
+const toPart = (header: string): string => `--edge\r\n${header}\r\n\r\nDELETE\r\n--edge--\r\n`;
+
+/** The tests of JSON and of the other bodies in several parts, in which some APIs read fields too. */
+function describeFieldsOfOtherBodies(): void {
+  describe('a body with fields that is not a form', () => {
+    it.each<[string, OutgoingHttpHeaders, string, RegExp]>([
+      [
+        'JSON',
+        { 'Content-Type': jsonType },
+        '{"name":"Rex","_method":"DELETE"}',
+        /another HTTP method/u,
+      ],
+      [
+        'JSON that escapes the name',
+        { 'Content-Type': 'Application/JSON; charset=utf-8' },
+        String.raw`{"\u005fmethod":"DELETE"}`,
+        /another HTTP method/u,
+      ],
+      [
+        'JSON of another kind',
+        { 'Content-Type': 'application/vnd.api+json' },
+        '{"_method":null}',
+        /another HTTP method/u,
+      ],
+      ['JSON that is broken', { 'Content-Type': jsonType }, '{"name":', /cannot be read/u],
+      [
+        'JSON that is compressed',
+        { 'Content-Type': jsonType, 'Content-Encoding': 'gzip' },
+        '{}',
+        /cannot be read/u,
+      ],
+      [
+        'JSON that is too long',
+        { 'Content-Type': jsonType },
+        `"${'x'.repeat(8 * 1024 * 1024)}"`,
+        /larger than 8 MB/u,
+      ],
+      [
+        'a part with a name',
+        { 'Content-Type': relatedType },
+        toPart('Content-Disposition: inline; name="_method"'),
+        /another HTTP method/u,
+      ],
+      [
+        'a part with an identifier',
+        { 'Content-Type': 'multipart/mixed; boundary="edge"' },
+        toPart('Content-ID: <_method>'),
+        /another HTTP method/u,
+      ],
+      [
+        'a part whose name is encoded',
+        { 'Content-Type': relatedType },
+        toPart("Content-Disposition: inline; name*=utf-8''a"),
+        /cannot be read/u,
+      ],
+      [
+        'one line of JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{"_method":"DELETE"}\n',
+        /another HTTP method/u,
+      ],
+      [
+        'one line of NDJSON',
+        { 'Content-Type': 'application/x-ndjson' },
+        '{"_method":"DELETE"}',
+        /another HTTP method/u,
+      ],
+      [
+        'one document over several lines, sent as JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{\n"_method":"DELETE"\n}',
+        /another HTTP method/u,
+      ],
+      [
+        'one broken line of JSON Lines',
+        { 'Content-Type': 'application/jsonl' },
+        '{"a":\n',
+        /cannot be read/u,
+      ],
+      ['no part', { 'Content-Type': relatedType }, 'name', /cannot be read/u],
+      ['parts without a boundary', { 'Content-Type': 'multipart/mixed' }, 'a', /cannot be read/u],
+    ])('is refused when it is %s', async (_what, headers, text, reason) => {
+      const { status, body } = await send('POST', '/pets', { headers, body: text });
+
+      expect(status).toBe(403);
+      expect(body).toMatch(reason);
+      expect(petstore.calls).toEqual([]);
+    });
+
+    it.each<[string, string, string]>([
+      ['spaces and escapes', jsonType, String.raw` { "name" : "Rex", "n": 1.0e2 } `],
+      ['the name deeper inside', jsonType, '{"pet":{"_method":"a"},"list":[{"_method":"a"}]}'],
+      ['the name as a value', jsonType, '{"name":"_method","list":["_method"]}'],
+      ['a list', jsonType, '[{"_method":"a"}]'],
+      ['a text', jsonType, '"_method"'],
+      ['nothing', jsonType, ''],
+      ['several lines', 'application/jsonl', '{"a":1}\n{"_method":"a"}\r\n\n[2]\n'],
+      ['several lines', 'application/x-ndjson', '{ "a": "é" }\n{"a":2}'],
+      ['one line', 'application/x-ndjson', '{"a":1}\n'],
+      [
+        'parts',
+        relatedType,
+        '--edge\r\nContent-Type: application/json\r\n\r\n{"a":1}\r\n--edge\r\nContent-ID: <photo>\r\n' +
+          'Content-Disposition: attachment; filename="a.png"; name="photo"\r\n\r\n_method\r\n--edge--\r\n',
+      ],
+    ])('goes on unchanged with %s in it', async (_what, type, text) => {
+      const headers = { 'Content-Type': type };
+
+      expect((await send('POST', '/pets', { headers, body: text })).status).toBe(200);
+      expect(petstore.calls[0]?.body.toString()).toBe(text);
+    });
+  });
+}
+
+/** The tests of the time that one request may take. */
+function describeTimeLimit(): void {
+  describe('the time of a request', () => {
+    let usual = 0;
+
+    beforeEach(() => {
+      usual = modules.sandboxLimits.requestMilliseconds;
+      modules.sandboxLimits.requestMilliseconds = 1000;
+    });
+
+    afterEach(() => {
+      modules.sandboxLimits.requestMilliseconds = usual;
+    });
+
+    it('ends a request that the API does not answer in time', async () => {
+      let isBrokenOff = false;
+      petstore.answer = (response): void => {
+        response.on('close', () => (isBrokenOff = true));
+      };
+      const { status, body, headers } = await send('GET', '/pets');
+
+      expect(usual).toBe(30_000);
+      expect(status).toBe(504);
+      expect(body).toMatch(/longer than 1 second/u);
+      expect(headers['x-should-retry']).toBe('false');
+      await vi.waitFor(() => {
+        expect(isBrokenOff).toBe(true);
+      });
+    });
+
+    it('ends an answer that has begun and does not end in time', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200);
+        response.write('waiting');
+      };
+
+      await expect(send('GET', '/pets')).rejects.toThrow();
+      expect([...gate.problems]).toEqual([expect.stringMatching(/longer than 1 second/u)]);
+    });
+
+    it('ends a request whose form does not arrive in time', async () => {
+      const { pathname } = new URL(gate.url);
+      const headers = { 'Content-Type': formType, 'Content-Length': 9 };
+      const status = await new Promise((resolve, reject) => {
+        const call = sendRequest(
+          { host: '127.0.0.1', port: gate.port, method: 'POST', path: `${pathname}/pets`, headers },
+          (response) => {
+            resolve(response.statusCode);
+            call.destroy();
+          },
+        );
+        call.on('error', reject);
+        call.write('name=');
+      });
+
+      expect(status).toBe(504);
+      expect(petstore.calls).toEqual([]);
+    });
+  });
+}
+
+/** The tests of an API that compresses its answers although it is asked not to. */
+function describeCompressedAnswers(): void {
+  describe('a compressed answer', () => {
+    it.each<[string, (text: string) => Buffer]>([
+      ['gzip', gzipSync],
+      ['x-gzip', gzipSync],
+      ['deflate', deflateSync],
+      ['br', brotliCompressSync],
+    ])('decodes an answer in %s and hides the credential in it', async (encoding, compress) => {
+      const text = JSON.stringify({ name: 'é'.repeat(50_000), echo: apiKey });
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': encoding, 'x-trace': 'kept' });
+        response.end(compress(text));
+      };
+      const { status, headers, body } = await send('GET', '/pets');
+
+      expect(status).toBe(200);
+      expect(body).toBe(text.replace(apiKey, '*'.repeat(apiKey.length)));
+      expect(headers['x-trace']).toBe('kept');
+      expect(headers).not.toHaveProperty('content-encoding');
+      expect(headers).not.toHaveProperty('content-length');
+    });
+
+    it('passes on an answer that names an encoding and has no body', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'gzip' }).end();
+      };
+
+      expect(await send('GET', '/pets')).toMatchObject({ status: 200, body: '' });
+    });
+
+    it('refuses an answer in an encoding it cannot decode', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'zstd, gzip' }).end(apiKey);
+      };
+      const { status, body } = await send('GET', '/pets');
+
+      expect(status).toBe(502);
+      expect(body).toMatch(/compressed in a way.*zstd, gzip/u);
+      expect(body).not.toContain(apiKey);
+    });
+
+    it('ends a compressed answer that is too long when decoded', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200, { 'content-encoding': 'gzip' });
+        response.end(gzipSync(Buffer.alloc(65 * 1024 * 1024)));
+      };
+
+      await expect(send('GET', '/pets')).rejects.toThrow();
+      expect([...gate.problems]).toEqual([expect.stringMatching(/larger than 64 MB/u)]);
+    });
   });
 }
 
@@ -222,6 +539,9 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
     }
   });
 
+  describeForms();
+  describeFieldsOfOtherBodies();
+
   it('refuses a gate route to an unmodelled host', async () => {
     const { status, body } = await send('GET', '/__host/evil.example/v1/pets');
 
@@ -353,6 +673,9 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
     // Compressed, the credential would pass unseen.
     expect(petstore.calls[0]?.headers['accept-encoding']).toBe('identity');
   });
+
+  describeTimeLimit();
+  describeCompressedAnswers();
 
   it('streams a server-sent response through', async () => {
     let finish = (): void => undefined;

@@ -367,7 +367,7 @@ switches off its own part and nothing else.
 | `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. If the server listens on another port than 8080, give `doctor` that port with `--admin-port`. |
 | `Status/BackupMissing` | There is no good backup of the last day, or no `backupTo`. Set it, or read why the last one failed. |
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
-| `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
+| `Status/ProxyNotTrusted` | There is a proxy in front of the admin and `trustedProxies` is 0, or fewer addresses arrive than it counts. Set it to the number of proxies. With a CDN in front, the proxy in `compose.yml` [must be told whom to trust](../cli/guides/status-page-hosting.md#behind-a-cdn-or-another-proxy). |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
 | `Status/MailPaused` | The email provider refuses the login or says that a limit is reached. Emails wait up to four hours and go out by themselves. Your user looks at the provider, or corrects `email.smtpUrl`. |
 | `Status/MailLimitLow` | One update goes to more people than `email.perDay`. Your user asks the provider for a higher limit. |
@@ -376,9 +376,9 @@ switches off its own part and nothing else.
 | `Status/ImportIncomplete` | In the report of an import: this stays at Statuspage. The text says what to do. |
 | `Status/NotYetHonoured` | In the report of an import: this waits for a later release. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
-| `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
+| `Status/DatabaseBehind` | The page has changes that this database lacks. If it is an old copy, your user runs `status restore` on it. If nobody replaced the database, somebody else may have the key of the `publishTo` store: your user makes a new key, then puts an earlier `publish.json` back. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
 | `Status/EmergencyFieldRefused` | A command with `--without-admin` got something that it does not take. The message names it. Nothing was written. |
-| `Status/EmergencyTakenIn` | A note, nothing to do: changes made without the admin are in the database now. |
+| `Status/EmergencyTakenIn` | Changes made without the admin are in the database now. Nothing to do, if somebody of the team made them. Else somebody has the key of the `publishTo` store: make a new one, and take the changes back. |
 | `Status/EmergencyConflict` | A change made without the admin did not fit. A person decides about it in the admin, under `/log`. |
 | `Status/DiskNearlyFull` | Less than 512 MB are free where the database is. Free some space, or your user gets a larger disk. |
 | `Status/ClockWrong` | The server's clock is more than a minute off. Switch on NTP. |

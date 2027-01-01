@@ -63,11 +63,11 @@ export class ProviderSignInService {
         throw new SignInRefusedException(SignInRefusal.attemptOver);
       }
       await this.matches.addMethod(await method.finish(attempt, request.url), memberId);
-      return { path: '/me?done=added', cookie: null };
+      return { path: '/me?done=added', cookies: null };
     }
     const identity = await method.finish(attempt, request.url);
     const matchedId = await this.matches.match(identity, newMembers);
-    const cookie = await this.sessions.startSession(request, matchedId, method.name);
-    return { path: returnPath, cookie };
+    const cookies = await this.sessions.startSession(request, matchedId, method.name);
+    return { path: returnPath, cookies };
   }
 }

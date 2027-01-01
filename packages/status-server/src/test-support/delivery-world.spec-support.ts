@@ -12,8 +12,10 @@ import {
 import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 
 import { deliveryRules } from '../constants/delivery-rules.constant.js';
+import { signUpDayBucket, signUpRates } from '../constants/sign-up-rates.constant.js';
 import type { IDeliverySenderParts } from '../interfaces/i-delivery-sender-parts.js';
 import { DeliveryHoldService } from '../services/delivery-hold.service.js';
+import type { ISignUpDay } from '../interfaces/i-sign-up-day.js';
 import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { ITeamAlertOutcome } from '../interfaces/i-team-alert-outcome.js';
 import type { ITeamAlerter } from '../ports/team-alerter.port.js';
@@ -24,6 +26,7 @@ import { DeliverySenderService } from '../services/delivery-sender.service.js';
 import { DeliverySweepService } from '../services/delivery-sweep.service.js';
 import { MailPauseService } from '../services/mail-pause.service.js';
 import { MailTroubleService } from '../services/mail-trouble.service.js';
+import { toRateBucket } from '../services/rate-limit.service.js';
 import { StoppedPartService } from '../services/stopped-part.service.js';
 import { TeamAlertService } from '../services/team-alert.service.js';
 import { AdminAccess } from './admin-access.spec-support.js';
@@ -91,6 +94,12 @@ export class FakeProvider implements IStatusMailer {
 
 /** A page with people and a queue in a SQLite file, and any number of senders on it. */
 export class DeliveryWorld {
+  /** The count of the sign-ups of a page that has not said what its provider takes. */
+  readonly signUpDay: ISignUpDay = {
+    bucket: toRateBucket(signUpDayBucket),
+    rate: signUpRates.pageOfTheDay,
+  };
+
   /** What the senders logged. */
   readonly logLines: string[] = [];
 
@@ -192,7 +201,7 @@ export class DeliveryWorld {
     return new DeliverySenderService({
       ...{ reader: store.reader, clock, mailer: this.provider },
       noticeRelease: this.createRelease(database),
-      leases: new DeliveryLeaseService(store, clock),
+      leases: new DeliveryLeaseService(store, clock, this.signUpDay),
       rate: { waitForTurn: () => Promise.resolve() },
       holds: new DeliveryHoldService(store.reader, this.gate),
       sweeps: new DeliverySweepService(store, clock),

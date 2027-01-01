@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { format, inspect } from 'node:util';
 import * as ts from 'typescript';
 
-import { requestLimitSeconds, sandboxLimits } from './code-limits';
+import { sandboxLimits } from './code-limits';
 import { credentialOptions } from './code-settings';
 import { type CodeRequest, type CodeResult, cutText, securityHeader } from './code-tool-types';
 import { createGateFetch } from './gate-fetch';
@@ -264,7 +264,7 @@ function createClient({ gateUrl, heldCredentials }: CodeRequest): ApiClient {
   return new SandboxClient({
     ...standIns,
     baseURL: gateUrl,
-    timeout: requestLimitSeconds * 1000,
+    timeout: sandboxLimits.requestMilliseconds,
     fetch: createGateFetch(gateUrl),
   });
 }

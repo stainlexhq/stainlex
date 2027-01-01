@@ -157,6 +157,7 @@ export class TickWorld {
       restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
         ...{ store: server.store, target },
         isSiteModel: emergencyValidators.siteModel,
+        isEmergencyFile: emergencyValidators.emergencyFile,
       }),
       generator: '9.9.9',
       ...(config.heartbeatUrl === undefined ? {} : { heartbeatUrl: config.heartbeatUrl }),

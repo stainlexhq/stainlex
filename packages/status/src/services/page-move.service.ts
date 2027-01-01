@@ -1,4 +1,4 @@
-import type { IDocumentValidator } from '@stainlex/monitor';
+import type { IDocumentValidator, ITimer } from '@stainlex/monitor';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { PageNotFoundAnywhereException } from '../exceptions/page-not-found-anywhere.exception.js';
@@ -53,12 +53,14 @@ export class PageMoveService {
   /**
    * @param isSiteModel - the compiled `siteModelSchema`.
    * @param clock - the only source of now.
+   * @param timer - waits for a CDN to give the present list of the page.
    */
   constructor(
     private readonly isSiteModel: IDocumentValidator<ISiteModel>,
     private readonly clock: IClock,
+    timer: ITimer,
   ) {
-    this.pageCopies = new PageCopiesService(isSiteModel);
+    this.pageCopies = new PageCopiesService(isSiteModel, timer);
   }
 
   /**

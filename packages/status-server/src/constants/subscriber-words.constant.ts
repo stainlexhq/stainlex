@@ -61,12 +61,21 @@ export const subscriberWords = {
   },
   refused: { title: 'That did not work', text: signUp.refused },
   /** What helps whoever has met a limit: when it is over, and what works until then. */
-  waitFor: (minutes: number): string =>
-    `Too much came at once, perhaps from others in your network. Try again in ${String(minutes)} ${minutes === 1 ? 'minute' : 'minutes'}. The RSS and Atom feeds work meanwhile.`,
+  waitFor: (minutes: number): string => {
+    const isLong = minutes > 90;
+    const count = isLong ? Math.ceil(minutes / 60) : minutes;
+    const unit = isLong ? 'hour' : 'minute';
+    return `Too much came at once, perhaps from others in your network. Try again in ${String(count)} ${unit}${count === 1 ? '' : 's'}. The RSS and Atom feeds work meanwhile.`;
+  },
   pauseAlert: {
     title: 'Sign-up for status updates is paused',
     text: (count: number, until: string): string =>
       `There were ${String(count)} sign-ups within an hour, which looks like abuse. It goes on by itself at ${until}. The links in emails work meanwhile, also those to leave.`,
+  },
+  dayPauseAlert: {
+    title: 'Sign-up for status updates is paused for the day',
+    text: (count: number, until: string): string =>
+      `There were ${String(count)} sign-ups within a day. More would use up the emails that your provider sends in a day, and news of an incident needs them. It goes on by itself at ${until}. If these were your readers and your provider takes more, write its limit into email.perDay in status.yml: half of it is for sign-ups. The links in emails work meanwhile, also those to leave.`,
   },
   invitePauseAlert: {
     title: 'Adding subscribers by the API is paused',

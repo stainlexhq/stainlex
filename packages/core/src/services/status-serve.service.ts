@@ -242,8 +242,8 @@ export class StatusServeService {
 
   /** @returns what brings a restored database up to the public page. */
   private createCatchUp(store: IStatusStore, target: IPublishTarget): RestoreCatchUpService {
-    const { isSiteModel, statusModule } = this.parts;
-    return statusModule.createRestoreCatchUp({ store, target, isSiteModel });
+    const { isEmergencyFile, isSiteModel, statusModule } = this.parts;
+    return statusModule.createRestoreCatchUp({ store, target, isSiteModel, isEmergencyFile });
   }
 
   /** @returns the one gate of this start: it opens once `emergency/` is taken in and, after a restore, an owner has looked. */

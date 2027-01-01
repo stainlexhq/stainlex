@@ -9,6 +9,4 @@ export interface IOldFiles {
   keptFiles: IPublishManifest['files'];
   /** Whether they are other files than the published ones: one is new, changed or gone. */
   isChanged: boolean;
-  /** Whether a text was taken back since the published edition, so that no older model may stay for its day. */
-  isTextWithdrawn: boolean;
 }

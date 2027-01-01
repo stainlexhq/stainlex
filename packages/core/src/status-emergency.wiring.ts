@@ -1,4 +1,4 @@
-import type { IHttpRequester } from '@stainlex/monitor';
+import { GlobalTimer, type IHttpRequester } from '@stainlex/monitor';
 import {
   type EmergencyFile,
   emergencyFileSchema,
@@ -42,6 +42,7 @@ export function createStatusEmergencyService(
     },
     httpRequester,
     clock: options.clock,
+    timer: new GlobalTimer(),
     generator: stainlexVersion,
   });
 }

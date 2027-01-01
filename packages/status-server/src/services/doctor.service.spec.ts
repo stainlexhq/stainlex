@@ -103,7 +103,7 @@ describe('DoctorService (F50, task 1774)', () => {
   it('goes on after a check that hangs, in less time than the API may take', async () => {
     expect(doctorLimits.checkTimeoutMs).toBeLessThan(requestLimits.answerTimeoutMs);
     vi.useFakeTimers();
-    changeAdmin('hang');
+    changeAdmin('hang', '/sign-in');
     const running = world.findAll();
     await vi.advanceTimersByTimeAsync(doctorLimits.checkTimeoutMs);
 
@@ -179,6 +179,26 @@ describe('DoctorService (F50, task 1774)', () => {
     expect(await world.findAll()).toEqual([]);
     world.options = { isProxySeen: true };
     expect((await findOne()).problem).toContain('X-Forwarded-For');
+  });
+
+  it('warns when fewer addresses arrive than trustedProxies counts', async () => {
+    const arrive = (count: string): void => {
+      changeAdmin(answerWith(200, 'healthy\n', { 'status-forwarded-count': count }), '/healthz');
+    };
+    for (const count of ['1', '2']) {
+      arrive(count);
+      expect(await world.findAll()).toEqual([]);
+    }
+    arrive('0');
+    expect((await findOne()).problem).toContain('no address arrives');
+
+    world.config = { ...world.config, trustedProxies: 2 };
+    arrive('1');
+    const warning = await findOne();
+    expect(warning).toMatchObject({ code: 'Status/ProxyNotTrusted', severity: 'warning' });
+    expect(warning.problem).toContain('trustedProxies in status.yml is 2, but only 1 address');
+    arrive('2');
+    expect(await world.findAll()).toEqual([]);
   });
 
   it('passes on each fault of status.yml, and says nothing twice about what is off', async () => {

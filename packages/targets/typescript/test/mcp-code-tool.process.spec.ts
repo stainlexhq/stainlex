@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +180,103 @@ function describeHttpCallerClient(): void {
       expect(() => createForPage({})).toThrow(
         /needs apiKey.*[Ss]ign in again(?!.*(?:header|x-petstore|whoever))/u,
       );
+    });
+  });
+}
+
+/** The test of an answer that the gate cuts off, when the code has its start already. */
+function describeCutAnswer(): void {
+  it('says that an answer was cut off, also when the code catches the error', async () => {
+    petstore.answer = (response): void => {
+      response.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' });
+      response.end(gzipSync(Buffer.alloc(65 * 1024 * 1024, ' ')));
+    };
+    const result = await execute(
+      `async function run(client) { return client.pets.list().then(() => 'read', () => 'caught'); }`,
+    );
+
+    expect(readText(result)).toMatch(/caught[^]*larger than 64 MB[^]*filter/u);
+  });
+}
+
+/** The tests of the memory that code may take, in its heap and beside it. */
+function describeMemoryLimit(): void {
+  describe('the memory of a run', () => {
+    it('stops code that fills the memory', async () => {
+      const result = await execute(`async function run() {
+        const all: string[][] = [];
+        while (true) all.push(Array.from({ length: 100000 }, (_, index) => 'item ' + index));
+      }`);
+
+      expect(result.isError).toBe(true);
+      expect(readText(result)).toMatch(/more than 512 MB of memory.*1024 MB in all/u);
+    });
+
+    it('stops code whose buffers fill the memory, which are not in its heap', async () => {
+      const result = await withLimits({ processMegabytes: 700 }, () =>
+        execute(`async function run() {
+          const all: Uint8Array[] = [];
+          while (all.length < 100) {
+            all.push(new Uint8Array(10_000_000).fill(1));
+            await new Promise((next) => setTimeout(next, 50));
+          }
+          return all.length;
+        }`),
+      );
+
+      expect(result.isError).toBe(true);
+      expect(readText(result)).toMatch(/700 MB in all.*page by page/u);
+    });
+
+    it('runs no code when its memory cannot be read', async () => {
+      // Says it is a process that is not there, and repeats what it is sent.
+      const program = `console.log('process 2147483644'); process.stdin.pipe(process.stdout);`;
+      const tool = createTool(
+        {},
+        {
+          resolveDeno: () => Promise.resolve(''),
+          runSandbox: (run) =>
+            modules.runSandbox(run, (_command, _args, options) =>
+              spawn(process.execPath, ['-e', program], options),
+            ),
+        },
+      );
+
+      expect(readText(await execute('', { tool }))).toMatch(/cannot read how much memory/u);
+    });
+
+    it.each(
+      process.platform === 'win32' ? ['win32' as const] : ['linux' as const, 'darwin' as const],
+    )('reads the memory of a process until it ends, as on %s', async (platform) => {
+      const program = `let all; process.stdin.once('data', () => (all = Buffer.alloc(200_000_000, 1)));`;
+      const child = spawn(process.execPath, ['-e', program]);
+      const readings: number[] = [];
+      let isEnded = false;
+      modules.watchMemory(
+        child.pid ?? 0,
+        {
+          onReading: (megabytes) => readings.push(megabytes),
+          onEnd: () => (isEnded = true),
+        },
+        platform,
+      );
+      try {
+        await vi.waitFor(() => {
+          expect(readings).not.toHaveLength(0);
+        }, 30_000);
+        const [first = 0] = readings;
+        child.stdin.write('allocate');
+
+        await vi.waitFor(() => {
+          expect(readings.at(-1)).toBeGreaterThan(first + 150);
+        }, 30_000);
+        expect(isEnded).toBe(false);
+      } finally {
+        child.kill();
+      }
+      await vi.waitFor(() => {
+        expect(isEnded).toBe(true);
+      }, 30_000);
     });
   });
 }
@@ -524,15 +622,8 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
       expect(readText(result)).toMatch(/wrote too much/u);
     });
 
-    it('stops code that fills the memory', async () => {
-      const result = await execute(`async function run() {
-        const all: string[][] = [];
-        while (true) all.push(Array.from({ length: 100000 }, (_, index) => 'item ' + index));
-      }`);
-
-      expect(result.isError).toBe(true);
-      expect(readText(result)).toMatch(/more than 512 MB of memory/u);
-    });
+    describeCutAnswer();
+    describeMemoryLimit();
 
     it('stops everything that was started when the call is cancelled', async () => {
       const controller = new AbortController();

@@ -5,6 +5,9 @@ import { DomainException } from '@stainlex/diagnostics';
  * somebody has put an old copy of it in place, and publishing it would take the page back in time.
  *
  * @remarks
+ * The message to the team keeps 300 characters, so this one says it all within them. A key that got out is named too, since whoever has
+ * it can write such a `publish.json`.
+ *
  * Exit `1`. Nothing was written to the store, and readers keep the page as it is.
  */
 export class DatabaseBehindException extends DomainException {
@@ -14,7 +17,7 @@ export class DatabaseBehindException extends DomainException {
 
   constructor() {
     super(
-      'The published page has changes that are not in this database. It looks as if an old copy of the database was put in place by hand. Nothing is published, also not what is saved from now on, and readers keep the page as it is. Stop the server, and run `stainlex status restore` on that file: it takes back what is missing.',
+      'Nothing is published: the page has changes that are not in this database. If an old copy of it was put in place, stop the server and run `stainlex status restore` on that file. If not, somebody else may have the key of the publishTo store: make a new key, then put an earlier publish.json back.',
     );
   }
 }

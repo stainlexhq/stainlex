@@ -11,10 +11,15 @@ export const publishTimes = {
    */
   openPassMs: 3_600_000,
   /**
-   * How long a style, a script, an image or a `site/<hash>.json` stays after the page stopped using it: copies of the page
-   * in a CDN, in open tabs and in the hands of another writer still need it. A file nobody lists is deleted as late.
+   * How long a style, a script or an image stays after the page stopped using it: copies of the page in a CDN and in open tabs
+   * still need it. A file nobody lists is deleted as late.
    */
   droppedFileMs: 86_400_000,
+  /**
+   * How long a CDN may give an older copy of a file, with a second to spare (`resolvePublishHeaders`). After that, a `publish.json`
+   * read at the public address names a `site/<hash>.json` that is there.
+   */
+  cachedCopyMs: 31_000,
   /** How often a pass starts again before it leaves the page to the next minute. */
   maximumRounds: 5,
 } as const;

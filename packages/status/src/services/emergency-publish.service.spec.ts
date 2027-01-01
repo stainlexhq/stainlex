@@ -519,4 +519,22 @@ describe('writing without the admin when something is in the way (F50, task 1738
     expect(events).toHaveLength(2);
     expect((await store.createPublisher().publish()).result).toBe(PublishResult.unchanged);
   });
+
+  it('finishes what the admin meant to delete at once, and leaves the model it replaces itself', async () => {
+    const store = await EmergencyStore.open();
+    const before = await readManifest(store.target);
+    const [withdrawn, styleKey] = [`site/${'a'.repeat(64)}.json`, `assets/${'b'.repeat(32)}.css`];
+    for (const key of [withdrawn, styleKey]) {
+      await store.target.write(key, toBody('{}'), jsonHeaders);
+    }
+    const dropped = { [withdrawn]: 0, [styleKey]: store.clock.nowMs };
+    const manifest = JSON.stringify({ ...before, dropped });
+    await store.target.write('publish.json', toBody(manifest), jsonHeaders);
+
+    await store.createPublisher().write(openRequest);
+
+    const keys = [...(await readFiles(store.target)).keys()];
+    expect(keys).not.toContain(withdrawn);
+    expect(keys).toEqual(expect.arrayContaining([styleKey, `site/${before.site}.json`]));
+  });
 });

@@ -7,6 +7,7 @@ import type { SendSwitchService } from '../services/send-switch.service.js';
 import type { SignUpLimitService } from '../services/sign-up-limit.service.js';
 import type { SignUpService } from '../services/sign-up.service.js';
 import type { SubscriberPageService } from '../services/subscriber-page.service.js';
+import type { IRequestRate } from './i-request-rate.js';
 import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
 
 /** What the routes of the subscriber port work with. */
@@ -20,6 +21,8 @@ export interface ISubscriberRoutesParts extends Pick<
   signUps: SignUpService;
   /** Pauses sign-up when there are too many. */
   limits: SignUpLimitService;
+  /** How many may sign up in a day, as `toSignUpDayRate` says. */
+  signUpDayRate: IRequestRate;
   /** The page behind the link that confirms it. */
   confirmPages: ConfirmPageService;
   /** The way out. */

@@ -262,6 +262,40 @@ describe('EmailLinkSignInMethod (F50, task 1758)', () => {
     expect([mails.length, reports]).toEqual([22, [report]]);
   });
 
+  it('still sends links to a browser the person has signed in with while others use up the mailbox', async () => {
+    await runSql(
+      "INSERT INTO page (id, name, timeZone, settingsJson, suppressionKey) VALUES ('page', 'Acme', 'UTC', '{}', 'k')",
+    );
+    /** Signs in by email, and gives the cookie by which the browser is known afterwards. */
+    const signInOnce = async (email: string): Promise<string> => {
+      const cookie = await askForLink(email);
+      const cookies = (await send(readLinkPath(), cookie, {})).headers.getSetCookie();
+      expect(cookies[1]).toMatch(
+        /^__Host-known-browser=[\w-]{43}\.[\da-f]{64}; Path=\/; Secure; HttpOnly; SameSite=Lax; Max-Age=15552000$/,
+      );
+      return cookies[1]?.split(';')[0] ?? '';
+    };
+    const known = await signInOnce('editor@example.com');
+    const ofAnother = await signInOnce('viewer@example.com');
+    for (let place = 1; place <= 20; place += 1) {
+      clientAddress = `198.51.100.${String(place)}`;
+      await askForLink();
+    }
+    mails = [];
+    clientAddress = '192.0.2.50';
+
+    const madeUp = known.replace(/\.[\da-f]/, (start) => (start === '.0' ? '.1' : '.0'));
+    for (const cookie of ['', ofAnother, madeUp]) await askForLink('editor@example.com', cookie);
+    expect(mails).toEqual([]);
+    clientAddress = '192.0.2.51';
+    for (let count = 1; count <= 5; count += 1) await askForLink('editor@example.com', known);
+    expect(mails).toHaveLength(5);
+    // Those are all it has, also from elsewhere.
+    clientAddress = '192.0.2.52';
+    await askForLink('editor@example.com', known);
+    expect(mails).toHaveLength(5);
+  });
+
   it('gives the browser a cookie that no script and no other host can read', async () => {
     const answer = await send('/sign-in/emailLink', '', { email: 'editor@example.com' });
 

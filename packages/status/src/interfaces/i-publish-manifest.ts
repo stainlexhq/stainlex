@@ -32,8 +32,8 @@ export interface IPublishManifest {
   images: string[];
   /**
    * The files that left `files` or `images` and are still in the store, with the time they left, in milliseconds since 1970.
-   * A stopped delete is finished from it, and an asset or a `site/<hash>.json` stays for a day longer.
-   * The time is 0 for a model that held a deleted incident, which goes at once.
+   * A stopped delete is finished from it, and an asset stays for a day longer.
+   * The time is 0 for a `site/<hash>.json` that the admin replaced: it goes at once, as it may hold a text that was corrected.
    */
   dropped: Record<string, number>;
 }

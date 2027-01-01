@@ -1,4 +1,3 @@
-import { withdrawPostmortemAction } from '../constants/withdraw-postmortem-action.constant.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import type { IOldFiles } from '../interfaces/i-old-files.js';
 import type { IPublishManifest } from '../interfaces/i-publish-manifest.js';
@@ -19,14 +18,6 @@ const longestMonthMs = (31 * 24 + 1) * 3_600_000;
 /** An incident that was changed. */
 interface IChangedIncidentRow {
   id: string;
-  /** Whether its postmortem was taken back. */
-  isTextWithdrawn: 0 | 1;
-}
-
-/** What was done to incidents since the published edition. */
-interface IChangedIncidents extends Pick<IOldFiles, 'isTextWithdrawn'> {
-  /** Those that were changed or deleted. */
-  changedIds: ReadonlySet<string>;
 }
 
 /**
@@ -62,10 +53,7 @@ export class OldFileService {
   async resolveOldFiles(start: IPublishStart, model: ISiteModel): Promise<IOldFiles> {
     const manifest = start.state.manifest;
     const publishedFiles = selectOldFiles(manifest?.files ?? {});
-    const { changedIds, isTextWithdrawn } = await this.readChangedIncidents(
-      start.content,
-      readTrustedRevision(start),
-    );
+    const changedIds = await this.readChangedIncidents(start.content, readTrustedRevision(start));
     const lostKeys = new Set(start.changedKeys.filter(isOldFileKey));
     const isAsItWas =
       manifest !== null &&
@@ -73,7 +61,7 @@ export class OldFileService {
       lostKeys.size === 0 &&
       !hasOldOpenEvent(model, start.content.days);
     if (isAsItWas) {
-      return { files: [], keptFiles: publishedFiles, isChanged: false, isTextWithdrawn };
+      return { files: [], keptFiles: publishedFiles, isChanged: false };
     }
 
     const events = this.mapper.mapEvents(await this.rows.readHistory(start.content.rows));
@@ -97,29 +85,22 @@ export class OldFileService {
     const isChanged =
       files.some(({ key, sha256 }) => publishedFiles[key]?.sha256 !== sha256) ||
       !Object.keys(publishedFiles).every(isKept);
-    return {
-      files,
-      keptFiles: selectFiles(publishedFiles, isKept),
-      ...{ isChanged, isTextWithdrawn },
-    };
+    return { files, keptFiles: selectFiles(publishedFiles, isKept), isChanged };
   }
 
   /** Reads which incidents changed, or were deleted, since the revision that is public. */
   private async readChangedIncidents(
     { rows: { page } }: IPublishStart['content'],
     publishedRevision: number,
-  ): Promise<IChangedIncidents> {
+  ): Promise<ReadonlySet<string>> {
     const { id: pageId, revision } = page;
-    if (revision === publishedRevision) return { changedIds: new Set(), isTextWithdrawn: false };
+    if (revision === publishedRevision) return new Set();
     const rows = await this.reader.readAll<IChangedIncidentRow>({
-      sql: `SELECT targetId AS id, MAX(action = ?4) AS isTextWithdrawn FROM change
-  WHERE pageId = ?1 AND targetKind = ?2 AND json_extract(detailJson, '$.revision') > ?3 GROUP BY targetId`,
-      values: [pageId, ChangeTargetKind.incident, publishedRevision, withdrawPostmortemAction],
+      sql: `SELECT DISTINCT targetId AS id FROM change
+  WHERE pageId = ?1 AND targetKind = ?2 AND json_extract(detailJson, '$.revision') > ?3`,
+      values: [pageId, ChangeTargetKind.incident, publishedRevision],
     });
-    return {
-      changedIds: new Set(rows.map(({ id }) => id)),
-      isTextWithdrawn: rows.some((row) => row.isTextWithdrawn === 1),
-    };
+    return new Set(rows.map(({ id }) => id));
   }
 }
 

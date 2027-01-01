@@ -236,9 +236,10 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
    front page and `summary.json`.
 5. **Commit:** write `publish.json` with the next serial number, **only if its entity tag is still the one read in step
    1**.
-6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, and after that or a postmortem that was taken back every older
-   `site/<hash>.json`, since those still hold it; after any other change old models and old assets after a day; and
-   emergency files that are taken in. A model that was never committed goes too, but only when it is more than a day old,
+6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, and every older `site/<hash>.json` at once,
+   since a corrected or deleted text is still in it; old assets after a day; and emergency files that are taken in. Whoever reads
+   the model finds the newer `publish.json` when it is gone; a command that reads the public address waits 31 seconds for it, as
+   long as a CDN may keep the older one. The command line leaves the model it replaces to the admin, as it only adds to the page. A model that was never committed goes too, but only when it is more than a day old,
    so that a slow laptop never loses its own.
 7. **Confirm:** write `live.json`, with the serial number and the time.
 

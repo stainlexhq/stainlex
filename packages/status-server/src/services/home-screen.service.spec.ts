@@ -330,7 +330,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
       ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
       guardedFetch: new FakeGuardedFetch(),
       publicUrl: 'https://status.example.com',
-      restoreCatchUp: { prepare: () => Promise.resolve(true) },
+      restoreCatchUp: { prepare: () => Promise.resolve(true), drainReports: () => [] },
       isEmergencyFile: emergencyValidators.emergencyFile,
       backups: { files: new InMemoryPublishTarget(), useCopy: (use) => database.useCopy(use) },
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },

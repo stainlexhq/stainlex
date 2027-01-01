@@ -180,21 +180,18 @@ describe('PostmortemService (F50, task 1804)', () => {
     expect(await readApiStates()).toEqual(['postmortem', 'postmortem']);
   });
 
-  it('takes a postmortem back from every public file at once, also from the older models', async () => {
+  it('takes a postmortem back from every public file at once, also from the model', async () => {
     const { postmortems } = content;
     const missing = { refusal: ChangeRefusal.postmortemMissing };
     await expect(postmortems.withdraw(next(), incidentId)).rejects.toMatchObject(missing);
     await say(IncidentState.resolved);
     await postmortems.publish(next(), incidentId, text);
     await publish();
-    // A later edition leaves the model before it in the store for a day, and that one has the text too.
-    await content.incidents.change(next(), incidentId, { name: 'The queue was full' });
-    await publish();
     const listTraces = async (): Promise<string[]> =>
       [...(await readFiles(rig.target, () => true)).entries()].flatMap(([key, file]) =>
         file.includes('A queue filled up') ? [key] : [],
       );
-    expect((await listTraces()).filter((key) => key.startsWith('site/'))).toHaveLength(2);
+    expect((await listTraces()).filter((key) => key.startsWith('site/'))).toHaveLength(1);
 
     const request = next();
     const change = await postmortems.withdraw(request, incidentId);
