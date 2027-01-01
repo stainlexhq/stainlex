@@ -110,6 +110,13 @@ export interface ISandboxLimits {
   requestMilliseconds: number;
   resultCharacters: number;
   heapMegabytes: number;
+  processMegabytes: number;
+}
+
+/** What is told of a process's memory, as `memory-watch.ts` declares it. */
+export interface IMemoryListener {
+  onReading: (megabytes: number) => void;
+  onEnd: () => void;
 }
 
 /** An option an HTTP caller set, as far as the tool reads `ClientOption` of `caller.ts`. */
@@ -144,6 +151,7 @@ export interface ICodeModules {
     parts?: ICodeToolParts,
   ) => ICodeTool;
   runSandbox: (run: ICodeRun, start?: StartProcess) => Promise<ICodeResult>;
+  watchMemory: (pid: number, listener: IMemoryListener, platform?: NodeJS.Platform) => () => void;
   openCodeGate: (options: {
     client: IPetstoreClient;
     policy: ICallPolicy;
@@ -192,6 +200,7 @@ export function loadCodeModules(serverDirectory: string): ICodeModules {
     'server-settings',
     'secret-mask',
     'token-watch',
+    'memory-watch',
   ];
   return Object.assign({}, ...names.map((name) => load(`./${name}.js`) as object)) as ICodeModules;
 }

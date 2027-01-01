@@ -124,6 +124,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/log-redaction.ts',
       'packages/mcp-server/src/logger.ts',
       'packages/mcp-server/src/mcp-tool.ts',
+      'packages/mcp-server/src/memory-watch.ts',
       'packages/mcp-server/src/methods-resolver.ts',
       'packages/mcp-server/src/oauth-resource.ts',
       'packages/mcp-server/src/options.ts',

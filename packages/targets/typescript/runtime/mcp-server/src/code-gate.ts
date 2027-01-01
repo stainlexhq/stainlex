@@ -106,7 +106,8 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
       const form = await forms.read(response, target.httpMethod, readBodyHeaders(outgoing));
-      // The client may have fetched a token for that, and the run or the request may be over since. Nobody waits for the answer then.
+      // The client may have fetched a token for that, and the run or the request may be over since. Nobody waits for the
+      // answer then.
       if (isClosed || response.writableEnded || response.destroyed) {
         return;
       }
