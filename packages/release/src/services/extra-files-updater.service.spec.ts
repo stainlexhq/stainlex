@@ -91,7 +91,9 @@ describe('ExtraFilesUpdaterService', () => {
       code: 'Release/ExtraFileNotUpdated',
       severity: DiagnosticSeverity.warning,
     });
-    expect(collector.list()[0]?.message).toContain("'README.md'");
+    expect(collector.list()[0]?.message).toBe(
+      "'README.md' is listed in extra-files but has no 'version' marker line or 'version' block, so its version is left unchanged, as release-please does.",
+    );
   });
 
   it.each([

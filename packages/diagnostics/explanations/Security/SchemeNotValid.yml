@@ -1,0 +1,84 @@
+whatHappened: >-
+  A way to sign in to your API is described incompletely, in the OpenAPI file or in the config. stainlex can't
+  use that security scheme and leaves it out.
+causes:
+  - >-
+    A scheme with `type: apiKey` has no `name`, or its `in` is not `header`, `query` or `cookie`. The `name`
+    is that of the header, query parameter or cookie, such as `X-Api-Key`.
+  - >-
+    A scheme with `type: http` has no `scheme`. Write `scheme: bearer` or `scheme: basic`.
+  - >-
+    The `type` is missing or wrong, such as `type: bearer`. Possible are `apiKey`, `http`, `oauth2`,
+    `openIdConnect` and `mutualTLS`.
+  - >-
+    A scheme with `type: oauth2` has no `flows`, or its `clientCredentials` flow has no `tokenUrl`.
+  - >-
+    The scheme is a `$ref` that leads nowhere or back to itself.
+  - >-
+    An entry under `security_schemes` in the config has no `type`. Then it may only hold `x-stainless-auth`,
+    and its other keys are ignored.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        security:
+          - BearerAuth: []
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+        components:
+          securitySchemes:
+            BearerAuth: { type: http, scheme: bearer }
+            AdminKey: { type: apiKey, in: header }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        client_settings:
+          opts:
+            api_key:
+              type: string
+              read_env: PET_STORE_API_KEY
+              auth: { security_scheme: BearerAuth }
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+  message: >-
+    The security scheme AdminKey is skipped: an apiKey scheme needs a name and an in of header, query, cookie.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        security:
+          - BearerAuth: []
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+        components:
+          securitySchemes:
+            BearerAuth: { type: http, scheme: bearer }
+            AdminKey: { type: apiKey, in: header, name: X-Admin-Key }
+ignoring: >-
+  Yes, if nothing uses the scheme, as in the example. It is a warning and does not fail the run. But you can
+  then just as well delete the scheme. If an endpoint or an option of the client uses it, do not ignore it:
+  the SDK can't send that key or token. You then also get the error `Security/SchemeNotFound` at the places
+  that name the scheme. Correct the scheme first, and those errors go away too.
+related:
+  Security/SchemeNotFound: >-
+    Something names a scheme that does not exist, or that was left out because of this warning.
+  Security/MissingConfiguration: >-
+    There are schemes, but neither the OpenAPI file nor the config says which one the endpoints use.

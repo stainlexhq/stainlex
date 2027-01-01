@@ -1,0 +1,81 @@
+whatHappened: >-
+  A method in your config names an endpoint that the OpenAPI file does not have. stainlex leaves that
+  method out of the SDK and builds the rest.
+causes:
+  - >-
+    The path was changed in the OpenAPI file, for example from `/pet` to `/pets`, and the config still
+    has the old one.
+  - >-
+    The path parameter is spelled differently. `/pets/{petId}` and `/pets/{pet_id}` are two different
+    paths here, because the text has to match exactly. A slash at the end counts too.
+  - >-
+    The verb is wrong: the path exists, but with `put` and not with `patch`.
+  - >-
+    The config has a prefix such as `/v1` that the OpenAPI file keeps in `servers`, or the other way
+    round. Copy the path as it stands under `paths`.
+  - >-
+    stainlex read another OpenAPI file than you think, such as an older copy that `openapi_spec` in
+    `.stainlex/workspace.json` names. Run `stainlex lint --spec openapi.yml` to name the file yourself.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+              retrieve: get /pet/{pet_id}
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '204': { description: No such pet. }
+  message: get /pet/{pet_id} is not an endpoint in the spec.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+              retrieve: get /pets/{pet_id}
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Only when you know that the endpoint is missing and do not need the method for now. The SDK is still
+  written, but without the method, so code that calls it stops compiling after an update. The run ends
+  with exit code 1 until you correct the line, remove it or ignore the code. If no method at all is
+  left, nothing is built. An entry in `unspecified_endpoints` raises this error too; there it changes
+  nothing in the SDK, and you can delete the entry.
+related:
+  Endpoint/NotConfigured: >-
+    The opposite: the OpenAPI file has an endpoint that no method in the config uses. After a renamed
+    path you often see both, one for the old path and one for the new.
+  Endpoint/NotHttp: >-
+    The text is not an endpoint at all, for example because the verb is in capitals (`GET /pets`).
+  Endpoint/IsIgnored: >-
+    The endpoint exists, and you left it out on purpose with `unspecified_endpoints`.

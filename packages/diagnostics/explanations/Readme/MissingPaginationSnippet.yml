@@ -1,0 +1,139 @@
+whatHappened: >-
+  Your SDK has a method that returns pages, but the config names no example of one for the README. The SDK
+  itself is complete; its README does not show how to go through the pages.
+causes:
+  - >-
+    `readme.example_requests` has `default` and perhaps `headline`, but no `pagination`. This is usual when
+    paging was added to the config later than the README examples.
+  - >-
+    The config has no `readme` section at all.
+  - >-
+    You did not know that a method pages. A method called `list`, or with a name that begins with `list_`,
+    takes a fitting scheme from `pagination` by itself, without `paginated: true`.
+  - >-
+    The key is there, but with a typing mistake. Then you also get `Config/NotYetHonoured` errors for the
+    keys below it.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        pagination:
+          - name: token_page
+            type: cursor
+            request:
+              page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_param
+            response:
+              items:
+                type: array
+                items: {}
+                x-stainless-pagination-property:
+                  purpose: items
+              next_page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_field
+        readme:
+          example_requests:
+            default: { type: request, endpoint: get /pets, params: {} }
+            headline: { type: request, endpoint: get /pets, params: {} }
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - { name: page_token, in: query, schema: { type: string } }
+              responses:
+                '200':
+                  description: One page of pets.
+                  content:
+                    application/json:
+                      schema:
+                        type: object
+                        required: [items]
+                        properties:
+                          items:
+                            type: array
+                            items: { $ref: '#/components/schemas/Pet' }
+                          next_page_token: { type: string }
+        components:
+          schemas:
+            Pet:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+  message: >-
+    The SDK has paginated methods, but readme.example_requests.pagination is not set, so the README shows no
+    pagination call.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        pagination:
+          - name: token_page
+            type: cursor
+            request:
+              page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_param
+            response:
+              items:
+                type: array
+                items: {}
+                x-stainless-pagination-property:
+                  purpose: items
+              next_page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_field
+        readme:
+          example_requests:
+            default: { type: request, endpoint: get /pets, params: {} }
+            headline: { type: request, endpoint: get /pets, params: {} }
+            pagination: { type: request, endpoint: get /pets, params: {} }
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Yes, if you can do without the example. It is a warning, the run still passes, and the methods of the SDK
+  are the same. The fix is one line: name the endpoint of a method that pages, and under `params` the
+  parameters that the example has to show. If a list should not page at all, write `paginated: false` at the
+  method.
+related:
+  ReadmeExample/MethodNotPaginated: >-
+    The example is set, but its endpoint belongs to a method that does not page.
+  Readme/MissingStreamingSnippet: >-
+    The same for methods that stream their response. The key is `readme.example_requests.streaming`.
+  Config/KeyNotApplicable: >-
+    The opposite: the README has a pagination example, and no method of the SDK pages.

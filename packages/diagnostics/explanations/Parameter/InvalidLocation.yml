@@ -1,0 +1,78 @@
+whatHappened: >-
+  A parameter in your OpenAPI file has an `in` that OpenAPI 3 does not know, or has none. stainlex leaves
+  the parameter out, so the method in your SDK cannot send it.
+causes:
+  - >-
+    `in: body` or `in: formData` is left from Swagger 2. In OpenAPI 3 the body is not a parameter any more:
+    it has its own key, `requestBody`.
+  - >-
+    The file says `openapi: 3.0.3`, but parts of it were copied from a Swagger 2 file. stainlex converts
+    such a file only when it says `swagger: '2.0'` at the top.
+  - >-
+    `in` is missing. The message then says that the parameter has no in.
+  - >-
+    The value has a typing mistake or a capital letter, such as `Query` or `headers`. Only `path`, `query`,
+    `header` and `cookie` are valid.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.0.3
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            post:
+              parameters:
+                - name: pet
+                  in: body
+                  schema:
+                    type: object
+                    properties:
+                      name: { type: string }
+              responses:
+                '204': { description: Created. }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              create: post /pets
+        targets:
+          typescript:
+            package_name: pet-store
+  message: >-
+    Parameter pet has in: body, which is not path, query, header or cookie, so it is ignored.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.0.3
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        name: { type: string }
+              responses:
+                '204': { description: Created. }
+ignoring: >-
+  No, unless nobody needs the parameter. It is only a warning, so the run passes and the SDK is built, but
+  the method takes too few arguments. In the example above, `create` could not send the new pet at all.
+  Correct `in`, or move the body to `requestBody`. If the parameter should not exist, delete it.
+related:
+  Parameter/MissingName: >-
+    The parameter has no `name`. It is left out in the same way.
+  Parameter/NotFound: >-
+    `positional_params` in the config names a parameter that the method does not have. You get this too when
+    the list names the parameter that was left out.
+  OAS/Swagger2Upgraded: >-
+    The file is a real Swagger 2 file, and stainlex converted it, with its body parameters.

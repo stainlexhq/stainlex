@@ -153,7 +153,9 @@ describe('DenoSetupService (R2, task 1114)', () => {
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual([
       'Monitor/DenoPlatformUnsupported',
     ]);
-    expect(outcome.diagnostics[0]?.message).toContain('linux-arm64');
+    expect(outcome.diagnostics[0]?.message).toBe(
+      `Deno ${denoPins.version} is not pinned for linux-arm64; the pinned platforms are win32-x64, linux-x64, darwin-arm64, darwin-x64.`,
+    );
     expect(outcome.fetchedUrls).toEqual([]);
     expect(handle.listRecordedRequests()).toHaveLength(0);
   });

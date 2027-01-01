@@ -1,0 +1,54 @@
+whatHappened: >-
+  You ran stainlex with `--verbose`, and this note tells you which config file it reads and how it found
+  that file. Nothing is wrong.
+causes:
+  - >-
+    The command has `--verbose`. Without it, this note is never written.
+  - >-
+    The note ends with `--config` when you named the file on the command line. That always wins.
+  - >-
+    It ends with `the workspace file's stainless_config` when `.stainlex/workspace.json` names the file.
+    The path in there counts from the folder of the workspace file.
+  - >-
+    It ends with `the current-directory stainlex.yml` when neither of the two names a file, and stainlex
+    took the `stainlex.yml` of the folder you are in.
+example:
+  broken:
+    command: stainlex lint --verbose
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: The config file stainlex.yml was found by the current-directory stainlex.yml.
+  fixed:
+    command: stainlex lint
+ignoring: >-
+  Yes. It is a note and does not fail a run, unless you also pass `--fail-on note`. In that case leave
+  `--verbose` out. Read the note when a change in your config seems to have no effect: if it names another
+  file than the one you edit, pass the right one with `--config`, or correct `stainless_config` in the
+  workspace file. The path in the note counts from the root of the project.
+related:
+  Config/EditionsResolved: >-
+    The other note that `--verbose` adds. It names the editions in use, not the file.
+  Migration/NotMigrated: >-
+    The file was found, but it still has its Stainless name.
+  Migration/LeftoverStainlessFile: >-
+    stainlex reads your `stainlex.yml`, and an old Stainless file still lies beside it, unused.

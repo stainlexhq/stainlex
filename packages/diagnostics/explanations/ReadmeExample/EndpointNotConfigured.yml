@@ -1,0 +1,84 @@
+whatHappened: >-
+  An example for the README in your config calls an endpoint that no method of the SDK uses. stainlex can't
+  write that example, so the README is made without the call.
+causes:
+  - >-
+    The path or the verb under `endpoint` is not the same as in the method under `resources`. `/pet` is not
+    `/pets`, and a parameter in the path needs the same name in both places.
+  - >-
+    The endpoint is in your OpenAPI file, but no method in the config uses it. Add a method under `resources`,
+    or take another endpoint for the example.
+  - >-
+    The method was removed from the config, and the example under `readme` was forgotten.
+  - >-
+    An SDK leaves the method out, because the method has `skip` or `only`. The message then names the method
+    and the target.
+  - >-
+    An example such as `pagination` has no `endpoint`, and there is no `default` example it could take one
+    from.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pet
+              params: {}
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: >-
+    The README example endpoint 'get /pet' is not a configured method, so the README has no example call.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pets
+              params: {}
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Only for a while. The methods of the SDK are not affected, and `stainlex build` still writes it. But without
+  the `default` example the README shows how to create the client and not how to call your API. The run also
+  ends with exit code 1, so a CI job stops. If you do not want an example, delete the entry under
+  `example_requests`.
+related:
+  Endpoint/NotFound: >-
+    A method under `resources`, and not an example, names an endpoint that is not in the OpenAPI file.
+  ReadmeExample/MissingParam: >-
+    The endpoint is right, but the example does not give a value that the method needs.
+  ReadmeExample/MethodSkipped: >-
+    `--skip-unsupported` left the method out of one SDK, and its README calls another method if it can.

@@ -1,0 +1,70 @@
+whatHappened: >-
+  Your config has a key in a second place where stainlex also accepts it. The value is used, and this
+  note tells you where the key belongs.
+causes:
+  - >-
+    `prefer_title_over_refnames` stands under `settings` and not at the top level. Today this is the only
+    key that raises the note. The Stainless docs once named the key without saying where it goes, so
+    it is easy to put it with the other settings.
+  - >-
+    `stainlex init` took over a `stainless.yml` that was written like this. It copies the key to where it
+    was and does not move it.
+  - >-
+    The key stands in both places. Then the one at the top level wins, and the message says so.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        settings:
+          prefer_title_over_refnames: false
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: >-
+    settings.prefer_title_over_refnames is read as prefer_title_over_refnames, its documented placement.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        prefer_title_over_refnames: false
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Yes, as long as the key stands in one place only. It is a note: it does not fail the run, and the SDK
+  is the same in both places. Move the key, but do not delete it. From edition `2026-02-23` on, the types
+  in a union are named after the `title` of their schema, and `false` keeps the names from
+  `components/schemas`. Without the key, a type such as `Email` can become `MailAddress`, and the code of
+  your users breaks.
+related:
+  Config/UndocumentedKey: >-
+    stainlex does not know the key in this place, and it has no effect there. A misplaced key normally
+    gives this warning.
+  Migration/NotMigrated: >-
+    The whole file still has its Stainless name, `stainless.yml`. Nothing is wrong with a single key.

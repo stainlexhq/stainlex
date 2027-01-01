@@ -1,0 +1,73 @@
+whatHappened: >-
+  Two operations in your OpenAPI file have the same value in `x-stainless-method`. The first one gets the
+  method, and the second one is left out of the SDK.
+causes:
+  - >-
+    An operation was copied to start a new one, and the extension was copied with it.
+  - >-
+    A new version of an endpoint, such as `/v2/pets`, was added beside the old one, and both say
+    `pets.list`.
+  - >-
+    One path has several verbs, and two of them carry the same name, for example `pets.update` on both `put`
+    and `patch`.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets: {}
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              x-stainless-method: pets.list
+              responses:
+                '204': { description: No pets. }
+          /pets/search:
+            get:
+              x-stainless-method: pets.list
+              responses:
+                '204': { description: No match. }
+  message: >-
+    x-stainless-method pets.list is already on an earlier operation, so this one is skipped.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              x-stainless-method: pets.list
+              responses:
+                '204': { description: No pets. }
+          /pets/search:
+            get:
+              x-stainless-method: pets.search
+              responses:
+                '204': { description: No match. }
+ignoring: >-
+  Only when you do not want the second endpoint in the SDK. It is a warning, so the run passes, and your users
+  simply miss a method. Of two paths, the one that stands first in the OpenAPI file is kept: if somebody sorts
+  the file, the same method can suddenly call the other endpoint. On one path the order in the file does not
+  count, and `put` always wins over `patch`. So give each operation its own name, or remove the extension from
+  the one that you do not need.
+related:
+  Method/XStainlessAlreadyConfigured: >-
+    The config already has this method or this endpoint. The config wins, and the extension is ignored.
+  Method/XStainlessInvalid: >-
+    The value names a resource that the config does not have, or gives the method the
+    name of a resource beside it.
+  Endpoint/NotConfigured: >-
+    You see this note for the second operation as well, because no method uses it.

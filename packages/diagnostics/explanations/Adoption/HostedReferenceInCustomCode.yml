@@ -1,0 +1,61 @@
+whatHappened: >-
+  `stainlex adopt` found a line under `.github/` in your SDK repository that still names the hosted
+  Stainless service. You or your team added that line, so stainlex does not change it, and the adoption
+  stops before its commit.
+causes:
+  - >-
+    A workflow of your own reads the secret that holds the API key for Stainless.
+  - >-
+    A workflow names the GitHub organisation in which Stainless kept the staging copies of SDKs.
+  - >-
+    A workflow installs a preview package from the download server of Stainless.
+  - >-
+    A workflow checks whether a commit or a pull request comes from the GitHub bot of Stainless.
+  - >-
+    You added such a line to a workflow that Stainless had generated. A line that Stainless wrote is
+    replaced, but yours counts as your own code. A comment counts too, and capitals make no difference.
+example:
+  broken:
+    command: stainlex adopt ../pet-store-node --frozen-at 2026-12-01T00:00:00Z
+    files:
+      .github/workflows/sync.yml: |
+        name: sync
+        on: push
+        env:
+          KEY: ${{ secrets.<hosted name> }}
+        jobs:
+          sync:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - run: ./scripts/sync
+  message: >-
+    .github/workflows/sync.yml:4 names a hosted Stainless identifier in custom code outside the generated
+    tree, which adoption may not rewrite.
+  fixed:
+    files:
+      .github/workflows/sync.yml: |
+        name: sync
+        on: push
+        jobs:
+          sync:
+            runs-on: ubuntu-latest
+            steps:
+              - uses: actions/checkout@v4
+              - run: ./scripts/sync
+  provenBy: packages/migrate/src/services/adoption-workflow-scan.service.spec.ts
+ignoring: >-
+  You cannot ignore it: `stainlex adopt` takes no exception for this code. It is an error, and as long as it
+  is there, nothing is committed or pushed. The message gives the file and the line, but not the name it
+  found. In the example above, `<hosted name>` stands for it. Remove the line, or the whole workflow when it
+  only served Stainless. Commit that on the branch where your own code is, such as `next`, and run `stainlex
+  adopt` again. Other folders and the changelog are not searched.
+related:
+  Adoption/StainlessBotActive: >-
+    The bot of Stainless still writes to the repository after the date in `--frozen-at`. That is about its
+    commits, not about your workflows.
+  Migration/HostedServiceKey: >-
+    A note about a setting for the hosted service in your config or in the inputs of the GitHub Action. It
+    is accepted and has no effect.
+  Adoption/CustomCodeChanged: >-
+    Your own code is not the same after the adoption as it was before.

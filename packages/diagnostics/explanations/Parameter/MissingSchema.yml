@@ -1,0 +1,70 @@
+whatHappened: >-
+  A parameter in your OpenAPI file does not say what type it has. stainlex keeps it in the SDK and makes it a
+  string.
+causes:
+  - >-
+    `type` stands directly in the parameter, as in `{ name: limit, in: query, type: integer }`. That is how
+    Swagger 2.0 wrote it. In OpenAPI 3 the type belongs under `schema`.
+  - >-
+    The same with `enum`, `default` or `format` beside `name`. They belong under `schema` too.
+  - >-
+    The parameter only has a `name`, an `in` and a `description`, and nobody added a type.
+  - >-
+    The parameter uses `content` in place of `schema`, and the media type under it is empty. Then the message
+    says that the content of the parameter has no schema.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - name: limit
+                  in: query
+                  type: integer
+              responses:
+                '204': { description: No pets. }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+  message: Parameter limit has no schema, so it is typed string.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - name: limit
+                  in: query
+                  schema: { type: integer }
+              responses:
+                '204': { description: No pets. }
+ignoring: >-
+  Yes, if the parameter really is a string. It is a warning and does not fail the run. Still, add
+  `schema: { type: string }`, and the warning is gone for good. If the parameter is a number, a boolean or a
+  list, correct it before you publish the SDK. Until then users have to write `limit: '10'`, because
+  `limit: 10` does not compile in TypeScript. Once they do that, a later change to a number breaks their code.
+related:
+  Parameter/MissingName: >-
+    The parameter has no `name`. stainlex can't send it then and leaves it out of the SDK.
+  Parameter/InvalidLocation: >-
+    The key `in` is missing or is not `path`, `query`, `header` or `cookie`. The parameter is left out.
+  Schema/TypeMissing: >-
+    The schema of a response is missing, not that of a parameter.

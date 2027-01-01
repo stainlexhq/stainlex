@@ -1,0 +1,129 @@
+whatHappened: >-
+  Two types in your SDK would get the same name. stainlex gives one of them another name, usually with a
+  number, such as `Tag2`. The message says which one.
+causes:
+  - >-
+    A schema has two properties that lead to one name. The type for an entry of a list is named in the
+    singular, so `tag` and `tags` both give `Tag`.
+  - >-
+    An object holds a property with its own name, such as an `address` inside an `address`.
+  - >-
+    A model has the name that the class of a resource already has.
+  - >-
+    Two methods give the same name for their parameters or for their response, for example `PetListParams`.
+  - >-
+    You ran `stainlex init`, and two endpoints would become methods of the same name in one resource.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '200':
+                  description: A pet.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Pet' }
+        components:
+          schemas:
+            Pet:
+              type: object
+              properties:
+                tag:
+                  type: object
+                  properties:
+                    chip_number: { type: string }
+                tags:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      label: { type: string }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              retrieve: get /pets/{pet_id}
+        targets:
+          typescript:
+            package_name: pet-store
+  message: >-
+    The nested type Pet.Tag would have the name of a sibling, so it is named Tag2.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '200':
+                  description: A pet.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Pet' }
+        components:
+          schemas:
+            Pet:
+              type: object
+              properties:
+                tag:
+                  type: object
+                  properties:
+                    chip_number: { type: string }
+                tags:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/PetLabel'
+            PetLabel:
+              type: object
+              properties:
+                label: { type: string }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+              pet_label: '#/components/schemas/PetLabel'
+            methods:
+              retrieve: get /pets/{pet_id}
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  You can, when the name does not matter to you. It is a warning, and the SDK works. The danger comes later:
+  the number depends on the order in the OpenAPI file. If the two properties change places, the names change
+  places too, and code that uses them no longer compiles. So it is best to choose a name before the first
+  release. For a nested object, move it to `components/schemas` and declare it as a model, as in the
+  corrected example. For a model or a method, rename it in the config.
+related:
+  Model/DuplicateName: >-
+    Two models that you declared yourself have one name. stainlex does not add a number to these; the later
+    one is left out with an error.
+  Model/GeneratedNameClash: >-
+    The name that stainlex gives to the parameters or the response of a method is also the name of a model
+    that you declared. That is an error.
+  Resource/HasConflict: >-
+    A method and a resource beside it have the same name, and neither is built.

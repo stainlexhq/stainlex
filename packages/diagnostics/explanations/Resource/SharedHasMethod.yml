@@ -1,0 +1,78 @@
+whatHappened: >-
+  Your config has a method under `$shared`. This resource holds only models that several resources use
+  together, so stainlex does not build the method.
+causes:
+  - >-
+    An endpoint belongs to no resource in particular, such as a status or a ping, and `$shared` looked like
+    the place for it. The right place is `$client`: a method there is called on the client itself, as in
+    `client.getStatus()`.
+  - >-
+    A whole resource was moved to `$shared` because its models are used everywhere, and its `methods` moved
+    with it.
+  - >-
+    The resource that owns the methods has lost its own line, for example in a merge, and its `methods` now
+    belong to the `$shared` above it.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          $shared:
+            methods:
+              get_status: get /status
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /status:
+            get:
+              responses:
+                '204': { description: The API is up. }
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: >-
+    $shared holds models only, so its method get_status is not generated.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          $client:
+            methods:
+              get_status: get /status
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  No. It is an error, so the run ends with exit code 1. If you ignore the code, the run passes, but the SDK
+  still has no such method. There is one error for each method under `$shared`. Move each of them to a
+  resource or to `$client`. The models can stay where they are.
+related:
+  Config/KeyNotApplicable: >-
+    Another key under `$shared` or `$client` that can have no effect there.
+  Resource/HasConflict: >-
+    The method is in a valid place, but a resource beside it has the same name. This can happen after a move
+    to `$client`, where the names beside it are your top-level resources.
+  Endpoint/NotConfigured: >-
+    You see this note beside the error: the endpoint of the method counts as not used.

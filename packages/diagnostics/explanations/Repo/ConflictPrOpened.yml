@@ -1,0 +1,47 @@
+whatHappened: >-
+  The new version of your SDK does not fit the code you added yourself. stainlex does not guess which one is
+  right. It put the conflict on two branches for you to solve, and your own branch stays as it is until then.
+causes:
+  - >-
+    You changed a generated file by hand, and the new version changes the same lines or the lines next to
+    them.
+  - >-
+    The new version removes or renames something that your own code uses. Git merges that without a conflict,
+    but the result does not pass the type check. The message then says that it merges cleanly but breaks the
+    type check of custom code.
+example:
+  broken:
+    command: stainlex build --integrate --push
+    files:
+      src/api.ts: |
+        <<<<<<< HEAD
+        export const timeout = 30; // changed by hand
+        =======
+        export const timeout = 90;
+        >>>>>>> generated--merge-conflict
+  message: >-
+    Generated commit … conflicts with custom code on 'next' in src/api.ts; a review from
+    'generated--merge-conflict' into 'integrated--merge-conflict' is open…, and integration is paused until it
+    merges.
+  fixed:
+    command: stainlex build --integrate --resume --push
+    files:
+      src/api.ts: |
+        export const timeout = 30; // changed by hand
+  provenBy: packages/repo/src/services/integration-chain.service.spec.ts
+ignoring: >-
+  Not for long. It is a warning, and nothing is lost, but new versions no longer reach your branch: each
+  further build waits on the branch `generated`. To solve the conflict, run `git fetch`, then
+  `git switch integrated--merge-conflict` and `git merge generated--merge-conflict`. Correct the files the
+  message names, commit, push the branch, and leave it with `git switch --detach`. Use a merge commit, and
+  change only what the conflict needs. Then run `stainlex build --integrate --resume --push`. It takes over
+  your solution, adds the builds that waited, and deletes both branches. If the stainlex action ran the build,
+  there is also a pull request on GitHub, or a merge request on GitLab, and the message has its address. From
+  the command line there are only the two branches, although the message says that a review is open.
+related:
+  Repo/IntegrationPaused: >-
+    The note of each later build, while the conflict is not solved yet.
+  Repo/SemanticMergeApplied: >-
+    There was a conflict too, but stainlex could solve it itself.
+  Repo/CustomCodeChanged: >-
+    The next thing that can go wrong: the solution of the conflict changed your own code in another place.

@@ -14,10 +14,7 @@ import { GitRepositoryService, hostedStainlessIdentifiers } from '@stainlex/repo
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
-import {
-  hostedReferenceCode,
-  redactedPathSegment,
-} from '../constants/adoption-workflow-scan.constant.js';
+import { redactedPathSegment } from '../constants/adoption-workflow-scan.constant.js';
 import { AdoptionLayoutService } from './adoption-layout.service.js';
 import { AdoptionWorkflowScanService } from './adoption-workflow-scan.service.js';
 import { gitExecutable, SpawnProcessRunner } from './git-process-runner.spec-support.js';
@@ -146,9 +143,11 @@ describe('AdoptionWorkflowScanService', () => {
 
     expect(result.diagnostics).toHaveLength(1);
     const [diagnostic] = result.diagnostics;
-    expect(diagnostic?.code).toBe(hostedReferenceCode);
+    expect(diagnostic?.code).toBe('Adoption/HostedReferenceInCustomCode');
     expect(diagnostic?.severity).toBe(DiagnosticSeverity.error);
-    expect(diagnostic?.message).toContain('.github/workflows/sync.yml:4');
+    expect(diagnostic?.message).toBe(
+      '.github/workflows/sync.yml:4 names a hosted Stainless identifier in custom code outside the generated tree, which adoption may not rewrite.',
+    );
     expect(diagnostic?.message.toLowerCase()).not.toContain(apiKeyName);
     // The generated workflow names it too, and is left to G1; the acceptance check sees both.
     expect(await runAcceptanceCheck(result)).toBe(1);

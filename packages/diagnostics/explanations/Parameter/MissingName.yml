@@ -1,0 +1,69 @@
+whatHappened: >-
+  A parameter in your OpenAPI file has no `name`. stainlex can't send a value without knowing what to call it,
+  so the method in the SDK does not have this parameter.
+causes:
+  - >-
+    The `name` was forgotten. If a program writes your OpenAPI file, correct it there, or the warning is back
+    after the next export.
+  - >-
+    There is a dash too many. In YAML each dash starts a new parameter, so `- in: query` followed by
+    `- name: limit` is two parameters, and neither is complete. The second one gives
+    `Parameter/InvalidLocation`.
+  - >-
+    The key is spelled differently, for example `Name` or `id`. It has to be `name`, in small letters.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - in: query
+                  description: How many pets to return.
+                  schema: { type: integer }
+              responses:
+                '204': { description: No pets. }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+  message: A parameter has no name, so it is ignored.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - name: limit
+                  in: query
+                  description: How many pets to return.
+                  schema: { type: integer }
+              responses:
+                '204': { description: No pets. }
+ignoring: >-
+  Better not, although it is a warning and `stainlex lint` still succeeds. Users of the SDK can't set the
+  parameter, and nothing in the SDK tells them that it exists. For a parameter with `in: path` it is worse:
+  the method then has no value for that part of the path, and the TypeScript SDK does not compile.
+  `stainlex build` stops with `LinterCommandError` and does not write that SDK. The message can't name the
+  parameter, but the line beside it shows where it is in the OpenAPI file.
+related:
+  Parameter/MissingSchema: >-
+    The parameter has a name, but no type. It stays in the SDK, as a string.
+  Parameter/InvalidLocation: >-
+    The key `in` is missing or wrong, and not `name`. That parameter is left out as well.

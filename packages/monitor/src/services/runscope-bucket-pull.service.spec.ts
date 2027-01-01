@@ -159,7 +159,10 @@ describe('RunscopeBucketPullService (F48, task 951)', () => {
       .pull(requestFor(handle.origin, {}))
       .catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(RunscopeTokenMissingException);
-    expect(failure instanceof Error ? failure.message : '').toContain(tokenVariable);
+    expect(failure).toMatchObject({
+      code: 'Monitor/RunscopeTokenMissing',
+      message: 'No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.',
+    });
     expect(handle.listRecordedRequests()).toHaveLength(0);
   });
 

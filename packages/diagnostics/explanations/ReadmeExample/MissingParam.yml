@@ -1,0 +1,89 @@
+whatHappened: >-
+  An example for the README in your config calls a method, but leaves out a value that the method needs. The
+  call would not compile, so stainlex does not write it into the README.
+causes:
+  - >-
+    The endpoint has a parameter in its path, such as `/pets/{pet_id}`, and the example has no value for it
+    under `params`.
+  - >-
+    The method has a required query parameter, header or field in the request body that is not under `params`.
+  - >-
+    The name is spelled differently. Write it as in the OpenAPI file, `pet_id`, and not as in the TypeScript
+    SDK, `petID`. You then also see `ReadmeExample/UnknownProperty` for the wrong name.
+  - >-
+    A parameter became required in the OpenAPI file, and the example is older than that.
+  - >-
+    An example such as `pagination` has its own `params`. They replace those of `default` completely, so
+    repeat the values that are still needed.
+  - >-
+    The `file_uploads` example has no `file_param`, which names the parameter that takes the file. The message
+    then says so.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              retrieve: get /pets/{pet_id}
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pets/{pet_id}
+              params: {}
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '204': { description: No such pet. }
+  message: >-
+    The README example gives no pet_id, which retrieve requires, so the README has no example call.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              retrieve: get /pets/{pet_id}
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pets/{pet_id}
+              params:
+                pet_id: pet_123
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  You can, because it is a note: the run succeeds and the methods of the SDK are complete. But it is easy to
+  overlook what you lose. Without the `default` example the README shows how to create the client, and no call
+  to your API. Any value of the right type will do for the README, such as `pet_123`. There is one note for
+  each missing value.
+related:
+  ReadmeExample/UnknownProperty: >-
+    The opposite: the example has a value that the method does not take. It is left out of the call.
+  ReadmeExample/EndpointNotConfigured: >-
+    The example calls an endpoint that no method in the config uses.
+  ReadmeExample/TypeCheckFailed: >-
+    The value is there, but it has the wrong type, and the example does not compile.

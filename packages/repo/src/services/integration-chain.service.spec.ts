@@ -100,7 +100,9 @@ describe('IntegrationChainService', () => {
       target: 'typescript',
       location: { spec: null, config: null, surface: null },
     });
-    expect(opened?.message).toContain('src/api.ts');
+    expect(opened?.message).toBe(
+      `Generated commit ${conflicting} conflicts with custom code on 'next' in src/api.ts; a review from 'generated--merge-conflict' into 'integrated--merge-conflict' is open, and integration is paused until it merges.`,
+    );
     expect(collector.list()).toHaveLength(1);
     expect(printed.join('\n')).toContain(
       'generated--merge-conflict (to merge) into integrated--merge-conflict',
@@ -195,7 +197,9 @@ describe('IntegrationChainService', () => {
     expect(collector.list()).toMatchObject([
       { code: 'Repo/CustomCodeChanged', severity: DiagnosticSeverity.fatal },
     ]);
-    expect(collector.list()[0]?.message).toContain(customFile[0]);
+    expect(collector.list()[0]?.message).toBe(
+      "The integration changed custom code in src/lib/custom.ts; the local 'generated' and 'next' branches are reset to their previous commits and nothing is pushed. A conflict review resolves conflicts only: move any other change onto 'next'.",
+    );
     expect(git(repositoryPath, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(remotePath, ['rev-parse', 'next'])).toBe(nextBefore);
     expect(git(remotePath, ['rev-parse', 'integrated--merge-conflict'])).toBe(resolution);

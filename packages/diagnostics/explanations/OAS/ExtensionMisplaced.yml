@@ -1,0 +1,90 @@
+whatHappened: >-
+  An `x-stainless-*` extension in your OpenAPI file stands in a place where it has no meaning. stainlex
+  ignores it there, so it does nothing.
+causes:
+  - >-
+    The extension is meant for schemas and stands on an operation. An example is `x-stainless-skip`, written
+    on an operation to leave the endpoint out of the SDK.
+  - >-
+    It stands one level too high or too low, for example on a schema and not on the parameter that holds it.
+    The message lists the places where the extension is valid.
+  - >-
+    It needs a certain kind of schema. `x-stainless-const` needs a `const` or an `enum` with exactly one
+    value, and `x-stainless-variantName` a schema that is an entry of a `oneOf` or `anyOf`.
+  - >-
+    The schema also has an `x-stainless-override-schema`. That one replaces the whole schema, so the
+    extensions beside it and below it are not read. The message then says that you have to move the
+    extension into the override.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+          /pets/reindex:
+            post:
+              x-stainless-skip: true
+              responses:
+                '204': { description: Started. }
+  message: >-
+    x-stainless-skip is not valid on a operation node; valid placements: schema.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        unspecified_endpoints:
+          - post /pets/reindex
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+          /pets/reindex:
+            post:
+              responses:
+                '204': { description: Started. }
+ignoring: >-
+  Not before you know what the extension was meant to do. It is a warning, and the SDK is built as if the
+  extension were not there. That may be harmless, but it may also mean that a type keeps the wrong name, or
+  that something you wanted to hide is in the SDK. Move the extension to a valid place, or delete it if the
+  SDK is fine without it.
+related:
+  OAS/ExtensionShapeInvalid: >-
+    The place is right, but the value is not, for example a text where `true` or `false` belongs.
+  Config/UndocumentedKey: >-
+    No extension has this name, often because of a typing mistake.
+  Config/NotYetHonoured: >-
+    Name, place and value are right, but stainlex does not act on the extension yet.

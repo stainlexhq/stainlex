@@ -1,0 +1,72 @@
+whatHappened: >-
+  The same key stands twice in one block of your config file. stainlex uses the last one and drops the
+  first, with everything under it.
+causes:
+  - >-
+    A resource was added a second time further down the file, often by copy and paste. Two blocks named
+    `pets` under `resources` are not merged: only the methods and models of the second are left.
+  - >-
+    Two branches added the same key in different places, and the merge in git kept both without a conflict.
+  - >-
+    A method or model name is used twice in one resource, for example two lines that begin with `list:`.
+  - >-
+    A whole section, such as `settings` or `targets`, stands at the top of the file and again at the end.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+          pets:
+            methods:
+              create: post /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+            post:
+              responses:
+                '204': { description: Created. }
+  message: resources.pets appears more than once in the same mapping; only the last value is used.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+              create: post /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  No. It is an error, and the run ends with exit code 1. Ignoring it hides the message, but the first
+  block is still dropped. In the example above, the SDK would have `create` and no `list`.
+related:
+  OAS/DuplicateKey: >-
+    The same mistake in the OpenAPI file, not in the config.
+  Model/DuplicateName: >-
+    Two models in different places of the config end up with the same type name. The keys themselves are
+    not repeated in one block.
+  Config/SchemaViolation: >-
+    A key stands once, but its value is not allowed there.

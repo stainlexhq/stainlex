@@ -1,0 +1,47 @@
+whatHappened: >-
+  `stainlex monitor run` ran your checks, but could not save the HTML report. The results are still printed,
+  and only the report file is missing.
+causes:
+  - >-
+    `--report-file` names a folder that exists, such as `reports`. It needs the name of a file, such as
+    `reports/pets.html`.
+  - >-
+    A part of the path is a file and not a folder. With `--report-file reports/pets.html`, a file called
+    `reports` is in the way.
+  - >-
+    You may not write there, for example in a container or a CI job with a read-only disk. Without
+    `--report-file` the report goes to `.stainlex/monitor-report.html`. The state is saved in `.stainlex` too,
+    so you may also see `Monitor/StateUnwritable`.
+  - >-
+    The system refuses the file for another reason, such as a full disk. The end of the message has the
+    reason in the words of the operating system.
+example:
+  broken:
+    command: stainlex monitor run --no-notify --report-file reports
+    files:
+      reports/README.txt: |
+        The reports of the checks.
+      monitors/pets.monitor.yml: |
+        name: pets
+        steps:
+          - request:
+              method: GET
+              url: https://api.example.com/pets
+            assert:
+              - { source: status, is: equals, value: 200 }
+  message: >-
+    The run report file cannot be written: …
+  fixed:
+    command: stainlex monitor run --no-notify --report-file reports/pets.html
+ignoring: >-
+  The results of the checks are right, and the state for the next run is saved. But the command ends with exit
+  code 1 even when every check passed, so a CI job turns red. If you do not need the report, add
+  `--no-report-file`: then nothing is written and the error is gone. You do not have to create the folder of
+  the report yourself, because stainlex does that when it is missing.
+related:
+  Monitor/StateUnwritable: >-
+    The file that could not be saved is the state, which keeps the last result of each check for the next run.
+  Monitor/HistoryUnwritable: >-
+    The run could not be added to the history that `--history` names.
+  Monitor/DashboardUnwritable: >-
+    The pages of the dashboard could not be saved, not the report of this one run.
