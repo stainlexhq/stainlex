@@ -170,6 +170,66 @@ function describeForms(): void {
   });
 }
 
+/** The tests of the time that one request may take. */
+function describeTimeLimit(): void {
+  describe('the time of a request', () => {
+    let usual = 0;
+
+    beforeEach(() => {
+      usual = modules.sandboxLimits.requestMilliseconds;
+      modules.sandboxLimits.requestMilliseconds = 1000;
+    });
+
+    afterEach(() => {
+      modules.sandboxLimits.requestMilliseconds = usual;
+    });
+
+    it('ends a request that the API does not answer in time', async () => {
+      let isBrokenOff = false;
+      petstore.answer = (response): void => {
+        response.on('close', () => (isBrokenOff = true));
+      };
+      const { status, body, headers } = await send('GET', '/pets');
+
+      expect(usual).toBe(30_000);
+      expect(status).toBe(504);
+      expect(body).toMatch(/longer than 1 second/u);
+      expect(headers['x-should-retry']).toBe('false');
+      await vi.waitFor(() => {
+        expect(isBrokenOff).toBe(true);
+      });
+    });
+
+    it('ends an answer that has begun and does not end in time', async () => {
+      petstore.answer = (response): void => {
+        response.writeHead(200);
+        response.write('waiting');
+      };
+
+      await expect(send('GET', '/pets')).rejects.toThrow();
+    });
+
+    it('ends a request whose form does not arrive in time', async () => {
+      const { pathname } = new URL(gate.url);
+      const headers = { 'Content-Type': formType, 'Content-Length': 9 };
+      const status = await new Promise((resolve, reject) => {
+        const call = sendRequest(
+          { host: '127.0.0.1', port: gate.port, method: 'POST', path: `${pathname}/pets`, headers },
+          (response) => {
+            resolve(response.statusCode);
+            call.destroy();
+          },
+        );
+        call.on('error', reject);
+        call.write('name=');
+      });
+
+      expect(status).toBe(504);
+      expect(petstore.calls).toEqual([]);
+    });
+  });
+}
+
 describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 }, () => {
   beforeAll(async () => {
     modules = loadCodeModules(await buildPetstoreServer(scratchName));
@@ -439,6 +499,8 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
     // Compressed, the credential would pass unseen.
     expect(petstore.calls[0]?.headers['accept-encoding']).toBe('identity');
   });
+
+  describeTimeLimit();
 
   it('streams a server-sent response through', async () => {
     let finish = (): void => undefined;

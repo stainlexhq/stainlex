@@ -12,6 +12,7 @@ import { request as sendHttps } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { pipeline } from 'node:stream';
 
+import { sandboxLimits } from './code-limits';
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
 import { FormRefusal, GateForms } from './gate-forms';
@@ -87,12 +88,25 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   let isClosed = false;
   let port = 0;
   const server = createServer((request, response) => {
+    const seconds = sandboxLimits.requestMilliseconds / 1000;
+    const timer = setTimeout(() => {
+      refuse(
+        response,
+        new GateRefusal(
+          504,
+          `The request took longer than ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and was ended. Ask for less in one request.`,
+        ),
+      );
+    }, sandboxLimits.requestMilliseconds);
+    response.once('close', () => {
+      clearTimeout(timer);
+    });
     const forward = async (): Promise<void> => {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
       const form = await forms.read(response, target.httpMethod, readBodyHeaders(outgoing));
-      // The client may have fetched a token for that, and the run may be over since. Nobody waits for the answer then.
-      if (isClosed || response.destroyed) {
+      // The client may have fetched a token for that, and the run or the request may be over since. Nobody waits for the answer then.
+      if (isClosed || response.writableEnded || response.destroyed) {
         return;
       }
       const { authorization } = outgoing.headers;

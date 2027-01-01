@@ -107,6 +107,7 @@ export interface ICodeToolParts {
 /** The limits of `code-limits.ts`, which a spec may lower for a while. */
 export interface ISandboxLimits {
   runMilliseconds: number;
+  requestMilliseconds: number;
   resultCharacters: number;
   heapMegabytes: number;
 }
