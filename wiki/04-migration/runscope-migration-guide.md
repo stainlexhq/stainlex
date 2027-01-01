@@ -76,7 +76,7 @@ Open `monitors/runscope-import-report.md`. Read it top to bottom; it is short.
 - **Converted with changes** is converted, but something differs: a 30 second interval rounded up, a default start time,
   a name stainlex could not confirm. Read each line.
 - **Needs attention** lists every item with something for you to do, whatever its grade. This is your to-do list:
-  moved secrets to set, retry settings to check, anything UNCONFIRMED to compare with Runscope.
+  moved secrets to set, retry settings to check, anything stainlex could not check to compare with Runscope.
 - **The Manual column** counts steps stainlex did not convert (OAuth, client certificates, webhooks, unsupported
   integrations). The report says what to do by hand for each. Nothing is dropped silently.
 - **Secrets moved to env** names each variable and where it came from. Names only, never values.
@@ -121,6 +121,9 @@ export RUNSCOPE_MERCHANT_TOKEN=<your token>
 
 ## 5. Run it locally (1 minute)
 
+If an imported check has a script, run `stainlex monitor setup` once first: it downloads Deno, which `monitor run` never
+does, and without it every scripted step fails as `script`.
+
 ```sh
 stainlex monitor run --format pretty --no-notify
 ```
@@ -151,9 +154,7 @@ GitLab use `stainlex monitor init --ci gitlab`, which writes a job to paste into
 five minutes, runs the checks that are due, keeps its state in the CI cache and uploads the HTML report as an artifact.
 It installs with the `npx` line from the top of this page, runs `monitor setup`, and caches `.stainlex/cache`.
 
-**Scripts need Deno.** Imported scripts run in Deno, which `monitor run` never downloads. Run
-`stainlex monitor setup` once locally; the generated workflow runs it in CI. Without it every scripted step fails as
-`script`.
+**Scripts need Deno.** The generated workflow runs `stainlex monitor setup` itself, before the checks.
 
 Then give the workflow your secrets:
 
@@ -210,7 +211,7 @@ card.
 
 | You see | Cause | Fix |
 |---|---|---|
-| `Monitor/EnvironmentVariableMissing` | A `{{env.NAME}}` is not set. | Export it, or add the CI secret under the same name. |
+| `Monitor/EnvironmentVariableMissing` | A `{{env.NAME}}` is not set, or is empty. | Export it, or add the CI secret under the same name. |
 | `Monitor/SlackWebhookMissing` | `slack.webhook` is not exactly `"{{env.NAME}}"`. | Write it that way. |
 | `Monitor/ImportFileInvalid` | A file is not a Runscope export. | Export it again. |
 | Nothing posted | A passing check with `notify: failures` posts nothing. | Set `notify: every-run` for the first test. |
