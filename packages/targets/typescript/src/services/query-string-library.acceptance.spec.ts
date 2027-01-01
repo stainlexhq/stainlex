@@ -87,6 +87,12 @@ const primitiveSpecYaml = [
   "      responses: { '204': { description: ok } }",
 ].join('\n');
 
+/** The same operation without the array: isaacus's kind of API, whose query holds plain values alone. */
+const scalarSpecYaml = primitiveSpecYaml
+  .split('\n')
+  .filter((line) => !line.includes('name: ids'))
+  .join('\n');
+
 /** The config binding `instances.list`. */
 const configYaml = [
   'organization: { name: acme }',
@@ -243,5 +249,28 @@ describe('the vendored qs for non-primitive query parameters in TypeScript (hype
     expect(await sendList(files, { state: 'Running', ids: ['a', 'b'], limit: 2 })).toBe(
       '/instances?state=Running&ids=a%2Cb&limit=2',
     );
+  });
+
+  it('isaacus-typescript-3c85fd30 stringifyQuery: an SDK whose query parameters are plain values refuses an array, an object and a date, and still sends its own', async () => {
+    const files = await typeScriptWriter.write(await buildModel(scalarSpecYaml), context);
+
+    const query = contentOf(files, 'src/internal/utils/query.ts');
+    expect(query).toContain('throw new AcmeError(');
+    expect(query).not.toContain('encodeArray');
+    expect(query).not.toContain('@stainlex-slot');
+    expect(contentOf(files, 'tests/stringifyQuery.test.ts')).toContain('the scalar encoder');
+    expect(files.map(({ path }) => path)).not.toContain('src/internal/utils/query-scalar.ts');
+    expect(await sendList(files, { state: 'Running', limit: 2 })).toBe(
+      '/instances?state=Running&limit=2',
+    );
+    for (const limit of [[], {}, new Date(0)]) {
+      await expect(sendList(files, { limit })).rejects.toThrow(
+        'Cannot encode the query parameter limit',
+      );
+    }
+    expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({
+      status: 0,
+      output: '',
+    });
   });
 });

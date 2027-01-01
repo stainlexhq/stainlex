@@ -316,3 +316,17 @@ TypeScript now vendors qs as `internal/qs` for an SDK with a non-primitive query
   throwing for a symbol or a primitive. The pin's `tests/qs/*` are not written into the SDK (they need `iconv-lite`).
 
 **Note, 2026-12-25 (D168).** The phase renumber moves the Studio and language server to phase 4 and gives phase 3 to the CLI, MCP, docs and code-sample features. The 1 open entry in this page's front matter that named `phase 3` now name `phase 4`. No criterion changed.
+
+**2027-01-01 (F46, TypeScript): an SDK whose query parameters are plain values alone refuses anything else.** isaacus-ts's own test
+holds its encoder to throwing for a list, an object and a date; stainlex wrote them. The pins without an object query parameter
+(AN 0.85.0, believe `e335bef3`, isaacus-ts `3c85fd30`) ship an encoder "for primitive types", and hypeman-ts, which has one, ships qs:
+the same split as in the note of 2025-12-05. So such an SDK now ships `runtime/src/internal/utils/query-scalar.ts` at
+`src/internal/utils/query.ts`, with its own test. The rule is `isScalarQueryEncoderShipped`, UNCONFIRMED (D38):
+- It holds when every query parameter of every written method is a scalar, an enum, a constant, a union or a model of those, or one JSON
+  string (`content`); an API with no query parameter at all counts.
+- Not when there is a list of plain values, a value with no type, a form-urlencoded body or a websocket method, which all go through the
+  same encoder: those SDKs keep the runtime's own, which writes lists and objects. No pin's test shows an API with a list.
+- **What changes for a caller:** in such an SDK an undocumented list or object passed through `options.query` or `defaultQuery` now
+  throws, as it does in the pins; it was sent before. Documented parameters are sent as they were.
+
+Specs: `query-string-library.constant.spec.ts`, `query-string-library.acceptance.spec.ts` ("refuses an array, an object and a date").

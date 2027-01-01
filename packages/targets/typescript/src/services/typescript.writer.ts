@@ -16,7 +16,10 @@ import {
 } from '@stainlex/writer-kit';
 
 import { isSecuritySelectionWritten } from '../constants/client-credentials-scheme.constant.js';
-import { isQueryStringLibraryShipped } from '../constants/query-string-library.constant.js';
+import {
+  isQueryStringLibraryShipped,
+  isScalarQueryEncoderShipped,
+} from '../constants/query-string-library.constant.js';
 import { readmeCheckTsconfigFileName } from '../constants/readme-check-tsconfig.constant.js';
 import { sdkCheckCommands } from '../constants/sdk-check-commands.constant.js';
 import { snippetCheckTsconfigFileName } from '../constants/snippet-check-tsconfig.constant.js';
@@ -356,9 +359,7 @@ export class TypeScriptWriter implements ISdkTargetWriter {
         isPaged: model.paginationSchemes.length > 0,
       },
     );
-    const runtimeTemplates = isQueryStringLibraryShipped(model)
-      ? await runtimeFilesService.addQueryStringLibrary(runtimeFiles)
-      : runtimeFiles;
+    const runtimeTemplates = await this.chooseQueryEncoder(runtimeFiles, model);
     const { clientBaseTemplateService } = this.parts;
     const isSecurityOptionSent =
       isSecuritySelectionWritten(model.client) || hasWrittenWebSocketMethod(model);
@@ -381,6 +382,23 @@ export class TypeScriptWriter implements ISdkTargetWriter {
         ),
       ),
     );
+  }
+
+  /**
+   * Gives the SDK the query encoder its query parameters need: the vendored qs for an object, the one
+   * that refuses anything but plain values when there are only those, else the runtime's own (F19).
+   */
+  private async chooseQueryEncoder(
+    runtimeFiles: readonly IOutputFile[],
+    model: ISdkModel,
+  ): Promise<readonly IOutputFile[]> {
+    const { runtimeFilesService } = this.parts;
+    if (isQueryStringLibraryShipped(model)) {
+      return runtimeFilesService.addQueryStringLibrary(runtimeFiles);
+    }
+    return isScalarQueryEncoderShipped(model)
+      ? runtimeFilesService.useScalarQueryEncoder(runtimeFiles, model.client.className)
+      : runtimeFiles;
   }
 
   /**
