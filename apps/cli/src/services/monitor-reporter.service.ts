@@ -6,7 +6,12 @@ import type {
   IMonitorWriteOutcome,
   IRunscopeImportOutcome,
 } from '@stainlex/monitor';
-import { DiagnosticJsonService } from '@stainlex/diagnostics';
+import {
+  DiagnosticJsonService,
+  DiagnosticSeverity,
+  type DomainException,
+  type IDiagnostic,
+} from '@stainlex/diagnostics';
 import type { SchemaObject } from 'ajv';
 
 import { OutputFormat } from '../enums/output-format.enum.js';
@@ -64,6 +69,38 @@ export class MonitorReporterService {
     if (isDryRun && 'reportText' in outcome) {
       this.diagnosticsReporterService.writeOut(outcome.reportText);
     }
+  }
+
+  /**
+   * Prints why `monitor import runscope` stopped before it could plan a file: the exception as the diagnostic its code
+   * names, in the outcome {@link reportWrite} prints, so `json` stays one document.
+   *
+   * @param refusal - the exception, whose `code` is a `Monitor/*` diagnostic.
+   * @param format - `--format`.
+   * @param display - `--debug` and `--verbose`, as for {@link reportWrite}.
+   */
+  reportImportRefusal(
+    refusal: DomainException,
+    format: OutputFormat,
+    display: IDiagnosticDisplay,
+  ): void {
+    const diagnostic: IDiagnostic = {
+      code: refusal.code,
+      severity: DiagnosticSeverity.error,
+      message: refusal.message,
+      location: { spec: null, config: null, surface: null },
+      target: null,
+      fix: null,
+    };
+    const outcome: IRunscopeImportOutcome = {
+      plannedPaths: [],
+      writtenPaths: [],
+      diagnostics: [diagnostic],
+      isFailing: true,
+      reportText: '',
+      fidelity: [],
+    };
+    this.reportWrite(outcome, format, false, display);
   }
 
   /**

@@ -41,7 +41,8 @@ files. Without the token it stops:
 
 ```sh
 $ npx @stainlex/cli monitor import runscope --bucket checkout
-error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
+error Monitor/RunscopeTokenMissing
+  No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
 ```
 
 ## 2. Migrate the Runscope tests

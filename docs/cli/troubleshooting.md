@@ -216,9 +216,9 @@ stainlex monitor import runscope exports/bucket.json
 
 See [`stainlex monitor import runscope`](commands/monitor-import-runscope.md).
 
-### `error: No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.`
+### `No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.`
 
-**Cause:** `--bucket` pulls the tests through the Runscope API, which needs a token.
+**Cause:** `Monitor/RunscopeTokenMissing`. `--bucket` pulls the tests through the Runscope API, which needs a token.
 
 **Fix:**
 
