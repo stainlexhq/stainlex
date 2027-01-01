@@ -1,12 +1,10 @@
-import { observedCiCheckoutActionReference } from '@stainlex/writer-kit';
+import {
+  observedCiCheckoutActionReference,
+  ryeInstallStepLines,
+  ryeSyncCommand,
+} from '@stainlex/writer-kit';
 
 import type { ICiPackageManagerSteps } from '../interfaces/i-ci-package-manager-steps.js';
-
-/**
- * The version of Rye CI installs (`L .github/workflows/ci.yml:31@a345491`). Rye is installed with its
- * published installer, in non-interactive mode.
- */
-const ryeVersion = '0.44.0';
 
 /**
  * The pinned checkout action every job starts with (`L .github/workflows/ci.yml:24@a345491`).
@@ -26,17 +24,8 @@ const jobConditionLine = `    if: github.event_name == 'push' || github.event.pu
 
 /** The Rye form's CI steps (`L .github/workflows/ci.yml:26-35,63@a345491`). */
 const ryeSteps: ICiPackageManagerSteps = {
-  installStepLines: [
-    '      - name: Install Rye',
-    '        run: |',
-    '          curl -sSf https://rye.astral.sh/get | bash',
-    '          echo "$HOME/.rye/shims" >> $GITHUB_PATH',
-    '        env:',
-    `          RYE_VERSION: '${ryeVersion}'`,
-    `          RYE_INSTALL_OPTION: '--yes'`,
-    '',
-  ],
-  syncCommand: 'rye sync --all-features',
+  installStepLines: [...ryeInstallStepLines, ''],
+  syncCommand: ryeSyncCommand,
   buildCommand: 'rye build',
 };
 

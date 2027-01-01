@@ -18,7 +18,7 @@ A shape a target cannot write yet stops that target's build with `Unsupported/No
 |---|---|---|---|
 | `cli` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `.stats.yml`; `scripts/mock-spec.json` | `api.md`; `MIGRATION.md`; the breaking-change workflow |
 | `docs` | shipped | not applicable: no language profile | not applicable: no language profile |
-| `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; `scripts/mock-spec.json` | `MIGRATION.md`; the breaking-change workflow |
+| `go` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `LICENSE`; `README.md`; `api.md`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `openapi` | shipped | not applicable: no language profile | not applicable: no language profile |
 | `python` | shipped | `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `README.md`; `api.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | `MIGRATION.md` |
 | `typescript` | shipped | `README.md`; `api.md`; `CONTRIBUTING.md`, `SECURITY.md`, `CODEOWNERS`; `MIGRATION.md`; `LICENSE`; `.stats.yml`; the breaking-change workflow; `scripts/mock-spec.json` | none |

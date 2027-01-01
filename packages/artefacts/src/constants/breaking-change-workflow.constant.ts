@@ -3,6 +3,8 @@ import {
   npmWorkflowNodeVersion,
   observedSetupGoActionReference,
   observedSetupNodeActionReference,
+  ryeInstallStepLines,
+  ryeSyncCommand,
 } from '@stainlex/writer-kit';
 
 import type { IBreakingChangeTarget } from '../interfaces/i-breaking-change-target.js';
@@ -24,7 +26,7 @@ export const nodeSetupSteps = `      - uses: ${observedSetupNodeActionReference}
 `;
 
 /**
- * The Python target: `astral-sh/setup-uv` at tag `v5` with uv 0.10.2, then `uv sync --all-extras`
+ * The Python target of an SDK on uv: `astral-sh/setup-uv` at tag `v5` with uv 0.10.2, then `uv sync --all-extras`
  * (`an-py ...:23-28@40155da`). The check is stainlex's own, UNCONFIRMED: Stainless runs the SDK's
  * `scripts/lint` (ruff, pyright, mypy, an import check), whereas stainlex runs pyright alone, the
  * command the baseline compile check uses, because mypy excludes the tests.
@@ -38,6 +40,20 @@ export const pythonBreakingChangeTarget: IBreakingChangeTarget = {
 `,
   restorePaths: pythonBaselineTests.directories,
   checkCommands: ['uv run python -m pyright'],
+};
+
+/**
+ * The Python target of an SDK on Rye. Its dev dependencies, pyright among them, are in `[tool.rye]`, which uv does
+ * not read: under uv the check would find no pyright and fail on every pull request. Stainlex's own, UNCONFIRMED, as
+ * the observed SDKs are on uv: Rye is set up as the SDK's `ci.yml` sets it up.
+ */
+export const ryeBreakingChangeTarget: IBreakingChangeTarget = {
+  setupSteps: `${ryeInstallStepLines.join('\n')}
+      - name: Install dependencies
+        run: ${ryeSyncCommand}
+`,
+  restorePaths: pythonBaselineTests.directories,
+  checkCommands: ['rye run python -m pyright'],
 };
 
 /**

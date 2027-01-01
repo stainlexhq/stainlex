@@ -46,6 +46,7 @@ export {
   renderCliJobSetupLines,
   renderGoreleaserStepLines,
 } from './constants/cli-workflow-steps.constant.js';
+export { ryeInstallStepLines, ryeSyncCommand } from './constants/rye-workflow-steps.constant.js';
 export { packageManagerCommands } from './constants/package-manager-commands.constant.js';
 export {
   brewBootstrapLines,

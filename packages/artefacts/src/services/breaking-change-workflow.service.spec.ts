@@ -58,16 +58,22 @@ function contentAt(files: readonly IOutputFile[], path: string): string {
  *
  * @param target - the writer's target name.
  * @param collector - receives the diagnostics the build raises.
+ * @param isUv - whether a Python SDK is on uv, as the observed ones are, rather than on Rye.
  */
 function buildFor(
   target: string,
   collector = new DiagnosticCollector(diagnosticCatalogue),
+  isUv = true,
 ): readonly IOutputFile[] {
   const profile =
     target === 'typescript'
       ? createTypeScriptWriter().languageProfile
       : createStubLanguageProfile(target);
-  return new BreakingChangeWorkflowService(profile).build(model, configWith(true), collector);
+  return new BreakingChangeWorkflowService(profile).build(
+    { ...model, pythonTarget: { target: 'python', productionRepo: null, useUv: isUv } },
+    configWith(true),
+    collector,
+  );
 }
 
 /**
@@ -191,6 +197,27 @@ describe('BreakingChangeWorkflowService', () => {
         },
       },
     });
+  });
+
+  it('a Python SDK on Rye is set up and checked by Rye, which holds its pyright', () => {
+    const files = buildFor('python', undefined, false);
+    const workflow = contentAt(files, workflowPath);
+
+    expect(parse(workflow)).toMatchObject({
+      jobs: {
+        detect_breaking_changes: {
+          steps: [
+            fetchDepthStep,
+            checkoutStep,
+            { name: 'Install Rye' },
+            { name: 'Install dependencies', run: 'rye sync --all-features' },
+            detectStep,
+          ],
+        },
+      },
+    });
+    expect(contentAt(files, scriptPath)).toContain('\nrye run python -m pyright\n');
+    expect(workflow + contentAt(files, scriptPath)).not.toMatch(/\buv\b/u);
   });
 
   it('go sets up Go from go.mod and has no install step', () => {

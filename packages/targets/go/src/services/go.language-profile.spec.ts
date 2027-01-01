@@ -58,7 +58,7 @@ describe('GoLanguageProfile (M4 task 326)', () => {
     expect(languageProfile.isModelNameFree?.('ErrorModel')).toBe(true);
   });
 
-  it('is given the organisation files, the licence, the README, api.md, .stats.yml and the mock spec, the rest owned by F23 (M5)', () => {
+  it('is given the organisation files, the licence, the README, api.md, .stats.yml, the breaking-change workflow and the mock spec, the rest owned by F23 (M5)', () => {
     expect(languageProfile.artefactSupport).toEqual({
       writtenArtefacts: [
         ArtefactKind.organisationFiles,
@@ -66,6 +66,7 @@ describe('GoLanguageProfile (M4 task 326)', () => {
         ArtefactKind.readme,
         ArtefactKind.apiMd,
         ArtefactKind.stats,
+        ArtefactKind.breakingChangeWorkflow,
         ArtefactKind.mockSpec,
       ],
       owner: 'F23 (M5)',
