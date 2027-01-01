@@ -155,6 +155,26 @@ export class ImportStagingService {
   }
 
   /**
+   * Deletes some lists with how far they were read, so that they are read from their beginning.
+   *
+   * @param importId - the import.
+   * @param kinds - what is in them.
+   */
+  async forgetLists(importId: string, kinds: readonly ImportItemKind[]): Promise<void> {
+    const values = [importId, JSON.stringify(kinds)];
+    await this.store.outsideWrites.write([
+      {
+        sql: 'DELETE FROM importItem WHERE importId = ?1 AND kind IN (SELECT value FROM json_each(?2))',
+        values,
+      },
+      {
+        sql: `DELETE FROM importItem WHERE importId = ?1 AND kind = '${ImportItemKind.list}' AND externalId IN (SELECT value FROM json_each(?2))`,
+        values,
+      },
+    ]);
+  }
+
+  /**
    * Finds the components whose uptime was read, or is being read, up to a day, and forgets that of the others up to another one.
    *
    * @param importId - the import.
@@ -253,6 +273,27 @@ export class ImportStagingService {
       values: [importId, kind, externalId],
     });
     return item ?? null;
+  }
+
+  /**
+   * Counts which of some rows are there already.
+   *
+   * @param importId - the import.
+   * @param kind - what the rows are.
+   * @param externalIds - their ids, a hundred or so.
+   * @returns how many are.
+   */
+  async countKnown(
+    importId: string,
+    kind: ImportItemKind,
+    externalIds: readonly string[],
+  ): Promise<number> {
+    const rows = await this.store.reader.readAll<object>({
+      sql: `SELECT 1 FROM importItem
+  WHERE importId = ?1 AND kind = ?2 AND externalId IN (SELECT value FROM json_each(?3))`,
+      values: [importId, kind, JSON.stringify(externalIds)],
+    });
+    return rows.length;
   }
 
   /**

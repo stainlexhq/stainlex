@@ -35,6 +35,13 @@ export const importQuestionWords = {
   text: 'Until that day a team could add people without asking them, and Statuspage does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.',
 };
 
+/** The same for Instatus, where it is about everybody: nothing there says who was asked. */
+export const instatusQuestionWords = {
+  title: (count: number): string =>
+    `${countThings(count, 'person is', 'people are')} confirmed at Instatus`,
+  text: 'A team can also add people there without asking them, and Instatus does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.',
+};
+
 /** What each list of an account is called, for one that Statuspage did not give. */
 export const importListNames: ReadonlyMap<ImportItemKind, string> = new Map([
   [ImportItemKind.component, 'Components'],

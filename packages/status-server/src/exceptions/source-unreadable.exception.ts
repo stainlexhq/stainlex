@@ -29,7 +29,7 @@ export class SourceUnreadableException extends DomainException {
     source: ImportSource,
     readonly problem: SourceProblem,
     path: string,
-    status: number,
+    readonly status: number,
   ) {
     const answer = status === 0 ? 'no answer' : `HTTP ${String(status)}`;
     const explanation = sourceProblemWords[problem](importSourceNames[source]);

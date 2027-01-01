@@ -1,6 +1,7 @@
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import type { ImportItemState } from '../enums/import-item-state.enum.js';
 import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { INamedThings } from './i-import-report.js';
 import type { IAccountPage, IImportResult, IImportWritingNote } from './i-import-run.js';
 import type { IImportSourceNote } from './i-import-source-note.js';
@@ -30,6 +31,10 @@ export interface IImportListProgress {
   nextPage: number;
   /** Whether Statuspage does not give this list to this key or this plan (403). Then nothing of it is there. */
   isRefused: boolean;
+  /** Of the people of Instatus: why there is nothing of the list. */
+  gap?: PeopleGap;
+  /** Of the same: how many of its rows had stood in an earlier place already. Then as many others may be in none. */
+  repeatedCount?: number;
   /** When the last page was read, in milliseconds since 1970. This and the next three are left out for Statuspage. */
   readAtMs?: number;
   /** How many of its things the public page does not show. Nothing else is kept of them. */
@@ -86,6 +91,7 @@ export interface IImportDocuments {
   [ImportItemKind.metric]: StagedMetric;
   [ImportItemKind.notice]: IStagedNamedThing;
   [ImportItemKind.activeSubscriber]: StagedSubscriber;
+  [ImportItemKind.recountedSubscriber]: StagedSubscriber;
   [ImportItemKind.quarantinedSubscriber]: StagedSubscriber;
   [ImportItemKind.unsubscribed]: StagedSubscriber;
   [ImportItemKind.subscriberCounts]: StatuspageSubscriberCounts;

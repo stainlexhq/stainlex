@@ -258,13 +258,26 @@ const adminRows: readonly ITestRow[] = [
   { table: 'emergencyEntry', values: { id: 'deleted00001', state: 'takenIn' } },
   { table: 'signal', values: { componentId: 'paymentsapi1', incidentId: `${draftId}draft` } },
   { table: 'member', values: { id: memberId, role: 'owner' } },
-  { table: 'memberIdentity', values: { memberId } },
+  {
+    table: 'memberIdentity',
+    values: { memberId, issuer: `https://${privateTextMark}Issuer.example.com` },
+  },
   { table: 'session', values: { memberId } },
   { table: 'apiToken', values: { scope: 'admin' } },
 ];
 
 const subscriberRows: readonly ITestRow[] = [
-  { table: 'subscriber', values: { id: subscriberId, pageId, state: 'active' } },
+  {
+    table: 'subscriber',
+    values: {
+      ...{ id: subscriberId, pageId, state: 'active' },
+      consentJson: JSON.stringify({
+        at: madeAt,
+        text: `${privateTextMark}ConsentText`,
+        source: `${privateTextMark}ConsentSource`,
+      }),
+    },
+  },
   { table: 'subscriberComponent', values: { subscriberId, componentId: 'paymentsapi1' } },
   {
     table: 'notice',

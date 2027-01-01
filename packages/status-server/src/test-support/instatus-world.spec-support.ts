@@ -3,6 +3,7 @@ import { createStatusModule, type ISiteModel, type IStatusContentServices } from
 import { CountingRandom } from '../../../status/src/test-support/status-store-fixture.spec-support.js';
 import type { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportSource } from '../enums/import-source.enum.js';
+import type { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
@@ -141,7 +142,7 @@ export class InstatusWorld {
       return Promise.resolve();
     };
     const clientParts = { clock, httpRequester: this.instatus, pause };
-    const sources = createImportSources(reader, staging, {
+    const sources = createImportSources(server.store, staging, {
       ...{ ...clientParts, guardedFetch: this.images },
     });
     const pageReader = new ImportReaderService(leases, staging, sources, clientParts);
@@ -168,11 +169,16 @@ export class InstatusWorld {
     };
   };
 
-  /** Reads the account as it is now, and writes it. @returns what the import did. */
-  async importAll(): Promise<IImportResult> {
+  /**
+   * Reads the account as it is now, and writes it.
+   *
+   * @param choice - the answer to the question about its people; `null` without one.
+   * @returns what the import did.
+   */
+  async importAll(choice: OldSubscriberChoice | null = null): Promise<IImportResult> {
     const { importId } = await this.read();
     const { signal } = new AbortController();
-    const result = await this.importer.writer.write(importId, null, signal);
+    const result = await this.importer.writer.write(importId, choice, signal);
     if (result === null) throw new Error('The import was stopped.');
     return result;
   }

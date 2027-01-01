@@ -6,6 +6,7 @@ import {
 } from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type {
   IImportComponentFacts,
   IImportEventFacts,
@@ -96,9 +97,17 @@ function toLostOutages(rows: readonly IOutageRow[], zoneId: string | null): INam
 function toRefusedLists(
   lists: ReadonlyArray<IImportItem<ImportItemKind.list>>,
 ): readonly ImportItemKind[] {
-  return lists
-    .filter(({ document }) => document.isRefused)
-    .map(({ externalId }) => externalId as ImportItemKind);
+  return (
+    lists
+      // Of people who were not read one line of their own says why.
+      .filter(({ document }) => document.isRefused && document.gap === undefined)
+      .map(({ externalId }) => externalId as ImportItemKind)
+  );
+}
+
+/** @returns why the people were not read; `null` when nothing says so. */
+function findPeopleGap(lists: ReadonlyArray<IImportItem<ImportItemKind.list>>): PeopleGap | null {
+  return lists.map(({ document }) => document.gap).find((gap) => gap !== undefined) ?? null;
 }
 
 /**
@@ -179,6 +188,7 @@ export class ImportFactsService {
       unconfirmedCount: countUnconfirmed(counted),
       // Those who stay behind for their id were read, and have a line of their own.
       unreadCount: Math.max(0, countUnread(counted, people) - unusablePeopleCount),
+      peopleGap: findPeopleGap(lists),
       refusedLists: toRefusedLists(lists),
     };
   }

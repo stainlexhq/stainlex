@@ -1,0 +1,21 @@
+/**
+ * Somebody in the list `/v2/:page_id/subscribers` of Instatus, as its reference has it (raw 19 §9).
+ *
+ * @remarks
+ * UNCONFIRMED: no key could read a real list yet (raw 20 §1). `readInstatusSubscriber` is the one place that knows this shape.
+ */
+export interface IInstatusSubscriber {
+  id: string;
+  /** These three are empty, or left out, for a way in which the person is not told. */
+  email: string | null;
+  phone: string | null;
+  webhook: string | null;
+  /** Whether they are told. It does not say that they agreed: a team can add people without asking them. */
+  confirmed: boolean;
+  /** Whether Instatus lets the page write to them. */
+  approved: boolean;
+  /** Whether they hear of the whole page. */
+  all: boolean;
+  /** The ids of what they chose. */
+  componentIds: readonly string[];
+}

@@ -1,9 +1,10 @@
-import { importReportRules } from '../constants/import-report-rules.constant.js';
 import {
   importObstacleWords,
   importQuestionWords,
+  instatusQuestionWords,
 } from '../constants/import-report-words.constant.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
+import { ImportSource } from '../enums/import-source.enum.js';
 import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type {
   IImportObstacle,
@@ -15,6 +16,7 @@ import type {
 import { isPrivatePage } from './import-facts.function.js';
 import type { ImportFactsService } from './import-facts.service.js';
 import { toImportSourceNote } from './import-source.function.js';
+import { listReportRules } from './report-rules.function.js';
 
 /** The diagnostic of each outcome (appendix 2 §H). */
 const codes: Readonly<Record<ImportOutcome, IImportReportLine['code']>> = {
@@ -66,7 +68,8 @@ function toLine(
 /** @returns the question about people who may have been added without being asked; `null` without any, since then nothing is open. */
 function toQuestion(facts: IImportFacts): IImportQuestion | null {
   const count = facts.arrivals.oldCount;
-  const { text, title } = importQuestionWords;
+  const { text, title } =
+    facts.source === ImportSource.instatus ? instatusQuestionWords : importQuestionWords;
   return count === 0 ? null : { count, title: title(count), text };
 }
 
@@ -98,7 +101,7 @@ export class ImportPreviewService {
     if (facts === null) return null;
     return {
       ...{ ...toImportSourceNote(facts.source), importId, pageName: facts.page.name },
-      lines: importReportRules.map(([outcome, rule]) => toLine(outcome, rule, facts)),
+      lines: listReportRules(facts).map(([outcome, rule]) => toLine(outcome, rule, facts)),
       question: toQuestion(facts),
       obstacle: toObstacle(facts),
     };

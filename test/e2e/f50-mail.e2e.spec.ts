@@ -271,8 +271,11 @@ describe(
       expect([answer.status, answer.headers.get('Set-Cookie')]).toEqual([200, null]);
       expect(readState(people.ben)).toBeUndefined();
       const notes = join(stage.page.hostFolder, backupFolder, 'leaves', seededPageId);
+      // The first note makes the folder.
       await until('the private store has the note', () =>
-        Promise.resolve(readdirSync(notes, { withFileTypes: true }).length === 1),
+        Promise.resolve(
+          existsSync(notes) && readdirSync(notes, { withFileTypes: true }).length === 1,
+        ),
       );
     });
 

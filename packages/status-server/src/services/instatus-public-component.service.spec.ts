@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { GuardedFetchProblem } from '../enums/guarded-fetch-problem.enum.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import { ImportItemState } from '../enums/import-item-state.enum.js';
+import { ImportSubject } from '../enums/import-subject.enum.js';
+import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
-import type { StagedSubscriber } from '../interfaces/i-staged-documents.js';
+import { instatusPerson } from '../test-support/instatus-people-world.spec-support.js';
 import type { HostRule } from '../test-support/fake-guarded-fetch.spec-support.js';
 import {
   type IInstatusAccount,
@@ -68,14 +69,6 @@ async function readTables(): Promise<Array<[string, string[]]>> {
   );
 }
 
-/** @returns somebody who chose some components. */
-function createSubscriber(id: string, components: string[]): StagedSubscriber {
-  return {
-    ...{ id, mode: 'email', email: `${id}@example.com`, components },
-    ...{ created_at: '2026-11-01T00:00:00Z', quarantined_at: null },
-  };
-}
-
 describe('InstatusPublicComponentService (F50, task 1908)', () => {
   it('brings no component over that the public page does not show', async () => {
     await openWithHidden();
@@ -119,36 +112,39 @@ describe('InstatusPublicComponentService (F50, task 1908)', () => {
   });
 
   it('never widens the choice of somebody who chose a hidden one', async () => {
-    await openWithHidden();
-    const { importId } = await world.read();
     const fogRelay = 'cm0fog0000000000000000000';
-    const people = [
-      createSubscriber('cm0onlyhidden000000000000', [archivedId, unlistedId]),
-      createSubscriber('cm0oneofboth0000000000000', [archivedId, fogRelay]),
-    ];
-    await world.importer.staging.save(
-      importId,
-      people.map((document) => ({
-        ...{ kind: ImportItemKind.activeSubscriber, externalId: document.id, document },
-        state: ImportItemState.read,
-      })),
-    );
+    const chooser = (id: string, components: string[]): IJsonObject => ({
+      ...instatusPerson(id, { all: false }),
+      components,
+    });
+    await openWithHidden((account) => {
+      account.people = [
+        chooser('cm0onlyhidden000000000000', [archivedId, unlistedId]),
+        chooser('cm0oneofboth0000000000000', [archivedId, fogRelay]),
+        // The group stands for all that is in it, and only the hidden one was chosen.
+        chooser('cm0onlyofgroup00000000000', ['cm0group00000000000000000', unlistedId]),
+      ];
+    });
 
-    await world.importer.writer.write(importId, null, new AbortController().signal);
+    const { lines } = await world.importAll(OldSubscriberChoice.keep);
 
+    expect(lines.find(({ subject }) => subject === ImportSubject.goneChoices)).toMatchObject({
+      ...{ count: 2, names: [] },
+    });
     const { reader } = world.access.server.store;
     expect(
       await reader.readAll({
-        sql: 'SELECT id, isWholePage FROM subscriber ORDER BY id',
+        sql: "SELECT replace(address, '@example.com', '') AS id, isWholePage FROM subscriber ORDER BY 1",
         values: [],
       }),
     ).toEqual([
       { id: 'cm0oneofboth0000000000000', isWholePage: 0 },
       { id: 'cm0onlyhidden000000000000', isWholePage: 0 },
+      { id: 'cm0onlyofgroup00000000000', isWholePage: 0 },
     ]);
     expect(
       await reader.readAll({
-        sql: 'SELECT subscriberId, componentId FROM subscriberComponent',
+        sql: "SELECT replace(address, '@example.com', '') AS subscriberId, componentId FROM subscriberComponent JOIN subscriber ON id = subscriberId",
         values: [],
       }),
     ).toEqual([{ subscriberId: 'cm0oneofboth0000000000000', componentId: fogRelay }]);

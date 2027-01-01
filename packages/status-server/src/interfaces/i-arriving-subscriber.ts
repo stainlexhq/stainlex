@@ -47,6 +47,8 @@ export interface IKnownArrivalRow {
   /** Whether they confirmed or chose here themselves. */
   isOwn: 0 | 1;
   isLeft: 0 | 1;
+  /** Which service brought them, when their proof says so. */
+  importSource: string | null;
 }
 
 /** Somebody of a list, with what is known of them. */
