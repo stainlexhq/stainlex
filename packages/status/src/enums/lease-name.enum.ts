@@ -4,6 +4,14 @@ export enum LeaseName {
   publish = 'publish',
   /** Reading the monitor's status feed. */
   feed = 'feed',
+  /** Reading the listed status pages. */
+  linkedPages = 'linkedPages',
+  /** Looking up the status pages that somebody pasted. */
+  linkedPageLookUp = 'linkedPageLookUp',
+  /** Telling the team of listed status pages that give no state. */
+  linkedPageTrouble = 'linkedPageTrouble',
+  /** Telling the team of changes made without the admin that did not fit. */
+  conflictTrouble = 'conflictTrouble',
   /** Taking the steps the clock starts. */
   time = 'time',
   /** Sending email. */
@@ -12,4 +20,8 @@ export enum LeaseName {
   backup = 'backup',
   /** Deleting old rows. */
   retention = 'retention',
+  /** Reading or writing an import from Statuspage. */
+  import = 'import',
+  /** Asking the people of an imported list whether they want status updates. */
+  importQuestions = 'importQuestions',
 }

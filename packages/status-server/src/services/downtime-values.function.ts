@@ -4,6 +4,7 @@ import type { IDowntimeValues } from '../interfaces/i-downtime-values.js';
 import type { ISentDowntimeForm } from '../interfaces/i-sent-downtime-form.js';
 import { readTypedTime } from './incident-values.function.js';
 import { readList, readText } from './sent-form.function.js';
+import { tellFields } from './tell-form.function.js';
 
 /** The names of the values that say together when it starts: one of them alone means nothing. */
 const startNames = ['startDate', 'startTime', 'which'] as const;
@@ -11,10 +12,17 @@ const startNames = ['startDate', 'startTime', 'which'] as const;
 /** The names of what happens by itself. */
 const switchNames = ['isStarting', 'isEnding', 'isReleasing'] as const;
 
+/** The names of what subscribers are told. */
+export const tellNames = ['isTelling', 'isReminding', 'isTellingStart', 'isTellingEnd'] as const;
+
+/** What subscribers are told, as the form holds it. */
+type TellValues = Pick<IDowntimeValues, (typeof tellNames)[number]>;
+
 /** The names of all the values, by which the form sends back what they were at first. */
 const valueNames = [
   ...([...startNames, 'length', 'name', 'parts', 'message'] as const),
   ...switchNames,
+  ...tellNames,
 ] as const;
 
 /** @returns the name of the hidden field with what a field held at first. */
@@ -45,7 +53,8 @@ export function createValues(
   const offered = listOfferedComponents(components, '');
   const parts = offered.length === 1 ? offered.map(({ id }) => id).join('') : '';
   const switches = { isStarting: 'on', isEnding: 'on', isReleasing: 'on' };
-  return { ...window, name: '', parts, message: '', ...switches };
+  const told = mapTellValues(() => 'on');
+  return { ...window, name: '', parts, message: '', ...switches, ...told };
 }
 
 /**
@@ -62,6 +71,7 @@ export function toDowntimeValues(
   window: ITypedDowntimeWindow,
 ): IDowntimeValues {
   const ids = new Set(downtime.components.map(({ id }) => id));
+  const { telling } = downtime.steps;
   return {
     ...window,
     name: downtime.name,
@@ -70,6 +80,18 @@ export function toDowntimeValues(
     isStarting: toSwitchText(downtime.steps.start.isOn),
     isEnding: toSwitchText(downtime.steps.end.isOn),
     isReleasing: toSwitchText(downtime.steps.release.isOn),
+    isTelling: 'on',
+    isReminding: toSwitchText(telling.isReminding),
+    isTellingStart: toSwitchText(telling.isTellingStart),
+    isTellingEnd: toSwitchText(telling.isTellingEnd),
+  };
+}
+
+/** @returns a value for each thing that subscribers are told. */
+function mapTellValues(read: (name: (typeof tellNames)[number]) => string): TellValues {
+  return {
+    ...{ isTelling: read('isTelling'), isReminding: read('isReminding') },
+    ...{ isTellingStart: read('isTellingStart'), isTellingEnd: read('isTellingEnd') },
   };
 }
 
@@ -120,6 +142,11 @@ export function readDowntimeForm(
       message: readText(form, 'message').replaceAll('\r\n', '\n'),
       ...{ isStarting: readText(form, 'isStarting'), isEnding: readText(form, 'isEnding') },
       isReleasing: readText(form, 'isReleasing'),
+      // A form that could not offer them leaves what is told later as it was, and has nobody told now: it said so.
+      ...mapTellValues((name) =>
+        form.has(tellFields.offered) ? readText(form, name) : seen[name],
+      ),
+      isTelling: form.has(tellFields.offered) ? readText(form, 'isTelling') : '',
     },
     seen,
     readBack: readText(form, 'readBack'),
@@ -157,6 +184,7 @@ export function rebaseDowntimeValues(
     ...{ length: pick('length'), name: pick('name'), parts: pick('parts') },
     ...{ message: pick('message'), isStarting: pick('isStarting') },
     ...{ isEnding: pick('isEnding'), isReleasing: pick('isReleasing') },
+    ...mapTellValues(pick),
   };
 }
 
@@ -176,5 +204,6 @@ function readSeenValues(form: FormData): IDowntimeValues {
     ...{ length: read('length'), name: read('name'), parts: read('parts') },
     ...{ message: read('message'), isStarting: read('isStarting') },
     ...{ isEnding: read('isEnding'), isReleasing: read('isReleasing') },
+    ...mapTellValues(read),
   };
 }

@@ -10,9 +10,12 @@
   },
   "//": "The browser's files are bundled into a constant instead; the server shares these with them.",
   "files": [
+    "src/browser/format-count.ts",
     "src/browser/format-day-and-clock.ts",
     "src/browser/format-length.ts",
     "src/browser/incident-time-reader.ts",
+    "src/browser/tell-text.ts",
+    "src/browser/tell-words.ts",
     "src/browser/will-name.ts",
     "src/browser/zone-cookie.ts"
   ],

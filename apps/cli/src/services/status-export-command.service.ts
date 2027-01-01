@@ -31,13 +31,14 @@ export class StatusExportCommandService {
       .command('export')
       .summary('Print everything as JSON, without secrets.')
       .description(
-        'Print everything your status page holds as one JSON document: the page, its components, every incident and downtime, the people, and the change log. It holds no secret, no hash and no session.',
+        'Print everything your status page holds as one JSON document: the page, its components, every incident and downtime, the people, the subscribers, and the change log. It holds no secret, no hash and no session.',
       )
       .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
-      .action(async ({ state }: IStatusExportCommandOptions) => {
+      .option('--without-subscribers', 'leave out who gets mail, and what was sent to each')
+      .action(async (options: IStatusExportCommandOptions) => {
         const report: IStatusExportJsonReport = {
           schemaVersion: cliResultSchemaVersion,
-          ...(await this.readExport(state, commandRun)),
+          ...(await this.readExport(options, commandRun)),
         };
         this.diagnosticsReporterService.writeOut(`${JSON.stringify(report, null, 2)}\n`);
       });
@@ -45,7 +46,7 @@ export class StatusExportCommandService {
 
   /** Opens the database for as long as it takes to read it. */
   private async readExport(
-    state: string,
+    { state, withoutSubscribers = false }: IStatusExportCommandOptions,
     { startDirectory, stainlexCore }: ICommandRun,
   ): Promise<IStatusExport> {
     const status = await stainlexCore.loadStatus();
@@ -53,7 +54,9 @@ export class StatusExportCommandService {
     try {
       const serverModule = await status.loadServerModule();
       const store = status.statusModule.createStore(database);
-      return await serverModule.createExportService(store).exportAll();
+      return await serverModule
+        .createExportService(store)
+        .exportAll({ isWithoutSubscribers: withoutSubscribers });
     } finally {
       database.close();
     }

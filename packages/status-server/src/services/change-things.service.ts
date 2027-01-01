@@ -27,6 +27,7 @@ const paths: Record<IChangedThingRow['kind'], (thing: IChangedThingRow) => strin
   componentGroup: ({ id }) => `/components/groups/${id}`,
   apiToken: () => null,
   emergencyFile: () => null,
+  template: ({ id }) => `/templates?edit=${id}`,
 };
 
 /** Finds what the ids in the change log are called (F50, design appendix §D, screen 9), also of what is deleted by now. */
@@ -60,7 +61,7 @@ export class ChangeThingsService {
       this.content.components.listWithArchived(pageId),
       this.readRows(pageId, ids),
     ]);
-    const things = new Map<string, IChangedThing>();
+    const things = new Map<string, IChangedThing>(listSubscribers(changes));
     for (const [id, name] of people) {
       things.set(id, {
         ...noIncident,
@@ -82,13 +83,14 @@ export class ChangeThingsService {
     return new Map([...deletedThings, ...things]);
   }
 
-  /** @returns the incidents, the downtime and the keys with these ids, and every group: an old order can name any. */
+  /** @returns the incidents, the downtime, the templates and the keys with these ids, and every group: an old order can name any. */
   private readRows(pageId: string, ids: readonly string[]): Promise<IChangedThingRow[]> {
     return this.reader.readAll<IChangedThingRow>({
       sql: `SELECT id, name, kind, CASE WHEN publishedAt > createdAt THEN publishedAt END AS draftPublishedAt
     FROM incident WHERE id IN (SELECT value FROM json_each(?2))
   UNION ALL SELECT id, name, 'apiToken', NULL FROM apiToken WHERE id IN (SELECT value FROM json_each(?2))
   UNION ALL SELECT id, name, 'componentGroup', NULL FROM componentGroup WHERE pageId = ?1
+  UNION ALL SELECT id, name, 'template', NULL FROM template WHERE id IN (SELECT value FROM json_each(?2))
   UNION ALL SELECT entry.id, COALESCE(json_extract(documentJson, '$.fields.name'), incident.name, component.name, ''),
     'emergencyFile', NULL FROM emergencyEntry AS entry
     LEFT JOIN incident ON incident.id = json_extract(documentJson, '$.incidentId')
@@ -123,9 +125,20 @@ export class ChangeThingsService {
   }
 }
 
+/** @returns the subscribers, by their ids alone: the log has no address, also not of somebody who is still there. */
+function listSubscribers(changes: readonly IChangeRecord[]): Array<[string, IChangedThing]> {
+  return changes
+    .filter(({ target }) => target.kind === ChangeTargetKind.subscriber)
+    .map(({ target: { id } }) => [id, { ...noIncident, name: id, path: null }]);
+}
+
 /** @returns whether a thing of this kind can be deleted; people, keys and components only end. */
 function isDeletable(kind: ChangeTargetKind): boolean {
-  return kind === ChangeTargetKind.incident || kind === ChangeTargetKind.componentGroup;
+  return (
+    kind === ChangeTargetKind.incident ||
+    kind === ChangeTargetKind.componentGroup ||
+    kind === ChangeTargetKind.template
+  );
 }
 
 /** @returns what the change that deleted a thing says of it. Only downtime has a planned start. */

@@ -8,9 +8,11 @@ import {
 
 import { formatLength } from '../browser/format-length.js';
 import { downtimeWords } from '../constants/downtime-words.constant.js';
+import { tellWords } from '../browser/tell-words.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import { isEnded, isRunning, toDowntimePath, toShownWindow } from './downtime-facts.function.js';
 import type { DowntimeTapService } from './downtime-tap.service.js';
+import type { DowntimeTellService } from './downtime-tell.service.js';
 import { formatClockBeside } from './incident-time.function.js';
 import { describeZoneInSentence } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
@@ -23,11 +25,13 @@ export class DowntimeHeadService {
    * @param windows - says when it is in other zones.
    * @param pageTime - writes days and times.
    * @param taps - draws the button that starts it.
+   * @param tells - says whom that button tells.
    */
   constructor(
     private readonly windows: DowntimeWindowService,
     private readonly pageTime: PageTimeService,
     private readonly taps: DowntimeTapService,
+    private readonly tells: Pick<DowntimeTellService, 'findTapTelling'>,
   ) {}
 
   /**
@@ -37,7 +41,7 @@ export class DowntimeHeadService {
    * @param downtime - the downtime.
    * @returns the lines under its name.
    */
-  renderNote(view: IDowntimeScreenView, downtime: IDowntime): SafeHtml {
+  async renderNote(view: IDowntimeScreenView, downtime: IDowntime): Promise<SafeHtml> {
     if (isRunning(downtime)) {
       return this.renderRunningNote(view, downtime);
     }
@@ -45,7 +49,18 @@ export class DowntimeHeadService {
     const window = toShownWindow(downtime);
     const windowText = formatWindow(this.pageTime, window, view.zone.zoneId, view.nowMs);
     const planned = state === IncidentState.cancelled ? words.wasPlanned(windowText) : windowText;
-    return safeHtml`<p class="big">${planned}</p><p class="muted">${this.describeZones(view, window)}${describeEnd(downtime)}</p>`;
+    return safeHtml`<p class="big">${planned}</p><p class="muted">${this.describeZones(view, window)}${describeEnd(downtime)}${await this.describeStart(view, downtime)}</p>`;
+  }
+
+  /** @returns whom "Start now" tells, behind another sentence; empty for a reader, and when that is nobody. */
+  private async describeStart(
+    { isEditor, page }: IDowntimeScreenView,
+    downtime: IDowntime,
+  ): Promise<string> {
+    if (!isEditor || isEnded(downtime)) return '';
+    const telling = await this.tells.findTapTelling(page.id, downtime);
+    const count = telling?.isStartTold === true ? (telling.offer.count ?? 0) : 0;
+    return count === 0 ? '' : ` ${tellWords.downtime.startWill(count)}`;
   }
 
   /**

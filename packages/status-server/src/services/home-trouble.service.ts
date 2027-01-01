@@ -1,18 +1,26 @@
+import { importPath } from '../constants/import-rules.constant.js';
+import { importScreenWords } from '../constants/import-screen-words.constant.js';
+import { isLackingIncidents } from './import-hold.function.js';
 import { ComponentStatus, pageWords, stateByStatus, StatusConfigPart } from '@stainlex/status';
 
 import { homeWords } from '../constants/home-words.constant.js';
 import { incidentsInList, openIncidentStates } from '../constants/incident-choices.constant.js';
+import { subscribersPath } from '../constants/subscribers-path.constant.js';
+import { tellWords } from '../browser/tell-words.js';
 import { MemberRole } from '../enums/member-role.enum.js';
 import type { IFailedPartRow } from '../interfaces/i-failed-part-row.js';
 import type { IHomeScreenParts } from '../interfaces/i-home-screen-parts.js';
 import type { IHomeView } from '../interfaces/i-home-view.js';
+import type { IMailTroubleText } from '../interfaces/i-mail-trouble-text.js';
 import type { IPublicationRow } from '../interfaces/i-publication-row.js';
 import { toComponentPath } from './component-facts.function.js';
 import type { HomeCheckTroubleService } from './home-check-trouble.service.js';
+import type { HomeLinkedPageTroubleService } from './home-linked-page-trouble.service.js';
 import { renderTroubleRow } from './home-trouble-row.function.js';
 import { renderIncidentRow, renderOpenTime } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
 import { formatClockBeside } from './incident-time.function.js';
+import { mailTroubleTexts } from './mail-trouble-note.service.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { describeServerPart } from './server-part-name.function.js';
 
@@ -30,10 +38,12 @@ export class HomeTroubleService {
   /**
    * @param parts - what Home is built from.
    * @param checks - finds the components whose checks fail while the page does not say so.
+   * @param linkedPages - finds the listed status pages that are in trouble or silent.
    */
   constructor(
     private readonly parts: Pick<IHomeScreenParts, 'content' | 'reader' | 'offParts'>,
     private readonly checks: HomeCheckTroubleService,
+    private readonly linkedPages: HomeLinkedPageTroubleService,
   ) {}
 
   /**
@@ -45,19 +55,36 @@ export class HomeTroubleService {
    * @returns the rows; none when nothing is wrong.
    */
   async listTroubles(view: IHomeView, publication: IPublicationRow): Promise<SafeHtml[]> {
-    const [incidents, failingChecks, failedParts] = await Promise.all([
+    const [importRows, incidents, failingChecks, linkedPages, failedParts] = await Promise.all([
+      this.listStoppedImport(view),
       this.listIncidents(view),
       this.checks.listTroubles(view),
+      this.linkedPages.listTroubles(view),
       this.listFailedParts(view),
     ]);
     return [
       ...describePublishing(view, publication),
+      ...importRows,
       ...incidents,
       ...failingChecks,
       ...listSetByHand(view),
+      ...linkedPages,
       ...failedParts,
       ...this.listOffParts(view),
       ...listStrayFiles(publication),
+    ];
+  }
+
+  /** @returns the line about an import that was stopped before the incidents were here. Only an owner can go on with it. */
+  private async listStoppedImport({ member, nowMs }: IHomeView): Promise<SafeHtml[]> {
+    if (!(await isLackingIncidents(this.parts.reader, nowMs))) return [];
+    const { goOn, lacking, stoppedTitle } = importScreenWords.writing;
+    const isOwner = member.role === MemberRole.owner;
+    const title = safeHtml`<span class="row-title">${stoppedTitle}</span>`;
+    const button = safeHtml`<a class="button button-secondary button-small" href="${importPath}">${goOn}</a>`;
+    const text = isOwner ? lacking : `${lacking} ${partWords.tellOwner}`;
+    return [
+      renderTroubleRow(title, text, isOwner ? button : renderMark('degraded', partWords.stopped)),
     ];
   }
 
@@ -71,7 +98,7 @@ export class HomeTroubleService {
   private async listFailedParts(view: IHomeView): Promise<SafeHtml[]> {
     const rows = await this.parts.reader.readAll<IFailedPartRow>({
       // `publishing: …` is a change that did not fit, which waits for a person and is in that list.
-      sql: `SELECT part, stoppedAt FROM stoppedPart WHERE part <> ?1 AND part NOT LIKE ?1 || ': %'
+      sql: `SELECT part, stoppedAt FROM stoppedPart WHERE backAt IS NULL AND part <> ?1 AND part NOT LIKE ?1 || ': %'
   ORDER BY stoppedAt, part`,
       values: [StatusConfigPart.publishing],
     });
@@ -80,6 +107,8 @@ export class HomeTroubleService {
       .filter(({ part }) => !offParts.includes(part))
       .map(({ part, stoppedAt }) => {
         const since = formatClockBeside(stoppedAt, view.nowMs, view.zone.zoneId);
+        const mail = mailTroubleTexts.get(part);
+        if (mail !== undefined) return renderMailTrouble(since, mail);
         const text = `${partWords.stoppedSince(since)} ${describeHelp(view, partWords.stoppedWhy)}`;
         return renderTroubleRow(renderPart(part), text, renderMark('degraded', partWords.stopped));
       });
@@ -91,6 +120,13 @@ export class HomeTroubleService {
       renderTroubleRow(renderPart(part), text, renderMark('unknown', partWords.off)),
     );
   }
+}
+
+/** @returns the line about emails that subscribers do not get, with the way to where more is said of them. */
+function renderMailTrouble(since: string, { state, text }: IMailTroubleText): SafeHtml {
+  const title = safeHtml`<a class="row-title" href="${subscribersPath}">${tellWords.counts.title}</a>`;
+  const said = `${partWords.stoppedSince(since)} ${text}`;
+  return renderTroubleRow(title, said, renderMark('major', state));
 }
 
 /** @returns the line about files in `emergency/` with a name that stainlex never gives. */

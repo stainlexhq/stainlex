@@ -4,6 +4,9 @@ import type { StatusPageStage } from './status-page-stage.ts';
 /** How far the clocks go at once: as often as the script looks at them. */
 const stepMs = 2000;
 
+/** How long a step waits, in real time, for a request it has caused. After that the request counts as one that never ends. */
+const requestLimitMs = 5000;
+
 /** What a sleeping device does to its steady clock, which some browsers stop. */
 export interface ISleep {
   /** Whether the steady clock goes on. */
@@ -12,14 +15,16 @@ export interface ISleep {
 
 /**
  * Runs in the page before anything else: clocks and timers that stand still until the test moves them, a fixed `chance`,
- * and a list of what the content policy refused. `settle` waits for the requests that a step has caused.
+ * and a list of what the content policy refused. `settle` waits until the requests that a step has caused have ended, and
+ * those that follow from their answers, while the clocks stand still. An answer's body is there at once, so that no request
+ * that follows from it starts after `settle` has looked.
  */
 const clockScript = (deviceTime: number, chance: number): string => `(() => {
   const realSetTimeout = setTimeout.bind(window);
   const realFetch = fetch.bind(window);
   let steady = 0;
   let wall = ${String(deviceTime)};
-  let pending = 0;
+  const requests = new Set();
   let nextId = 1;
   const timers = new Map();
   const addTimer = (callback, delay, every) => {
@@ -32,24 +37,29 @@ const clockScript = (deviceTime: number, chance: number): string => `(() => {
   window.setInterval = (callback, delay) => addTimer(callback, delay, delay);
   window.setTimeout = (callback, delay = 0) => addTimer(callback, delay, null);
   window.clearInterval = window.clearTimeout = (id) => timers.delete(id);
+  const addRequest = () => {
+    let end;
+    const ended = new Promise((resolve) => { end = resolve; }).then(() => requests.delete(ended));
+    requests.add(ended);
+    realSetTimeout(end, ${String(requestLimitMs)});
+    return end;
+  };
   window.fetch = async (...request) => {
-    pending += 1;
+    const end = addRequest();
     try {
       const response = await realFetch(...request);
-      const body = await response.arrayBuffer();
-      return new Response(body, { status: response.status, headers: response.headers });
+      const body = await response.text();
+      const answer = new Response(body, { status: response.status, headers: response.headers });
+      return Object.assign(answer, { text: async () => body, json: async () => JSON.parse(body) });
     } finally {
-      pending -= 1;
+      end();
     }
   };
   const settle = async () => {
-    const giveUp = Array.from({ length: 40 });
-    for (const _ of giveUp) {
+    do {
+      await Promise.all(requests);
       await new Promise((resolve) => realSetTimeout(resolve, 0));
-      if (pending === 0) break;
-      await new Promise((resolve) => realSetTimeout(resolve, 5));
-    }
-    await new Promise((resolve) => realSetTimeout(resolve, 0));
+    } while (requests.size > 0);
   };
   const runDue = () => {
     for (const [id, timer] of [...timers]) {

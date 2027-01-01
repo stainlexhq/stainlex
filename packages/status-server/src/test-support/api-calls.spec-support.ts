@@ -1,9 +1,12 @@
+import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
+import type { ITeamAlert } from '../interfaces/i-team-alert.js';
 import type { RequestHandlerService } from '../services/request-handler.service.js';
 import { FakeHttpRequester } from './tick-world.spec-support.js';
 import { hashText } from '../services/hash-text.function.js';
 import { adminOrigin } from './admin-access.spec-support.js';
 import { createDoctorSources } from './doctor-world.spec-support.js';
 import { ComponentScreens } from './component-screens.spec-support.js';
+import { mailSender, passMailTest, subscriberOrigin } from './subscriber-world.spec-support.js';
 
 /** A key as a spec wants it; a write key that works for a day when nothing is said. */
 export interface ITestKey {
@@ -15,6 +18,12 @@ export interface ITestKey {
   lifetimeMs?: number;
   /** Whether an owner has ended it. */
   isRevoked?: boolean;
+}
+
+/** How the API of a spec is opened. */
+export interface IApiCallsOptions extends Partial<IAdminHandlerOptions> {
+  /** Whether a test email has passed, so that somebody can be asked to confirm. */
+  isMailOn?: boolean;
 }
 
 /** One call of the API, as a script makes it. */
@@ -48,15 +57,37 @@ export class ApiCalls {
     readonly handler: RequestHandlerService,
     /** The key that every call has unless it says otherwise: one that may write. */
     readonly key: string,
+    /** What the team was told. */
+    readonly alerts: readonly ITeamAlert[] = [],
   ) {}
 
-  /** Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test. */
-  static async open(): Promise<ApiCalls> {
+  /**
+   * Opens an admin with a page, a write key and the doctor's call, as `status serve` has them; close it after the test.
+   *
+   * @param options - whether mail is on, and what the host sets otherwise.
+   */
+  static async open(options: IApiCallsOptions = {}): Promise<ApiCalls> {
+    const { isMailOn = false, ...hostOptions } = options;
     const screens = await ComponentScreens.open();
     const key = await addKey(screens, {});
     const { access } = screens;
     const doctor = createDoctorSources(access.server.store.reader, new FakeHttpRequester());
-    return new ApiCalls(screens, await access.buildAdminHandler({ doctor }), key);
+    if (isMailOn) await passMailTest(access.server.store, mailSender);
+    const mail = isMailOn
+      ? {
+          email: { ...mailSender, perSecond: 10, perDay: 50_000 },
+          subscriberUrl: subscriberOrigin,
+        }
+      : {};
+    const alerts: ITeamAlert[] = [];
+    const tell = (alert: ITeamAlert): Promise<boolean> => Promise.resolve(alerts.push(alert) > 0);
+    const handler = await access.buildAdminHandler({
+      doctor,
+      alerts: { tell },
+      ...mail,
+      ...hostOptions,
+    });
+    return new ApiCalls(screens, handler, key, alerts);
   }
 
   /** @returns the same API on a second server, with its own connection to the same database. */

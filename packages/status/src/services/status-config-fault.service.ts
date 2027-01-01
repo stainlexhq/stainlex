@@ -72,7 +72,8 @@ export class StatusConfigFaultService {
   }
 
   /**
-   * Finds what must be apart and is not: the admin on the page's host, and a private store in the public one.
+   * Finds what must be apart and is not: the admin on the page's host, sign-up on the host of either, and a private store in
+   * the public one.
    *
    * @param document - the file with its wrong parts taken out.
    * @param source - the folder that a store such as `./page` is in, and the environment that names each store's provider.
@@ -88,7 +89,10 @@ export class StatusConfigFaultService {
         { address: document.publishTo, endpoint: source.environment[page] },
         source.directory,
       );
-    const faults = this.listSharedHostFaults(document);
+    const faults = [
+      ...this.listSharedHostFaults(document),
+      ...this.listSharedSignUpFaults(document),
+    ];
     if (isPublic(document.backupTo, backup)) {
       faults.push(this.toPublicStoreFault('backupTo', 'the backups hold subscriber addresses'));
     }
@@ -140,11 +144,7 @@ export class StatusConfigFaultService {
 
   /** The admin on the page's host. This machine is no fault, since a first try has both on it. */
   private listSharedHostFaults({ publicUrl, adminUrl }: IJsonObject): IStatusConfigFault[] {
-    if (typeof publicUrl !== 'string' || typeof adminUrl !== 'string') {
-      return [];
-    }
-    const host = this.toHost(publicUrl);
-    if (host !== this.toHost(adminUrl) || thisMachineHosts.has(host)) {
+    if (!this.isSameHost(publicUrl, adminUrl)) {
       return [];
     }
     return [
@@ -155,6 +155,32 @@ export class StatusConfigFaultService {
         remedy: 'Give the admin another host, better on another domain.',
       },
     ];
+  }
+
+  /** Sign-up on the host of the page, which is a CDN's, or of the admin, which then could not stay behind a VPN. */
+  private listSharedSignUpFaults(document: IJsonObject): IStatusConfigFault[] {
+    const sharedWith = ['publicUrl', 'adminUrl'].filter((key) =>
+      this.isSameHost(document[key], document.subscriberUrl),
+    );
+    return sharedWith.length === 0
+      ? []
+      : [
+          {
+            code: hostsNotSeparate,
+            segments: ['subscriberUrl'],
+            problem: `has the same host as ${sharedWith.join(' and ')}`,
+            remedy: 'Give it a host of its own.',
+          },
+        ];
+  }
+
+  /** Whether two settings are addresses of one host that is not this machine. */
+  private isSameHost(first: unknown, second: unknown): boolean {
+    if (typeof first !== 'string' || typeof second !== 'string') {
+      return false;
+    }
+    const host = this.toHost(first);
+    return host === this.toHost(second) && !thisMachineHosts.has(host);
   }
 
   /** A private store that readers could open. */

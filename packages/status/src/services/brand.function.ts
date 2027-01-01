@@ -1,9 +1,13 @@
 import { PageTheme } from '../enums/page-theme.enum.js';
 import type { PageBrand } from '../interfaces/i-page-brand.js';
+import { resolveBrandColours } from './brand-colours.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 /** The height a logo is drawn at, in pixels. A sharp one has twice as many. */
 export const logoHeight = 28;
+
+/** The colours of the letter in the browser's tab for a team without a colour. */
+const letterColours = { button: '#51635a', onButton: '#ffffff' };
 
 /**
  * Draws the team's logo and name, for the header of the page and of the admin (F50, look §11). Without a logo the name
@@ -46,10 +50,13 @@ function renderLogo(
  * Draws the icon of the browser's tab for a team that has none of its own: the first letter of its name.
  *
  * @param name - the page's name.
- * @returns the drawing, a file of its own, in a grey that shows on a light and on a dark tab.
+ * @param accentColour - the team's own colour; `null` for none.
+ * @returns the drawing, a file of its own, in the colours of the team's button, or in a grey that shows on a light and on a
+ *   dark tab.
  */
-export function renderLetterIcon(name: string): SafeHtml {
+export function renderLetterIcon(name: string, accentColour: string | null): SafeHtml {
+  const { button, onButton } = resolveBrandColours(accentColour, PageTheme.light) ?? letterColours;
   const letter = /[\p{L}\p{N}]/u.exec(name)?.[0].toUpperCase() ?? '';
-  return safeHtml`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#51635a"/><text x="16" y="23" fill="#ffffff" font-family="system-ui, sans-serif" font-size="20" font-weight="600" text-anchor="middle">${letter}</text></svg>
+  return safeHtml`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${button}"/><text x="16" y="23" fill="${onButton}" font-family="system-ui, sans-serif" font-size="20" font-weight="600" text-anchor="middle">${letter}</text></svg>
 `;
 }

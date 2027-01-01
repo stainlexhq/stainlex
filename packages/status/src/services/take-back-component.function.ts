@@ -66,6 +66,28 @@ export async function planComponents(
   ];
 }
 
+/**
+ * Finds the components that were changed after the backup and whose uptime the page does not show, so that nobody can tell what they
+ * showed since.
+ *
+ * @param reader - reads the database, before the components are taken back.
+ * @param wanted - the page, the public model and which of the two is right.
+ * @returns their ids.
+ */
+export async function listUntoldComponents(
+  reader: IStatusReader,
+  { isPageRight, model, pageId }: IWantedComponents,
+): Promise<string[]> {
+  const presents = await readPresent(reader, pageId, componentSql);
+  return model.components
+    .filter(({ id, updatedAtMs, uptime }) => {
+      const updatedAt = presents.get(id)?.updatedAt ?? -Infinity;
+      const isChanged = isPageRight ? updatedAtMs !== updatedAt : updatedAtMs > updatedAt;
+      return uptime === null && isChanged;
+    })
+    .map(({ id }) => id);
+}
+
 const groupSql = `SELECT id, updatedAt, json_array(name, description, position) AS fieldsJson
   FROM componentGroup WHERE pageId = ?1`;
 

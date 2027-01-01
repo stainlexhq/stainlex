@@ -7,6 +7,7 @@ import { PageTheme } from '../enums/page-theme.enum.js';
 import { ModelTooNewException } from '../exceptions/model-too-new.exception.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import { siteModelSchema } from '../schemas/site-model.schema.js';
+import { createLinkedPage } from '../test-support/site-model-parts.spec-support.js';
 import { parseSiteModelText, toSiteModelText } from './site-model-text.function.js';
 
 const isSiteModel = new Ajv().compile<ISiteModel>(siteModelSchema);
@@ -30,17 +31,27 @@ const model: ISiteModel = {
     logoKey: null,
     darkLogoKey: null,
     isNameInLogo: false,
+    isPoweredByHidden: false,
     faviconKey: null,
     isHiddenFromSearch: false,
     customCss: null,
     customHeaderHtml: null,
     customFooterHtml: null,
+    linkedPagesTitle: null,
   },
   groups: [],
   components: [],
   events: [],
+  linkedPages: [],
   emergencyIds: ['b', 'a'],
 };
+
+/** @returns the model as a release without the list of other status pages wrote it. */
+function toOlderModel(): object {
+  const { linkedPages: _, page, ...rest } = model;
+  const { isPoweredByHidden: __, linkedPagesTitle: ___, ...olderPage } = page;
+  return { ...rest, page: olderPage };
+}
 
 describe('site.json as text (F50, task 1729)', () => {
   it('refuses a model with a newer schema version', () => {
@@ -53,6 +64,42 @@ describe('site.json as text (F50, task 1729)', () => {
     const wrong = JSON.stringify({ ...model, page: { ...model.page, suppressionKey: 'k' } });
 
     expect(() => parseSiteModelText(wrong, isSiteModel)).toThrow('wrong form at "/page"');
+  });
+
+  it('reads a page that a release without sign-up published, and writes it in the shape of today', () => {
+    const older = JSON.stringify({ ...toOlderModel(), schemaVersion: 1 });
+
+    expect(parseSiteModelText(older, isSiteModel)).toEqual(model);
+  });
+
+  it('reads a model of version 2 as one without a list', () => {
+    const older = JSON.stringify({ ...toOlderModel(), schemaVersion: 2 });
+
+    const read = parseSiteModelText(older, isSiteModel);
+
+    expect(read).toMatchObject({ schemaVersion: 3, linkedPages: [] });
+    expect(read.page.linkedPagesTitle).toBeNull();
+    expect(read.page.isPoweredByHidden).toBe(false);
+    expect(read).toEqual(model);
+  });
+
+  it('refuses what a read found and no reader may see', () => {
+    for (const name of ['problem', 'entityTag', 'readAt']) {
+      const line = { ...createLinkedPage('supplier'), [name]: 'x' };
+      const wrong = JSON.stringify({ ...model, linkedPages: [line] });
+      expect(() => parseSiteModelText(wrong, isSiteModel)).toThrow(
+        'wrong form at "/linkedPages/0"',
+      );
+    }
+  });
+
+  it('keeps the address for sign-up, so that a writer without the admin leaves the form on the page', () => {
+    const signUp = {
+      ...model,
+      page: { ...model.page, subscriberUrl: 'https://status-mail.example.net' },
+    };
+
+    expect(parseSiteModelText(toSiteModelText(signUp), isSiteModel)).toEqual(signUp);
   });
 
   it('reads back what it wrote', () => {

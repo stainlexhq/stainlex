@@ -2,4 +2,6 @@
 export interface IStatusExportCommandOptions {
   /** `--state`: the status database. */
   state: string;
+  /** `--without-subscribers`: whether the subscribers stay inside. */
+  withoutSubscribers?: boolean;
 }

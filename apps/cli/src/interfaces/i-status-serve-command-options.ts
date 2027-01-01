@@ -2,6 +2,8 @@
 export interface IStatusServeCommandOptions {
   /** `--admin-port`: the port of the admin. */
   adminPort: number;
+  /** `--subscriber-port`: the port where readers sign up for emails. */
+  subscriberPort: number;
   /** `--state`: the status database. */
   state: string;
 }

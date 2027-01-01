@@ -4,6 +4,7 @@ import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import { LinkedPageState } from '../enums/linked-page-state.enum.js';
 import { OverallStatus } from '../enums/overall-status.enum.js';
 import { PageTheme } from '../enums/page-theme.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
@@ -17,6 +18,7 @@ const switchSchema: SchemaObject = { type: 'boolean' };
 const daySchema: SchemaObject = { type: 'string', pattern: String.raw`^\d{4}-\d{2}-\d{2}$` };
 const componentStatusSchema: SchemaObject = { enum: Object.values(ComponentStatus) };
 const eventStateSchema: SchemaObject = { enum: Object.values(PublicEventState) };
+const linkedStateSchema: SchemaObject = { enum: [...Object.values(LinkedPageState), null] };
 
 /**
  * The schema of an object that has all of its fields and no other.
@@ -38,7 +40,7 @@ function buildListSchema(properties: Readonly<Record<string, SchemaObject>>): Sc
   return { type: 'array', items: buildObjectSchema(properties) };
 }
 
-const pageSchema = buildObjectSchema({
+const pageFields: Readonly<Record<string, SchemaObject>> = {
   id: textSchema,
   name: textSchema,
   url: textSchema,
@@ -56,7 +58,33 @@ const pageSchema = buildObjectSchema({
   customCss: optionalTextSchema,
   customHeaderHtml: optionalTextSchema,
   customFooterHtml: optionalTextSchema,
-});
+};
+
+/**
+ * The page, with the fields that may be missing: version 1 had none of them, version 2 had no title of the list and no switch
+ * for our line, and a page without sign-up has no address for it.
+ */
+const pageSchema: SchemaObject = {
+  ...buildObjectSchema(pageFields),
+  properties: {
+    ...pageFields,
+    subscriberUrl: textSchema,
+    linkedPagesTitle: optionalTextSchema,
+    isPoweredByHidden: switchSchema,
+  },
+};
+
+const importedDayFields: Readonly<Record<string, SchemaObject>> = {
+  day: daySchema,
+  majorSeconds: countSchema,
+  partialSeconds: countSchema,
+};
+
+/** An imported day, or several next to each other: versions 1 and 2 had one entry for each. */
+const importedDaySchema: SchemaObject = {
+  ...buildObjectSchema(importedDayFields),
+  properties: { ...importedDayFields, dayCount: { type: 'integer', minimum: 2 } },
+};
 
 const uptimeSchema: SchemaObject = {
   ...buildObjectSchema({
@@ -71,11 +99,7 @@ const uptimeSchema: SchemaObject = {
       startedAtMs: timeSchema,
       endedAtMs: optionalTimeSchema,
     }),
-    importedDays: buildListSchema({
-      day: daySchema,
-      majorSeconds: countSchema,
-      partialSeconds: countSchema,
-    }),
+    importedDays: { type: 'array', items: importedDaySchema },
   }),
   nullable: true,
 };
@@ -135,15 +159,22 @@ const eventsSchema = buildListSchema({
   updates: updatesSchema,
 });
 
-/**
- * The JSON Schema of `site.json` (F50, appendix §F), field for field the `ISiteModel` interface.
- *
- * @remarks
- * Typed `SchemaObject`; compile it with `ajv.compile<ISiteModel>`. No object may have a field that is not listed. It checks
- * the shape and not the taste: a model the admin wrote must never be refused in an outage because of a team's odd link.
- */
-export const siteModelSchema: SchemaObject = buildObjectSchema({
-  schemaVersion: { const: siteModelVersion },
+const linkedPagesSchema = buildListSchema({
+  id: textSchema,
+  name: textSchema,
+  url: textSchema,
+  groupName: optionalTextSchema,
+  position: { type: 'integer' },
+  logoKey: optionalTextSchema,
+  createdAtMs: timeSchema,
+  updatedAtMs: timeSchema,
+  state: linkedStateSchema,
+  sinceMs: optionalTimeSchema,
+  stateBefore: linkedStateSchema,
+});
+
+const modelFields: Readonly<Record<string, SchemaObject>> = {
+  schemaVersion: { type: 'integer', minimum: 1, maximum: siteModelVersion },
   serial: countSchema,
   changedAtMs: timeSchema,
   days: buildObjectSchema({ firstDay: daySchema, lastDay: daySchema }),
@@ -160,4 +191,17 @@ export const siteModelSchema: SchemaObject = buildObjectSchema({
   components: componentsSchema,
   events: eventsSchema,
   emergencyIds: { type: 'array', items: textSchema },
-});
+};
+
+/**
+ * The JSON Schema of `site.json` (F50, appendix §F), field for field the `ISiteModel` interface.
+ *
+ * @remarks
+ * Typed `SchemaObject`; compile it with `ajv.compile<ISiteModel>`. No object may have a field that is not listed. It checks
+ * the shape and not the taste: a model the admin wrote must never be refused in an outage because of a team's odd link.
+ * The list of other status pages may be missing: versions 1 and 2 had none.
+ */
+export const siteModelSchema: SchemaObject = {
+  ...buildObjectSchema(modelFields),
+  properties: { ...modelFields, linkedPages: linkedPagesSchema },
+};

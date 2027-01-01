@@ -6,6 +6,12 @@ export interface IApiChangeResult {
   publishing_problem: string | null;
 }
 
+/** What the answer of a call that changes an incident or a downtime has besides. */
+export interface IApiIncidentChangeResult extends IApiChangeResult {
+  /** How many people get an email about the change; `null` while no status update goes out by email. */
+  people_told: number | null;
+}
+
 /**
  * A component as the API gives it: `Component` of the [REST API reference](https://developer.statuspage.io/) (version
  * 1.0.0, retrieved 2026-12-29).

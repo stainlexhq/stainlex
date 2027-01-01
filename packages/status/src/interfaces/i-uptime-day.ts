@@ -11,7 +11,10 @@ export interface IUptimeDay {
   readonly date: string;
   /** The worst state the component had on it; `null` when there is no information, which is drawn grey. */
   readonly state: UptimeDayState | null;
-  /** The length of the day, up to now for today; `0` when there is no information, so that it counts for nothing. */
+  /**
+   * The length of the whole day, also of today, as Statuspage counts it: its recorded figures of a day that was not over fit no
+   * other length. `0` when there is no information, so that it counts for nothing.
+   */
   readonly countedMs: number;
   /** How long a major outage lasted. */
   readonly majorMs: number;

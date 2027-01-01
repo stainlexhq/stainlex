@@ -141,6 +141,7 @@ const importsOfOtherCommands = [
   'core/src/status-init.wiring.ts',
   'core/src/status-publish.wiring.ts',
   'core/src/status-restore.wiring.ts',
+  'core/src/statuspage-import.wiring.ts',
   'monitor/src/runscope-import.wiring.ts',
   'src/services/mcp-server.service.ts',
   'src/services/preview-folder.function.ts',

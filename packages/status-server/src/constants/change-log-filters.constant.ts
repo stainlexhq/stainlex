@@ -31,4 +31,5 @@ export const changeLogFilters: readonly IChangeLogFilter[] = [
     label: 'People and keys',
     targetKinds: [ChangeTargetKind.member, ChangeTargetKind.apiToken],
   },
+  { about: 'subscribers', label: 'Subscribers', targetKinds: [ChangeTargetKind.subscriber] },
 ];

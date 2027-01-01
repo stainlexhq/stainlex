@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +9,9 @@ import {
   IncidentState,
   type IPublishManifest,
   type IStatusContentServices,
+  type IStatusStore,
+  SuppressionReason,
+  SuppressionService,
 } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,21 +58,62 @@ async function serveUntil(host: string, isReached: () => Promise<boolean>): Prom
   }
 }
 
-/** Changes the page of a host, as a command there does. */
-async function change<T>(
-  host: string,
-  work: (content: IStatusContentServices, request: ReturnType<typeof next>) => Promise<T>,
-): Promise<T> {
+/** Works on the database of a host, as a command there does. */
+async function useStore<T>(host: string, work: (store: IStatusStore) => Promise<T>): Promise<T> {
   const database = await (
     await core.loadStatus()
   ).openDatabase(join(folder, host, 'status.sqlite'));
   try {
     const { statusModule } = await core.loadStatus();
-    const store = statusModule.createStore(database);
-    return await work(statusModule.createContentServices(store), next());
+    return await work(statusModule.createStore(database));
   } finally {
     database.close();
   }
+}
+
+/** Changes the page of a host, as a command there does. */
+async function change<T>(
+  host: string,
+  work: (content: IStatusContentServices, request: ReturnType<typeof next>) => Promise<T>,
+): Promise<T> {
+  const { statusModule } = await core.loadStatus();
+  return useStore(host, (store) => work(statusModule.createContentServices(store), next()));
+}
+
+/** Signs somebody up, as one who has confirmed. */
+async function addPerson(host: string, name: string): Promise<void> {
+  await useStore(host, ({ outsideWrites }) =>
+    outsideWrites.write([
+      {
+        sql: `INSERT INTO subscriber
+  (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, confirmedAt, consentJson)
+  VALUES (?1, 'acmeacmeacme', 'email', ?1 || '@example.com', ?2, 'active', 1, ?1, 0, 0, '{}')`,
+        values: [name, createHash('sha256').update(name).digest('hex')],
+      },
+    ]),
+  );
+}
+
+/** Deletes somebody, as their press on the link in an email does. */
+async function leave(host: string, name: string): Promise<void> {
+  await useStore(host, (store) =>
+    new SuppressionService(store, new SystemClock()).deleteAndSuppress(
+      { sql: 'SELECT id FROM subscriber WHERE id = ?1', values: [name] },
+      SuppressionReason.left,
+    ),
+  );
+}
+
+/** @returns who is signed up in the database of a host. */
+function listPeople(host: string): Promise<string[]> {
+  return useStore(host, async ({ reader }) =>
+    (
+      await reader.readAll<{ id: string }>({
+        sql: 'SELECT id FROM subscriber ORDER BY id',
+        values: [],
+      })
+    ).map(({ id }) => id),
+  );
 }
 
 /** @returns the request of the next change. */
@@ -120,6 +165,11 @@ async function readPublished(): Promise<IPublishedNow> {
 
 function listBackups(): Promise<string[]> {
   return readdir(join(folder, 'backups', 'acmeacmeacme')).catch(() => []);
+}
+
+/** @returns the notes about who left. */
+function listLeaveNotes(): Promise<string[]> {
+  return readdir(join(folder, 'backups', 'leaves', 'acmeacmeacme')).catch(() => []);
 }
 
 beforeEach(async () => {
@@ -184,5 +234,28 @@ describe('a host whose disk is lost (F50, task 1769)', () => {
       ).map(({ name }) => name),
     );
     expect(names.sort()).toEqual(['After the backup', 'Before the backup']);
+  });
+
+  it('brings nobody back who left after the backup', async () => {
+    await serveUntil('old', () => Promise.resolve(true));
+    await change('old', (content, request) =>
+      content.pageSettings.create(request, {
+        ...{ name: 'Acme', timeZone: 'UTC', componentNames: ['Payments API'] },
+        suppressionKey: 'k',
+      }),
+    );
+    await addPerson('old', 'ada');
+    await addPerson('old', 'ben');
+    await serveUntil('old', async () => (await listBackups()).length === 1);
+    await leave('old', 'ada');
+    await serveUntil('old', async () => (await listLeaveNotes()).length === 1);
+    const [backup = ''] = await listBackups();
+    await rm(join(folder, 'old'), { recursive: true, force: true, maxRetries: 10 });
+    await cp(join(folder, 'backups', 'acmeacmeacme', backup), join(folder, 'new', 'backup.sqlite'));
+
+    expect(await start('new', 'restore', 'backup.sqlite').exitCode).toBe(ExitCode.success);
+    expect(await listPeople('new')).toEqual(['ada', 'ben']);
+    await serveUntil('new', async () => (await listPeople('new')).length === 1);
+    expect(await listPeople('new')).toEqual(['ben']);
   });
 });

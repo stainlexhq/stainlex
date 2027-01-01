@@ -1,9 +1,9 @@
 import type { ImageKind, PageFields } from '@stainlex/status';
 
-/** One image an owner can choose for the page (F50, look guide §11). */
-export interface IImageSlot {
-  /** The setting that holds its key, which is also the name of the hidden field with the key of the image chosen last. */
-  keyName: 'logoKey' | 'darkLogoKey' | 'faviconKey';
+/** One image that somebody can choose in a form (F50, look guide §11). */
+export interface IImageField {
+  /** The name of the hidden field with the key of the image chosen last. */
+  keyName: string;
   /** The name of the field for the file. */
   fileName: string;
   /** The name of the box that takes the image away. */
@@ -16,6 +16,12 @@ export interface IImageSlot {
   kinds: readonly ImageKind[];
   /** The same for the browser, which offers only these files. */
   accept: string;
+}
+
+/** One image an owner can choose for the page. */
+export interface IImageSlot extends IImageField {
+  /** The setting that holds its key, which is also the name of the hidden field. */
+  keyName: 'logoKey' | 'darkLogoKey' | 'faviconKey';
 }
 
 /** The keys of the images among the settings. */

@@ -1,5 +1,5 @@
 import { type IGithubSignInConfig, NewMemberRole } from '@stainlex/status';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
 import type { ISignInIdentity } from '../interfaces/i-sign-in-identity.js';
@@ -10,6 +10,7 @@ import {
   secretSource,
   SignInWorld,
 } from '../test-support/sign-in-world.spec-support.js';
+import { until } from '../test-support/tick-world.spec-support.js';
 import { GithubSignInMethod } from './github.sign-in-method.js';
 import { MemberMatchService } from './member-match.service.js';
 import { MemberService } from './member.service.js';
@@ -261,9 +262,7 @@ describe('GithubSignInMethod and the calls to GitHub (F50, task 1757)', () => {
     const method = new GithubSignInMethod(organisationConfig, async (address, options) => {
       const answer = await fetch(address, options);
       if (address.endsWith('/user')) {
-        await vi.waitFor(() => {
-          expect(calls).toHaveLength(4);
-        });
+        await until(() => calls.length === 4);
       }
       return answer;
     });

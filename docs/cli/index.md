@@ -123,11 +123,21 @@ The CLI needs Node 24.18 or later.
 | [`stainlex status component`](commands/status-component.md) | List the components of the page, and set the status of one. |
 | [`stainlex status component list`](commands/status-component-list.md) | List the components with what they show. |
 | [`stainlex status component set`](commands/status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status hub`](commands/status-hub.md) | List other status pages on yours, add them and remove them. |
+| [`stainlex status hub list`](commands/status-hub-list.md) | List the status pages of the hub with their states. |
+| [`stainlex status hub add`](commands/status-hub-add.md) | Add status pages to the hub by their addresses. |
+| [`stainlex status hub remove`](commands/status-hub-remove.md) | Remove a status page from the hub. |
 | [`stainlex status doctor`](commands/status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](commands/status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](commands/status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](commands/status-backup.md) | Copy the database to the store of the backups, now. |
 | [`stainlex status restore`](commands/status-restore.md) | Put a backup in the place of the database. |
+| [`stainlex status import`](commands/status-import.md) | Import a status page from another product. |
+| [`stainlex status import statuspage`](commands/status-import-statuspage.md) | Import your page from Atlassian Statuspage. |
+| [`stainlex status subscribers`](commands/status-subscribers.md) | Export or import the subscribers, or delete one. |
+| [`stainlex status subscribers export`](commands/status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
+| [`stainlex status subscribers import`](commands/status-subscribers-import.md) | Import subscribers from a CSV file. |
+| [`stainlex status subscribers delete`](commands/status-subscribers-delete.md) | Delete one subscriber. |
 | [`stainlex status export`](commands/status-export.md) | Print everything as JSON, without secrets. |
 | [`stainlex status sign-in-link`](commands/status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 
@@ -140,6 +150,7 @@ The CLI needs Node 24.18 or later.
 
 ## Topics
 
+- [What's new in 0.6](whats-new-0.6.md)
 - [What's new in 0.5](whats-new-0.5.md)
 - [What's new in 0.4](whats-new-0.4.md)
 - [Global flags](global-flags.md)

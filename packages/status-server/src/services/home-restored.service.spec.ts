@@ -16,7 +16,8 @@ import { readWords } from '../test-support/sent-page.spec-support.js';
 import { RestoreMarkService } from './restore-mark.service.js';
 
 const nothingFound: IRestoreFindings = {
-  ...{ incidents: [], groups: [], components: [], unknownPageCount: 0, ownChanges: [] },
+  ...{ incidents: [], groups: [], components: [], linkedPages: [] },
+  ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [], lostRecords: [] },
 };
 
 let screens: IncidentScreens;
@@ -135,16 +136,46 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect((await openHome(MemberRole.owner))[0]).not.toContain('I have looked');
   });
 
+  it('says which planned downtime came back with its messages off (task 1805)', async () => {
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    const sentence =
+      'Planned downtime that came back from the public page has its emails switched off';
+    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain(sentence);
+
+    findings = { ...nothingFound, silentDowntimes: [{ id: 'router', name: 'Router change' }] };
+
+    const [html] = await openHome(MemberRole.owner);
+    expect(readWords(html)).toContain(sentence);
+    expect(html).toContain('<a class="row-title" href="/downtime/router">Router change</a>');
+  });
+
+  it('names the components whose outages could not all be taken back', async () => {
+    await marks.markRestored('page');
+    await noteCaughtUp();
+    const sentence = 'Outages of these components since the backup may be missing or too long';
+    expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain(sentence);
+
+    findings = { ...nothingFound, lostRecords: [{ id: 'sandbox', name: 'Sandbox' }] };
+
+    const [html] = await openHome(MemberRole.owner);
+    expect(readWords(html)).toContain(sentence);
+    expect(html).toContain('<a class="row-title" href="/components/sandbox">Sandbox</a>');
+  });
+
   it('lists what the public page no longer shows, each with its screen', async () => {
     await marks.markRestored('page');
     await noteCaughtUp();
     findings = {
+      silentDowntimes: [],
+      lostRecords: [],
       incidents: [
         { id: 'incident0001', name: 'Card <payments>', isDowntime: false },
         { id: 'downtime0001', name: 'Upgrade', isDowntime: true },
       ],
       groups: [{ id: 'groupoftwo01', name: 'Front' }],
       components: [{ id: 'component001', name: 'Reports' }],
+      linkedPages: [{ id: 'vendor000001', name: 'Vendor' }],
       unknownPageCount: 3,
       ownChanges: [
         { id: 'one', texts: ['Written <here>'] },
@@ -158,6 +189,7 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     expect(html).toContain('href="/downtime/downtime0001">Upgrade</a>');
     expect(html).toContain('href="/components/component001">Reports</a>');
     expect(html).toContain('href="/components">Front</a>');
+    expect(html).toContain('href="/status-hub/vendor000001">Vendor</a>');
     expect(readWords(html)).toContain('nothing of 3 older pages');
     expect(readWords(html)).toContain('2 changes were made here');
     expect(html).toContain('“Written &lt;here&gt;”');
@@ -208,6 +240,17 @@ describe('HomeRestoredService (F50, task 1769)', () => {
     await marks.markRestored('page');
     await noteCaughtUp();
     expect(readWords((await openHome(MemberRole.owner))[0])).not.toContain('restored before that');
+  });
+
+  it('says what is known of the people who left after the backup', async () => {
+    await marks.markRestored('page');
+    expect(readWords((await openHome(MemberRole.owner))[0])).toContain(
+      'nobody can tell who left the emails after the backup',
+    );
+    send = await screens.access.openAdmin({ adminUrl: adminOrigin, hasBackups: true });
+    expect(readWords((await openHome(MemberRole.owner))[0])).toContain(
+      'After your press it is read once more, and no email goes out before that.',
+    );
   });
 
   it('says nothing about a page that was not restored', async () => {

@@ -42,6 +42,7 @@ export class HomeScreenService {
   /** @returns the lines for the route table. The one form of Home itself is that of a restored page. */
   buildRoutes(): readonly Route[] {
     return [
+      ...this.services.untold.buildRoutes(),
       {
         method: 'GET',
         path,
@@ -74,12 +75,13 @@ export class HomeScreenService {
       member,
       note: safeHtml`<p class="muted">${downtimeWords.list.zone(describeZoneInSentence(view.zone))}</p>`,
       actions: view.isEditor ? links : null,
+      message: this.services.untold.renderDone(request),
       content: await this.renderContent(view),
     });
   }
 
   private async renderContent(view: IHomeView): Promise<SafeHtml> {
-    const { restored, troubles, waiting, context } = this.services;
+    const { restored, troubles, waiting, untold, context } = this.services;
     const [downtimes, publication] = await Promise.all([
       this.listDowntimes(view),
       this.readPublication(view),
@@ -88,21 +90,24 @@ export class HomeScreenService {
     const isForPerson = ({ due }: IDueDowntime): boolean => due !== null && due.by !== 'clock';
     const waitingDowntimes = downtimes.filter(isForPerson);
     const others = downtimes.filter((one) => !isForPerson(one));
-    const [restoredPanel, troubleRows, { panels, isDoubtful }, contextPanels] = await Promise.all([
-      restored.renderRestored(view),
-      troubles.listTroubles(view, publication),
-      waiting.renderWaiting(view, waitingDowntimes),
-      context.renderContext(view, {
-        planned: others.map(({ downtime }) => downtime),
-        hasDue: waitingDowntimes.length > 0,
-        publication,
-      }),
-    ]);
+    const [restoredPanel, troubleRows, { panels, isDoubtful }, untoldPanel, contextPanels] =
+      await Promise.all([
+        restored.renderRestored(view),
+        troubles.listTroubles(view, publication),
+        waiting.renderWaiting(view, waitingDowntimes),
+        untold.renderUntold(view),
+        context.renderContext(view, {
+          planned: others.map(({ downtime }) => downtime),
+          hasDue: waitingDowntimes.length > 0,
+          publication,
+        }),
+      ]);
     return safeHtml`${renderZoneMarker()}<div class="columns">
 <div class="stack">
 ${restoredPanel}
 ${renderWrong(troubleRows, isDoubtful)}
 ${panels}
+${untoldPanel}
 </div>
 <div class="stack">
 ${contextPanels}

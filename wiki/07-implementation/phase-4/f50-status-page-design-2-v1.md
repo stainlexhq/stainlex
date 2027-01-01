@@ -74,8 +74,7 @@ nothing.
 
 - **Failures close together are one event.** A component that is confirmed within 10 minutes of an unpublished draft
   joins it.
-- **Coming back** within 30 minutes of clearing reopens the same draft, or, for an automatic incident, adds an update to
-  it.
+- **Coming back** within 30 minutes of clearing reopens the same draft, or adds an update to an automatic incident.
 - **After silence.** When a quiet feed returns with passes while an incident is open, the 5 minutes of clear start then.
   One good run does not close anything.
 - **Start time** is the first failure, or the end of the maintenance if that is later.
@@ -159,8 +158,8 @@ States are in [appendix 2](f50-status-page-design-appendix-2-v1.md) §I. Points 
 - **With Core: tell subscribers** is ticked by default and shows the number of people. It works without a component too:
   those who follow the whole page are told. Statuspage cannot do that.
 - **With Core: templates** with a name, title, text, state and components, and a **postmortem**, one Markdown text on a
-  resolved incident. Imported ones need both. Folders, ready-made texts, taking a postmortem back and telling people
-  about it are R2.
+  resolved incident. Imported ones need both. Folders, ready-made texts, drafts of a postmortem and telling people
+  about it are R2. As built (1804): readers see it only while the incident is resolved, and it can be taken back (appendix 2 §I).
 
 ## 8. Planned downtime
 
@@ -245,8 +244,10 @@ By command: `stainlex status downtime add "Database upgrade" --component payment
 - **From public statuses,** as Statuspage does, not from checks. Publishing a draft sets its start to the first failure,
   so the outage counts from when it began. A dismissed draft counts for nothing. The admin shows the checks' own figure
   beside the public one, so a page that is too kind to itself is visible to its owners.
-- **Days are cut in the page's time zone.** Days before a component's start date, and days with no information, are
-  grey.
+- **Days are cut in the page's time zone.** Today counts as a whole day ([part 3 §13](f50-status-page-design-3-v1.md)). Days before a component's start date or without information are grey.
+- **An outage that goes on is counted up to the last full quarter of an hour** (2026-12-31), since each new figure is a new edition of
+  the page. 15 minutes are a hundredth of a per cent of 90 days, the smallest step a reader can see. The day has its colour at
+  once and the figure is under 100% at once, and when the outage ends it is exact to the millisecond. Times, statuses and incidents never wait.
 - **Imported days** are whole days only. The day of the import is worked out from the imported incidents, never stored
   as a total, because a stored day wins over what happens later that day and would hide it.
 - **Corrections** (R2): an editor can set a day's downtime. The page marks that day as corrected. Statuspage shows no
@@ -351,25 +352,24 @@ visitor's data to a third party.
 - **The page goes first, but email does not wait for it for long:** when the pass has finished, or **after two minutes,
   whichever is sooner**. In a store outage the email may be the only thing that still reaches people, and it holds the
   full text. Notices the clock or the monitor started wait for the catch-up instead (§5.4).
-- One SQL statement then makes one `delivery` row per matching person. With the appendix's own tables, on disk on Node
-  24, 10,000 rows took under 30 ms (measured 2026-12-28).
-- **The sender** takes 50 rows, marks them "sending" with a lease, sends them over 5 kept-open connections at
-  `perSecond` (default 10), and marks each. One message per person, never a shared "To".
+- One SQL statement then makes one `delivery` row per matching person: 10,000 in under 30 ms (Node 24, 2026-12-28).
+- **The sender** claims each message right before it goes out, by one `UPDATE` whose row count decides (task 1790). It uses 5
+  kept-open connections at `perSecond` (default 10). One message per person, never a shared "To". What waited
+  at the start is held until the first pass has compared the page, but for a person's own links.
 - **One newest update wins.** If a second update is saved while the first is still going out, people not yet reached by
   the first get only the second, whose text has the earlier ones below it. So a fast-moving incident with 10,000 people
   does not turn into 40,000 emails that arrive out of order.
 - **After a crash** a row whose lease has run out is sent again. At most the 5 messages in flight can arrive twice; they
-  keep the same `Message-ID`, which some mail systems use to hide the copy. The other choice would be to lose up to
-  five.
+  keep the same `Message-ID`, which some mail systems use to hide the copy. The alternative is to lose up to five.
 - **When it fails:**
 
 | Failure | What happens |
 |---|---|
 | The provider refuses our login, or cannot be reached | The **whole queue** pauses and tries again after 1, 2, 5, then every 10 minutes. Nobody's row loses an attempt. The team is told at once |
-| "Slow down" or a daily limit | The same, and the alert names the provider's words |
+| "Slow down" or a daily limit | The same, and the alert names the provider's words. No answer to a whole message does the same; that one may have arrived, so it is not sent again and counts as `uncertain` |
 | A temporary failure for one address | Again after 1, 5, 15 and 60 minutes |
 | A permanent failure for one address | Quarantined, kept 90 days, shown to owners, can be put back |
-| Still unsent after 4 hours | Dropped and counted. The newest text of an open incident is worth sending late; a four-hour-old one is not |
+| Still unsent after 4 hours | Dropped and counted, as `expired`. The newest text of an open incident is worth sending late; a four-hour-old one is not |
 
 - **One-click leaving only works if the provider signs both headers.** Mail programs ignore them unless the DKIM
   signature covers `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC-8058 §4), and only the received message shows
@@ -388,7 +388,12 @@ visitor's data to a third party.
 |---|---|
 | Whole-page subscriber | Every update with "tell subscribers" on |
 | Component subscriber | The same, if the incident touches one of theirs |
-| Component subscriber, when an incident **spreads** to theirs | The newest update, once |
-| Nobody, by email | Status changes without an incident, backfills. Webhook, Slack and Teams subscribers hear of the first from R2 |
+| Component subscriber, when an incident **spreads** to theirs | The newest update, once; also when a component joins planned downtime without a message |
+| Nobody, by email | Status changes without an incident, backfills, and downtime moved without a message. Webhook, Slack and Teams subscribers hear of the first from R2 |
+
+**As built (task 1789).** An incident's components are those it had with that update, and those that leave with it. Of updates that
+wait together only the newest by its time on the page goes out, and none from before the end of an incident that is over. What the clock or the
+monitor started waits for the catch-up and the page. Nothing goes while a restored page waits for its owner, or while the page is ahead of this
+database. Switching the telling off takes a notice back while nobody was told, and an earlier one that had made way for it goes out.
 
 Next: [part 3](f50-status-page-design-3-v1.md).

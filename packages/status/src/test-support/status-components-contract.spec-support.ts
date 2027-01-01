@@ -1,6 +1,12 @@
 import { describe } from 'vitest';
 
 import { defineComponentClaimTests } from './status-components-claims.spec-support.js';
+import {
+  defineComponentAgainTests,
+  defineComponentDayImportTests,
+  defineComponentImportLimitTests,
+  defineComponentImportTests,
+} from './status-components-import.spec-support.js';
 import { defineComponentListTests } from './status-components-lists.spec-support.js';
 import { defineComponentSequenceTests } from './status-components-sequences.spec-support.js';
 import { defineStartDateTests } from './status-components-start-dates.spec-support.js';
@@ -22,5 +28,9 @@ export function describeStatusComponentsContract(
     defineComponentSequenceTests(databases);
     defineStartDateTests(databases);
     defineComponentListTests(databases);
+    defineComponentImportTests(databases);
+    defineComponentImportLimitTests(databases);
+    defineComponentAgainTests(databases);
+    defineComponentDayImportTests(databases);
   });
 }

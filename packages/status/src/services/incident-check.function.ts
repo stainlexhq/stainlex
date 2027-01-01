@@ -19,10 +19,18 @@ export function assertIncidentName(name: string): void {
 
 /** Refuses a text that is too long, or an empty one that readers would see (F50, SP-31). */
 export function assertUpdateText({ body, isPublic }: IIncidentUpdate): void {
-  if (isPublic && body.trim() === '') {
-    throw new ChangeRefusedException(ChangeRefusal.messageMissing);
-  }
-  if (body.length > maximumMessageLength) {
+  if (isPublic) assertReadersText(body);
+  assertTextLength(body);
+}
+
+/** Refuses a text for readers that is empty or too long, whether of an update or of a postmortem. */
+export function assertReadersText(text: string): void {
+  if (text.trim() === '') throw new ChangeRefusedException(ChangeRefusal.messageMissing);
+  assertTextLength(text);
+}
+
+function assertTextLength(text: string): void {
+  if (text.length > maximumMessageLength) {
     throw new ChangeRefusedException(ChangeRefusal.messageTooLong);
   }
 }

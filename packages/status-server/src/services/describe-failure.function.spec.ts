@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { FeedReadTimedOutException } from '../exceptions/feed-read-timed-out.exception.js';
 import { describeError, describeFailure } from './describe-failure.function.js';
 
@@ -67,10 +68,10 @@ describe('describeError (F50)', () => {
     ['dashes', '-'.repeat(100_000)],
   ])('takes no longer for a line with many times %s', (_what, frame) => {
     const error = createError('x', frame);
-    const startedAt = performance.now();
+    const startedAt = readThreadTimeMs();
 
     expect(describeError(error)).toBe('TypeError');
-    expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(500);
   });
 
   it('never repeats the text of an error, even one that looks like a place', () => {

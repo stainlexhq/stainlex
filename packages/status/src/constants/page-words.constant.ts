@@ -2,6 +2,7 @@ import { ComponentStatus } from '../enums/component-status.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
 import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { IStatusWords } from '../interfaces/i-status-words.js';
+import { signUpWords } from './sign-up-words.constant.js';
 
 /** @returns a count with its noun, such as `2 days`. */
 function count(number: number, one: string, more: string): string {
@@ -207,4 +208,6 @@ export const pageWords = {
     atom: 'Atom feed',
     json: 'JSON for programs',
   },
+
+  signUp: signUpWords,
 };

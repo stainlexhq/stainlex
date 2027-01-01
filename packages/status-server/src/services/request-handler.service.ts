@@ -46,7 +46,7 @@ export class RequestHandlerService {
   constructor(
     private readonly table: RouteTableService,
     private readonly guard: IRouteGuard,
-    private readonly refusals: RefusalPageService,
+    private readonly refusals: Pick<RefusalPageService, 'render' | 'renderPlain'>,
     private readonly options: IRequestHandlerOptions,
   ) {}
 
@@ -86,6 +86,15 @@ export class RequestHandlerService {
         : this.listFrameHeaders(response, route);
     for (const [name, value] of [...securityHeaders, ...ownHeaders]) {
       headers.set(name, value);
+    }
+    const readableFrom = route?.role === 'none' ? route.readableFrom : undefined;
+    return this.allowReading(headers, readableFrom);
+  }
+
+  /** @returns the headers, with the leave for the pages of another origin to read the answer, when there is one. */
+  private allowReading(headers: Headers, origin: string | undefined): Headers {
+    if (origin !== undefined) {
+      headers.set('Access-Control-Allow-Origin', origin);
     }
     return headers;
   }

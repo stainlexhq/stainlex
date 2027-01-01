@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { NodeHttpRequester } from '@stainlex/monitor';
 import {
   createStatusModule,
   type IStatusModuleParts,
@@ -37,6 +38,7 @@ import { RouteTableService } from '../services/route-table.service.js';
 import { SessionService } from '../services/session.service.js';
 import { WebCryptoSecretSource } from '../services/web-crypto.secret-source.js';
 import { createStatusServerModule } from '../status-server.module.js';
+import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 
 /** `adminUrl` of the test's admin. */
 export const adminOrigin = 'https://admin.example.com';
@@ -280,6 +282,8 @@ export class AdminAccess {
   async openServer(): Promise<ITestServer> {
     const filePath = join(this.folder, 'status.sqlite');
     const database = await NodeSqliteStatusDatabase.open(filePath, 'create');
+    // Nobody needs the file after a power cut, and waiting for the disk after each write takes most of a long spec's time.
+    await database.readAll({ sql: 'PRAGMA synchronous = OFF', values: [] });
     const store = createStatusModule(this.parts).createStore(database);
     const sessions = new SessionService(store, new WebCryptoSecretSource(), this.clock);
     const rateLimits = new RateLimitService(store, this.clock);
@@ -332,6 +336,8 @@ export class AdminAccess {
     return this.buildServerModule().createAdminHandler({
       store: this.server.store,
       publishTarget: this.publishTarget,
+      guardedFetch: new FakeGuardedFetch(),
+      httpRequester: new NodeHttpRequester({ nowMs: (): number => 0 }),
       adminUrl: adminOrigin,
       publicUrl: 'https://status.example.com',
       generator: '0.0.0-test',

@@ -11,6 +11,8 @@ import { DoctorBackupService } from './services/doctor-backup.service.js';
 import { DoctorEmergencyService } from './services/doctor-emergency.service.js';
 import { DoctorFeedService } from './services/doctor-feed.service.js';
 import { DoctorHostService } from './services/doctor-host.service.js';
+import { DoctorMailService } from './services/doctor-mail.service.js';
+import { DoctorLinkedPageService } from './services/doctor-linked-page.service.js';
 import { DoctorPageFileService } from './services/doctor-page-file.service.js';
 import { DoctorProviderService } from './services/doctor-provider.service.js';
 import { DoctorRequestService } from './services/doctor-request.service.js';
@@ -21,8 +23,7 @@ import { DoctorService } from './services/doctor.service.js';
  * Builds one run of `status doctor` (F50, design part 3 §16.1).
  *
  * @remarks
- * This is the one list of its checks, in the order they are shown. A new one, such as the records of
- * the mail domain, is an `IDoctorPart` that joins it here.
+ * This is the one list of its checks, in the order they are shown. A new one is an `IDoctorPart` that joins it here.
  *
  * @param options - the settings, the stores, the database and what the checks ask with.
  * @param parts - the clock, and the randomness that names test files.
@@ -41,9 +42,11 @@ export function createDoctor(
     new DoctorStoreService(options, new StoreConditionCheckService(random), random),
     new DoctorBackupService(options, clock),
     new DoctorEmergencyService(options, clock),
+    new DoctorLinkedPageService(options),
     new DoctorAddressService({ options, requests, pageFiles, clock, random }),
     feeds,
     new DoctorProviderService(options, feeds),
+    new DoctorMailService(options),
   ]);
 }
 

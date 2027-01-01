@@ -12,6 +12,10 @@ export interface IAdminStatusChange {
   isSaved: boolean;
   /** Why readers do not get it, and what helps, in the admin's words; `null` when it is published as usual. */
   publishingProblem: string | null;
+  /**
+   * How many people get an email about it; `null` while the admin sends none, and left out for a change of which nobody is told.
+   */
+  peopleTold?: number | null | undefined;
   /** The page as it is now, or would be; `null` when the admin saved the change and then did not answer. */
   page: ISiteModel | null;
   /** The update that came with the change; `null` for one without a text. */

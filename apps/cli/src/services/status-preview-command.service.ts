@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { cliResultSchemaVersion, type IStatusPreviewRequest } from '@stainlex/core';
-import { buildMissingWarning, type IStorePublishOutcome } from '@stainlex/status';
+import { buildMissingWarning, type IStorePublishOutcome, toSignUpSettings } from '@stainlex/status';
 import type { Command } from 'commander';
 
 import {
@@ -131,6 +131,7 @@ export class StatusPreviewCommandService {
     return {
       databasePath: resolve(startDirectory, state),
       publicUrl,
+      signUp: toSignUpSettings(config),
       publishTo,
       configDirectory: directory,
       folder: resolve(startDirectory, out),

@@ -12,6 +12,7 @@ import type { ComponentListContentService } from './component-list-content.servi
 import type { ComponentOrderScreenService } from './component-order-screen.service.js';
 import { createScreenRoutes } from './component-routes.function.js';
 import type { ComponentStatusFormService } from './component-status-form.service.js';
+import { isOrderForm } from './order-list.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 
@@ -66,7 +67,7 @@ export class ComponentListScreenService {
     if (this.statusForms.isStatusForm(form)) {
       return this.statusForms.setStatus(form, view, listPath);
     }
-    if (this.orderScreen.isOrderForm(form)) {
+    if (isOrderForm(form)) {
       return this.orderScreen.moveRow(form, view);
     }
     const action = readText(form, 'action');

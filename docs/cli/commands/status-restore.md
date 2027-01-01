@@ -1,7 +1,7 @@
 ---
 title: stainlex status restore
 description: "Put a backup in the place of the database."
-order: 28
+order: 32
 group: Status
 ---
 
@@ -55,6 +55,10 @@ The page never goes back in time. When the server starts, it first takes back fr
 
 A backup is up to an hour old, or as old as the last change. Drafts, people, API keys and notes of the time after it are lost. **Look at People and at the keys:** somebody you removed since then is back, and so is a key that you ended.
 
+**Nobody who left your emails comes back.** Each leaving is noted at once in the store of `backupTo`, as a hash. The server reads these notes when it starts, and no email goes to subscribers before that. So `backupTo` must name the store that the backup is from. Without it nobody can know who left, and Home says so.
+
+**Nobody gets the same email twice.** The backup does not know what the lost server sent after it, so the server leaves out what may have gone out: emails that waited in the backup, the reminder of planned downtime whose hour before came before the restore, and the email about a start or an end that was due before it. The page shows them all the same. If the lost server was off by then, nobody has had that email: post an update if people need to know. People of an imported list are asked to confirm once: the store of `backupTo` has a note of each who was asked, as a hash. Without that store, whoever was still to be asked is not asked any more.
+
 **Until an owner has looked, the clock and email stay off:** planned downtime neither starts nor ends by itself, because it may have been cancelled since. Home says so, and has the button that lets them go on.
 
 ## Examples
@@ -67,6 +71,7 @@ $ docker compose stop status
 $ docker compose run --rm -v ./backup.sqlite:/work/backup.sqlite:ro status restore backup.sqlite
 The page "Acme status" is restored. Its last change is of 2026-12-29T13:58:10.000Z.
 Start the server and sign in: Home says what to look at. Until an owner has done so, the clock and email stay off.
+Planned downtime that was published after the backup comes back from the public page with its emails switched off; Home names it.
 $ docker compose up -d
 ```
 

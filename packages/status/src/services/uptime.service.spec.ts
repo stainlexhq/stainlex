@@ -115,7 +115,8 @@ describe('UptimeService', () => {
         '2025-06-10T12:00Z',
       );
 
-      expect(uptime.workOutPercent(workOutLatest(history, 90))).toBe(0);
+      // Today is not over, so an outage has not filled it yet.
+      expect(uptime.workOutPercent(workOutLatest(history, 91).slice(0, -1))).toBe(0);
     });
   });
 
@@ -165,7 +166,7 @@ describe('UptimeService', () => {
       expect(uptime.workOutPercent(days.slice(0, 1))).toBeNull();
     });
 
-    it('counts today up to now', () => {
+    it('counts what happened today up to now, against the whole day', () => {
       const history: IUptimeHistory = {
         startDate: null,
         storedDays: [],
@@ -179,11 +180,53 @@ describe('UptimeService', () => {
         {
           date: '2025-06-10',
           state: ComponentStatus.majorOutage,
-          countedMs: 12 * HOUR,
+          countedMs: DAY,
           majorMs: 6 * HOUR,
           partialMs: 0,
         },
       ]);
+    });
+
+    describe('an outage that goes on', () => {
+      const down = (start: string, end?: string): IUptimeHistory => ({
+        startDate: null,
+        storedDays: [],
+        spans: [
+          buildSpan(ComponentStatus.operational, '2020-01-01T00:00Z', start),
+          buildSpan(ComponentStatus.majorOutage, start, end),
+          ...(end === undefined ? [] : [buildSpan(ComponentStatus.operational, end)]),
+        ],
+      });
+      const workOutAt = (history: IUptimeHistory, time: string): IUptimeDay[] =>
+        uptimeDays.workOutDays(history, localTimes.cutLatestDays(1, Date.parse(time), 'UTC'));
+
+      it('is counted up to the last quarter of an hour, so that a figure moves four times an hour', () => {
+        const history = down('2025-06-10T06:02Z');
+        const minutesAt = (time: string): number =>
+          (workOutAt(history, `2025-06-10T${time}Z`)[0]?.majorMs ?? 0) / MINUTE;
+
+        expect(['06:15', '06:16', '06:29'].map(minutesAt)).toEqual([13, 13, 13]);
+        expect(['06:30', '06:44', '07:00'].map(minutesAt)).toEqual([28, 28, 58]);
+      });
+
+      it.each([
+        ['when it has just begun', '2025-06-10T06:02Z', '2025-06-10T06:03Z'],
+        ['just after midnight', '2025-06-09T23:00Z', '2025-06-10T00:07Z'],
+      ])('colours the day and takes something off %s', (_name, start, time) => {
+        const days = workOutAt(down(start), time);
+
+        expect(days[0]?.state).toBe(ComponentStatus.majorOutage);
+        expect(uptime.workOutPercent(days)).toBe(99.99);
+      });
+
+      it('is counted to the millisecond once it is over', () => {
+        const history = down('2025-06-10T06:02Z', '2025-06-10T06:09Z');
+
+        expect(workOutAt(history, '2025-06-10T06:10Z')[0]?.majorMs).toBe(7 * MINUTE);
+        expect(workOutAt(history, '2025-06-10T07:10Z')).toEqual(
+          workOutAt(history, '2025-06-10T06:10Z'),
+        );
+      });
     });
 
     it('has no information on a day that begins this very moment', () => {

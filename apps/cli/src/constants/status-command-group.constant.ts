@@ -71,6 +71,10 @@ const everydayCommands: readonly ICliCommandEntry[] = [
     optionEffects: readOptions('--admin', '--without-admin', '--store'),
   },
   describeWrite('status component set'),
+  describeGroup('status hub'),
+  describeAdminCall('status hub list'),
+  describeAdminCall('status hub add', '--name', '--group', '--link-only', '--dry-run'),
+  describeAdminCall('status hub remove'),
 ];
 
 /**
@@ -102,7 +106,7 @@ export const statusCommandGroup: ICliCommandGroup = {
       path: 'status serve',
       effect: CommandEffect.unservable,
       unservedReason: 'it runs until it is stopped',
-      optionEffects: readOptions('--admin-port', '--state'),
+      optionEffects: readOptions('--admin-port', '--subscriber-port', '--state'),
     },
     ...everydayCommands,
     {
@@ -146,11 +150,42 @@ export const statusCommandGroup: ICliCommandGroup = {
       unservedReason: 'it replaces the database of your status page. Run it on the host',
       optionEffects: readOptions('--state'),
     },
+    describeGroup('status import'),
+    {
+      path: 'status import statuspage',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'it needs a key that opens a whole Statuspage account, and brings its people over. Run it on the host',
+      optionEffects: readOptions('--page', '--dry-run', '--old-subscribers', '--state'),
+    },
+    describeGroup('status subscribers'),
+    {
+      path: 'status subscribers export',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it prints the addresses of your subscribers. Run it on the host',
+      optionEffects: readOptions('--state'),
+    },
+    {
+      path: 'status subscribers import',
+      effect: CommandEffect.unservable,
+      unservedReason:
+        'it brings people into the list of your subscribers, and somebody must know that they agreed. Run it on the host',
+      optionEffects: readOptions(
+        ...['--dry-run', '--owner', '--consent', '--confirmed-at', '--state'],
+      ),
+    },
+    {
+      path: 'status subscribers delete',
+      effect: CommandEffect.unservable,
+      unservedReason: 'it deletes a person for good. Run it on the host',
+      optionEffects: readOptions('--dry-run', '--state'),
+    },
     {
       path: 'status export',
       effect: CommandEffect.unservable,
-      unservedReason: 'it prints the names and email addresses of your team. Run it on the host',
-      optionEffects: readOptions('--state'),
+      unservedReason:
+        'it prints the names and email addresses of your team and of your subscribers. Run it on the host',
+      optionEffects: readOptions('--state', '--without-subscribers'),
     },
     {
       path: 'status sign-in-link',

@@ -29,6 +29,8 @@ export enum StatusConfigPart {
   emailLinkSignIn = 'emailLinkSignIn',
   /** `email`. */
   email = 'email',
+  /** `subscriberUrl`; it needs {@link email}. */
+  subscriberSignUp = 'subscriberSignUp',
   /** `teamAlerts.slackWebhook`. */
   slackAlerts = 'slackAlerts',
   /** `teamAlerts.email`; it needs {@link email}. */

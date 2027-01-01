@@ -1,12 +1,12 @@
 import { EventKind } from '../enums/event-kind.enum.js';
 import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeRow } from '../interfaces/i-downtime-row.js';
-import type { IDowntimeSteps } from '../interfaces/i-downtime-steps.js';
 import type { IEventQuery } from '../interfaces/i-event-query.js';
 import type { IIncident } from '../interfaces/i-incident.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import { incidentColumnsSql, readIncidentParts, toIncident } from './read-incident.function.js';
+import { readDowntimeSteps } from './read-downtime-steps.function.js';
 
 /** A row of either kind. */
 interface IEventRow extends IDowntimeRow {
@@ -77,7 +77,7 @@ export class EventReadService {
     return rows.map(({ kind, scheduledFor, scheduledUntil, stepsJson, ...row }) => {
       const incident = toIncident(row, parts);
       if (kind === EventKind.incident) return incident;
-      const steps = JSON.parse(stepsJson) as IDowntimeSteps;
+      const steps = readDowntimeSteps(stepsJson);
       return { ...incident, scheduledFor, scheduledUntil, steps };
     });
   }

@@ -5,6 +5,7 @@ import type { ICatchUpGate } from './ports/catch-up-gate.port.js';
 import { AutomaticIncidentService } from './services/automatic-incident.service.js';
 import { AutomaticNoticeService } from './services/automatic-notice.service.js';
 import { DowntimeNoticeService } from './services/downtime-notice.service.js';
+import { DowntimeReminderService } from './services/downtime-reminder.service.js';
 import { DowntimeStepPlanService } from './services/downtime-step-plan.service.js';
 import { DraftCoverService } from './services/draft-cover.service.js';
 import { DraftNoticeService } from './services/draft-notice.service.js';
@@ -12,6 +13,8 @@ import { DraftRuleService } from './services/draft-rule.service.js';
 import { DraftTextService } from './services/draft-text.service.js';
 import { DraftWriteService } from './services/draft-write.service.js';
 import { IncidentReminderService } from './services/incident-reminder.service.js';
+import { NoticeAudienceService } from './services/notice-audience.service.js';
+import { NoticeReleaseService } from './services/notice-release.service.js';
 import { TeamReminderService } from './services/team-reminder.service.js';
 import { TimeStepsService } from './services/time-steps.service.js';
 import { WaitingStepsService } from './services/waiting-steps.service.js';
@@ -43,6 +46,7 @@ export function createStatusClockServices(
     timeSteps: new TimeStepsService(reader, { downtimes, plans, reminders, gate, clock }),
     waitingSteps: new WaitingStepsService(reader, plans, gate, clock),
     downtimeNotices: new DowntimeNoticeService(reader, plans, clock),
+    downtimeReminders: new DowntimeReminderService(store, gate, clock),
     incidentReminders: new IncidentReminderService(reader, clock),
     drafts: new DraftWriteService(store, { ...parts, incidents, covers, rules, gate }),
     draftNotices: new DraftNoticeService(
@@ -52,5 +56,6 @@ export function createStatusClockServices(
       clock,
     ),
     teamReminders: reminders,
+    noticeRelease: new NoticeReleaseService(store, new NoticeAudienceService(), gate, clock),
   };
 }

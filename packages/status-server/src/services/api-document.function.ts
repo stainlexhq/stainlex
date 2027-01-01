@@ -2,9 +2,11 @@ import { apiAnswerSchemas, referToAnswer } from '../constants/api-answer-schemas
 import { apiComponentDocs, apiGroupDocs } from '../constants/api-component-docs.constant.js';
 import { apiDoctorDocs } from '../constants/api-doctor-docs.constant.js';
 import { apiDraftDocs, apiIncidentDocs } from '../constants/api-incident-docs.constant.js';
+import { apiLinkedPageDocs } from '../constants/api-linked-page-docs.constant.js';
 import { apiPreviewDocs } from '../constants/api-preview-docs.constant.js';
 import { apiRefusalWords } from '../constants/api-refusal-words.constant.js';
 import { apiRules } from '../constants/api-rules.constant.js';
+import { apiSubscriberDocs } from '../constants/api-subscriber-docs.constant.js';
 import { requestRates } from '../constants/request-rates.constant.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
@@ -23,12 +25,12 @@ import type {
 
 const resources: readonly IApiResourceDoc[] = [
   ...[apiComponentDocs, apiGroupDocs, apiIncidentDocs, apiDraftDocs],
-  ...[apiPreviewDocs, apiDoctorDocs],
+  ...[apiSubscriberDocs, apiLinkedPageDocs, apiPreviewDocs, apiDoctorDocs],
 ];
 
 /** What the document begins with. It holds no address and no name of anybody's page. */
 const intro =
-  'Reads and changes a status page: its components, incidents, planned downtime and drafts. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
+  'Reads and changes a status page: its components, incidents, planned downtime, drafts and subscribers, and the other status pages it lists. Paths, names and shapes are those of the Statuspage REST API v1, so a script written for that needs a new address and a new key.';
 
 /** The path of every call begins with the page. */
 const pagePath = '/v1/pages/{page_id}';
@@ -86,6 +88,9 @@ export function resolveApiSchema(schema: IOpenApiSchema): IOpenApiSchema {
 /** The field that only the answer of a change has. */
 const problemKey = 'publishing_problem';
 
+/** The fields that only the answer of a change has, each with an example of a change that went well. */
+const changeKeys: readonly string[] = [problemKey, 'people_told'];
+
 /** What a change without an answer says in place of that field. */
 const problemHeaders: IOpenApiResponse['headers'] = {
   [apiRules.problemHeader]: {
@@ -95,7 +100,7 @@ const problemHeaders: IOpenApiResponse['headers'] = {
   },
 };
 
-/** @returns one value of a schema, made of the examples of its parts. Without the field that only a change answers. */
+/** @returns one value of a schema, made of the examples of its parts. Without the fields that only a change answers. */
 function buildExample(schema: IOpenApiSchema): JsonValue {
   const { examples, properties, items } = resolveApiSchema(schema);
   if (examples !== undefined) {
@@ -104,7 +109,7 @@ function buildExample(schema: IOpenApiSchema): JsonValue {
   if (properties !== undefined) {
     return Object.fromEntries(
       Object.entries(properties)
-        .filter(([key]) => key !== problemKey)
+        .filter(([key]) => !changeKeys.includes(key))
         .map(([key, part]) => [key, buildExample(part)]),
     );
   }
@@ -159,7 +164,10 @@ function toAnswer(
 ): IOpenApiResponse {
   if (schema === undefined) return { description, headers: problemHeaders };
   const example = buildExample(schema);
-  const value = isChange ? { ...(example as IJsonObject), [problemKey]: null } : example;
+  const answered = changeKeys.filter((key) => key in (resolveApiSchema(schema).properties ?? {}));
+  const value = isChange
+    ? { ...(example as IJsonObject), ...Object.fromEntries(answered.map((key) => [key, null])) }
+    : example;
   return { description, content: { 'application/json': toMedia(schema, value) } };
 }
 

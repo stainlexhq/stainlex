@@ -12,6 +12,7 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminPageService } from './admin-page.service.js';
 import { renderHeadNote, renderIncidentState, toIncidentPath } from './incident-facts.function.js';
 import { resolvePersonZone } from './person-zone.function.js';
+import { toPostmortemPath } from './postmortem-panel.function.js';
 import { isRoleEnough } from './route-permission.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
@@ -108,17 +109,17 @@ export class IncidentPageService {
    * @param answer - what stands under its name.
    * @returns the answer.
    */
-  toIncidentResponse(
+  async toIncidentResponse(
     view: IIncidentScreenView,
     incident: IIncident,
     { content, message, status }: IIncidentAnswer,
-  ): Response {
+  ): Promise<Response> {
     const screen = {
       title: incident.name,
       back: { path: menuPath, label: incidentWords.list.title },
       state: renderIncidentState(incident),
       note: renderHeadNote(view, incident),
-      actions: this.renderActions(view, incident),
+      actions: await this.renderActions(view, incident),
       content,
       ...(message === undefined ? {} : { message }),
     };
@@ -136,10 +137,20 @@ export class IncidentPageService {
     return this.pages.toRedirect(path, { done });
   }
 
-  /** @returns the way to open an incident again that is over. It needs a text first, so it leads to the form. */
-  private renderActions({ isEditor }: IIncidentScreenView, incident: IIncident): SafeHtml | null {
-    return isEditor && incident.state === IncidentState.resolved
-      ? safeHtml`<a class="button button-secondary" href="${toIncidentPath(incident)}?edit=reopen">${incidentWords.head.reopen}</a>`
-      : null;
+  /**
+   * @returns the ways to open an incident again that is over, and to write its postmortem while it has none. Both need a text
+   *   first, so they lead to the form.
+   */
+  private async renderActions(
+    { isEditor, page }: IIncidentScreenView,
+    incident: IIncident,
+  ): Promise<SafeHtml | null> {
+    if (!isEditor || incident.state !== IncidentState.resolved) return null;
+    const postmortem = await this.content.postmortems.read(page.id, incident.id);
+    const write =
+      postmortem === null
+        ? safeHtml`<a class="button button-secondary" href="${toPostmortemPath(incident)}">${incidentWords.postmortem.write}</a>`
+        : '';
+    return safeHtml`<a class="button button-secondary" href="${toIncidentPath(incident)}?edit=reopen">${incidentWords.head.reopen}</a>${write}`;
   }
 }

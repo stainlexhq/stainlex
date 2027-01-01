@@ -5,13 +5,16 @@ import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
 import type { ISiteEventComponentRow } from '../interfaces/i-site-event-component-row.js';
 import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteGroup } from '../interfaces/i-site-group.js';
+import type { IImportedDaysRow } from '../interfaces/i-imported-days-row.js';
 import type { ISiteImportedDayRow } from '../interfaces/i-site-imported-day-row.js';
+import type { ISiteLinkedPageRow } from '../interfaces/i-site-linked-page-row.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteSpanRow } from '../interfaces/i-site-span-row.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import { joinImportedDays } from './join-imported-days.function.js';
 
 /** How often the rows are read before giving up on a page that changes during every read. */
 const maximumReads = 5;
@@ -88,6 +91,28 @@ export class SiteRowsService {
     return { ...rows, events, eventComponents, updates };
   }
 
+  /**
+   * Reads one event as it is now, however old.
+   *
+   * @param pageId - the page.
+   * @param eventId - the event.
+   * @returns its rows, with every component of the page; no event when readers cannot see it.
+   */
+  async readEvent(pageId: string, eventId: string): Promise<SiteEventRows> {
+    const eventIdsJson = JSON.stringify([eventId]);
+    const [components, events, eventComponents, updates] = await Promise.all([
+      this.readComponents(pageId),
+      this.reader.readAll<ISiteEventRow>({
+        sql: `SELECT ${eventColumns} FROM incident
+  WHERE pageId = ?1 AND id = ?2 AND state IN (SELECT value FROM json_each(?3))`,
+        values: [pageId, eventId, publicStatesJson],
+      }),
+      this.readEventComponents(eventIdsJson),
+      this.readUpdates(eventIdsJson),
+    ]);
+    return { components, events, eventComponents, updates };
+  }
+
   /** Reads the page's own row. */
   private async readPage(pageId: string): Promise<ISitePageRow | null> {
     const [page] = await this.reader.readAll<ISitePageRow>({
@@ -101,16 +126,25 @@ export class SiteRowsService {
   private async readRowsOf(page: ISitePageRow, window: ISiteWindow): Promise<ISiteRows> {
     const events = await this.readEvents(page.id, window.startMs);
     const eventIdsJson = JSON.stringify(events.map(({ id }) => id));
-    const [groups, components, spans, importedDays, eventComponents, updates, heldEmergencyIds] =
-      await Promise.all([
-        this.readGroups(page.id),
-        this.readComponents(page.id),
-        this.readSpans(page.id, window.startMs),
-        this.readImportedDays(page.id, window),
-        this.readEventComponents(eventIdsJson),
-        this.readUpdates(eventIdsJson),
-        this.readHeldEmergencyIds(),
-      ]);
+    const [
+      groups,
+      components,
+      spans,
+      importedDays,
+      eventComponents,
+      updates,
+      linkedPages,
+      heldEmergencyIds,
+    ] = await Promise.all([
+      this.readGroups(page.id),
+      this.readComponents(page.id),
+      this.readSpans(page.id, window.startMs),
+      this.readImportedDays(page.id, window),
+      this.readEventComponents(eventIdsJson),
+      this.readUpdates(eventIdsJson),
+      this.readLinkedPages(page.id),
+      this.readHeldEmergencyIds(),
+    ]);
     return {
       page,
       groups,
@@ -120,6 +154,7 @@ export class SiteRowsService {
       events,
       eventComponents,
       updates,
+      linkedPages,
       heldEmergencyIds,
     };
   }
@@ -158,18 +193,19 @@ export class SiteRowsService {
     });
   }
 
-  /** Reads the imported days of the components on the page. */
-  private readImportedDays(
+  /** Reads the imported days of the components on the page, those next to each other with the same downtime as one. */
+  private async readImportedDays(
     pageId: string,
     { firstDay, lastDay }: ISiteWindow,
   ): Promise<ISiteImportedDayRow[]> {
-    return this.reader.readAll<ISiteImportedDayRow>({
-      sql: `SELECT imported.componentId, imported.day, imported.majorSeconds, imported.partialSeconds
+    const rows = await this.reader.readAll<IImportedDaysRow>({
+      sql: `SELECT imported.componentId, group_concat(day || ' ' || majorSeconds || ' ' || partialSeconds) AS daysText
   FROM componentDay AS imported JOIN component ON component.id = imported.componentId
   WHERE component.pageId = ?1 AND component.archivedAt IS NULL AND imported.day BETWEEN ?2 AND ?3
-  ORDER BY imported.componentId, imported.day`,
+  GROUP BY imported.componentId ORDER BY imported.componentId`,
       values: [pageId, firstDay, lastDay],
     });
+    return rows.flatMap(joinImportedDays);
   }
 
   /** Reads the events that are open or planned, those that reach into the 90 days, and the newest of all. */
@@ -207,6 +243,17 @@ export class SiteRowsService {
     AND state IN (SELECT value FROM json_each(?2))
   ORDER BY incidentId, displayAt DESC, rowid DESC`,
       values: [eventIdsJson, publicStatesJson],
+    });
+  }
+
+  /** Reads the list of other status pages, each line with its state and the times of that, and nothing else of the reads. */
+  private readLinkedPages(pageId: string): Promise<ISiteLinkedPageRow[]> {
+    return this.reader.readAll<ISiteLinkedPageRow>({
+      sql: `SELECT id, name, url, groupName, position, logoKey, isRead, createdAt AS createdAtMs, updatedAt AS updatedAtMs,
+    state, stateSince, readAt
+  FROM linkedPage LEFT JOIN linkedPageRead ON linkedPageRead.linkedPageId = linkedPage.id
+  WHERE pageId = ?1 ORDER BY position, id`,
+      values: [pageId],
     });
   }
 

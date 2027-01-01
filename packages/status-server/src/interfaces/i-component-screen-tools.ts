@@ -7,6 +7,7 @@ import type { ChangeFormService } from '../services/change-form.service.js';
 import type { ChangeSetbackService } from '../services/change-setback.service.js';
 import type { ComponentViewService } from '../services/component-view.service.js';
 import type { MonitorViewService } from '../services/monitor-view.service.js';
+import type { TellChoiceService } from '../services/tell-choice.service.js';
 
 /** What every screen of the components works with (F50, design appendix §D, screen 6). */
 export interface IComponentScreenTools {
@@ -24,6 +25,8 @@ export interface IComponentScreenTools {
   changeForms: ChangeFormService;
   /** Says why a change was not saved. */
   setbacks: ChangeSetbackService;
+  /** Knows how many people follow a component. */
+  tells: TellChoiceService;
   /** The only source of now. */
   clock: IClock;
 }

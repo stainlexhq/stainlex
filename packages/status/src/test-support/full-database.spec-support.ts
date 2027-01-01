@@ -33,6 +33,8 @@ const pageId = fullDatabasePageId;
 const memberId = `${privateTextMark}MemberId`;
 const draftId = `${privateTextMark}DraftId`;
 const archivedId = `${privateTextMark}ArchivedId`;
+const subscriberId = `${privateTextMark}SubscriberId`;
+const noticeId = `${privateTextMark}NoticeId`;
 
 /** What the page says that a component's own columns do not. */
 const settings = {
@@ -47,11 +49,13 @@ const settings = {
   logoKey: 'assets/logo1.png',
   darkLogoKey: 'assets/logo2.png',
   isNameInLogo: true,
+  isPoweredByHidden: true,
   faviconKey: 'assets/icon1.ico',
   isHiddenFromSearch: true,
   customCss: ':root { --status-radius: 2px; }',
   customHeaderHtml: '<header>Larkmoor</header>',
   customFooterHtml: '<footer>Bye</footer>',
+  linkedPagesTitle: 'Our suppliers',
   reminderHours: `${privateTextMark}ReminderHours`,
 };
 
@@ -244,7 +248,7 @@ const eventRows: readonly ITestRow[] = [
 ];
 
 const adminRows: readonly ITestRow[] = [
-  { table: 'publication', values: { pageId, behindSince: null } },
+  { table: 'publication', values: { pageId, behindSince: null, leavesMissingSince: null } },
   { table: 'change', values: { pageId, actorKind: 'member' } },
   publicUpdate('joined000001', 'slowreports1', { displayAt: pastEndAt }),
   { table: 'emergencyEntry', values: { id: 'taken0000001', state: 'takenIn' } },
@@ -254,18 +258,68 @@ const adminRows: readonly ITestRow[] = [
   { table: 'emergencyEntry', values: { id: 'deleted00001', state: 'takenIn' } },
   { table: 'signal', values: { componentId: 'paymentsapi1', incidentId: `${draftId}draft` } },
   { table: 'member', values: { id: memberId, role: 'owner' } },
-  { table: 'memberIdentity', values: { memberId } },
+  {
+    table: 'memberIdentity',
+    values: { memberId, issuer: `https://${privateTextMark}Issuer.example.com` },
+  },
   { table: 'session', values: { memberId } },
   { table: 'apiToken', values: { scope: 'admin' } },
 ];
 
+const subscriberRows: readonly ITestRow[] = [
+  {
+    table: 'subscriber',
+    values: {
+      ...{ id: subscriberId, pageId, state: 'active' },
+      consentJson: JSON.stringify({
+        at: madeAt,
+        text: `${privateTextMark}ConsentText`,
+        source: `${privateTextMark}ConsentSource`,
+      }),
+    },
+  },
+  { table: 'subscriberComponent', values: { subscriberId, componentId: 'paymentsapi1' } },
+  {
+    table: 'notice',
+    values: { id: noticeId, pageId, subjectKind: 'incident', subjectId: 'outage000001' },
+  },
+  { table: 'delivery', values: { noticeId, subscriberId, newerNoticeId: null } },
+  { table: 'mailTest', values: { channel: 'email' } },
+];
+
+/** A line of the list of other status pages. Of its reads the page says the state and since when, and nothing else. */
+const linkedPageRows: readonly ITestRow[] = [
+  {
+    table: 'linkedPage',
+    values: {
+      ...{ id: 'supplier0001', pageId, name: 'Supplier', url: 'https://status.example.com' },
+      ...{ groupName: 'Suppliers', position: 0, logoKey: 'assets/supplier1.png' },
+      isRead: 1,
+      ...{ createdAt: madeAt, updatedAt: madeAt },
+    },
+  },
+  {
+    table: 'linkedPageRead',
+    values: {
+      ...{ linkedPageId: 'supplier0001', state: 'operational', stateSince: pastAt },
+      readAt: pastEndAt,
+    },
+  },
+];
+
 /**
  * Fills a database with a page that uses everything: an open incident, a past one and a planned downtime that are public,
- * incidents that are not, an archived component, notes, people and keys. Every private value is marked.
+ * incidents that are not, an archived component, notes, people, keys, a subscriber and a linked page. Every private value is marked.
  *
  * @param database - a database with its tables and no rows.
  * @returns the marks.
  */
 export function fillFullDatabase(database: IStatusDatabase): Promise<string[]> {
-  return insertMarkedRows(database, [...contentRows, ...eventRows, ...adminRows]);
+  return insertMarkedRows(database, [
+    ...contentRows,
+    ...eventRows,
+    ...adminRows,
+    ...subscriberRows,
+    ...linkedPageRows,
+  ]);
 }

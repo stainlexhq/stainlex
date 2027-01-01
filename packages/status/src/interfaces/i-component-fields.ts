@@ -18,4 +18,6 @@ export interface IComponentFields {
   isShownOnlyWhenDegraded: boolean;
   /** Whether its incidents are published and resolved without a person (design part 2 §6.6). */
   isAutomatic: boolean;
+  /** Whether subscribers are told of those incidents (design part 2 §6.6). It means nothing while the other switch is off. */
+  isAutomaticTold: boolean;
 }

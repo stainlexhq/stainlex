@@ -1,4 +1,4 @@
-/** Something in a restored database that the public page no longer shows (F50, design part 3 §16.2). */
+/** Something in a restored database that an owner should look at, such as what the public page no longer shows (F50, design part 3 §16.2). */
 export interface IVanishedThing {
   /** Its id. */
   id: string;
@@ -28,8 +28,14 @@ export interface IRestoreFindings {
   groups: readonly IVanishedThing[];
   /** Components of which the same is so. */
   components: readonly IVanishedThing[];
+  /** Lines of the list of other status pages of which the same is so. */
+  linkedPages: readonly IVanishedThing[];
   /** How many old pages of incidents the store has that this database knows nothing of. Publishing deletes them. */
   unknownPageCount: number;
   /** What was changed in an old copy and is not on the page, which wins. The change log has all of it. Nothing waits for it. */
   ownChanges: readonly IOwnChange[];
+  /** Planned downtime that is not over and came back from the page, with its messages off. Nothing waits for it. */
+  silentDowntimes: readonly IVanishedThing[];
+  /** Components whose outages since the backup could not all be taken back from the page. Nothing waits for it. */
+  lostRecords: readonly IVanishedThing[];
 }

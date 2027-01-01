@@ -45,6 +45,14 @@ export const homeWords = {
     titleForReader: 'Waiting for an editor',
     nothing: 'Nothing is waiting.',
   },
+  /** After a decision about what was published without the admin. */
+  untoldDone: {
+    told: {
+      title: 'People are being told.',
+      text: 'It takes a few minutes until everybody has it.',
+    },
+    left: { title: 'Nobody is told.', text: 'The updates stay on the page.' },
+  },
   planned: {
     title: 'Planned',
     nothing: 'Nothing is planned.',
@@ -70,6 +78,9 @@ export const homeWords = {
     backupsText:
       'There is no copy of your drafts, people and subscribers. Write backupTo into status.yml on the server, then start it again.',
     backupsDone: 'Backups',
+    testEmail: 'Send a test email',
+    testEmailText: 'Status updates by email stay off until it has passed once.',
+    testEmailDone: 'Status updates by email',
   },
   system: {
     title: 'System',

@@ -14,6 +14,12 @@ import type { StoreSweepService } from './store-sweep.service.js';
 /** What `publish.json` says is published. */
 type PublishedKeys = Pick<IPublishManifest, 'files' | 'images'>;
 
+/** What is published after a commit. */
+interface INextKeys extends PublishedKeys {
+  /** Whether a text was taken back in it. */
+  isTextWithdrawn: boolean;
+}
+
 /** The time in `dropped` of a file that does not stay for its day. */
 const goesAtOnce = 0;
 
@@ -38,21 +44,21 @@ export class PublishDeleteService {
    * @param next - what is published after it.
    * @param listing - what the store holds. What is gone from it needs no note any more.
    * @returns the times the dropped files left, by their keys, in the order of the keys; {@link goesAtOnce} for the older
-   *   models when an incident was deleted, as it may have been for something private in it.
+   *   models when an incident was deleted or a postmortem taken back, as it may have been for something private in it.
    */
   noteDropped(
     replaced: IPublishManifest | null,
-    next: PublishedKeys,
+    next: INextKeys,
     listing: IStoreListing,
   ): IPublishManifest['dropped'] {
     if (replaced === null) return {};
     const nowMs = this.clock.now().getTime();
     const isPublished = createPublishedCheck(next);
-    const isIncidentDeleted = Object.keys(replaced.files).some(
-      (key) => key.startsWith('incidents/') && !isPublished(key),
-    );
+    const isSomethingWithdrawn =
+      next.isTextWithdrawn ||
+      Object.keys(replaced.files).some((key) => key.startsWith('incidents/') && !isPublished(key));
     const readDropTime = (key: string): number =>
-      isIncidentDeleted && isModel(key) ? goesAtOnce : (replaced.dropped[key] ?? nowMs);
+      isSomethingWithdrawn && isModel(key) ? goesAtOnce : (replaced.dropped[key] ?? nowMs);
     const droppedKeys = new Set([
       ...Object.keys(replaced.dropped),
       ...Object.keys(replaced.files),

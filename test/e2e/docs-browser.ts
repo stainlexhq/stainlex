@@ -35,7 +35,7 @@ export class DocsBrowser {
    * @param browserPath - Chrome or Edge, from `findBrowser`.
    * @param distDirectory - the built site.
    * @param base - the base path it was built for: empty, or for example `/docs`.
-   * @param profilePath - a folder for the browser's own files, which it creates; the caller deletes it.
+   * @param profilePath - a folder for the browser's own files, which `close` deletes.
    */
   static async open(
     browserPath: string,

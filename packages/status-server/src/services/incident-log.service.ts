@@ -23,6 +23,11 @@ interface ILogLine {
   deed: string;
 }
 
+/** What some actions always did, whatever the state of the incident. */
+const plainDeeds: ReadonlyMap<string, string> = new Map([
+  ['withdrawPostmortem', words.postmortemWithdrawn],
+]);
+
 /** Tells what was done to an incident, by whom and when: what only the team sees (F50, design part 1 §4.2). */
 export class IncidentLogService {
   /**
@@ -66,7 +71,10 @@ ${lines.map(({ change, deed }) => {
     return changes.map((change) => {
       const before = state;
       state = readWritten(change, 'state') ?? state;
-      return { change, deed: this.describeDeed(change, before, state) };
+      return {
+        change,
+        deed: plainDeeds.get(change.action) ?? this.describeDeed(change, before, state),
+      };
     });
   }
 
@@ -77,7 +85,11 @@ ${lines.map(({ change, deed }) => {
       case 'addUpdate':
         return describeSaid(before, after);
       case 'editUpdate':
-        return words.corrected;
+        return describeCorrection(change);
+      case 'publishPostmortem':
+        return change.replacedTexts.length === 0
+          ? words.postmortemPublished
+          : words.postmortemCorrected;
       default:
         // The API writes a change and what is said with it at once; what readers got is what counts.
         return before !== after || readWritten(change, 'message') !== undefined
@@ -95,6 +107,16 @@ function readWritten({ writtenTexts }: IChangeRecord, field: string): string | u
 /** @returns whether readers see an incident in this state. */
 function isPublicState(state: string): boolean {
   return (updateStates as readonly string[]).includes(state);
+}
+
+/** @returns what a correction did: another text or time, or only that people are told of the update after all, or not. */
+function describeCorrection(change: IChangeRecord): string {
+  const isTelling = readWritten(change, 'isTellingWanted');
+  const isCorrected = ['message', 'displayAt'].some(
+    (name) => readWritten(change, name) !== undefined,
+  );
+  if (isTelling === undefined || isCorrected) return words.corrected;
+  return isTelling === 'true' ? words.toldLate : words.notTold;
 }
 
 function describeOpening(state: string): string {

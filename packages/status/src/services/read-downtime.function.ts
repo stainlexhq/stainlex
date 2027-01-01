@@ -1,8 +1,8 @@
 import type { IDowntime } from '../interfaces/i-downtime.js';
 import type { IDowntimeRow } from '../interfaces/i-downtime-row.js';
-import type { IDowntimeSteps } from '../interfaces/i-downtime-steps.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { completeIncident, incidentColumnsSql } from './read-incident.function.js';
+import { readDowntimeSteps } from './read-downtime-steps.function.js';
 
 /**
  * Reads one planned downtime with its components and its timeline (F50, appendix §A).
@@ -24,7 +24,7 @@ export async function readDowntime(
   });
   if (row === undefined) return null;
   const { scheduledFor, scheduledUntil, stepsJson, ...incidentRow } = row;
-  const steps = JSON.parse(stepsJson) as IDowntimeSteps;
+  const steps = readDowntimeSteps(stepsJson);
   const incident = await completeIncident(reader, incidentRow);
   return { ...incident, scheduledFor, scheduledUntil, steps };
 }

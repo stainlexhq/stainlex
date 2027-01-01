@@ -98,11 +98,21 @@ order: 1
 | [`stainlex status component`](status-component.md) | List the components of the page, and set the status of one. |
 | [`stainlex status component list`](status-component-list.md) | List the components with what they show. |
 | [`stainlex status component set`](status-component-set.md) | Set the status of a component, without an incident. |
+| [`stainlex status hub`](status-hub.md) | List other status pages on yours, add them and remove them. |
+| [`stainlex status hub list`](status-hub-list.md) | List the status pages of the hub with their states. |
+| [`stainlex status hub add`](status-hub-add.md) | Add status pages to the hub by their addresses. |
+| [`stainlex status hub remove`](status-hub-remove.md) | Remove a status page from the hub. |
 | [`stainlex status doctor`](status-doctor.md) | Say what is wrong with your page, and what to do. |
 | [`stainlex status publish`](status-publish.md) | Publish the page once, also to another store. |
 | [`stainlex status preview`](status-preview.md) | Write the whole page to a folder, and publish nothing. |
 | [`stainlex status backup`](status-backup.md) | Copy the database to the store of the backups, now. |
 | [`stainlex status restore`](status-restore.md) | Put a backup in the place of the database. |
+| [`stainlex status import`](status-import.md) | Import a status page from another product. |
+| [`stainlex status import statuspage`](status-import-statuspage.md) | Import your page from Atlassian Statuspage. |
+| [`stainlex status subscribers`](status-subscribers.md) | Export or import the subscribers, or delete one. |
+| [`stainlex status subscribers export`](status-subscribers-export.md) | Print every subscriber as CSV or JSON. |
+| [`stainlex status subscribers import`](status-subscribers-import.md) | Import subscribers from a CSV file. |
+| [`stainlex status subscribers delete`](status-subscribers-delete.md) | Delete one subscriber. |
 | [`stainlex status export`](status-export.md) | Print everything as JSON, without secrets. |
 | [`stainlex status sign-in-link`](status-sign-in-link.md) | Print a link that signs one person in to the admin. |
 

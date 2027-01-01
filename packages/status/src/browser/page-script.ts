@@ -17,6 +17,7 @@ import {
 } from './page-freshness.js';
 import { announceChange, markWindows, showNotice } from './page-notices.js';
 import { rememberOpenLists, showPage } from './page-refresh.js';
+import { watchSignUp } from './sign-up.js';
 
 /** How often the script looks at the clocks, so how soon it notices that a laptop woke up. */
 const lookEvery = 2000;
@@ -203,6 +204,8 @@ class PageWatch {
     }
   }
 }
+
+watchSignUp();
 
 const { statusLive, statusSerial } = document.documentElement.dataset;
 const serial = Number(statusSerial);

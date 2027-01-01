@@ -22,12 +22,38 @@ async function passTime(durationMs: number): Promise<void> {
   await vi.advanceTimersByTimeAsync(durationMs);
 }
 
+/** Puts a change made without the admin, which did not fit, beside the page, as a pass does when it finds one. */
+async function addConflict(): Promise<void> {
+  await world.access.server.database.writeBatch([
+    {
+      sql: `INSERT INTO emergencyEntry (id, state, reason, documentJson, seenAt) VALUES (?1, 'conflict', ?2, '"<html>"', ?3)`,
+      values: ['conflict0001', 'it is over.', world.access.clock.now().getTime()],
+    },
+  ]);
+}
+
+/** Lets messages that {@link holdMessages} holds get their answer. */
+let releaseMessages: () => void = () => undefined;
+
+/** Holds the answer to every message, as a mail server does that does not answer. */
+function holdMessages(): void {
+  const { httpRequester } = world;
+  const send = httpRequester.send.bind(httpRequester);
+  const gate = new Promise<void>((resolve) => (releaseMessages = resolve));
+  vi.spyOn(httpRequester, 'send').mockImplementation(async (request) => {
+    const answer = send(request);
+    await gate;
+    return answer;
+  });
+}
+
 beforeEach(async () => {
   world = await TickWorld.open();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 });
 
 afterEach(async () => {
+  releaseMessages();
   await Promise.all(loops.splice(0).map((loop) => loop.stop()));
   vi.useRealTimers();
   await world.access.close();
@@ -99,6 +125,85 @@ describe('TickLoopService (F50, task 1748)', () => {
     expect(await world.readFailure()).toEqual({ failingSince: null, lastError: null });
     expect(world.httpRequester.count(slackWebhook)).toBe(2);
     expect(world.logLines.join('\n')).toContain('Status/PublishFailed');
+  });
+
+  it('tells nobody that publishing failed while a slow store answers one call after the other', async () => {
+    const { loop, target } = await world.buildServer({ teamAlerts: { slackWebhook } });
+    const writes: Array<() => void> = [];
+    let heldCount = 0;
+    target.beforeCall = ({ operation }): Promise<void> => {
+      if (operation !== 'write' || heldCount === 3) return Promise.resolve();
+      heldCount += 1;
+      return new Promise((resolve) => writes.push(resolve));
+    };
+    start(loop);
+    // Two and a half minutes in all, longer than a part may stand still.
+    for (let answerCount = 0; answerCount < 3; answerCount += 1) {
+      await until(() => writes.length > 0);
+      await passTime(50_000);
+      writes.shift()?.();
+    }
+    await until(() => world.isPublished());
+
+    expect(world.logLines).toEqual([]);
+    expect(world.httpRequester.count(slackWebhook)).toBe(0);
+  });
+
+  it('publishes while a message about a change that did not fit is still on its way', async () => {
+    await addConflict();
+    holdMessages();
+    const { loop } = await world.buildServer({ teamAlerts: { slackWebhook } });
+    start(loop);
+    await until(() => world.httpRequester.count(slackWebhook) === 1);
+
+    await world.renameComponent('Event delivery');
+    await passTime(1_000);
+    await until(() => world.readFrontPage().includes('Event delivery'));
+
+    releaseMessages();
+    await loop.stop();
+    expect(world.httpRequester.count(slackWebhook)).toBe(1);
+  });
+
+  it('tells of a change that did not fit once, also when the server starts anew before anybody heard', async () => {
+    await addConflict();
+    world.httpRequester.status = 500;
+    const first = await world.buildServer({ teamAlerts: { slackWebhook } });
+    start(first.loop);
+    await until(() => world.httpRequester.count(slackWebhook) === 1);
+    await first.loop.stop();
+
+    world.httpRequester.status = 200;
+    await passTime(180_000);
+    const second = await world.buildServer({ teamAlerts: { slackWebhook } });
+    start(second.loop);
+    await until(() => world.httpRequester.count(slackWebhook) === 2);
+    await second.loop.stop();
+    const third = await world.buildServer({ teamAlerts: { slackWebhook } });
+    start(third.loop);
+    await until(() => world.isPublished());
+    await passTime(180_000);
+    await third.loop.stop();
+
+    const texts = world.httpRequester.requests.map(({ body }) =>
+      new TextDecoder().decode(body ?? undefined),
+    );
+    expect(texts.filter((text) => text.includes('it is over.'))).toHaveLength(2);
+  });
+
+  it('publishes a change, and with the next tick, while the message that it failed is still on its way', async () => {
+    holdMessages();
+    const { loop, target } = await world.buildServer({ teamAlerts: { slackWebhook } });
+    target.fault = PublishTargetFault.refuseAll;
+    start(loop);
+    await until(() => world.httpRequester.count(slackWebhook) === 1);
+
+    target.fault = null;
+    await passTime(60_000);
+    await until(() => world.isPublished());
+    await world.renameComponent('Event delivery');
+    await passTime(1_000);
+    await until(() => world.readFrontPage().includes('Event delivery'));
   });
 
   it('tells the team when the heartbeat is not taken, and never its address', async () => {

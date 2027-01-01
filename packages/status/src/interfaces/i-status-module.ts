@@ -6,6 +6,7 @@ import type { PagePreviewService } from '../services/page-preview.service.js';
 import type { PublishPassService } from '../services/publish-pass.service.js';
 import type { RestoreCatchUpService } from '../services/restore-catch-up.service.js';
 import type { StorePublishService } from '../services/store-publish.service.js';
+import type { SubscriberMailService } from '../services/subscriber-mail.service.js';
 import type { IEmergencyParts } from './i-emergency-parts.js';
 import type { IPublishPassParts } from './i-publish-pass-parts.js';
 import type { IRestoreCatchUpParts } from './i-restore-catch-up-parts.js';
@@ -93,6 +94,13 @@ export interface IStatusModule {
    * @returns the services.
    */
   createPageServices(): IStatusPageServices;
+
+  /**
+   * Makes what writes the emails to subscribers (F50, design part 2 §10.2).
+   *
+   * @returns the service, which reads and sends nothing.
+   */
+  createSubscriberMails(): SubscriberMailService;
 
   /**
    * Makes what draws the front page with settings that are not saved (F50, design appendix §D, screen 8).

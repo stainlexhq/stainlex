@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { ComponentStatus, createStatusModule } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { buildTrialRequest } from '../browser/api-trial-request.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import type { ITrialCall } from '../interfaces/i-trial-call.js';
@@ -66,9 +67,9 @@ describe('the screen "API" (F50, task 1783)', () => {
       const answer = await handler.handle(new Request(`${adminOrigin}/api`, { headers }), '::1');
       expect(await answer.text()).toContain(`<dd class="api-code">${adminOrigin}</dd>`);
     }
-    const startedAt = performance.now();
+    const startedAt = readThreadTimeMs();
     await access.buildAdminHandler({ adminUrl: `${adminOrigin}${'/'.repeat(100_000)}x` });
-    expect(performance.now() - startedAt).toBeLessThan(1500);
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(1500);
   });
 
   it('allows calls to our own host on this page alone', async () => {
@@ -147,16 +148,32 @@ describe('the screen "API" (F50, task 1783)', () => {
     const group = await api.screens.findGroupId('Payments');
     await api.screens.openIncident('Down', 'Webhooks', ComponentStatus.majorOutage);
     const incidents = await api.call<Array<{ id: string }>>({ path: '/incidents' });
+    const vendor = { linked_page: { url: 'vendor.example.com', name: 'Vendor', is_read: false } };
+    const linkedPage = await api.call({ method: 'POST', path: '/linked-pages', body: vendor });
     const values = new Map([
       ...([
         ['component_id', id],
         ['group_id', group],
+        ['linked_page_id', String(linkedPage.body.id)],
         ['per_page', '2'],
       ] as const),
       ...([
         ['incident_id', incidents.body[0]?.id ?? ''],
         ['q', 'a&b=c#d'],
+        ['subscriber_id', 'somebody'],
       ] as const),
+    ]);
+    const forOwners = new Set(
+      reading
+        .filter(({ operation }) => operation['x-key-scope'] === RouteScope.admin)
+        .map(({ operation }) => operation.operationId),
+    );
+    await api.screens.access.server.store.outsideWrites.write([
+      {
+        sql: `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+          VALUES ('somebody', 'page', 'email', 'ada@example.com', 'hash', 'active', 1, 'token', 1, '{}')`,
+        values: [],
+      },
     ]);
     const readKey = await api.makeKey({ id: 'viewer', scope: 'read' });
     const adminKey = await api.makeKey({ id: 'admin', scope: 'admin' });
@@ -170,7 +187,7 @@ describe('the screen "API" (F50, task 1783)', () => {
       });
       expect(built.address).toMatch(/^\/v1\/pages\/page\/[\w/-]+(?:\?[\w=&%]+)?$/);
       expect(built.address).not.toContain(readKey);
-      const isForOwners = trial.id === 'runDoctor';
+      const isForOwners = forOwners.has(trial.id);
       const status = isForOwners ? 403 : 200;
       expect((await api.send(built.address, built.request)).status, trial.id).toBe(status);
       const headers = { Authorization: `Bearer ${adminKey}` };

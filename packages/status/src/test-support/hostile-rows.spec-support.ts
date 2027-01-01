@@ -7,7 +7,7 @@ import { readTables } from './private-strings.spec-support.js';
  * becomes hostile, so a column that is added later is tested until somebody names it here.
  */
 const closedNames =
-  /^(?:id|kind|state|role|scope|action|theme|accentColour|timeZone|day|impact|impactOverride|origin|actorKind|targetKind|claimedBy|customCss)$|(?:Id|Key|Hash|Date|Status|status|stepsJson)$/;
+  /^(?:id|kind|state|role|scope|action|theme|accentColour|timeZone|day|impact|impactOverride|origin|actorKind|targetKind|subjectKind|channel|claimedBy|customCss)$|(?:Id|Key|Hash|Date|Status|status|stepsJson)$/;
 
 /** An address inside a network, which the server must never call because a text names it: the one that gives away a cloud's keys. */
 export const innerAddress = 'http://169.254.169.254/latest/meta-data/';

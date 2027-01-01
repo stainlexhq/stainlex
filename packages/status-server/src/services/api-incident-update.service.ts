@@ -1,4 +1,6 @@
 import {
+  ChangeRefusal,
+  ChangeRefusedException,
   ChangeTargetKind,
   type IDowntimeChange,
   type IIncidentUpdateEdit,
@@ -16,7 +18,7 @@ import { readApiMoment } from './api-moment.function.js';
 import { createApiRefusal } from './api-refusal.function.js';
 
 /**
- * The call that corrects an update, as in the [REST API reference](https://developer.statuspage.io/) (version 1.0.0,
+ * The calls that correct an update and take a postmortem back, as in the [REST API reference](https://developer.statuspage.io/) (version 1.0.0,
  * retrieved 2026-12-29), and two that Statuspage lacks: cancelling a downtime and giving it another end (F50, SP-173,
  * appendix §D).
  */
@@ -30,11 +32,13 @@ export class ApiIncidentUpdateService {
     const update = { ...write, path: '/incidents/<id>/incident_updates/<updateId>' };
     const cancel = { ...write, path: '/incidents/<id>/cancel' };
     const extend = { ...write, path: '/incidents/<id>/extend' };
+    const postmortem = { ...write, path: '/incidents/<id>/postmortem' };
     return [
       { method: 'PATCH', ...update, answer: (call) => this.edit(call) },
       { method: 'PUT', ...update, answer: (call) => this.edit(call) },
       { method: 'POST', ...cancel, answer: (call) => this.cancel(call) },
       { method: 'POST', ...extend, answer: (call) => this.extend(call) },
+      { method: 'DELETE', ...postmortem, answer: (call) => this.withdrawPostmortem(call) },
     ];
   }
 
@@ -48,8 +52,8 @@ export class ApiIncidentUpdateService {
     }
     const edit = readEdit(readApiObject(body, 'incident_update'));
     const service = 'steps' in event ? content.downtimes : content.incidents;
-    await service.editUpdate(request, event.id, updateId, edit);
-    const { incident_updates: updates } = await reader.readWritten(pageId, event.id);
+    const record = await service.editUpdate(request, event.id, updateId, edit);
+    const { incident_updates: updates } = await reader.readWritten(pageId, record);
     return Response.json(updates.find(({ id }) => id === updateId));
   }
 
@@ -70,6 +74,19 @@ export class ApiIncidentUpdateService {
     return this.changeDowntime(call, { scheduledUntil, message, isTellingWanted });
   }
 
+  /** Takes a postmortem back. What is gone has no body, as at Statuspage; an incident without one answers 404, as there. */
+  private async withdrawPostmortem({ parameters, request }: IApiCall): Promise<Response> {
+    try {
+      await this.tools.content.postmortems.withdraw(request, parameters.get('id') ?? '');
+    } catch (error) {
+      const isMissing =
+        error instanceof ChangeRefusedException &&
+        error.refusal === ChangeRefusal.postmortemMissing;
+      throw isMissing ? createApiRefusal(404, error.message) : error;
+    }
+    return new Response(null, { status: 204 });
+  }
+
   private async changeDowntime(
     { pageId, parameters, request }: IApiCall,
     change: IDowntimeChange,
@@ -82,8 +99,8 @@ export class ApiIncidentUpdateService {
         'Nothing was saved, because this is an incident, and only planned downtime can be cancelled or extended.',
       );
     }
-    await content.downtimes.change(request, event.id, change);
-    return Response.json(await reader.readWritten(pageId, event.id));
+    const record = await content.downtimes.change(request, event.id, change);
+    return Response.json(await reader.readWritten(pageId, record));
   }
 }
 

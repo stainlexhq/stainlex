@@ -50,6 +50,7 @@ function defineOpeningTests(databases: IStatusStoreDatabases): void {
         claim: { dueAt: hour(2), isOn: true, doneAt: null },
         end: { dueAt: hour(3), isOn: true, doneAt: null },
         release: { dueAt: hour(3), isOn: true, doneAt: null },
+        telling: { isReminding: true, isTellingStart: true, isTellingEnd: true },
       },
       updates: [
         {

@@ -6,6 +6,12 @@ import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
 const { steps: words } = downtimeWords;
 
+/** @returns a line about telling people. It is there also while there is nothing to say, for the script to fill it in. */
+function renderToldRow(name: 'now' | 'before', time: SafeHtml, text: string): SafeHtml {
+  return safeHtml`<li data-told-row="${name}"${text === '' ? ' hidden' : ''}>${time}<span data-told="${name}">${text}</span></li>
+`;
+}
+
 /** @returns one of two texts. Both are there, for the script to swap them. */
 function renderEither(name: string, isYes: boolean, yes: string, no: string): SafeHtml {
   return safeHtml`<span data-${name}="yes"${isYes ? '' : ' hidden'}>${yes}</span><span data-${name}="no"${isYes ? ' hidden' : ''}>${no}</span>`;
@@ -39,20 +45,26 @@ export function formatTeamTime(
  */
 export function renderSteps(view: IDowntimeStepsView, hasTeamAlerts: boolean): SafeHtml {
   const { start, end, team, isStarting, isEnding, isReleasing, zoneText, isNew } = view;
+  const { before, told } = view;
   const first = isNew
     ? safeHtml`<li><time>${words.now}</time><span>${words.nowText}</span></li>
-`
+${renderToldRow('now', safeHtml`<time></time>`, told.now)}`
     : '';
   const teamRow = hasTeamAlerts
     ? safeHtml`<li data-team${team === '' ? ' hidden' : ''}><time data-time="team">${team}</time><span>${words.team}</span></li>
 `
     : '';
+  const beforeRow = renderToldRow(
+    'before',
+    safeHtml`<time data-time="before">${before}</time>`,
+    told.before,
+  );
   const startText = renderEither('starting', isStarting, words.starts, words.startsByHand);
   const endText = renderEither('ending', isEnding, words.ends, words.endsByHand);
   const release = renderEither('releasing', isReleasing, words.released, words.kept);
   return safeHtml`<section class="panel" data-steps${start === '' ? ' hidden' : ''}><div class="panel-header"><h2 class="panel-title">${words.title}</h2><span class="small muted">${zoneText}</span></div>
 <ol class="panel-body steps">
-${first}${teamRow}<li><time data-time="start">${start}</time><span>${startText} ${words.claimed}</span></li>
-<li><time data-time="end">${end}</time><span>${endText} ${release}</span></li>
+${first}${teamRow}${beforeRow}<li><time data-time="start">${start}</time><span>${startText} ${words.claimed} <span data-told="start">${told.start}</span></span></li>
+<li><time data-time="end">${end}</time><span>${endText} ${release} <span data-told="end">${told.end}</span></span></li>
 </ol></section>`;
 }

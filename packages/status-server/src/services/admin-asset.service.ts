@@ -1,4 +1,3 @@
-import { monitorThemeFonts } from '@stainlex/monitor';
 import { renderLetterIcon, statusBaseStyle } from '@stainlex/status';
 
 import { adminScriptText } from '../constants/admin-script-text.constant.js';
@@ -8,32 +7,11 @@ import { RouteScope } from '../enums/route-scope.enum.js';
 import type { IAdminAsset } from '../interfaces/i-admin-asset.js';
 import type { IOpenRoute } from '../interfaces/i-route.js';
 import type { PageBrandService } from './page-brand.service.js';
+import { createServerAsset, createStyleAssets, toAssetRoute } from './server-asset.function.js';
 import type { TeamImageService } from './team-image.service.js';
-
-/** An asset's address holds its hash, so it never changes. */
-const assetCacheControl = 'public, max-age=31536000, immutable';
 
 /** `/favicon.ico` stays the same address when the name of the page changes. */
 const faviconCacheControl = 'public, max-age=300';
-
-/** @returns an asset at the address of its own hash. */
-async function createAsset(
-  body: Uint8Array<ArrayBuffer>,
-  extension: string,
-  mediaType: string,
-): Promise<IAdminAsset> {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
-  // Half of the hash tells two versions of a file apart, and keeps the address short.
-  const hash = Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, '0'));
-  return { path: `/assets/${hash.join('')}.${extension}`, mediaType, body };
-}
-
-/** @returns the answer with an asset. */
-function serveAsset({ body, mediaType }: IAdminAsset): Response {
-  return new Response(body, {
-    headers: { 'Content-Type': mediaType, 'Cache-Control': assetCacheControl },
-  });
-}
 
 /**
  * The admin's own style, script and typefaces (F50, design appendix §D): made from constants when the server starts and
@@ -63,31 +41,13 @@ export class AdminAssetService {
    * @returns the service.
    */
   static async create(): Promise<AdminAssetService> {
-    const fonts = await Promise.all(
-      monitorThemeFonts.map((font) =>
-        createAsset(
-          Uint8Array.from(atob(font.woff2Base64), (character) => character.charCodeAt(0)),
-          'woff2',
-          'font/woff2',
-        ),
-      ),
+    const { style, fonts } = await createStyleAssets(`${statusBaseStyle}${adminStyle}`);
+    const script = await createServerAsset(
+      new TextEncoder().encode(adminScriptText),
+      'js',
+      'text/javascript; charset=utf-8',
     );
-    const fontFaces = monitorThemeFonts.map(
-      (font, index) =>
-        `/* ${font.copyright}. SIL Open Font License 1.1. */\n` +
-        `@font-face { font-family: '${font.family}'; src: url('${fonts[index]?.path ?? ''}') format('woff2'); ` +
-        `font-weight: 400 600; font-display: swap; }\n`,
-    );
-    const encoder = new TextEncoder();
-    return new AdminAssetService(
-      await createAsset(
-        encoder.encode(`${fontFaces.join('')}${statusBaseStyle}${adminStyle}`),
-        'css',
-        'text/css; charset=utf-8',
-      ),
-      await createAsset(encoder.encode(adminScriptText), 'js', 'text/javascript; charset=utf-8'),
-      fonts,
-    );
+    return new AdminAssetService(style, script, fonts);
   }
 
   /**
@@ -100,14 +60,7 @@ export class AdminAssetService {
   buildRoutes(images: TeamImageService, brands: PageBrandService): readonly IOpenRoute[] {
     const access = { role: 'none', limit: RouteLimit.open, scope: RouteScope.none } as const;
     return [
-      // A whole office behind one address must not lose the look of the admin, so these are not counted.
-      ...[this.style, this.script, ...this.fonts].map((asset): IOpenRoute => ({
-        method: 'GET',
-        path: asset.path,
-        ...access,
-        isUncounted: true,
-        handle: () => serveAsset(asset),
-      })),
+      ...[this.style, this.script, ...this.fonts].map(toAssetRoute),
       {
         method: 'GET',
         path: '/assets/<hash>.<ext>',
@@ -125,10 +78,10 @@ export class AdminAssetService {
 
   /** @returns the team's own icon, or the first letter of its name. */
   private async serveIcon(images: TeamImageService, brands: PageBrandService): Promise<Response> {
-    const { faviconKey, name } = await brands.readBrand();
+    const { accentColour, faviconKey, name } = await brands.readBrand();
     const response =
       faviconKey === null
-        ? new Response(renderLetterIcon(name).toString(), {
+        ? new Response(renderLetterIcon(name, accentColour).toString(), {
             headers: { 'Content-Type': 'image/svg+xml' },
           })
         : await images.serve(faviconKey);

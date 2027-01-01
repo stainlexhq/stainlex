@@ -1,5 +1,6 @@
 import { EventKind } from '../enums/event-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
+import { NoticeSubjectKind } from '../enums/notice-subject-kind.enum.js';
 import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IComponentClaim } from '../interfaces/i-component-claim.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
@@ -16,6 +17,8 @@ import { resolveDowntimeTimeline } from './downtime-timeline.function.js';
 import type { IncidentImpactService } from './incident-impact.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { resolveIncidentTimeline } from './incident-timeline.function.js';
+import { readPostmortem } from './read-postmortem.function.js';
+import { toNoticeDeletion } from './notice-deletion.function.js';
 
 /** An incident or a downtime with all that follows from its timeline. */
 interface IResolvedEvent {
@@ -107,7 +110,7 @@ export class IncidentRecordService {
   }
 
   /**
-   * Plans the deletion of an incident or a downtime with its updates and its components.
+   * Plans the deletion of an incident or a downtime with its updates, its components and its notices.
    *
    * @remarks
    * What the page showed stays in the components' record. A past incident was never shown while it happened: its hours are
@@ -126,8 +129,10 @@ export class IncidentRecordService {
     windowTexts: readonly IChangeText[] = [],
   ): Promise<IContentWritePlan> {
     const componentIds = isBackfilled ? components.map((component) => component.id) : [];
+    const { text: postmortem } = (await readPostmortem(reader, pageId, id)) ?? {};
     return {
       statements: [
+        toNoticeDeletion(NoticeSubjectKind.incident, { sql: '?1', values: [id] }),
         { sql: 'DELETE FROM incident WHERE id = ?1', values: [id] },
         ...(await this.history.planClaims(reader, id, componentIds, [])),
         ...this.statuses.toSpanStatements(pageId, atMs),
@@ -136,6 +141,7 @@ export class IncidentRecordService {
         ...toChangeTexts({ name, state }),
         ...windowTexts,
         ...updates.flatMap(({ body, displayAt }) => toIncidentTexts({ displayAt, message: body })),
+        ...toChangeTexts({ postmortem: postmortem ?? undefined }),
       ],
     };
   }

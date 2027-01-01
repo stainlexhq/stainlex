@@ -24,4 +24,6 @@ export interface IEmergencyStart
   extends IEmergencyView, Omit<IPublishStart, 'content' | 'editionRevision' | 'note' | 'state'> {
   /** What is live. Without a page nobody could tell what to add a change to. */
   state: ILiveState;
+  /** Whether states of other status pages were taken off the model, so that it is not the published one any more. */
+  isStateForgotten: boolean;
 }

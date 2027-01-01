@@ -72,7 +72,7 @@ describe('RetentionPartService (F50, task 1770)', () => {
     expect(world.logLines).toEqual([]);
   });
 
-  it('does nothing before the set-up', async () => {
+  it('works before the set-up too, when an import may have read people already (task 1808)', async () => {
     const { database } = world.access.server;
     await database.writeBatch(
       ['PRAGMA defer_foreign_keys = ON', 'DELETE FROM page'].map((sql) => ({ sql, values: [] })),
@@ -81,6 +81,6 @@ describe('RetentionPartService (F50, task 1770)', () => {
 
     await part.run();
 
-    expect(await countOld()).toBe(1);
+    expect(await countOld()).toBe(0);
   });
 });

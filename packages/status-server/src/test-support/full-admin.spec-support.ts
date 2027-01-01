@@ -32,6 +32,7 @@ const plannedSteps: IDowntimeSteps = {
   claim: { dueAt: plannedAt, isOn: true, doneAt: null },
   end: { dueAt: plannedEndAt, isOn: true, doneAt: null },
   release: { dueAt: plannedEndAt, isOn: true, doneAt: null },
+  telling: { isReminding: true, isTellingStart: true, isTellingEnd: true },
 };
 
 /** The team's images under names that the admin gives, since it serves no other. */

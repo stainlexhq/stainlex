@@ -7,6 +7,7 @@ import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js'
 import type { IIncidentRequest } from '../interfaces/i-incident-request.js';
 import type { IIncidentScreenTools } from '../interfaces/i-incident-screen-tools.js';
 import type { IIncidentTimesReading } from '../interfaces/i-incident-times-reading.js';
+import type { IIncidentValues } from '../interfaces/i-incident-values.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
 import { isPublicIncident, toIncidentPath } from './incident-facts.function.js';
 import {
@@ -25,6 +26,7 @@ import {
   toIncidentValues,
 } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { readTelling } from './tell-form.function.js';
 
 /** Publishes a draft as it is or with another text, or dismisses it (F50, design part 2 §6.5). */
 export class IncidentDraftService {
@@ -44,7 +46,7 @@ export class IncidentDraftService {
    * @returns the screen.
    * @throws {RequestRefusedException} 404 for an incident that is no draft any more.
    */
-  showText(request: Omit<IIncidentRequest, 'form'>): Response {
+  async showText(request: Omit<IIncidentRequest, 'form'>): Promise<Response> {
     const { view, incident } = request;
     if (isPublicIncident(incident)) {
       throw new RequestRefusedException(404);
@@ -136,7 +138,9 @@ export class IncidentDraftService {
       const record = await incidents.change(this.readRequest(request, 'fields'), id, fields);
       seenRevision = record.revision;
     }
+    const isTellingWanted = await this.resolveWanted(values);
     await incidents.update({ ...publishing, seenRevision }, id, {
+      isTellingWanted,
       ...{ state, message: values.message, components: listChangedParts(sent) },
       ...(endedAt === undefined ? {} : { displayAt: endedAt }),
     });
@@ -151,7 +155,11 @@ export class IncidentDraftService {
   ): Promise<Response> {
     const { content, contents, pages, setbacks } = this.tools;
     try {
-      await content.incidents.update(this.readRequest(request), request.incident.id, { state });
+      const isOver = state === IncidentState.resolved;
+      const isTelling = readTelling(request.form);
+      await content.incidents.update(this.readRequest(request), request.incident.id, {
+        ...{ state, isTellingWanted: await this.resolveWanted({ isOver, isTelling }) },
+      });
       return pages.toRedirect(nextPath, done);
     } catch (error) {
       const setback = await setbacks.describe(error, request.view.member, false);
@@ -164,21 +172,29 @@ export class IncidentDraftService {
     }
   }
 
+  /** @returns whether people are told: never of an incident that is over already. */
+  private async resolveWanted({
+    isOver,
+    isTelling,
+  }: Pick<IIncidentValues, 'isOver' | 'isTelling'>): Promise<boolean | undefined> {
+    return isOver ? false : this.tools.tells.resolveWanted(isTelling);
+  }
+
   private readRequest({ form, view }: IIncidentRequest, part?: string): IContentRequest {
     return this.tools.changeForms.readRequest(form, view.page, view.member, part);
   }
 
-  private toResponse(
+  private async toResponse(
     { view, incident }: Omit<IIncidentRequest, 'form'>,
     state: IIncidentFormState,
     message: SafeHtml | string = '',
     status = 200,
-  ): Response {
+  ): Promise<Response> {
     const path = toIncidentPath(incident);
     const wayOut = safeHtml`<a class="button button-quiet" href="${path}">${incidentWords.update.keepAsItIs}</a>`;
     const report = { path, state, action: 'publishText', wayOut };
     return this.tools.pages.toIncidentResponse(view, incident, {
-      content: safeHtml`${message}${this.tools.reports.renderReport(view, report)}`,
+      content: safeHtml`${message}${await this.tools.reports.renderReport(view, report)}`,
       status,
     });
   }

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -85,7 +85,6 @@ const findAccessFaults = `(() => {
 
 describe("the team's own header and footer in a browser (F50, task 1782)", options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let screens: ComponentScreens;
   let server: Server;
   let requested: string[];
@@ -94,14 +93,13 @@ describe("the team's own header and footer in a browser (F50, task 1782)", optio
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-html-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-html-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     await browser.send('Page.enable', {});
   });
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {

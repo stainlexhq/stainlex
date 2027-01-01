@@ -14,6 +14,13 @@ export interface IStatusConfig {
   publicUrl?: string;
   /** Where the team goes: another host than {@link publicUrl}. */
   adminUrl?: string;
+  /** Where subscribers confirm, change and leave; without it nobody can sign up by email. */
+  subscriberUrl?: string;
+  /**
+   * {@link subscriberUrl} as the file has it, while sign-up by email is off, such as when the login of the mail server is
+   * missing. The links in the emails sent before lead there, and whoever has one must be able to leave.
+   */
+  leaveUrl?: string;
   /** The public store: `s3://…`, `gs://…` or a folder. */
   publishTo?: string;
   /** The private store of the backups. */

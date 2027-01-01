@@ -26,6 +26,7 @@ const brands = {
     Promise.resolve({
       ...{ name: 'Larkmoor', theme: PageTheme.dark },
       ...{ logoKey: null, darkLogoKey: null, isNameInLogo: false, faviconKey: null },
+      ...{ accentColour: null },
     }),
 };
 const refusals = new RefusalPageService({

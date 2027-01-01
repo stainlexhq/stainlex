@@ -1,3 +1,4 @@
+import { usualTelling } from '../constants/usual-telling.constant.js';
 import type { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { IncidentImpact } from '../enums/incident-impact.enum.js';
 import { IncidentOrigin } from '../enums/incident-origin.enum.js';
@@ -14,14 +15,17 @@ import { originOfMaker } from './incident-opening.function.js';
 export function resolveOpeningFields(opening: IDowntimeOpening): IDowntimeFields {
   const { name, scheduledFor, scheduledUntil, componentIds } = opening;
   const { isStartAutomatic, isClaimingComponents, isEndAutomatic, isReleasingComponents } = opening;
+  const { isReminding, isTellingStart, isTellingEnd } = opening;
   const usual: IDowntimeFields = {
     ...{ name, scheduledFor, scheduledUntil, componentIds: [] },
     ...{ isStartAutomatic: true, isClaimingComponents: true },
     ...{ isEndAutomatic: true, isReleasingComponents: true },
+    ...usualTelling,
   };
   return mergeFields(usual, {
     ...{ componentIds, isStartAutomatic, isClaimingComponents },
     ...{ isEndAutomatic, isReleasingComponents },
+    ...{ isReminding, isTellingStart, isTellingEnd },
   });
 }
 

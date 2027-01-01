@@ -1,3 +1,6 @@
+import { silentTelling } from '../constants/silent-telling.constant.js';
+import type { IDowntimeSteps } from '../interfaces/i-downtime-steps.js';
+import type { IDowntimeWindow } from '../interfaces/i-downtime-window.js';
 import type { IIncidentUpdate } from '../interfaces/i-incident-update.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import { type EventRecord, isDowntimeRecord, toEventRecord } from './site-event-record.function.js';
@@ -8,7 +11,8 @@ import { type EventRecord, isDowntimeRecord, toEventRecord } from './site-event-
  *
  * @remarks
  * Whichever was changed last is right about everything that is public, or the page whatever the times say. What the team kept for itself is only in the database,
- * and stays: the updates of a draft, its own data, and the switches of a downtime.
+ * and stays: the updates of a draft, its own data, and the switches of a downtime. Of one that the database does not have nobody knows
+ * the switches, so its messages are off.
  *
  * @param event - the public event.
  * @param present - the event in the database; `null` when it has none.
@@ -21,7 +25,7 @@ export function mergePublicEvent(
   isPageRight: boolean,
 ): EventRecord | null {
   const published = toEventRecord(event);
-  if (present === null) return published;
+  if (present === null) return withoutMessages(published);
   const isAsNew = event.updatedAtMs === present.updatedAt;
   if (isAsNew || (!isPageRight && event.updatedAtMs < present.updatedAt)) return null;
   const { createdAt, isBackfilled, metadataJson, origin } = present;
@@ -33,8 +37,28 @@ export function mergePublicEvent(
     updates: mergeUpdates(published.updates, present.updates),
   };
   return isDowntimeRecord(merged) && isDowntimeRecord(present)
-    ? { ...merged, steps: present.steps }
+    ? { ...merged, steps: moveSteps(present.steps, merged) }
     : merged;
+}
+
+/** @returns the switches of a downtime with the times of its window, which may have been moved since the backup. */
+function moveSteps(
+  { claim, end, release, start, telling }: IDowntimeSteps,
+  { scheduledFor, scheduledUntil }: IDowntimeWindow,
+): IDowntimeSteps {
+  return {
+    start: { ...start, dueAt: scheduledFor },
+    claim: { ...claim, dueAt: scheduledFor },
+    end: { ...end, dueAt: scheduledUntil },
+    release: { ...release, dueAt: scheduledUntil },
+    telling,
+  };
+}
+
+/** @returns an event of which subscribers hear nothing by themselves. */
+export function withoutMessages(record: EventRecord): EventRecord {
+  if (!isDowntimeRecord(record)) return record;
+  return { ...record, steps: { ...record.steps, telling: silentTelling } };
 }
 
 /** @returns the public updates, and those that only the team sees, in the order of their times. */

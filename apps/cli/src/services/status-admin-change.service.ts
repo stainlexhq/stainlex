@@ -2,6 +2,7 @@ import type {
   IApiChangeResult,
   IApiComponent,
   IApiIncident,
+  IApiIncidentChangeResult,
   StatusAdminClientService,
 } from '@stainlex/core';
 import { DomainException } from '@stainlex/diagnostics';
@@ -25,10 +26,15 @@ import type { StatusAdminService } from './status-admin.service.js';
 import { toAdminCall } from './to-admin-call.function.js';
 
 /** What the admin answers to a change. */
-type ChangeAnswer = (IApiIncident | IApiComponent) & IApiChangeResult;
+type ChangeAnswer = (IApiIncident | IApiComponent) &
+  IApiChangeResult &
+  Partial<IApiIncidentChangeResult>;
 
 /** What became of a change. */
-type ChangeOutcome = Pick<IAdminStatusChange, 'change' | 'page' | 'publishingProblem' | 'updateId'>;
+type ChangeOutcome = Pick<
+  IAdminStatusChange,
+  'change' | 'page' | 'peopleTold' | 'publishingProblem' | 'updateId'
+>;
 
 /**
  * Runs the commands that change the status page through its admin (F50, design part 3 §12): it reads the page, lets the
@@ -104,7 +110,8 @@ export class StatusAdminChangeService {
     const knownIds = new Set(before.events.flatMap(({ updates }) => updates.map(({ id }) => id)));
     const event = page?.events.find(({ id }) => id === change.incidentId);
     const updateId = event?.updates.find(({ id }) => !knownIds.has(id))?.id ?? null;
-    return { change, publishingProblem: answer.publishing_problem, page, updateId };
+    const { people_told: peopleTold, publishing_problem: publishingProblem } = answer;
+    return { change, peopleTold, publishingProblem, page, updateId };
   }
 
   private report(change: IAdminStatusChange, isJson: boolean): void {

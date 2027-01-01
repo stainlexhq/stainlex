@@ -173,7 +173,8 @@ Two specs, on 2026-12-29: `test/e2e/f50-accessibility.e2e.spec.ts` looks at ever
 
 | Pages | States |
 |---|---|
-| Public: front page, history, one month, uptime, an event's own page, not found | A good day, an open incident, downtime planned and running; an incident that is over, with a postmortem; the front page also with a pink and a yellow accent colour |
+| Public: front page, history, one month, uptime, an event's own page, not found | A good day, an open incident, downtime planned and running; an incident that is over, with a postmortem; the front page also with a pink, a yellow and a black accent colour |
+| Subscribers: confirm, change, leave, a link that leads nowhere | In our colours, and in a pink, a yellow and a black one |
 | Home, incidents, one incident, a draft, reporting | With trouble; nothing found; errors; the confirm open; its details; one update; somebody else was faster |
 | What the monitor finds by itself (task 1764) | A draft; Home with it; resolving while its checks fail; the offer to resolve once all pass; a draft that was withdrawn |
 | Downtime: the list, a new one, one that is planned, one that runs | Errors; no component; a date with two readings; the confirm open; its details; somebody else was faster; everything unfolded |

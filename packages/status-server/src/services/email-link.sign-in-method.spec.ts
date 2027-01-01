@@ -10,6 +10,8 @@ import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IAdminHandlerOptions } from '../interfaces/i-admin-handler-options.js';
+import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-support.js';
+import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
 import { AdminAccess, adminOrigin } from '../test-support/admin-access.spec-support.js';
 import type { RequestHandlerService } from './request-handler.service.js';
 
@@ -29,6 +31,8 @@ async function openAdmin(options: Partial<IAdminHandlerOptions> = {}): Promise<v
   handler = await access.buildServerModule().createAdminHandler({
     store: access.server.store,
     publishTarget: access.publishTarget,
+    guardedFetch: new FakeGuardedFetch(),
+    httpRequester: new FakeHttpRequester(),
     adminUrl: adminOrigin,
     publicUrl: null,
     generator: '0.0.0-test',

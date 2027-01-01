@@ -12,15 +12,23 @@ import type { IncidentFormService } from './incident-form.service.js';
 import { startForm } from './incident-form-state.function.js';
 import { describeDraft, renderPreview } from './incident-preview.function.js';
 import { formatPlace } from './incident-time.function.js';
-import { toIncidentValues } from './incident-values.function.js';
+import { listConcernedIds, toIncidentValues } from './incident-values.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import type { TellChoiceService } from './tell-choice.service.js';
+import { renderAudience, renderTellSentence, renderTellSwitch } from './tell-form.function.js';
 
 const { update: updateWords, draft: draftWords } = incidentWords;
 
 /** Draws what a person came to do on the screen of an incident (F50, design appendix §D, screen 3): the panel on the left. */
 export class IncidentPanelService {
-  /** @param fields - draws the fields. */
-  constructor(private readonly fields: IncidentFormService) {}
+  /**
+   * @param fields - draws the fields.
+   * @param tells - knows who will be told.
+   */
+  constructor(
+    private readonly fields: IncidentFormService,
+    private readonly tells: Pick<TellChoiceService, 'findAudience' | 'findOffer' | 'findOfferFor'>,
+  ) {}
 
   /**
    * Draws the form for an update.
@@ -31,16 +39,18 @@ export class IncidentPanelService {
    * @param failingNames - the components whose checks fail now.
    * @returns the panel. After somebody else came first it says so on its buttons.
    */
-  renderUpdateForm(
+  async renderUpdateForm(
     view: IIncidentScreenView,
     incident: IIncident,
     state: IIncidentFormState,
     failingNames: readonly string[],
-  ): SafeHtml {
+  ): Promise<SafeHtml> {
     const path = toIncidentPath(incident);
     const isFresh = state.values.message === '' && !state.isConflict;
+    const offer = await this.tells.findOffer(view.page.id, listConcernedIds(state));
     const end = {
-      consequence: incidentWords.soon,
+      tellSwitch: safeHtml`${renderTellSwitch(offer, state.values)}${renderAudience(await this.tells.findAudience(view.page.id))}`,
+      consequence: safeHtml`${incidentWords.soon}${renderTellSentence(offer)}`,
       buttonLabel: state.isConflict ? updateWords.postAnyway : renderPostLabel(incident),
       confirmLabel: updateWords.post,
       ...(state.isConflict
@@ -72,7 +82,7 @@ ${this.fields.renderEnd(state.notes, end)}
    * @param incident - the draft, also one that recovered or was dismissed.
    * @returns the panel.
    */
-  renderDraft(view: IIncidentScreenView, incident: IIncident): SafeHtml {
+  async renderDraft(view: IIncidentScreenView, incident: IIncident): Promise<SafeHtml> {
     const isPast = incident.state === IncidentState.withdrawn;
     const state = isPast ? IncidentState.resolved : IncidentState.investigating;
     const note =
@@ -83,11 +93,14 @@ ${this.fields.renderEnd(state.notes, end)}
 <div class="panel-body"><p class="sub-label">${draftWords.preview(personZoneWords.short(formatPlace(view.page.timeZone)))}</p>
 <div class="preview">${renderPreview(describeDraft(view, incident, state))}</div>
 </div>
-${view.isEditor ? this.renderDraftButtons(view, incident) : ''}</section>`;
+${view.isEditor ? await this.renderDraftButtons(view, incident) : ''}</section>`;
   }
 
   /** @returns the buttons under a draft. Publishing takes one press, because the text stands right above it. */
-  private renderDraftButtons(view: IIncidentScreenView, incident: IIncident): SafeHtml {
+  private async renderDraftButtons(
+    view: IIncidentScreenView,
+    incident: IIncident,
+  ): Promise<SafeHtml> {
     const path = toIncidentPath(incident);
     const form = startForm(view, toIncidentValues(incident, view.zone.zoneId));
     const isWaiting = incident.state === IncidentState.draft;
@@ -102,9 +115,11 @@ ${view.isEditor ? this.renderDraftButtons(view, incident) : ''}</section>`;
       ? safeHtml`
 <p class="panel-footer">${draftWords.dismissWill}</p>`
       : '';
+    // Nobody is told of what is over already.
+    const offer = isPast ? null : await this.tells.findOfferFor(view.page.id, incident);
     return safeHtml`<form class="form-send" method="post" action="${path}" autocomplete="off">
 ${this.fields.renderHidden(view, form, {})}
-<p>${isPast ? incidentWords.report.nobodyTold : draftWords.publishWill}</p>
+<div class="form-send-text">${renderTellSwitch(offer, { isTelling: undefined })}<p>${isPast ? incidentWords.report.nobodyTold : draftWords.publishWill}${renderTellSentence(offer)}</p></div>
 <div class="actions">${dismiss}${leave}<a class="button button-secondary" href="${path}?edit=draft">${draftWords.changeText}</a><button class="button" name="action" value="publish">${describePublishing(incident)}</button></div>
 </form>${footer}`;
   }

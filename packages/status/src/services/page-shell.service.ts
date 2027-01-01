@@ -7,6 +7,7 @@ import type { IPageFrame } from '../interfaces/i-page-frame.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import { renderBrand } from './brand.function.js';
 import type { CustomHtmlService } from './custom-html.service.js';
+import { isHub } from './is-hub.function.js';
 import { isSafeLink, toPageAddress } from './page-address.function.js';
 import { renderPageIcon } from './page-icon.function.js';
 import { toPageTitle } from './page-name.function.js';
@@ -22,8 +23,7 @@ const words = pageWords.shell;
  * `data:` is for the small drawings inside the stylesheet, and for a typeface or a picture inside the team's own (D263).
  */
 const contentPolicy =
-  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; " +
-  "connect-src 'self'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:";
 
 /** The same for a preview, which has its files in itself and loads none. */
 const inlineContentPolicy =
@@ -55,7 +55,7 @@ export class PageShellService {
    * @returns the whole document.
    */
   renderPage(frame: IPageFrame): SafeHtml {
-    const { assets, content, model, title } = frame;
+    const { assets, content, model, oldTitle, title } = frame;
     const { page } = model;
     const { customFooterHtml, customHeaderHtml } = page;
     const script =
@@ -66,6 +66,10 @@ export class PageShellService {
       assets.customStyleKey === null
         ? ''
         : safeHtml`<link rel="stylesheet" href="${toFileAddress(frame, assets.customStyleKey)}">\n`;
+    const old =
+      oldTitle === undefined
+        ? ''
+        : safeHtml` data-status-old="${`${oldTitle} | ${toPageTitle(page.name)}`}"`;
     const body = safeHtml`<a class="skip-link" href="#main">${words.skipLink}</a>
 ${customHeaderHtml === null ? renderHeader(frame) : this.customHtml.renderHtml(customHeaderHtml)}
 ${renderNotices()}
@@ -76,9 +80,9 @@ ${customFooterHtml === null ? this.renderFooter(frame) : this.customHtml.renderH
 <html ${this.renderRootAttributes(frame)}>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="${assets.isInline === true ? inlineContentPolicy : contentPolicy}">
+<meta http-equiv="Content-Security-Policy" content="${resolveContentPolicy(frame)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | ${toPageTitle(page.name)}</title>
+<title${old}>${title} | ${toPageTitle(page.name)}</title>
 ${page.description === null ? '' : safeHtml`<meta name="description" content="${page.description}">\n`}${page.isHiddenFromSearch ? safeHtml`<meta name="robots" content="noindex">\n` : ''}<link rel="icon" href="${toFileAddress(frame, assets.iconKey)}">
 <link rel="stylesheet" href="${toFileAddress(frame, assets.styleKey)}">
 ${customStyle}${script}${renderLinkTarget(assets)}</head>
@@ -101,14 +105,17 @@ ${body}
     return safeHtml`lang="${pageWords.language}"${theme} data-status-serial="${isFinal ? 'final' : serial}"${changed} data-status-live="${toPageAddress(page, 'live.json')}" data-status-zone="${page.timeZone}"`;
   }
 
-  /** @returns when the page last changed, and the team's links. */
+  /** @returns when the page last changed, the team's links, and our line unless the team hides it. */
   private renderFooter({ changedAtMs, model }: IPageFrame): SafeHtml {
-    const { links } = model.page;
+    const { isPoweredByHidden, links } = model.page;
     const drawnLinks = links
       .filter(({ url }) => isSafeLink(url))
       .map(({ label, url }) => safeHtml`<a href="${url}">${label}</a> `);
+    const poweredBy = isPoweredByHidden
+      ? ''
+      : safeHtml`<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a>`;
     return safeHtml`<footer class="status-footer"><div class="container">
-${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div class="status-links">${drawnLinks}<a class="powered-by" href="https://stainlex.dev">${brandMark}${words.poweredBy}</a></div>
+${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div class="status-links">${drawnLinks}${poweredBy}</div>
 </div></footer>`;
   }
 
@@ -120,7 +127,21 @@ ${changedAtMs === null ? '' : this.renderChanged(changedAtMs, model.page)}<div c
   }
 }
 
-/** @returns the header: the page's name, the three pages and the way to the feeds. */
+/**
+ * @returns what a page may load and do. Only the front page has the form for emails, so it alone may send to the subscriber
+ *   port, by a form or by the script. `'self'` is for the way back: browsers hold a redirect after a form to the policy too.
+ */
+function resolveContentPolicy({ assets, model, navigationPath }: IPageFrame): string {
+  if (assets.isInline === true) return inlineContentPolicy;
+  const { subscriberUrl } = model.page;
+  if (subscriberUrl === undefined || navigationPath !== '') {
+    return `${contentPolicy}; connect-src 'self'; base-uri 'none'; form-action 'none'`;
+  }
+  const { origin } = new URL(subscriberUrl);
+  return `${contentPolicy}; connect-src 'self' ${origin}; base-uri 'none'; form-action 'self' ${origin}`;
+}
+
+/** @returns the header: the page's name, its other pages and the way to the feeds. A hub has no uptime to show. */
 function renderHeader(frame: IPageFrame): SafeHtml {
   const { model, navigationPath } = frame;
   const { page } = model;
@@ -129,7 +150,8 @@ function renderHeader(frame: IPageFrame): SafeHtml {
     ['history', words.history],
     ['uptime', words.uptime],
   ] as const;
-  const links = entries.map(([path, label]) => {
+  const shown = isHub(model) ? entries.filter(([path]) => path !== 'uptime') : entries;
+  const links = shown.map(([path, label]) => {
     const current = path === navigationPath ? safeHtml` aria-current="page"` : '';
     return safeHtml`<a href="${toPageAddress(page, path)}"${current}>${label}</a> `;
   });
@@ -181,6 +203,6 @@ ${names.map(
 }
 
 /** @returns the place a zone is named after, such as `New York`. */
-function toPlace(timeZone: string): string {
+export function toPlace(timeZone: string): string {
   return timeZone.slice(timeZone.lastIndexOf('/') + 1).replaceAll('_', ' ');
 }

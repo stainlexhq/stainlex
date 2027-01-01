@@ -29,6 +29,18 @@ export function resolveIncidentState({ components, impact }: IIncidentMarkSource
 }
 
 /**
+ * Chooses the colours of the top of a page that is about an open incident.
+ *
+ * @param incident - the incident.
+ * @returns the state. One without an impact has no colour of its own, and the light behind the headline steps back all the
+ *   same.
+ */
+export function resolveIncidentTone(incident: IIncidentMarkSource): PageState {
+  const state = resolveIncidentState(incident);
+  return state === 'unknown' ? 'degraded' : state;
+}
+
+/**
  * Chooses the mark of any event.
  *
  * @param event - the event.

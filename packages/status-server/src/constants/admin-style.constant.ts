@@ -1,7 +1,10 @@
 import { customTextStyle } from './custom-text-style.constant.js';
 import { adminDoorStyle } from './admin-door-style.constant.js';
 import { apiScreenStyle } from './api-screen-style.constant.js';
+import { changeLogStyle } from './change-log-style.constant.js';
 import { checkPanelStyle } from './check-panel-style.constant.js';
+import { linkedPageStyle } from './linked-page-style.constant.js';
+import { tellStyle } from './tell-style.constant.js';
 
 /**
  * The admin's own style, loaded after `statusBaseStyle` (F50, look guide §4 and §6): the menu, page heads, rows, form
@@ -104,10 +107,15 @@ textarea.new-key { min-height: 0; font-family: var(--status-font-mono); word-bre
 
 /* The monitor's checks: what a failure means is asked once a check is ticked */
 ${checkPanelStyle}
+${tellStyle}
 
 /* Form */
 .form-fold:not([open]) > summary { border-bottom: 0; }
 .form-fold > .panel { border: 0; background: none; }
+.template-picker { display: flex; flex-wrap: wrap; align-items: center; gap: var(--status-space-2) var(--status-space-3); margin-bottom: var(--status-space-5); }
+.template-picker .label { margin: 0; }
+.template-picker .input { flex: 1 1 0; width: auto; min-width: 8rem; max-width: 24rem; }
+.template-picker .hint { flex: 1 0 100%; }
 .form-section { padding: var(--status-space-5); }
 .form-section + .form-section { border-top: 1px solid var(--status-line); }
 .form-section > * + * { margin-top: var(--status-space-4); }
@@ -131,8 +139,6 @@ form:has([name='isOver']:checked) .when-open { display: none; }
 /* What the form shows depends on the state that is chosen, without a script. A browser without :has() shows both. */
 form:has([name='state'][value='resolved']:checked) .when-unresolved { display: none; }
 form:has([name='state']:not([value='resolved']):checked) .when-resolved { display: none; }
-.when-none { display: none; }
-form:has(select[data-part]):not(:has(select[data-part] option:checked:not([value='']))) .when-none { display: inline; }
 .when-open + * { margin-top: var(--status-space-4); }
 form:has([name='isOver']:checked) .when-open + * { margin-top: 0; }
 .form-more-body:has([name='isOver']:not(:checked)) > .when-over { display: none; }
@@ -219,15 +225,7 @@ select.input { overflow: hidden; padding-right: 2rem; white-space: nowrap; backg
 .system { display: grid; gap: var(--status-space-2); font-size: var(--status-size-small); }
 .system li { display: flex; align-items: baseline; justify-content: space-between; color: var(--status-text-muted); }
 
-/* The change log: what to show, and what stood there before */
-.log-filter { display: flex; align-items: flex-end; gap: var(--status-space-2); }
-.log-filter > div { flex: 0 1 17rem; min-width: 0; }
-.log > li > div { min-width: 0; overflow-wrap: anywhere; }
-.log p { color: var(--status-text-muted); }
-.old-text { margin-top: var(--status-space-1); }
-.old-text .preview { margin: var(--status-space-1) 0 var(--status-space-2); }
-.old-text dt { color: var(--status-text-muted); font-size: var(--status-size-label); }
-.old-text dd { margin: 0; white-space: pre-wrap; }
+${changeLogStyle}
 
 /* Look and settings: files, the accent colour and links */
 .input[type='file'] { height: auto; padding: 0.25rem; color: var(--status-text-muted); font-size: var(--status-size-small); cursor: pointer; }
@@ -256,7 +254,7 @@ figure { min-width: 0; margin: 0; }
 
 ${customTextStyle}
 
-${apiScreenStyle}
+${apiScreenStyle}${linkedPageStyle}
 
 /* The script shows these lines, and only a mouse or a keyboard can do what they say. */
 @media (pointer: coarse) {
@@ -264,6 +262,7 @@ ${apiScreenStyle}
 }
 /* On a phone a sentence needs the whole width, so its state stands under it. */
 @media (max-width: 39.99rem) {
+  .template-picker .label { flex: 1 0 100%; }
   .rows > .row-long { flex-wrap: wrap; }
   .rows > .row-long > div { flex: 1 0 100%; }
 }

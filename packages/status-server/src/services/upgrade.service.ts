@@ -23,8 +23,10 @@ export class UpgradeService {
   ) {}
 
   /**
-   * Keeps a copy if there is something to change, and then changes it. Without a copy, it changes nothing. A database of 0.5.0 is
-   * also cleared of what was deleted from it.
+   * Keeps a copy if there is something to change, and then changes it. Without a copy, it changes nothing.
+   *
+   * What was deleted is cleared as well, once for each file, whether or not a step is due: 0.5.0 and the first builds of Core left
+   * it readable. The file itself is marked, so one that 0.5.1 cleared is not written anew.
    *
    * @throws {SchemaStepFailedException} when a step fails: nothing is changed, and it says what to do next.
    * @throws {DatabaseUnusableException} when the database cannot be used, or there is no room for the copy.

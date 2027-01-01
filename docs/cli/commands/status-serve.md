@@ -22,6 +22,10 @@ stainlex status serve [flags]
 
   the port of the admin (default: `8080`)
 
+- `--subscriber-port <n>`
+
+  the port where readers sign up for status updates, change them and leave; it is open only with subscriberUrl in status.yml (default: `8081`)
+
 - `--state <file>`
 
   the database of the status page, which is made when it is not there (default: `/state/status.sqlite`)

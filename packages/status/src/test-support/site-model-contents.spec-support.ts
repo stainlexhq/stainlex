@@ -1,6 +1,7 @@
 import { Ajv } from 'ajv';
 import { expect, it } from 'vitest';
 
+import { siteModelVersion } from '../constants/site-model-version.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { OverallStatus } from '../enums/overall-status.enum.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
@@ -19,7 +20,7 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
 
     expect(isSiteModel(model), JSON.stringify(isSiteModel.errors)).toBe(true);
     expect(model).toMatchObject({
-      ...{ schemaVersion: 1, serial: 12, changedAtMs: updateAt },
+      ...{ schemaVersion: siteModelVersion, serial: 12, changedAtMs: updateAt },
       days: { firstDay: '2026-10-01', lastDay: '2026-12-29' },
       overallStatus: OverallStatus.minorServiceOutage,
     });
@@ -33,10 +34,11 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
       ],
       ...{ theme: 'auto', accentColour: '#0c7552', logoKey: 'assets/logo1.png' },
       ...{ darkLogoKey: 'assets/logo2.png', faviconKey: 'assets/icon1.ico' },
-      ...{ isNameInLogo: true, isHiddenFromSearch: true },
+      ...{ isNameInLogo: true, isHiddenFromSearch: true, isPoweredByHidden: true },
       customCss: ':root { --status-radius: 2px; }',
       customHeaderHtml: '<header>Larkmoor</header>',
       customFooterHtml: '<footer>Bye</footer>',
+      linkedPagesTitle: 'Our suppliers',
     });
     expect(model.groups).toEqual([
       {
@@ -57,8 +59,8 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
     expect(page).toMatchObject({
       ...{ headline: null, description: null, links: [], theme: 'dark', accentColour: null },
       ...{ logoKey: null, darkLogoKey: null, faviconKey: null, isHiddenFromSearch: false },
-      ...{ isNameInLogo: false, customCss: null },
-      ...{ customHeaderHtml: null, customFooterHtml: null },
+      ...{ isNameInLogo: false, isPoweredByHidden: false, customCss: null },
+      ...{ customHeaderHtml: null, customFooterHtml: null, linkedPagesTitle: null },
     });
   });
 
@@ -66,6 +68,22 @@ export function definePageTests({ openFull }: ISiteModelDatabases): void {
     const { emergencyIds } = await buildModel(await openFull());
 
     expect(emergencyIds).toEqual(['decided00001', 'joined000001', 'taken0000001']);
+  });
+}
+
+/** What the list of other status pages says (F50, task 1855). */
+export function defineLinkedPageTests({ openFull }: ISiteModelDatabases): void {
+  it('holds the list of other status pages, and what was read last as something that was', async () => {
+    const { linkedPages } = await buildModel(await openFull());
+
+    expect(linkedPages).toEqual([
+      {
+        ...{ id: 'supplier0001', name: 'Supplier', url: 'https://status.example.com' },
+        ...{ groupName: 'Suppliers', position: 0, logoKey: 'assets/supplier1.png' },
+        ...{ createdAtMs: madeAt, updatedAtMs: madeAt },
+        ...{ state: 'unknown', sinceMs: pastEndAt, stateBefore: 'operational' },
+      },
+    ]);
   });
 }
 

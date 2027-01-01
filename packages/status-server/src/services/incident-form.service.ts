@@ -89,13 +89,24 @@ export class IncidentFormService {
     );
   }
 
-  /** @returns the field for the text of an update. */
-  renderMessage({ values, notes }: IIncidentFormState): SafeHtml {
+  /**
+   * Draws the field for a text that readers get.
+   *
+   * @param state - the form.
+   * @param label - what to write.
+   * @param rowCount - how many lines it shows.
+   * @returns the field.
+   */
+  renderMessage(
+    { values, notes }: IIncidentFormState,
+    label: string = labels.message,
+    rowCount = 4,
+  ): SafeHtml {
     const { message: maxLength } = incidentTextLimits;
-    const field = { name: 'message', label: labels.message, hint: labels.messageHint };
+    const field = { name: 'message', label, hint: labels.messageHint };
     return this.forms.renderTextArea(
       this.withError(
-        { ...field, value: values.message, maxLength, isRequired: true, rowCount: 4 },
+        { ...field, value: values.message, maxLength, isRequired: true, rowCount },
         notes,
       ),
     );
@@ -309,7 +320,7 @@ ${pairs}</details>`;
       end.wayOut === undefined
         ? button
         : safeHtml`<div class="actions">${end.wayOut}${button}</div>`;
-    return safeHtml`<div class="form-send">${question}<p>${end.consequence}</p>${buttons}</div>`;
+    return safeHtml`<div class="form-send">${question}<div class="form-send-text">${end.tellSwitch ?? ''}<p>${end.consequence}</p></div>${buttons}</div>`;
   }
 
   /** @returns the error under a field; nothing when there is none. */

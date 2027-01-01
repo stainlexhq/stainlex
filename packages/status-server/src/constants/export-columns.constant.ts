@@ -24,7 +24,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
       ...['pageId', 'publisherId', 'publishedRevision', 'serial', 'publishedAt', 'passStartedAt'],
       ...['takenInAt', 'restoredAt', 'failingSince', 'lastError', 'lastDrillAt'],
       ...['publishedChangeMark', 'takenBackChangeMark', 'ownAfterRevision'],
-      ...['behindSince', 'strayFileCount'],
+      ...['behindSince', 'strayFileCount', 'leavesMissingSince'],
     ],
     leftOut: [],
   },
@@ -63,7 +63,7 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     leftOut: [],
   },
   componentClaim: {
-    columns: ['componentId', 'startedAt', 'endedAt', 'claimedBy', 'status'],
+    columns: ['componentId', 'startedAt', 'endedAt', 'claimedBy', 'status', 'isImported'],
     leftOut: [],
   },
   componentDay: {
@@ -110,8 +110,65 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
     ],
     leftOut: ['tokenHash'],
   },
+  template: {
+    columns: [
+      ...['id', 'pageId', 'folder', 'name', 'kind', 'title', 'body', 'state', 'componentIdsJson'],
+      'isTold',
+    ],
+    leftOut: [],
+  },
+  subscriber: {
+    columns: [
+      ...['id', 'pageId', 'channel', 'address', 'state', 'isWholePage', 'createdAt', 'confirmedAt'],
+      ...['consentJson', 'quarantinedAt'],
+    ],
+    // Whoever has the token can change and end the subscription.
+    leftOut: ['addressHash', 'linkToken'],
+  },
+  subscriberComponent: { columns: ['subscriberId', 'componentId'], leftOut: [] },
+  // Without the hash of who left, the rest says nothing.
+  suppression: { ...nothing, leftOut: ['addressHash', 'at', 'reason', 'recordedAt'] },
+  notice: {
+    columns: [
+      ...['id', 'pageId', 'subjectKind', 'subjectId', 'kind', 'occasion', 'isByPerson'],
+      ...['detailJson', 'createdAt', 'fannedOutAt', 'finishedAt', 'countsJson'],
+    ],
+    leftOut: [],
+  },
+  delivery: {
+    columns: [
+      ...['noticeId', 'subscriberId', 'state', 'attempts', 'dueAt', 'leaseUntil', 'reason'],
+      'newerNoticeId',
+    ],
+    leftOut: [],
+  },
+  mailPause: { columns: ['channel', 'since', 'untilAt', 'reason', 'isForAll'], leftOut: [] },
+  mailTest: {
+    columns: ['channel', 'address', 'sender', 'sentAt', 'passedSender', 'passedAt'],
+    leftOut: ['token'],
+  },
+  linkedPage: {
+    columns: [
+      ...['id', 'pageId', 'name', 'url', 'groupName', 'position', 'logoKey', 'isRead'],
+      ...['createdAt', 'updatedAt'],
+    ],
+    leftOut: [],
+  },
+  linkedPageRead: {
+    columns: [
+      ...['linkedPageId', 'state', 'stateSince', 'readAt', 'triedAt', 'retryAt', 'problem'],
+      ...['isLiveFileThere', 'entityTag', 'isTold'],
+    ],
+    leftOut: [],
+  },
+  // Read from another service for one import, with the addresses of its subscribers.
+  importItem: {
+    ...nothing,
+    leftOut: ['importId', 'kind', 'externalId', 'documentJson', 'state', 'readAt'],
+  },
+  importedRow: { columns: ['kind', 'externalId', 'at'], leftOut: ['writtenHash'] },
   lease: { columns: ['id', 'holder', 'expiresAt', 'fileId'], leftOut: [] },
-  stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt'], leftOut: [] },
+  stoppedPart: { columns: ['part', 'stoppedAt', 'isTold', 'claimedAt', 'backAt'], leftOut: [] },
   session: {
     ...nothing,
     leftOut: ['tokenHash', 'memberId', 'method', 'createdAt', 'freshAt', 'expiresAt', 'formToken'],
@@ -126,3 +183,8 @@ export const exportColumns: Readonly<Record<string, ITableExport>> = {
   // The bucket is a hash of who asked. What is left says nothing.
   rateCount: { ...nothing, leftOut: ['bucket', 'windowStart', 'count'] },
 };
+
+/** The tables that say who subscribes and what was sent to each: `--without-subscribers` leaves them out. */
+export const subscriberTables: ReadonlySet<string> = new Set([
+  ...['subscriber', 'subscriberComponent', 'delivery'],
+]);

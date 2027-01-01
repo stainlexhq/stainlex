@@ -1,7 +1,7 @@
 import { toGoStringLiteral } from './go-string-literal.constant.js';
 
-/** The line breaks of a reason, and the blanks beside them, which are joined onto one line. */
-const lineBreakPattern = /\s*[\r\n]+\s*/g;
+/** A line break of a reason. Blanks that hold one are joined onto one line. */
+const lineBreakPattern = /[\r\n]/;
 
 /**
  * The line that skips a test with a reason, in K's form (K:audience_test.go:17@4b86a0d), which the CLI's tests
@@ -12,6 +12,8 @@ const lineBreakPattern = /\s*[\r\n]+\s*/g;
  * @returns the line.
  */
 export const renderGoSkipLine = (reason: string): string => {
-  const text = reason.trim().replaceAll(lineBreakPattern, ' ');
+  const text = reason
+    .trim()
+    .replaceAll(/\s+/g, (blanks) => (lineBreakPattern.test(blanks) ? ' ' : blanks));
   return `\tt.Skip(${toGoStringLiteral(text === '' ? 'skipped' : `skipped: ${text}`)})`;
 };

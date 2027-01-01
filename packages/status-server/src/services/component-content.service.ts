@@ -51,7 +51,7 @@ export class ComponentContentService {
 <div class="stack">
 ${renderComponentFacts(view, component, words.details)}
 ${await this.componentForms.checkForms.renderPanel(view, component)}
-${this.componentForms.automaticForms.renderPanel(view, component)}
+${await this.componentForms.automaticForms.renderPanel(view, component)}
 </div>
 ${renderComponentPreview(component)}
 </div>`;
@@ -88,7 +88,7 @@ ${renderComponentPreview(component)}
 ${this.componentForms.statusForms.renderForm(view, component)}
 ${detailsForm}
 ${await this.componentForms.checkForms.renderPanel(view, component)}
-${this.componentForms.automaticForms.renderPanel(view, component)}
+${await this.componentForms.automaticForms.renderPanel(view, component)}
 </div>
 ${renderComponentPreview(component)}
 </div>

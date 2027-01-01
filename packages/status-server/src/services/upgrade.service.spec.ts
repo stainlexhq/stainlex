@@ -10,9 +10,9 @@ import { UpgradeService } from './upgrade.service.js';
 
 /** What the next release does to the database. */
 const goodStep: ISchemaStep = {
-  version: 2,
+  version: 5,
   lastReleaseBefore: '0.9.4',
-  statements: ["UPDATE page SET name = 'Upgraded'", 'CREATE TABLE addedByStep2 (id TEXT)'],
+  statements: ["UPDATE page SET name = 'Upgraded'", 'CREATE TABLE addedByStep5 (id TEXT)'],
 };
 
 /** The same, and then something that cannot be done. */
@@ -73,14 +73,32 @@ describe('UpgradeService (F50, task 1770)', () => {
     await upgrade.upgrade();
 
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Upgraded', version: 2 },
+      { name: 'Upgraded', version: 5 },
     ]);
     const copy = await NodeSqliteStatusDatabase.open(copyPath);
     try {
-      expect(await readPage(copy)).toEqual([{ name: 'Larkmoor', version: 1 }]);
+      expect(await readPage(copy)).toEqual([{ name: 'Larkmoor', version: 4 }]);
     } finally {
       copy.close();
     }
+  });
+
+  it('clears what was deleted after the copy and before the step', async () => {
+    const calls: string[] = [];
+    const note = async (call: string): Promise<string> => {
+      const [page] = await readPage(world.access.server.database);
+      calls.push(`${call} ${JSON.stringify(page)}`);
+      return '';
+    };
+    const parts: IUpgradedDatabase = {
+      keepCopyOfSchema: (): Promise<string> => note('copy'),
+      clearDeletedOnce: async (): Promise<void> => void (await note('clear')),
+    };
+
+    await buildUpgrade(goodStep, parts).upgrade();
+
+    const before = '{"name":"Larkmoor","version":4}';
+    expect(calls).toEqual([`copy ${before}`, `clear ${before}`]);
   });
 
   it('makes no copy when there is no step to take, and clears what was deleted', async () => {
@@ -107,7 +125,7 @@ describe('UpgradeService (F50, task 1770)', () => {
     await buildUpgrade(goodStep, { clearDeletedOnce }, (line) => void lines.push(line)).upgrade();
 
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Upgraded', version: 2 },
+      { name: 'Upgraded', version: 5 },
     ]);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain('can still be read in the database file');
@@ -121,7 +139,7 @@ describe('UpgradeService (F50, task 1770)', () => {
     await expect(upgrade.upgrade()).rejects.toBe(noRoom);
 
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Larkmoor', version: 1 },
+      { name: 'Larkmoor', version: 4 },
     ]);
   });
 
@@ -140,14 +158,14 @@ describe('UpgradeService (F50, task 1770)', () => {
     const message = String(failure);
     expect(message).toContain('Return to stainlex 0.9.4, which runs on the database as it is.');
     expect(message).toContain('Readers still get the page as it was.');
-    const copyPath = /at (\S+status\.sqlite\.schema-1)\./.exec(message)?.[1] ?? '';
+    const copyPath = /at (\S+status\.sqlite\.schema-4)\./.exec(message)?.[1] ?? '';
     expect((await readFile(copyPath)).subarray(0, 15).toString()).toBe('SQLite format 3');
     expect(target.calls).toHaveLength(callCount);
     expect(target.files).toEqual(publicBefore);
 
     // The release before goes on where it was: on the database, and on the page.
     expect(await readPage(world.access.server.database)).toEqual([
-      { name: 'Larkmoor', version: 1 },
+      { name: 'Larkmoor', version: 4 },
     ]);
     await world.renameComponent('After the way back');
     await publish(await world.buildServer());

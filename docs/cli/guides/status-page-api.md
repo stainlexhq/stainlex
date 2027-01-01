@@ -459,7 +459,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' 
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -469,6 +469,9 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents' 
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
   - `backfilled` (boolean): Whether it is a past incident, for the record. It is then `resolved`.
   - `backfill_date` (string): When a past incident began, if `started_at` does not say: a time with its offset, or a day such as `2025-06-01`, which begins at midnight on the page.
   - `resolved_at` (string, date-time): When a past incident ended. With it, its components count in uptime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -633,7 +636,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -643,6 +646,9 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -690,7 +696,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -700,6 +706,9 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -751,7 +760,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/p
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -761,6 +770,9 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/p
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
   - `backfilled` (boolean): Whether it is a past incident, for the record. It is then `resolved`.
   - `backfill_date` (string): When a past incident began, if `started_at` does not say: a time with its offset, or a day such as `2025-06-01`, which begins at midnight on the page.
   - `resolved_at` (string, date-time): When a past incident ended. With it, its components count in uptime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -794,7 +806,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
 - `incident_update` (object, needed)
   - `body` (string, 25,000 characters at most): The corrected text, in Markdown.
   - `display_at` (string, date-time): The time the page shows for it. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
 
@@ -825,9 +837,32 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
 - `incident_update` (object, needed)
   - `body` (string, 25,000 characters at most): The corrected text, in Markdown.
   - `display_at` (string, date-time): The time the page shows for it. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The update as it is now. It is one [IncidentUpdate](#incidentupdate).
+
+### Take a postmortem back
+
+`DELETE /v1/pages/{page_id}/incidents/{incident_id}/postmortem` · Needs a write key
+
+Takes it off the page and out of the feeds. The incident stays, and the change log keeps the text. A postmortem is written in the admin.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/postmortem' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/INCIDENT_ID/postmortem' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `incident_id` (string, in the path): The id of the incident or the downtime.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `204`: It is gone. The answer has no body.
 
 ### Give downtime another end
 
@@ -855,7 +890,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
 - `incident` (object, needed)
   - `scheduled_until` (string, date-time, needed): The new end. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `body` (string, 25,000 characters at most): What readers are told of it, in Markdown.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -896,7 +931,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/incidents/I
 
 - `incident` (object, needed)
   - `body` (string, 25,000 characters at most): Why it is cancelled, for readers, in Markdown.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
 
 **Answers** `200`: The incident or the downtime as it is now. It is one [Incident](#incident).
 
@@ -969,7 +1004,7 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAF
   - `components` (object): A status for each component it names, by the id of the component. Planned downtime takes `under_maintenance` and `operational` only. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`.
   - `component_ids` (list of string): Components it is about, without a word on their status. For planned downtime the list takes the place of the one there is.
   - `impact_override` (string or null): How bad it is, if you know better. `null` works it out from the components again. One of `none`, `minor`, `major`, `critical`, `maintenance`.
-  - `deliver_notifications` (boolean): Whether people are to be told. It is kept with the update, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether subscribers are told of it by email. They are when left out.
   - `metadata` (object or null): Your own data: an object of objects, 5 levels deep and 10,000 characters of JSON at most. It takes the place of all there was, and is on no public file.
   - `started_at` (string, date-time): When an incident began, if that was before now. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
   - `scheduled_for` (string, date-time): The start of planned downtime. With its offset, such as `2030-01-13T22:00:00Z`, and in the years 2000 to 2100.
@@ -979,6 +1014,9 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAF
   - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" from the start. They are when left out.
   - `scheduled_auto_completed` (boolean): Whether downtime ends by itself. It does when left out.
   - `auto_transition_to_operational_state` (boolean): Whether its components are released at the end. They are when left out.
+  - `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before planned downtime. They are when left out.
+  - `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts. They are when left out.
+  - `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends. They are when left out.
 
 **Answers** `200`: The incident. It is one [Incident](#incident).
 
@@ -1004,6 +1042,370 @@ Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/drafts/DRAF
 - `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
 
 **Answers** `200`: The dismissed draft. It is one [Incident](#incident).
+
+## Subscribers
+
+Who gets status updates. These calls show and change personal data, so each needs a key with the scope `admin`. Do not give such a key to an agent.
+
+### List the subscribers
+
+`GET /v1/pages/{page_id}/subscribers` · Needs an admin key
+
+The active ones, by their address, unless you say otherwise. The page counts from 0.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `q` (string, after the ?): Only those with this text in their address or number. It is part of the URL, which proxies and servers on the way keep in their logs, so do not send a whole email address in it.
+- `type` (string, after the ?): Only those who are told in this way.
+- `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
+- `page` (integer, after the ?): Which part of the list, from 0. The other lists count from 1, as at Statuspage.
+- `after` (string, after the ?): For reading everybody: the `id` of the last subscriber you have, and empty for the first part. The list is then by `id`, and `page` and the sorting do not count. With `page`, you miss somebody whenever others leave meanwhile.
+- `limit` (integer, after the ?): How many entries at once, 100 at most.
+- `sort_field` (string, after the ?): By what to sort. `primary` is the address, and so is `relevance`.
+- `sort_direction` (string, after the ?): Up or down.
+
+**Answers** `200`: The subscribers. It is a list of [Subscriber](#subscriber).
+
+### Add a subscriber
+
+`POST /v1/pages/{page_id}/subscribers` · Needs an admin key
+
+Sends the person an email that asks them to confirm. Until they do, their `state` is `unconfirmed` and they get nothing else; after 7 days without an answer they are deleted. `skip_confirmation_notification`, which spares the question at Statuspage, changes nothing. Somebody who has left or was deleted is not asked, and answers 422. One address is asked once in 10 minutes and three times in 24 hours; over that it answers 429. It works once a test email has passed, see Subscribers in the admin.
+
+For everything:
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"subscriber":{"email":"ada@example.com"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"subscriber":{"email":"ada@example.com"}}'
+```
+
+For one component:
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"subscriber":{"email":"ada@example.com","component_ids":["COMPONENT_ID"]}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"subscriber":{"email":"ada@example.com","component_ids":["COMPONENT_ID"]}}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `subscriber` (object, needed)
+  - `email` (string, needed): The address. It gets an email that asks to confirm.
+  - `endpoint` (string): For webhooks, which cannot be added yet: a call with it is refused.
+  - `component_ids` (list of string): The components they hear of, one at least. Leave it out for everything on the page.
+
+**Answers** `201`: The new subscriber. It is one [Subscriber](#subscriber).
+
+### Count the subscribers
+
+`GET /v1/pages/{page_id}/subscribers/count` · Needs an admin key
+
+How many there are of each kind: the active ones, unless you say otherwise.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/count' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `type` (string, after the ?): Only those who are told in this way.
+- `state` (string, after the ?): Only those in this state. `all` also has those who wait for a later version.
+
+**Answers** `200`: The counts. It is one [SubscriberCount](#subscribercount).
+
+### Get a subscriber
+
+`GET /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+One subscriber, whatever their state.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+
+**Answers** `200`: The subscriber. It is one [Subscriber](#subscriber).
+
+### Change what a subscriber gets
+
+`PATCH /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+Takes the components in place of those before. Without `component_ids` the person gets everything on the page.
+
+```sh
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"component_ids":["COMPONENT_ID"]}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"component_ids":["COMPONENT_ID"]}'
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `component_ids` (list of string): The components they hear of, one at least. Leave it out for everything on the page.
+
+**Answers** `200`: The subscriber as they are now. It is one [Subscriber](#subscriber).
+
+### Delete a subscriber
+
+`DELETE /v1/pages/{page_id}/subscribers/{subscriber_id}` · Needs an admin key
+
+Deletes everything about them at once, and sends them nothing. Only a code made from the address stays, so that nobody but the person can bring them back.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/subscribers/SUBSCRIBER_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `subscriber_id` (string, in the path): The id of the subscriber, from the list of subscribers.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `200`: The subscriber as they were. It is one [Subscriber](#subscriber).
+
+## Status hub
+
+Other status pages that yours lists, each with its state. Statuspage has no such calls.
+
+### List the status pages
+
+`GET /v1/pages/{page_id}/linked-pages` · Any key
+
+The pages of the status hub in their order, with what readers see of each.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `page` (integer, after the ?): Which part of the list, from 1.
+- `per_page` (integer, after the ?): How many entries at once, 100 at most.
+
+**Answers** `200`: The pages. It is a list of [LinkedPage](#linkedpage).
+
+### Add a status page
+
+`POST /v1/pages/{page_id}/linked-pages` · Needs a write key
+
+The page is read first: its own name is taken unless you send one, and its state is on your page in about a minute. A page that gives no state answers 422, unless you send `is_read` as `false`: then it is a link. One look-up runs at a time: another call meanwhile gets a 429.
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"url":"payments-status.example.com","group":"Take payments"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"url":"payments-status.example.com","group":"Take payments"}}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string, needed): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `201`: The new page. It is one [LinkedPage](#linkedpage).
+
+### Get a status page
+
+`GET /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Any key
+
+One page of the status hub.
+
+```sh
+curl 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+
+**Answers** `200`: The page. It is one [LinkedPage](#linkedpage).
+
+### Change a status page
+
+`PATCH /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Changes what you send, and nothing else. After another address the state is `unknown` until it is read, which takes up to a minute.
+
+```sh
+curl -X PATCH 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"group":"Move money"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method PATCH -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"group":"Move money"}}'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `200`: The page as it is on the list now. It is one [LinkedPage](#linkedpage).
+
+### Change a status page, with PUT
+
+`PUT /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Does the same as `PATCH`: what you leave out stays as it is.
+
+```sh
+curl -X PUT 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"linked_page":{"group":"Move money"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method PUT -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"linked_page":{"group":"Move money"}}'
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `linked_page` (object, needed)
+  - `url` (string): The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.
+  - `name` (string, 255 characters at most): What readers see. Without it, its own name.
+  - `group` (string or null, 255 characters at most): The word it stands under, new or known. `null` takes it out of its group.
+  - `position` (integer): Its place in the whole list, from 0. A new page is last when it is left out.
+  - `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+
+**Answers** `200`: The page as it is on the list now. It is one [LinkedPage](#linkedpage).
+
+### Remove a status page
+
+`DELETE /v1/pages/{page_id}/linked-pages/{linked_page_id}` · Needs a write key
+
+Takes it off the list. The page itself is not touched.
+
+```sh
+curl -X DELETE 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -H 'Authorization: Bearer YOUR_KEY'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/LINKED_PAGE_ID' -Method DELETE -Headers @{ Authorization = 'Bearer YOUR_KEY' }
+```
+
+**Parameters**
+
+- `linked_page_id` (string, in the path): The id of the page, from the list of the status hub.
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**Answers** `204`: It is gone. The answer has no body.
+
+### Look status pages up
+
+`POST /v1/pages/{page_id}/linked-pages/preview` · Needs a write key
+
+Reads the name and the state of 30 addresses at most, and saves nothing. It needs a key that may write, because your server calls the addresses. One look-up runs at a time: another call meanwhile gets a 429.
+
+```sh
+curl -X POST 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' -H 'Authorization: Bearer YOUR_KEY' -H 'Content-Type: application/json' -d '{"addresses":["status.example.com","health.example.com"]}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod 'https://status-admin.example.com/v1/pages/PAGE_ID/linked-pages/preview' -Method POST -Headers @{ Authorization = 'Bearer YOUR_KEY' } -ContentType 'application/json' -Body '{"addresses":["status.example.com","health.example.com"]}'
+```
+
+**Parameters**
+
+- `Idempotency-Key` (string, 255 characters at most, a header): A word of your own for this one change. Sent again with the same word, it does nothing twice and answers with the first result.
+
+**What you send**
+
+- `addresses` (list of string, needed): The addresses to look up, 30 at most.
+
+**Answers** `200`: What came of each address. It is one [LinkedPageLookUp](#linkedpagelookup).
 
 ## The whole page
 
@@ -1130,9 +1532,9 @@ An incident, planned downtime or a draft.
 - `scheduled_auto_completed` (boolean): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time): Not used here: always `null`.
 - `postmortem_body` (string or null): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time): Not used here: always `null`.
@@ -1143,6 +1545,7 @@ An incident, planned downtime or a draft.
 - `incident_impacts` (list of object): Not used here: always empty.
 - `reminder_intervals` (string or null): Not used here: always `null`.
 - `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+- `people_told` (integer or null, not always there): Only in the answer of a call that changes an incident: how many people get an email about the change, 0 for nobody. It is `null` while no status update goes out by email.
 
 ### IncidentUpdate
 
@@ -1154,7 +1557,7 @@ One update of an incident or of planned downtime.
 - `body` (string): Its text, in Markdown.
 - `created_at` (string, date-time): When it was written.
 - `custom_tweet` (string or null): Not used here: always `null`.
-- `deliver_notifications` (boolean): Whether people are to be told of it, as the call said. It is kept, but no mail is sent yet.
+- `deliver_notifications` (boolean): Whether people are to be told of it, as the call said.
 - `display_at` (string, date-time): The time the page shows for it.
 - `status` (string): The state it was in with this update. One of `investigating`, `identified`, `monitoring`, `resolved`, `scheduled`, `in_progress`, `verifying`, `completed`, `draft`, `dismissed`, `withdrawn`.
 - `tweet_id` (string or null): Not used here: always `null`.
@@ -1197,9 +1600,9 @@ An incident as it was. For a repeated `Idempotency-Key` only the keys that are a
 - `scheduled_auto_completed` (boolean, not always there): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean, not always there): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean, not always there): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean, not always there): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean, not always there): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean, not always there): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean, not always there): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean, not always there): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean, not always there): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time, not always there): Not used here: always `null`.
 - `postmortem_body` (string or null, not always there): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time, not always there): Not used here: always `null`.
@@ -1226,7 +1629,7 @@ An incident as it would be. Nothing was written.
   - `body` (string): Its text, in Markdown.
   - `created_at` (string, date-time): When it was written.
   - `custom_tweet` (string or null): Not used here: always `null`.
-  - `deliver_notifications` (boolean): Whether people are to be told of it, as the call said. It is kept, but no mail is sent yet.
+  - `deliver_notifications` (boolean): Whether people are to be told of it, as the call said.
   - `display_at` (string, date-time): The time the page shows for it.
   - `status` (string): The state it was in with this update. One of `investigating`, `identified`, `monitoring`, `resolved`, `scheduled`, `in_progress`, `verifying`, `completed`, `draft`, `dismissed`, `withdrawn`.
   - `tweet_id` (string or null): Not used here: always `null`.
@@ -1247,9 +1650,9 @@ An incident as it would be. Nothing was written.
 - `scheduled_auto_completed` (boolean): Whether downtime ends by itself.
 - `auto_transition_to_maintenance_state` (boolean): Whether its components are "under maintenance" while it is going on.
 - `auto_transition_to_operational_state` (boolean): Whether they are released when it ends.
-- `auto_transition_deliver_notifications_at_start` (boolean): Not used here: always `false`.
-- `auto_transition_deliver_notifications_at_end` (boolean): Not used here: always `false`.
-- `scheduled_remind_prior` (boolean): Not used here: always `false`.
+- `auto_transition_deliver_notifications_at_start` (boolean): Whether subscribers are told when it starts.
+- `auto_transition_deliver_notifications_at_end` (boolean): Whether subscribers are told when it ends.
+- `scheduled_remind_prior` (boolean): Whether subscribers are reminded one hour before it.
 - `scheduled_reminded_at` (string or null, date-time): Not used here: always `null`.
 - `postmortem_body` (string or null): Not used here: always `null`.
 - `postmortem_body_last_updated_at` (string or null, date-time): Not used here: always `null`.
@@ -1262,6 +1665,40 @@ An incident as it would be. Nothing was written.
 - `id` (string or null): Always `null`: it is nowhere yet.
 - `shortlink` (string or null): Always `null`: it is nowhere yet.
 - `html` (string): What readers would see, as HTML.
+
+### Subscriber
+
+Somebody who gets status updates.
+
+- `id` (string): Their id.
+- `skip_confirmation_notification` (boolean): Not used here: always `false`. Whoever is new is always asked to confirm.
+- `mode` (string): How they are told. Only `email` gets anything yet; the others come from an import and wait. One of `email`, `sms`, `webhook`, `slack`, `teams`.
+- `email` (string or null): Their address; `null` for any other `mode`.
+- `endpoint` (string or null): The address of a webhook.
+- `phone_number` (string or null): The number for text messages.
+- `phone_country` (string or null): Not used here: always `null`.
+- `display_phone_number` (string or null): The same number.
+- `obfuscated_channel_name` (string or null): Not used here: always `null`.
+- `workspace_name` (string or null): Not used here: always `null`.
+- `quarantined_at` (string or null, date-time): Since when their address refuses emails.
+- `purge_at` (string or null, date-time): When somebody whose address refuses emails is deleted.
+- `components` (list of string): The ids of the components they chose. An empty list alone does not mean everything on the page: see `whole_page`.
+- `page_access_user_id` (string or null): Not used here: always `null`.
+- `created_at` (string, date-time): When they were asked for.
+- `whole_page` (boolean): Whether they get everything on the page. `false` with no components: nothing is left of what they chose, and they get nothing. Statuspage does not have this key.
+- `state` (string): Where it stands. Only `active` gets status updates. Statuspage does not have this key. One of `unconfirmed`, `active`, `quarantined`, `held`.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### SubscriberCount
+
+How many subscribers there are of each kind.
+
+- `email` (integer): Those who get emails.
+- `sms` (integer): Those who get text messages.
+- `webhook` (integer): Webhooks.
+- `integration_partner` (integer): Not used here: always 0.
+- `slack` (integer): Those in Slack.
+- `teams` (integer): Those in Microsoft Teams.
 
 ### PagePreview
 
@@ -1281,6 +1718,42 @@ One file of the page.
 - `content_type` (string): The media type readers get it with.
 - `encoding` (string): How `content` is written: as itself, or in Base64 for an image. One of `utf-8`, `base64`.
 - `content` (string): What is in it.
+
+### LinkedPage
+
+Another status page on the list of this one.
+
+- `id` (string): Its id.
+- `page_id` (string): The page whose list it is on.
+- `name` (string): What readers see.
+- `url` (string): Where readers go, and what is read once a minute.
+- `group` (string or null): The word it stands under; `null` for none.
+- `position` (integer): Its place in the whole list, from 0. A group stands where its first page stands.
+- `is_read` (boolean): Whether its state is read and shown. `false` makes it a link.
+- `status` (string or null): What readers see of its state. `unknown` after five minutes without an answer; `null` for a link. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`, `open_incident`, `unknown`.
+- `since` (string or null, date-time): Since when it has this state; for `unknown` when it last gave one.
+- `problem` (string or null): Why the last read gave no state.
+- `created_at` (string, date-time): When it was added.
+- `updated_at` (string, date-time): When its own fields were last changed.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### LinkedPageLookUp
+
+What a look-up found.
+
+- `linked_pages` (list of [FoundLinkedPage](#foundlinkedpage)): What came of each address, in their order.
+- `publishing_problem` (string or null, not always there): Only in the answer of a call that changes the page: why readers do not get what was saved, and what helps. It speaks when the server runs on an old copy of the database, when a restored page waits for its owner, and when publishing has failed. Else it is `null`, and readers see the change in about a minute.
+
+### FoundLinkedPage
+
+What a look-up found of one address.
+
+- `address` (string): The address that you sent, brought to `https` and a host.
+- `url` (string or null): The address that would be saved: where the one you sent leads to. `null` for what is no address.
+- `name` (string): What the page calls itself, or its host.
+- `status` (string or null): Its state now; `null` when it gives none. One of `operational`, `under_maintenance`, `degraded_performance`, `partial_outage`, `major_outage`, `open_incident`, `unknown`.
+- `problem` (string or null): Why it gives no state.
+- `refusal` (string or null): Why it cannot be added at all; `null` when it can.
 
 ### DoctorReport
 

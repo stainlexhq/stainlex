@@ -5,6 +5,7 @@ import {
   type IChange,
   type IStatusStore,
   restoreActions,
+  toNoticeClosing,
 } from '@stainlex/status';
 import type { IClock, IRandom } from '@stainlex/writer-kit';
 
@@ -42,7 +43,9 @@ export class RestoreMarkService {
    *
    * @remarks
    * Whoever was signed in signs in again, since a session in the backup may have been ended after it. What servers note about
-   * themselves is forgotten: the leases, the counts of requests and the parts that did not work are of another time.
+   * themselves is forgotten: the leases, the counts of requests, the parts that did not work and a pause of the mail are of
+   * another time. What waited for subscribers in the backup is ended: the lost server has probably sent it since. For the same
+   * reason Home does not ask again whether to tell people of what was written without the admin before the backup.
    *
    * @param pageId - the page in it.
    */
@@ -53,14 +56,25 @@ export class RestoreMarkService {
       target: { kind: ChangeTargetKind.page, id: pageId },
       writtenTexts: [],
     });
-    const forgotten = ['session', 'signInAttempt', 'rateCount', 'lease', 'stoppedPart'];
+    const forgotten = [
+      'session',
+      'signInAttempt',
+      'rateCount',
+      'lease',
+      'stoppedPart',
+      'mailPause',
+    ];
     await this.store.outsideWrites.writeLogged(change, [
       {
-        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt) VALUES (?1, ?2, 0, ?3)
-  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt, takenInAt = NULL,
+        sql: `INSERT INTO publication (pageId, publisherId, publishedRevision, restoredAt, leavesMissingSince)
+  VALUES (?1, ?2, 0, ?3, ?3)
+  ON CONFLICT (pageId) DO UPDATE SET restoredAt = excluded.restoredAt,
+    leavesMissingSince = excluded.leavesMissingSince, takenInAt = NULL,
     takenBackChangeMark = NULL, ownAfterRevision = NULL, behindSince = NULL, failingSince = NULL, lastError = NULL`,
         values: [pageId, createStatusId(this.random), this.clock.now().getTime()],
       },
+      ...toNoticeClosing(this.clock.now().getTime()),
+      { sql: "UPDATE emergencyEntry SET isTellingDecided = 1 WHERE state = 'takenIn'", values: [] },
       ...forgotten.map((table) => ({ sql: `DELETE FROM ${table}`, values: [] })),
     ]);
   }
@@ -78,11 +92,16 @@ export class RestoreMarkService {
     });
     if (row === undefined) return null;
     const { restoreCount, restoredAt, takenInAt } = row;
-    return { restoredAt, isCaughtUp: takenInAt !== null, isRepeated: restoreCount > 1 };
+    return {
+      restoredAt,
+      isCaughtUp: takenInAt !== null,
+      isRepeated: restoreCount > 1,
+    };
   }
 
   /**
-   * Notes that an owner has looked: the clock and email go on. Before the page was caught up, it changes nothing.
+   * Notes that an owner has looked: the clock goes on, and email once the notes about who left are read again. Before the page was
+   * caught up, it changes nothing.
    *
    * @param change - the owner's change, with the id of the form.
    */

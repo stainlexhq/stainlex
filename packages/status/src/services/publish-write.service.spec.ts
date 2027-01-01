@@ -36,6 +36,55 @@ describe('PublishWriteService (F50, task 1735)', () => {
     expect([...target.files.keys()]).toEqual(['uptime']);
   });
 
+  it('writes 32 files at a time, one slow file holding up no other, and each stage after the one before', async () => {
+    const target = new InMemoryPublishTarget();
+    const answers = new Map<string, () => void>();
+    target.beforeCall = ({ key }): Promise<void> =>
+      new Promise((resolve) => answers.set(key, resolve));
+    const stages = [PublishStage.assets, PublishStage.pages, PublishStage.site, PublishStage.front];
+    const files = stages.flatMap((stage) =>
+      Array.from({ length: 100 }, (_, index) => ({
+        ...{ key: `${stage}-${String(index)}`, sha256: '', stage, body: new Uint8Array() },
+      })),
+    );
+    const writing = new PublishWriteService(target).writeFiles(files.toReversed(), null);
+    const settle = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+    for (const stage of stages) {
+      await settle();
+      expect(answers.size).toBe(32);
+      expect([...answers.keys()].every((key) => key.startsWith(`${stage}-`))).toBe(true);
+      const [slowKey = ''] = answers.keys();
+      while (answers.size > 1) {
+        const [key = '', answer] = [...answers].find(([waiting]) => waiting !== slowKey) ?? [];
+        answers.delete(key);
+        answer?.();
+        await settle();
+      }
+      // The last one of the stage: nothing of the next stage may have begun.
+      expect([...answers.keys()]).toEqual([slowKey]);
+      answers.get(slowKey)?.();
+      answers.delete(slowKey);
+    }
+
+    expect((await writing).size).toBe(400);
+  });
+
+  it('begins no other write once one has failed', async () => {
+    const target = new InMemoryPublishTarget();
+    target.beforeCall = ({ key }): Promise<void> =>
+      key === 'page-3' ? Promise.reject(new Error('Access denied.')) : Promise.resolve();
+    const files = Array.from({ length: 100 }, (_, index) => ({
+      ...{ key: `page-${String(index)}`, sha256: '', stage: PublishStage.pages },
+      body: new Uint8Array(),
+    }));
+
+    await expect(new PublishWriteService(target).writeFiles(files, null)).rejects.toThrow(
+      'could not write "page-3"',
+    );
+    expect(target.calls.length).toBeLessThan(50);
+  });
+
   it.each([
     ['gives other tags than it compares with', 'W/"other"'],
     ['is late', '"of-the-edition-before"'],

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,13 +45,106 @@ const isSkipped = browserPath === null && !isCi;
 /** Half an hour in steps of two seconds takes some seconds of the test's own, and more on a loaded machine. */
 const options = { skip: isSkipped, timeout: 90_000 };
 
+/** What the page's script does with a list of other status pages (F50, task 1856). */
+function testLinkedStates(
+  getStage: () => StatusPageStage,
+  getReader: () => StatusPageReader,
+): void {
+  it('takes every linked state away when the page is out of date', async () => {
+    const readList = (): Promise<string[]> =>
+      getReader().evaluate(
+        `[...document.querySelectorAll('.linked-page')].map((line) => line.innerText.replace(/\\s+/g, ' ').trim())`,
+      );
+    const readTop = (): Promise<string> =>
+      getReader().evaluate(
+        `document.querySelector('.status-hero').innerText.replace(/\\s+/g, ' ').trim()`,
+      );
+    getStage().publish('hub-trouble', 8);
+    await getReader().open();
+    const linesBefore = await readList();
+    const topBefore = await readTop();
+    expect(linesBefore).toContain('Larkmoor Payouts Since 13:48 Partial outage');
+    expect(linesBefore).toContain('Larkmoor Checkout Operational');
+    expect(topBefore).toMatch(/^Larkmoor Payouts and one more are affected .* Since 13:48$/);
+
+    getStage().writer = null;
+    await getReader().wait(590);
+    expect(await readList()).toEqual(linesBefore);
+    await getReader().wait(30);
+
+    expect(await getReader().readNotice()).toContain('This page may be out of date.');
+    const lines = await readList();
+    expect(lines).toHaveLength(23);
+    expect(lines.filter((line) => !/^Larkmoor [A-Z][a-z ]+ No information$/.test(line))).toEqual([
+      // When it last answered is still true.
+      'Larkmoor Terminal No answer since 14:02. Before that: operational No information',
+    ]);
+    expect(await readTop()).toBe('No current information Open one to see how it is.');
+    expect(await getReader().evaluate("document.querySelector('main').innerText")).not.toMatch(
+      /Operational|outage|Degraded|report no trouble|once a minute/,
+    );
+
+    getStage().writer = 'admin';
+    await getReader().wait(110);
+    expect(await readList()).toEqual(linesBefore);
+    expect(await readTop()).toBe(topBefore);
+  });
+
+  it('takes the old headline out of the title of the tab too, and brings it back', async () => {
+    const readTitle = (): Promise<string> => getReader().evaluate('document.title');
+    getStage().publish('hub-ok', 8);
+    await getReader().open();
+    const title = await readTitle();
+    expect(title).toMatch(/^All systems operational \| /);
+
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
+
+    getStage().writer = 'admin';
+    await getReader().wait(110);
+    expect(await readTitle()).toBe(title);
+
+    // A newer page brings a title of its own.
+    getStage().publish('hub-unknown', 9);
+    await getReader().wait(110, "document.title.startsWith('22')");
+    expect(await readTitle()).toMatch(/^22 of 23 operational \| /);
+    getStage().writer = null;
+    await getReader().wait(620);
+    expect(await readTitle()).toMatch(/^No current information \| /);
+  });
+
+  it('keeps what a page says of its own components, and takes back what it says of a supplier', async () => {
+    getStage().publish('page-suppliers', 8);
+    await getReader().open();
+    const readLede = (): Promise<string> =>
+      getReader().evaluate("document.querySelector('.status-lede').innerText.trim()");
+    expect(await readLede()).toContain('Coastline Mail, a service listed below, reports');
+    getStage().writer = null;
+    await getReader().wait(620);
+
+    expect(await readLede()).toBe('All 7 components of Larkmoor are working.');
+    expect(await getReader().readHeadline()).toBe(healthy);
+  });
+
+  it('announces the headline of a hub alone, and not what stands hidden beside it', async () => {
+    getStage().publish('hub-ok', 8);
+    await getReader().open();
+    getStage().publish('hub-unknown', 9);
+    await getReader().wait(110, `${announcement} !== ''`);
+
+    expect(await getReader().evaluate(announcement)).toBe('Page updated. 22 of 23 operational');
+  });
+}
+
 describe("the status page's script (F50, task 1737)", options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let script: IPageScript;
   let assets: IPageAssets;
   let stage: StatusPageStage;
   let reader: StatusPageReader;
+  const getStage = (): StatusPageStage => stage;
+  const getReader = (): StatusPageReader => reader;
 
   beforeAll(async () => {
     if (browserPath === null) {
@@ -59,13 +152,12 @@ describe("the status page's script (F50, task 1737)", options, () => {
     }
     script = await new PageScriptService().createPageScript();
     assets = await createStatusPageServices().assets.createAssets(createGoodDayModel().page);
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-page-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-page-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
   });
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {
@@ -301,6 +393,8 @@ describe("the status page's script (F50, task 1737)", options, () => {
       expect(await reader.readNotice()).toBe(notice);
     });
   });
+
+  testLinkedStates(getStage, getReader);
 
   describe('something cannot be read', () => {
     it('says so after three failed reads', async () => {

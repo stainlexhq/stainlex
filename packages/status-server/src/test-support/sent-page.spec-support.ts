@@ -69,6 +69,36 @@ export function readSentForm(
   return { path: readAttribute(markup, 'action') ?? '', form: readFields(markup) };
 }
 
+/** A form of a page, as a press on one of its buttons sends it without a script. */
+export interface IPressedForm {
+  /** Where it goes. */
+  path: string;
+  /** Its fields, the pressed button included. */
+  form: URLSearchParams;
+}
+
+/**
+ * Finds every form of a page that changes something.
+ *
+ * @param html - the page.
+ * @returns each form once for each of its buttons.
+ */
+export function readPressedForms(html: string): IPressedForm[] {
+  const forms = [...html.matchAll(/<form[^>]* method="post"[^>]*>.*?<\/form>/gs)];
+  return forms.flatMap(([markup]) => {
+    const buttons = [...markup.matchAll(/<button[^>]*>/g)].map(([tag]) => tag);
+    return buttons
+      .filter((tag) => !/ type="button"| disabled/.test(tag))
+      .map((tag) => {
+        const form = readFields(markup);
+        const name = readAttribute(tag, 'name');
+        if (name !== null) form.append(name, readAttribute(tag, 'value') ?? '');
+        const action = readAttribute(tag, 'formaction') ?? readAttribute(markup, 'action') ?? '';
+        return { path: action.replace(/#.*$/, ''), form };
+      });
+  });
+}
+
 /** @returns the text a person reads in a part of a page, without its markup. */
 export function readWords(html: string): string {
   return html

@@ -9,6 +9,7 @@ import {
   type ISiteModel,
   IncidentState,
   type IStatusContentServices,
+  type IStatusDatabase,
   type RestoreCatchUpService,
 } from '@stainlex/status';
 import { InMemoryPublishTarget } from '@stainlex/status/test-support/in-memory-publish-target';
@@ -58,7 +59,7 @@ async function openFile(name: string): Promise<NodeSqliteStatusDatabase> {
 }
 
 /** Builds the admin over a database, whose every write may be the last. */
-function openAdmin(database: NodeSqliteStatusDatabase, stop: IStop | null = null): IRestoredAdmin {
+function openAdmin(database: IStatusDatabase, stop: IStop | null = null): IRestoredAdmin {
   adminCount += 1;
   const random = new CountingRandom(100 + adminCount);
   const process = new ProcessSwitch(stop);
@@ -194,6 +195,66 @@ async function loseDisk(): Promise<{ backup: Uint8Array; ids: Record<string, str
 }
 
 describe('RestoreCatchUpService (F50, task 1769)', () => {
+  it('takes planned downtime back with its messages off, and names it (task 1805)', async () => {
+    const backup = await page.database.backUp();
+    const admin = openAdmin(page.database);
+    const startMs = page.clock.nowMs + 3 * 60 * minuteMs;
+    const { target: planned } = await admin.content.downtimes.open(next(), {
+      ...{ name: 'Router change', message: 'Planned.', componentIds: [payments] },
+      ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+    });
+    await admin.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+
+    const downtime = await restored.content.downtimes.read('page', planned.id);
+    expect(downtime?.steps.telling).toEqual({
+      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+    });
+    expect((await readFindings(restored)).silentDowntimes).toEqual([
+      { id: planned.id, name: 'Router change' },
+    ]);
+  });
+
+  it('starts downtime that was moved after the backup at its new time, and names none that was silent before', async () => {
+    const admin = openAdmin(page.database);
+    const startMs = page.clock.nowMs + 60 * minuteMs;
+    const newStartMs = startMs + 24 * 60 * minuteMs;
+    const { target: planned } = await admin.content.downtimes.open(next(), {
+      ...{ name: 'Upgrade', message: 'Planned.', componentIds: [payments] },
+      ...{ isReminding: false, isTellingStart: false, isTellingEnd: false },
+      ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+    });
+    await admin.publish();
+    const backup = await page.database.backUp();
+    await admin.content.downtimes.change(next(), planned.id, {
+      ...{ scheduledFor: newStartMs, scheduledUntil: newStartMs + 60 * minuteMs },
+    });
+    await admin.publish();
+
+    const database = await restore(backup);
+    const restored = openAdmin(database);
+    await restored.publish();
+
+    expect((await readFindings(restored)).silentDowntimes).toEqual([]);
+    page.clock.nowMs = newStartMs + 1_000;
+    const statusModule = createStatusModule({ clock: page.clock, random: new CountingRandom(3) });
+    const store = statusModule.createStore(database);
+    const { timeSteps } = statusModule.createClockServices(store, {
+      isCaughtUp: () => Promise.resolve(true),
+    });
+    await timeSteps.takeDueSteps('page');
+    expect(await restored.content.downtimes.read('page', planned.id)).toMatchObject({
+      ...{ state: IncidentState.inProgress, startedAt: newStartMs },
+      steps: {
+        ...{ start: { dueAt: newStartMs }, claim: { dueAt: newStartMs } },
+        end: { dueAt: newStartMs + 60 * minuteMs },
+        release: { dueAt: newStartMs + 60 * minuteMs },
+      },
+    });
+  });
+
   it('brings back incidents published after the backup', async () => {
     const { backup, ids } = await loseDisk();
     const before = readModel();
@@ -225,6 +286,83 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     expect(readModel().components.map(({ uptime }) => uptime?.spans.at(-1)?.status)).toEqual(
       before.components.map(({ uptime }) => uptime?.spans.at(-1)?.status),
     );
+  });
+
+  it('brings back a page added after the backup', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { linkedPages } = live.content;
+    const [bankUrl, mailUrl, mapsUrl, oldUrl] = ['bank', 'mail', 'maps', 'old'].map(
+      (name) => `https://${name}.example.com`,
+    ) as [string, string, string, string];
+    await linkedPages.add(next(), [
+      { name: 'Bank', url: bankUrl },
+      { name: 'Mail', url: mailUrl },
+      { name: 'Gone', url: oldUrl },
+    ]);
+    const [bank, mail, gone] = (await linkedPages.list('page')).map(({ id }) => id);
+    await database.writeBatch([
+      {
+        sql: `INSERT INTO linkedPageRead (linkedPageId, state, stateSince, readAt, triedAt)
+  SELECT id, 'operational', ?1, ?1, ?1 FROM linkedPage`,
+        values: [page.clock.nowMs],
+      },
+    ]);
+    await live.publish();
+    const backup = await page.database.backUp();
+
+    // Two lines change places in what is unique, and a third one's address goes to a new line.
+    await linkedPages.change(next(), bank ?? '', { url: 'https://between.example.com' });
+    await linkedPages.change(next(), mail ?? '', { url: bankUrl, groupName: 'Suppliers' });
+    await linkedPages.change(next(), bank ?? '', { url: mailUrl });
+    await linkedPages.remove(next(), gone ?? '');
+    await linkedPages.add(next(), [
+      { name: 'Old again', url: oldUrl, logoKey: 'assets/old.png' },
+      { name: 'Maps', url: mapsUrl, isRead: false },
+    ]);
+    const [newest = ''] = (await linkedPages.list('page')).map(({ id }) => id).slice(-1);
+    await linkedPages.order(next(), [newest]);
+    await live.content.pageSettings.change(next(), { linkedPagesTitle: 'Our suppliers' });
+    await live.publish();
+    const expected = await linkedPages.list('page');
+
+    const restored = await restore(backup);
+    const admin = openAdmin(restored);
+    await expect(admin.publish()).resolves.toBe(true);
+
+    expect(await admin.content.linkedPages.list('page')).toEqual(expected);
+    const { linkedPages: shown, page: shownPage } = readModel();
+    expect(shownPage.linkedPagesTitle).toBe('Our suppliers');
+    // What the backup had read of a line was read at its old address.
+    expect(await admin.content.linkedPages.listReads('page')).toEqual([]);
+    expect(shown.map(({ name, state }) => [name, state])).toEqual([
+      ...[
+        ['Maps', null],
+        ['Bank', 'unknown'],
+        ['Mail', 'unknown'],
+        ['Old again', 'unknown'],
+      ],
+    ]);
+
+    await admin.content.linkedPages.remove(next(), newest);
+    await admin.publish();
+    expect(readModel().linkedPages.map(({ name }) => name)).not.toContain('Maps');
+  });
+
+  it('leaves a line alone that was removed and not published yet', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    await live.content.linkedPages.add(next(), [{ name: 'Bank', url: 'bank.example.com' }]);
+    await live.publish();
+    const [bank] = await live.content.linkedPages.list('page');
+    await live.content.linkedPages.remove(next(), bank?.id ?? '');
+
+    const admin = openAdmin(await restore(await page.database.backUp()));
+    await admin.publish();
+
+    expect(readModel().linkedPages).toEqual([]);
   });
 
   it('keeps the time of the last change of the text over a restore', async () => {
@@ -297,7 +435,8 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
       incidents: [{ id: deleted, name: 'Deleted since', isDowntime: false }],
       groups: [],
       components: [{ id: webhooks, name: expect.any(String) as string }],
-      ...{ unknownPageCount: 0, ownChanges: [] },
+      linkedPages: [],
+      ...{ unknownPageCount: 0, ownChanges: [], silentDowntimes: [], lostRecords: [] },
     });
 
     await admin.content.incidents.delete(next(), deleted);
@@ -308,6 +447,88 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     const { components, events } = readModel();
     expect(events.map(({ name }) => name)).toEqual(['Still there']);
     expect(components.map(({ id }) => id)).toContain(webhooks);
+  });
+
+  it('asks about a linked page the public page no longer shows', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    await live.content.linkedPages.add(next(), [
+      { name: 'Bank', url: 'https://bank.example.com' },
+      { name: 'Vendor', url: 'https://vendor.example.com' },
+    ]);
+    await live.publish();
+    const backup = await page.database.backUp();
+    const vendor = (await live.content.linkedPages.list('page'))[1]?.id ?? '';
+    await live.content.linkedPages.remove(next(), vendor);
+    await live.publish();
+    const before = readText('publish.json');
+    page.clock.nowMs += minuteMs;
+
+    const admin = openAdmin(await restore(backup));
+    await expect(admin.publish()).resolves.toBe(false);
+    expect(readText('publish.json')).toBe(before);
+    expect(await readFindings(admin)).toMatchObject({
+      linkedPages: [{ id: vendor, name: 'Vendor' }],
+    });
+
+    // What is added after the restore is news, and nobody is asked about it.
+    await admin.content.linkedPages.add(next(), [
+      { name: 'Mail', url: 'https://mail.example.com' },
+      { name: 'Maps', url: 'https://maps.example.com' },
+    ]);
+    await admin.content.linkedPages.remove(next(), vendor);
+    await expect(admin.publish()).resolves.toBe(true);
+    expect(readModel().linkedPages.map(({ name }) => name)).toEqual(['Bank', 'Mail', 'Maps']);
+  });
+
+  it('asks about no linked page that had not got to the page yet', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    await live.publish();
+    await live.content.linkedPages.add(next(), [
+      { name: 'Bank', url: 'https://bank.example.com' },
+      { name: 'Mail', url: 'https://mail.example.com' },
+    ]);
+
+    const admin = openAdmin(await restore(await page.database.backUp()));
+
+    await expect(admin.publish()).resolves.toBe(true);
+    expect(readModel().linkedPages).toHaveLength(2);
+  });
+
+  it('keeps a list that comes back within its hundred lines', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { linkedPages } = live.content;
+    const toLines = (word: string, count: number): Array<{ name: string; url: string }> =>
+      Array.from({ length: count }, (_, index) => {
+        const name = `${word}-${String(index)}`;
+        return { name, url: `https://${name}.example.com` };
+      });
+    await linkedPages.add(next(), toLines('old', 60));
+    await live.publish();
+    const backup = await page.database.backUp();
+    for (const { id } of (await linkedPages.list('page')).slice(10)) {
+      await linkedPages.remove(next(), id);
+    }
+    await linkedPages.add(next(), toLines('new', 80));
+    await live.publish();
+    const shown = readModel().linkedPages.map(({ id }) => id);
+
+    const admin = openAdmin(await restore(backup));
+    await expect(admin.publish()).resolves.toBe(false);
+
+    const lines = await admin.content.linkedPages.list('page');
+    expect(lines).toHaveLength(100);
+    expect(lines.map(({ id }) => id)).toEqual(expect.arrayContaining(shown));
+    expect(await readFindings(admin)).toMatchObject({
+      linkedPages: toLines('old', 20)
+        .slice(10)
+        .map(({ name }) => ({ name })),
+    });
   });
 
   it('knows an incident that had not got to the page yet from one that was deleted', async () => {
@@ -360,4 +581,114 @@ describe('RestoreCatchUpService (F50, task 1769)', () => {
     await expect(openAdmin(database).publish()).resolves.toBe(true);
     expect(readModel().events.length).toBeGreaterThan(0);
   });
+
+  it('brings back a postmortem of after the backup, and keeps the one that the page hides', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { incidents, postmortems } = live.content;
+    const [over, reopened] = [
+      await openIncident(live.content, 'Over'),
+      await openIncident(live.content, 'Open again'),
+    ];
+    const say = (id: string, state: IncidentState): Promise<unknown> =>
+      incidents.update(next(), id, { state, message: `It is ${state}.` });
+    for (const id of [over, reopened]) await say(id, IncidentState.resolved);
+    await postmortems.publish(next(), reopened, 'Known to the backup.');
+    await live.publish();
+    const backup = await page.database.backUp();
+    await postmortems.publish(next(), over, 'Written later.');
+    const written = await postmortems.read('page', over);
+    await say(reopened, IncidentState.investigating);
+    await live.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+    expect(await restored.content.postmortems.read('page', over)).toEqual(written);
+    expect(readModel().events.map(({ name, postmortem }) => [name, postmortem?.text])).toEqual(
+      expect.arrayContaining([
+        ['Over', 'Written later.'],
+        ['Open again', undefined],
+      ]),
+    );
+    const kept = await restored.content.postmortems.read('page', reopened);
+    expect(kept?.text).toBe('Known to the backup.');
+  });
+
+  it('does not bring back a postmortem that was taken back after the backup', async () => {
+    const [database] = databases;
+    if (database === undefined) throw new Error('beforeEach opens the database.');
+    const live = openAdmin(database);
+    const { incidents, postmortems } = live.content;
+    const id = await openIncident(live.content, 'Over');
+    await incidents.update(next(), id, { state: IncidentState.resolved, message: 'It is over.' });
+    await postmortems.publish(next(), id, 'Too much was said.');
+    await live.publish();
+    const backup = await page.database.backUp();
+    await postmortems.withdraw(next(), id);
+    await live.publish();
+
+    const restored = openAdmin(await restore(backup));
+    await restored.publish();
+    expect(await restored.content.postmortems.read('page', id)).toBeNull();
+    const files = [...target.files.values()].map(({ bytes }) => new TextDecoder().decode(bytes));
+    expect(files.filter((file) => file.includes('Too much was said.'))).toEqual([]);
+  });
+});
+
+describe('downtime that the backup has (F50, the proof of M25)', () => {
+  it.each([
+    ['as it was', null, 0],
+    ['with an update since', 'Nothing has changed.', 0],
+    ['moved since', null, 30],
+  ])(
+    'reminds of downtime that the backup has, and tells of its start and end: %s',
+    async (_name, message, movedByMinutes) => {
+      const admin = openAdmin(page.database);
+      const plannedMs = page.clock.nowMs + 180 * minuteMs;
+      const { target: planned } = await admin.content.downtimes.open(next(), {
+        ...{ name: 'Upgrade', message: 'Planned.', componentIds: [payments] },
+        ...{ scheduledFor: plannedMs, scheduledUntil: plannedMs + 60 * minuteMs },
+        isTellingWanted: false,
+      });
+      await admin.publish();
+      const backup = await page.database.backUp();
+      const startMs = plannedMs + movedByMinutes * minuteMs;
+      if (message !== null) {
+        await admin.content.downtimes.update(next(), planned.id, { message });
+      }
+      if (movedByMinutes > 0) {
+        await admin.content.downtimes.change(next(), planned.id, {
+          ...{ scheduledFor: startMs, scheduledUntil: startMs + 60 * minuteMs },
+        });
+      }
+      await admin.publish();
+
+      const database = await restore(backup);
+      const restored = openAdmin(database);
+      await restored.publish();
+      expect((await restored.content.downtimes.read('page', planned.id))?.steps.telling).toEqual({
+        ...{ isReminding: true, isTellingStart: true, isTellingEnd: true },
+      });
+      expect((await readFindings(restored)).silentDowntimes).toEqual([]);
+
+      const statusModule = createStatusModule({ clock: page.clock, random: new CountingRandom(3) });
+      const { downtimeReminders, timeSteps } = statusModule.createClockServices(
+        statusModule.createStore(database),
+        { isCaughtUp: () => Promise.resolve(true) },
+      );
+      const told: string[] = [];
+      for (const minute of [-61, -60, -1, 0, 59, 60]) {
+        page.clock.nowMs = startMs + minute * minuteMs;
+        await timeSteps.takeDueSteps('page');
+        await downtimeReminders.remindDue('page');
+        const rows = await database.readAll<{ kind: string }>({
+          sql: 'SELECT kind FROM notice WHERE subjectId = ?1 AND createdAt = ?2',
+          values: [planned.id, page.clock.nowMs],
+        });
+        told.push(...rows.map(({ kind }) => `${kind} at ${String(minute)}`));
+      }
+      expect(told).toEqual(['reminder at -60', 'update at 0', 'update at 60']);
+    },
+  );
 });

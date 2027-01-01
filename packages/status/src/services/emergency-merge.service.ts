@@ -6,6 +6,7 @@ import type { IEmergencyEventSource } from '../interfaces/i-emergency-event.js';
 import type { EmergencyFile } from '../interfaces/i-emergency-file.js';
 import type { IEmergencyMerge, IEmergencyMergeSource } from '../interfaces/i-emergency-merge.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
+import type { ISiteImportedDay } from '../interfaces/i-site-imported-day.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
 import { applyToComponent, refuseUnknownComponents } from './emergency-component.function.js';
@@ -17,6 +18,8 @@ import { isEnded, readPlannedStart } from './page-events.service.js';
 import { toSiteWindow, uptimeDayCount } from './site-content.service.js';
 import { toEventRecord } from './site-event-record.function.js';
 import type { SiteFiguresService } from './site-figures.service.js';
+
+const dayMs = 86_400_000;
 
 /** The files of one merge. */
 interface IMergeFiles {
@@ -164,9 +167,9 @@ export class EmergencyMergeService {
         .map((span) => ({ ...span, componentId }));
     });
     const importedDays = model.components.flatMap(({ id: componentId, uptime }) =>
-      (uptime?.importedDays ?? [])
-        .filter(({ day }) => day >= window.firstDay && day <= window.lastDay)
-        .map((imported) => ({ ...imported, componentId })),
+      (uptime?.importedDays ?? []).flatMap((imported) =>
+        cutImportedDays(imported, window).map((kept) => ({ ...kept, componentId })),
+      ),
     );
     const rows = {
       components: model.components.map(({ id, startDate }) => ({
@@ -175,6 +178,7 @@ export class EmergencyMergeService {
         archivedAtMs: null,
       })),
       ...{ spans, importedDays },
+      linkedStates: model.linkedPages.map(({ state }) => state),
     };
     const spansById = Map.groupBy(spans, ({ componentId }) => componentId);
     const daysById = Map.groupBy(importedDays, ({ componentId }) => componentId);
@@ -199,6 +203,19 @@ export class EmergencyMergeService {
       events: selectEvents(model.events, window),
     };
   }
+}
+
+/** @returns the part of an entry that is within the 90 days; none when no day of it is. */
+function cutImportedDays(
+  { day, dayCount = 1, ...downtime }: ISiteImportedDay,
+  { firstDay, lastDay }: ISiteWindow,
+): ISiteImportedDay[] {
+  const startMs = Math.max(Date.parse(day), Date.parse(firstDay));
+  const endMs = Math.min(Date.parse(day) + dayCount * dayMs, Date.parse(lastDay) + dayMs);
+  const count = (endMs - startMs) / dayMs;
+  if (count < 1) return [];
+  const first = new Date(startMs).toISOString().slice(0, 10);
+  return [{ day: first, ...downtime, ...(count === 1 ? {} : { dayCount: count }) }];
 }
 
 /** @returns what all events claim. */

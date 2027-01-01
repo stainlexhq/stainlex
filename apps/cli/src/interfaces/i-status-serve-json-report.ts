@@ -6,4 +6,6 @@ export interface IStatusServeJsonReport {
   adminUrl: string;
   /** The port the admin listens on. */
   adminPort: number;
+  /** The port for subscribers, for the proxy of `subscriberUrl`; left out without one, or when the port cannot be used. */
+  subscriberPort?: number;
 }

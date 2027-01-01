@@ -42,12 +42,14 @@ export class DowntimeUpdateService {
   /** Writes the update and shows the downtime; or what came first. */
   private async write(request: IDowntimeRequest, sent: ISentIncidentForm): Promise<Response> {
     const { form, view, downtime } = request;
-    const { content, changeForms, pages } = this.tools;
+    const { content, changeForms, pages, tells } = this.tools;
     const { message } = sent.values;
     const state = requireStateOf(runningStates, sent.values.state);
     try {
       const contentRequest = changeForms.readRequest(form, view.page, view.member);
-      await content.downtimes.update(contentRequest, downtime.id, { state, message });
+      await content.downtimes.update(contentRequest, downtime.id, {
+        ...{ state, message, isTellingWanted: await tells.resolveWanted(sent.values.isTelling) },
+      });
       return pages.toRedirect(downtime, 'posted');
     } catch (error) {
       return this.showUnposted(error, request, sent);
@@ -71,7 +73,9 @@ export class DowntimeUpdateService {
     }
     const started = startUpdate(viewNow, present);
     const state = values.state === seen.state ? present.state : values.state;
-    const kept = { ...started.values, message: values.message, state };
+    const kept = {
+      ...{ ...started.values, message: values.message, state, isTelling: values.isTelling },
+    };
     const form = { ...started, values: kept, isConflict: true };
     return this.toResponse(viewNow, present, form, { message, status: 409 });
   }

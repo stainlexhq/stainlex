@@ -3,7 +3,9 @@ import {
   type FixedPageTheme,
 } from '../constants/accent-backgrounds.constant.js';
 import { pageLights } from '../constants/page-lights.constant.js';
+import { PageTheme } from '../enums/page-theme.enum.js';
 import type { IPageLight } from '../interfaces/i-page-light.js';
+import { tintNeutral } from './brand-neutral.function.js';
 import { resolveReadableAccent, toChannels, toLuminance } from './accent-colour.function.js';
 
 /** How finely the strength is looked for. */
@@ -14,10 +16,14 @@ const alphaSteps = 1000;
  *
  * @param light - the light.
  * @param theme - the theme of the page.
+ * @param surface - what it lies on, `#rrggbb`; our own background when it is left out.
  * @returns the relative luminance where the light is strongest, as WCAG 2.2 defines it.
  */
-export function measureLitLuminance({ colour, alpha }: IPageLight, theme: FixedPageTheme): number {
-  const [surface = ''] = accentBackgrounds[theme];
+export function measureLitLuminance(
+  { colour, alpha }: IPageLight,
+  theme: FixedPageTheme,
+  surface = accentBackgrounds[theme][0] ?? '',
+): number {
   const ground = toChannels(surface);
   return toLuminance(
     toChannels(colour).map(
@@ -32,7 +38,7 @@ export function measureLitLuminance({ colour, alpha }: IPageLight, theme: FixedP
  * @param accentColour - the accent colour, `#rrggbb`.
  * @param theme - the theme of the page.
  * @param name - which light.
- * @returns the light. It changes the brightness of the page as much as the green one and never more. Contrast depends on
+ * @returns the light. It makes the page of the team as bright, or as dark, as the green one makes ours, and never more. Contrast depends on
  *   brightness alone, so every text on it can be read as well as before, whatever the accent.
  */
 export function resolveAccentLight(
@@ -42,13 +48,16 @@ export function resolveAccentLight(
 ): IPageLight {
   const green = pageLights[theme][name];
   const colour = resolveReadableAccent(accentColour, theme);
-  const unlit = measureLitLuminance({ colour, alpha: 0 }, theme);
-  const strength = Math.abs(measureLitLuminance(green, theme) - unlit);
+  const [ours = ''] = accentBackgrounds[theme];
+  const surface = tintNeutral(ours, accentColour, theme, 'grounds');
+  const limit = measureLitLuminance(green, theme);
+  const direction = theme === PageTheme.dark ? 1 : -1;
   let step = 0;
   while (
     step < alphaSteps &&
-    Math.abs(measureLitLuminance({ colour, alpha: (step + 1) / alphaSteps }, theme) - unlit) <=
-      strength
+    (measureLitLuminance({ colour, alpha: (step + 1) / alphaSteps }, theme, surface) - limit) *
+      direction <=
+      0
   ) {
     step += 1;
   }

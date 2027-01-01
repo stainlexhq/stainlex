@@ -50,9 +50,10 @@ export function createBrokenDayModel(): ISiteModel {
       ...{ id: 'larkmoorpage', name: 'Larkmoor', url: 'https://status.example.com' },
       ...{ timeZone: 'Etc/UTC', headline: null, description: null, links: [] },
       ...{ theme: PageTheme.dark, accentColour: null, logoKey: null, faviconKey: null },
-      ...{ darkLogoKey: null, isNameInLogo: false },
+      ...{ darkLogoKey: null, isNameInLogo: false, isPoweredByHidden: false },
       ...{ customCss: null, customHeaderHtml: null, customFooterHtml: null },
       isHiddenFromSearch: false,
+      linkedPagesTitle: null,
     },
     groups: [],
     components: [
@@ -89,6 +90,7 @@ export function createBrokenDayModel(): ISiteModel {
         ],
       }),
     ],
+    linkedPages: [],
     emergencyIds: [],
   };
 }
@@ -196,7 +198,12 @@ async function publishAsAdmin(
   const ownSerials = new Set<number>();
   const { serial } = await editions.claimNumber(start, ownSerials);
   const published = { ...model, serial };
-  const plan = await plans.drawPlan(published, { files: [], keptFiles: {}, isChanged: false });
+  const plan = await plans.drawPlan(published, {
+    files: [],
+    keptFiles: {},
+    isChanged: false,
+    isTextWithdrawn: false,
+  });
   const edition = {
     writer: 'admin',
     generator: '9.9.9',

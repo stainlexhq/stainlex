@@ -125,12 +125,18 @@ export function renderSetback({ title, text }: IIncidentSetback): SafeHtml {
   return renderMessage({ tone: 'ask', title, text });
 }
 
-/** @returns the message about the last thing that was done; nothing for an address somebody made up. */
-export function renderDone(request: Request): SafeHtml {
+/**
+ * Says what was done last.
+ *
+ * @param request - the request, whose address names it.
+ * @param told - who is told of it; empty when there is nothing to say of that.
+ * @returns the message; nothing for an address somebody made up.
+ */
+export function renderDone(request: Request, told = ''): SafeHtml {
   const done = new URL(request.url).searchParams.get('done') ?? '';
   const words = new Map<string, readonly [string, string]>(Object.entries(incidentWords.done));
   const [title, text] = words.get(done) ?? [];
   return title === undefined || text === undefined
     ? safeHtml``
-    : renderMessage({ tone: 'done', title, text });
+    : renderMessage({ tone: 'done', title, text: [text, told].join(' ').trim() });
 }

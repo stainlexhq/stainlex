@@ -24,6 +24,7 @@ import {
   writeUnknownValue,
 } from '../constants/go-sample-literal.constant.js';
 import { listStructFields, toFormOwner } from '../constants/go-sample-owner.constant.js';
+import { removeGoStringLiterals } from '../constants/go-string-literal.constant.js';
 import { sharedPackageName } from '../constants/go-target.constant.js';
 import { renderFieldRows } from '../constants/go-test-call-lines.constant.js';
 import {
@@ -58,9 +59,6 @@ const isContainerType = (goType: string): boolean =>
 
 /** The package of a `$shared` model, where an expression names it. */
 const sharedPackagePattern = new RegExp(`\\b${sharedPackageName}[.]`);
-
-/** A Go string literal, whose text names no package. */
-const stringLiteralPattern = /"(?:[^"\\]|\\.)*"/g;
 
 /**
  * Writes the value of a params field of any shape, in a Go sample (R-M, F36) and in a generated test (F35)
@@ -131,7 +129,7 @@ export class GoSampleValueService {
 
   /** The packages an expression names, outside its string literals. */
   private listImports(expression: string, { modulePath }: IGoSdkContext): string[] {
-    const code = expression.replaceAll(stringLiteralPattern, '');
+    const code = removeGoStringLiterals(expression);
     return [
       ...(code.includes('time.Date(') ? ['time'] : []),
       ...(sharedPackagePattern.test(code) ? [`${modulePath}/${sharedPackageName}`] : []),

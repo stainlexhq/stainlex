@@ -1,33 +1,41 @@
 import type { IRandom } from '@stainlex/writer-kit';
 
-import { restoreActions } from '../constants/restore-actions.constant.js';
+import { lostRecordField, restoreActions } from '../constants/restore-actions.constant.js';
+import { silentTelling } from '../constants/silent-telling.constant.js';
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { EventKind } from '../enums/event-kind.enum.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
+import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWrite } from '../interfaces/i-content-write.js';
 import type { IContentWriteContext } from '../interfaces/i-content-write-context.js';
 import type { PageFields } from '../interfaces/i-page-fields.js';
+import type { IPublishedPage } from '../interfaces/i-restored-page.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import type { ComponentStatusService } from './component-status.service.js';
+import { toDowntimeTexts } from './downtime-fields.function.js';
 import type { IncidentRecordService } from './incident-record.service.js';
 import type { PageSettingsService } from './page-settings.service.js';
 import { readDowntime } from './read-downtime.function.js';
 import { readIncident } from './read-incident.function.js';
 import { type EventRecord, isDowntimeRecord } from './site-event-record.function.js';
 import { createStatusId } from './status-id.function.js';
-import { planComponents } from './take-back-component.function.js';
+import { listUntoldComponents, planComponents } from './take-back-component.function.js';
 import { mergePublicEvent } from './take-back-event.function.js';
+import { planLinkedPages } from './take-back-linked-page.function.js';
+import type { TakeBackRecordService } from './take-back-record.service.js';
 
 /** What turns the parts of a model into statements. */
 interface ITakeBackServices {
   records: IncidentRecordService;
   statuses: ComponentStatusService;
   pageSettings: Pick<PageSettingsService, 'read' | 'change'>;
+  componentRecords: TakeBackRecordService;
 }
 
 /** An event of the page, and what the database has of it. */
@@ -82,13 +90,32 @@ export class TakeBackService {
     const { reader } = this.store;
     const wanted = { pageId, model, isPageRight };
     if ((await planComponents({ reader, atMs: 0 }, wanted)).length === 0) return;
+    const untoldIds = await listUntoldComponents(reader, wanted);
     await this.store.contentWrites.write({
-      ...this.createWrite(pageId, ChangeTargetKind.page, pageId),
+      ...this.createWrite(pageId, ChangeTargetKind.page, pageId, toLostRecordTexts(untoldIds)),
       plan: async (context) => ({
         statements: [
           ...(await planComponents(context, wanted)),
           ...this.services.statuses.toSpanStatements(pageId, context.atMs),
         ],
+        replacedTexts: [],
+      }),
+    });
+  }
+
+  /**
+   * Takes the list of other status pages back.
+   *
+   * @param pageId - the page.
+   * @param model - the public model, which is right about the list. A command without the admin never changes it, so a database
+   *   that knows the published change has the list as new as the page.
+   */
+  async takeBackLinkedPages(pageId: string, { linkedPages }: ISiteModel): Promise<void> {
+    if ((await planLinkedPages(this.store.reader, pageId, linkedPages)).length === 0) return;
+    await this.store.contentWrites.write({
+      ...this.createWrite(pageId, ChangeTargetKind.page, pageId),
+      plan: async ({ reader }) => ({
+        statements: await planLinkedPages(reader, pageId, linkedPages),
         replacedTexts: [],
       }),
     });
@@ -113,6 +140,31 @@ export class TakeBackService {
     }
   }
 
+  /**
+   * Takes back what components showed since the backup, so that their uptime is what readers saw. What cannot be taken back is
+   * noted in the log, for Home to name it.
+   *
+   * @param pageId - the page.
+   * @param published - what is public. Its components, incidents and downtimes must be in the database.
+   */
+  async takeBackRecords(pageId: string, published: IPublishedPage): Promise<void> {
+    const { componentRecords } = this.services;
+    const present = await componentRecords.plan({ reader: this.store.reader, atMs: 0 }, published);
+    if (present.statements.length + present.lostIds.length === 0) return;
+    await this.store.contentWrites.write({
+      ...this.createWrite(
+        pageId,
+        ChangeTargetKind.page,
+        pageId,
+        toLostRecordTexts(present.lostIds),
+      ),
+      plan: async (context) => {
+        const { statements } = await componentRecords.plan(context, published);
+        return { statements, replacedTexts: [] };
+      },
+    });
+  }
+
   private async readDeletedIds(pageId: string): Promise<ReadonlySet<string>> {
     const rows = await this.store.reader.readAll<Pick<ISiteEvent, 'id'>>({
       sql: "SELECT targetId AS id FROM change WHERE pageId = ?1 AND targetKind = ?2 AND action = 'delete'",
@@ -130,7 +182,12 @@ export class TakeBackService {
     const known = await readEvent(this.store.reader, pageId, event);
     if (mergePublicEvent(event, known, isPageRight) === null) return;
     await this.store.contentWrites.write({
-      ...this.createWrite(pageId, ChangeTargetKind.incident, event.id),
+      ...this.createWrite(
+        pageId,
+        ChangeTargetKind.incident,
+        event.id,
+        toSilencedTexts(event, known),
+      ),
       plan: async (context) => {
         const present = await readEvent(context.reader, pageId, event);
         const merged = mergePublicEvent(event, present, isPageRight);
@@ -168,16 +225,28 @@ export class TakeBackService {
     pageId: string,
     kind: ChangeTargetKind,
     id: string,
+    writtenTexts: readonly IChangeText[] = [],
   ): Omit<IContentWrite, 'plan'> {
     const { change, seenRevision } = this.createRequest(pageId);
     const { takeBack: action } = restoreActions;
-    return { seenRevision, change: { ...change, action, target: { kind, id }, writtenTexts: [] } };
+    return { seenRevision, change: { ...change, action, target: { kind, id }, writtenTexts } };
   }
 
   private createRequest(pageId: string): IContentRequest {
     const actor = { kind: ChangeActorKind.host, id: null };
     return { change: { id: createStatusId(this.random), pageId, actor }, seenRevision: null };
   }
+}
+
+/** @returns that the messages of a downtime are switched off, for the log and for Home; nothing when they stay as they were. */
+function toSilencedTexts({ kind }: ISiteEvent, present: EventRecord | null): IChangeText[] {
+  const isSilenced = present === null && kind === EventKind.maintenance;
+  return isSilenced ? toDowntimeTexts(silentTelling) : [];
+}
+
+/** @returns which components' record is not whole, for the log and for Home. */
+function toLostRecordTexts(componentIds: readonly string[]): IChangeText[] {
+  return componentIds.map((text) => ({ name: lostRecordField, text }));
 }
 
 /** Reads an event of the database by its kind. */
@@ -199,12 +268,18 @@ function toPublicStatements({ event, present }: IKnownEvent): IStatusStatement[]
   return [
     {
       // Without this, the page would say that it was changed just now.
-      sql: 'UPDATE incident SET updatedAt = ?2, postmortemText = ?3, postmortemPublishedAt = ?4 WHERE id = ?1',
-      values: [
-        ...[event.id, event.updatedAtMs],
-        ...[postmortem?.text ?? null, postmortem?.publishedAtMs ?? null],
-      ],
+      sql: 'UPDATE incident SET updatedAt = ?2 WHERE id = ?1',
+      values: [event.id, event.updatedAtMs],
     },
+    // The page has none of an incident that is open again; the text of the backup waits for its next end.
+    ...(event.state === PublicEventState.resolved
+      ? [
+          {
+            sql: 'UPDATE incident SET postmortemText = ?2, postmortemPublishedAt = ?3 WHERE id = ?1',
+            values: [event.id, postmortem?.text ?? null, postmortem?.publishedAtMs ?? null],
+          },
+        ]
+      : []),
     {
       // The lost server has told whoever was to be told.
       sql: 'UPDATE incidentUpdate SET isTold = 1 WHERE incidentId = ?1 AND id IN (SELECT value FROM json_each(?2))',

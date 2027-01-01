@@ -1,0 +1,11 @@
+{
+  "id": "component004",
+  "name": "Bank transfers",
+  "range_start": "2026-10-02",
+  "range_end": "2026-12-29",
+  "uptime_percentage": 100,
+  "major_outage": 0,
+  "partial_outage": 0,
+  "related_events": [],
+  "warnings": []
+}

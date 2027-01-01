@@ -9,6 +9,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./guarded-fetch": {
+      "source": "./src/services/node-guarded-fetch.service.ts",
+      "types": "./dist/services/node-guarded-fetch.service.d.ts",
+      "default": "./dist/services/node-guarded-fetch.service.js"
     }
   },
   "scripts": {

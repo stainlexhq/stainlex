@@ -32,8 +32,7 @@ lists the differences.
   Cloudflare answers for the page, `doctor` says to switch it off until the user confirms it once.
 - **Uptime bars are cheap to draw.** A component's 90 days are one small SVG: one shape for the good days and one only
   for each other kind of day. Ninety elements each for 1,100 components would be 99,000. Each bar has a text form, and
-  days link to their incidents. With more than 100 components, groups start closed; a group with trouble opens by
-  itself.
+  days link to their incidents. With more than 100 components, groups start closed; one with trouble is open.
 - **JSON.** The eight documented `/api/v2` files and the two undocumented ones per incident and component, with every
   key the live Statuspage files have ([raw 15 §9](../../99-method/raw/15-statuspage-atlassian-research.md)). Fields we
   do not have, such as `tweet_id`, are `null`. Feeds keep their addresses. All open to other sites
@@ -42,13 +41,13 @@ lists the differences.
   something is open, or planned within 24 hours. Position and four colours are attributes on the script tag. `badge.svg`
   is redrawn on each publish.
 - **Accessible by design** (WCAG 2.2 AA): a word and a shape with every colour, one heading order, visible focus,
-  changes announced politely, no motion, targets of 44 pixels. The theme's colours are checked for contrast when saved,
-  and a failing pair is refused with the nearest one that passes.
+  changes announced politely, no motion, targets of 44 pixels. The team sets one colour, and none is
+  refused: the shades in which links, buttons and text can be read are worked out from it (changed 2026-12-30).
 - **Languages.** All fixed words come from one table; dates use the reader's locale. English in Preview and Core; the
   page's language is set on the root, and R4 adds others and a second text per incident. Text direction is not
   hard-coded, so right-to-left works later.
-- **Look:** Preview has logo, favicon, headline, description, links, light and dark. Core adds the twelve colours, since
-  the import brings them, and the "powered by" switch. Images are PNG, JPEG, WebP or ICO up to 1 MB. SVG is refused,
+- **Look:** Preview has logo, favicon, headline, description, links, light and dark. Core adds the "powered by" switch, and one
+  colour of the team that everything follows; the twelve of Statuspage stay out (changed 2026-12-30). Images are PNG, JPEG, WebP or ICO up to 1 MB. SVG is refused,
   because it can hold scripts.
 
 ## 12. CLI and API
@@ -74,24 +73,76 @@ agents:
 
 The steps for a person are on [the move](../../04-migration/from-atlassian-statuspage-v1.md). How it works:
 
-- **One job in the admin,** started from the screen or by the host command. The Statuspage key is used in memory and
-  never stored.
-- **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000
-  subscribers take about four minutes, 50 components' daily uptime 75 minutes ([raw 15
-  §11](../../99-method/raw/15-statuspage-atlassian-research.md)).
+- **One job in the admin,** started from the screen or by the host command. The Statuspage key is used in memory and never stored.
+- **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000 subscribers take about four minutes, 50
+  components' daily uptime 75 minutes ([raw 15 §11](../../99-method/raw/15-statuspage-atlassian-research.md)).
 - **Then it shows a preview:** what will be made, what cannot be carried, what needs a choice. Nothing is live yet.
 - **Then it writes in small batches,** each row under its Statuspage id.
-- **Run again, it follows one rule:** *add what is missing, refresh what an import wrote and nobody has changed here
-  since, touch nothing else.* `importedRow` keeps a hash of what was written, to tell the difference. An edit made here
-  stays and is named in the report. Someone who left is never brought back. So the second run on the day of the switch
-  is safe, and a third changes nothing.
+- **Run again, it follows one rule:** *add what is missing, refresh what an import wrote and nobody has changed here since, touch nothing else.* `importedRow` keeps
+  a hash of what was written, to tell the difference. An edit made here stays and is named in the report. Someone who left is never brought back. So the second run
+  on the day of the switch is safe, and a third changes nothing.
 - **Uptime totals** are stored for whole past days only (§8.4).
-- **Subscribers from any other CSV** have the columns `email`, `components`, `confirmed_at` and `consent_source`. A row
-  with both of the last two comes in as active, with that as its proof. A row without them is asked once to confirm. An
-  owner may fill the two for the whole file, in words of their own ("staff list, told on joining"); that sentence and
-  the owner's id are then the proof kept.
+- **Subscribers from any other CSV** have the columns `email`, `components`, `confirmed_at` and `consent_source`. A row with both of the last two comes in as active,
+  with that as its proof. A row without them is asked once to confirm. An owner may fill the two for the whole file, in words of their own ("staff list, told on
+  joining"); that sentence and the owner's id are then the proof kept.
 - Incident text arrives as a few allowed HTML tags and is turned into Markdown. Anything else is kept as visible text.
 - The staging rows hold personal data and are deleted at the end, or after 7 days.
+
+As built (task 1801, 2026-12-30): one request each 1.1 seconds, a minute's wait after a 420 or 429, five tries. An answer, and how far the import is, are one write,
+so a stop costs the one request under way. Uptime is asked for 90 past days at once, and halved only where there was downtime: 1,100 components without any take
+about 20 minutes, not the 27 hours of one request for each day. A maintenance that is not over is read by itself, since the list leaves out four of its switches.
+People who never confirmed are counted, not read. Not read: the followers of one incident, audience users and groups, the embed's settings. A list that answers 403
+is marked refused. All shapes: [raw 18](../../99-method/raw/18-statuspage-import-answers.md).
+
+The preview as built (task 1802, 2026-12-30): one report for the screen and the command, with one line for each subject: it comes over, it waits for a named release
+(`Status/NotYetHonoured`), or it stays (`Status/ImportIncomplete`). The screen leaves out what the account has none of. It names things, never people. The one
+question, about email subscribers from before 2024-02-29, is there only when there are any; the answer is kept with the staging rows. **A page that only some people
+may read is not imported** before R5, since everybody could read it here. Time zones may have Rails' names; `resolveImportZone` finds the IANA name, and without one
+the page keeps its own.
+
+Settings, components and uptime as built (task 1803, 2026-12-31): the page comes first, then groups, components and days, in batches of 100, each one row of the
+change log. Without a page here, one is made under its Statuspage id. An empty text there clears none here, and one too long for the forms here stays behind, named.
+The link colour is kept as it is; links get a shade that can be read when they are drawn. An image that cannot be fetched stops nothing and is named with its reason.
+**A component's status is its own only while no open incident or running maintenance names it,** since theirs comes with them. One that is its own counts from the
+component's last change, so an outage set by hand counts on the day of the import. Days without downtime are stored too: an incident typed in afterwards takes
+nothing off at Statuspage. In `site.json` days next to each other with the same downtime are one entry with a `dayCount`, so nothing is lost for whoever writes
+without the admin. When Statuspage hides an uptime, the record begins at the import. An outage set by hand that was over before the import on the same day is named
+in the report: Statuspage gives only the length of it. On 2026-12-31 each figure of the trial page equalled ours to the last digit. For that, **today counts as a
+whole day in every uptime figure** (changed 2026-12-31): at Statuspage 273 seconds took 0.32% off a day that was not over. Both cut off after two decimals.
+UNCONFIRMED: how Statuspage counts a day of 23 or 25 hours.
+
+Incidents, downtime and templates as built (task 1805, 2026-12-31): after the components, in batches of 50, each one row of the change log. What the components
+showed is worked out once, after the last batch, so a stop before that is made good by running again. **Nobody is told, also not later:** updates count as told, the
+three messages of a downtime are off, and the team gets no reminder of what came over; only when checks here still fail at a downtime's end is the team asked. A
+state here follows from the updates, so an update dated after the one that decides gets that one's time: the example incident of every new page would be open again.
+A maintenance that was completed before it could begin is `cancelled`. **What a component shows is what Statuspage shows:** each open incident claims what its
+updates said, never worse than the component is now; when no incident explains its status, each open one that names it claims it. "Under maintenance" is claimed by a
+maintenance alone. What nobody claims is the component's own. Incidents typed in afterwards claim nothing. HTML tags become Markdown: Statuspage's list, paragraphs,
+lists and `code`; an image is a link. Any other tag stays as text. The postmortem of a maintenance stays behind and is named. A template that ends an incident starts
+at "Monitoring", and is named. An incident without an update stays behind, and the preview names it.
+
+Importing again as built (task 1807, 2026-12-31): `resolveImportDecision` compares what is here, what the last import wrote and what comes, in the write itself. The
+note of what was written is in the same batch, so an import goes on after a stop, and a batch that changes nothing writes nothing. **One row** is a setting of the
+page; of a component its texts and switches, its place, or its status; an incident or downtime with its updates and postmortem; a template. A downtime that began or
+ended here at its time counts as changed here. What was set here before the first import, and a description typed here, stay. A past day has no note: only an import
+stores one. An import marks what it claims itself (`componentClaim.isImported`); a day on which any other claim, or an imported incident changed here, had something
+down keeps the record made here. **People from Statuspage go by the same rule:** whoever confirmed or chose here stays as they are, and whoever is gone stays away,
+with a hash or without. A list from a file only adds. Each batch of incidents notes the components whose record is to be worked out again (`staleRecord`), and the
+rebuild takes the note away.
+
+Subscribers as built (task 1806, 2026-12-31): the statement that writes somebody looks for their hash in `suppression` itself. `confirmedAt` is the date of the list,
+or at Statuspage the day they came. Whoever left there is kept as a hash, and taken out here when an earlier import had brought them; so too when a list with proof
+had (decided 2026-12-31), whichever import was first; only whoever confirmed here themselves stays. `isOwn` in `consentJson` says that: a confirmation or a changed
+choice here writes it, an import never does, and no wording of a file counts. The question of the preview is only about people who are not here yet. **The import
+sends nothing:** who is to be asked is in `importedRow` (`waitingQuestion`), and a part of the tick asks 100 at a time once mail goes out, so that no incident waits
+behind thousands. Then the row is `askedQuestion`, stays when the person goes, and no later import asks again. The preview counts by the very rules of the import, so
+it also names who left here, who is here already and who was asked before. A CSV is read with commas, semicolons or tabs, in UTF-8 or UTF-16; a date that means two
+days, or a component that is not on the page, leaves the row behind with its line. An owner stands for a whole file by `--owner`, `--consent` and `--confirmed-at`
+together: a date too, since a restore compares it with the leaves.
+
+Since the review (2026-12-31): the mail that asks looks for the hash once more, and a leaver at Statuspage takes a waiting question along. Nobody's choice widens: the export has `whole_page`, the API too, and whoever has nothing left of a choice hears of nothing and is named in the report. Whoever came back at Statuspage under a new id has not left. Every import holds the lease `import` and looks at the database only under it; `ImportSubscriberService.write` takes the lease of a caller who holds it. The preview counts with the answer that was given.
+
+The screen and the command as built (task 1808, 2026-12-31). **The key is all a person gives.** `GET /v1/pages` says which pages it opens: the only one is taken, or the one that was imported before; else the person chooses. UNCONFIRMED: how that list gives its pages, so it is read until nothing new comes. A private page is refused there, before an hour of reading. The key is an argument of the reading alone: in no field, no row, no log, and no page. While a page is chosen it waits for ten minutes at most, and not longer than the session that gave it. A form with it is not kept over a sign-in, as every other form is. **The work goes on behind the answer** (`ImportRunService`), and how far it is stands in the staging rows, so a closed window, another owner and the command see the same. A server that stops while it reads needs the key again; one that stops while it writes goes on by itself when it starts. **While it writes, one lease is held over all of it, and a row `writing` keeps the page from being published until the incidents are here** (`isPublishingHeld`). That counts for ten minutes from its first stop, and for twenty while an import is at work, however often it is tried again: a page that never changes again would be worse. An import that reads everything afresh takes over when the stopped one began and stopped, and which rows were there before. A publishing pass looks once more when it has read the page, since listing a large store takes long. An incident that the team publishes ends it at once, and Home says that incidents may be missing. The lease is looked at before each batch. A restored database does not go on. At the end every staging row is deleted but one, `result`: the report, which holds no address and goes after seven days. The first import says all it brought; a later one what it added and refreshed, by name up to five and else by number, from the times in `importedRow`, so that it is whole after a stop too. It names what each step left for a person, what to do next, and the other pages of the account, which the box of the status hub looks up (H7). A list that a stopped reading had for more than an hour is read again. The screen always reads afresh, also when an import was stopped while it was written; the command uses a finished reading for an hour, so that `--dry-run` need not be paid for twice. It asks the one question as `--old-subscribers keep|ask`. Staging rows are also cleaned up when there is no page yet. While work goes on the screen loads itself again every ten seconds: only `/api` may call the server from a script (D264).
 
 ## 14. Integrations in later releases
 
@@ -125,7 +176,7 @@ reviewed.
 | The team's own HTML and JavaScript (R4) | Drawn **only** on the public host, never in the admin; the preview is a sandboxed frame with no same-origin right. Admin and page must be different hosts, or the admin refuses to start. Owners only, and it is in the change log |
 | Guessing and flooding | Limits per address, per account and per key; bodies of 256 KB at most (1 MB for images); time limits on every request |
 | A made-up client address | `X-Forwarded-For` is believed only for the number of proxies in `trustedProxies`. `init` writes 1, for the proxy in its compose file; without the key it is 0. `doctor` warns when the header arrives and the number is 0, since then all sign-ups would share one limit |
-| Reaching inside the network | Every address the server calls is in `status.yml`, which no screen can edit. **Two exceptions, both in the import:** Statuspage's API, at the fixed host `api.statuspage.io` and no other; and the page's images, at addresses Statuspage gives. Images follow the rules for a stranger's address: HTTPS, no private or link-local target, the resolved address used for the call, at most three redirects with each one checked again, 1 MB and 10 seconds at most. Webhooks (§14) are stricter and follow no redirect |
+| Reaching inside the network | Every address the server calls is in `status.yml`, which no screen can edit. **Two exceptions, both in the import:** Statuspage's API, at the fixed host `api.statuspage.io` and no other; and the page's images, at addresses Statuspage gives. Images follow the rules for a stranger's address: HTTPS, no private or link-local target, the resolved address used for the call, at most three redirects with each one checked again, 1 MB and 10 seconds at most. Webhooks (§14) are stricter and follow no redirect. *Since 2026-12-30:* a third exception, the addresses of linked status pages, by the rules of [the hub, H4.2 and H8](f50-status-page-design-hub-v1.md) |
 | The monitor's feed is read by strangers | It names checks and hosts, so it must **never** be in the public store. `status.yml` with the history inside it is refused, and `doctor` also tries to read the feed without a key |
 | A forgotten check | Each route's role is data. A route without one fails the build, and a test calls every route as every role |
 | A second account through another provider | §9.3: a known person adds a method only while signed in |
@@ -139,7 +190,7 @@ is complete, and unsubscribe links from last year still work after a move.
 
 *(Changed 2026-12-30, D270: this review follows the first release and no longer holds it back.)* **The gate before the first release:** a named person, not an agent, reviews the admin against this table with the test
 results in hand, and signs. That is **before Preview,** since Preview already has accounts and can change a public page.
-A second, shorter review of sign-up, the queue and the import comes before Core, when personal data arrives; R4's custom
+A second, shorter review of sign-up, the queue and the import follows Core (D271; it was to come before); R4's custom
 JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, not advice.
 
 ## 16. Operation by a small team
@@ -147,7 +198,8 @@ JavaScript and R5's viewer sign-in have their own. This is a gate in the plan, n
 ### 16.1 Every day: nothing
 
 One tick a minute does it all: publish, read the monitor, time steps, queue, backup, clean-up. `/healthz` is true only
-if a tick finished in the last three minutes. `heartbeatUrl` is called after each good tick, so an outside service
+if a tick finished in the last three minutes. A part fails when it gives no sign for two minutes that it goes on; a publishing pass gives one
+with each answer of the store, and a tick does not wait longer than 130 seconds for it. `heartbeatUrl` is called after each good tick, so an outside service
 notices silence; the same idea as the monitor's. `status init` also writes a monitor check for the page's own address:
 **watch the page too.**
 
@@ -165,8 +217,9 @@ DNS tells no more. On the host an https `adminUrl` stands for the proxy that `X-
 server. Always Online is asked about each time: there is no place yet to keep the answer. A server counts as running only when
 it answers, at `adminUrl` or at its own port on the host; what it last wrote to the store proves nothing about now
 (corrected 2026-12-30). A full disk, a wrong clock and a check that could not be made have codes of their own (ruled
-2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. Mail (1793) and the
-check names of components are not in it yet.
+2026-12-30, appendix §H). A conflict of §5.4 that waits for a decision is an Error. The
+check names of components are not in it yet. Mail came with task 1793 (2026-12-30): the login, SPF and DMARC, the daily limit, and
+whether a test email has passed. A missing record is an Error and does not hold the mail back; only the test does.
 
 ### 16.2 Backup and restore
 
@@ -181,13 +234,20 @@ check names of components are not in it yet.
   not show was perhaps deleted since, or written in an old copy, so it waits for a person. Until an owner has looked, the
   clock, automatic incidents and email stay off, no API key works and only owners can sign in, since whoever was removed
   after the backup is back in it. Home shows the people and keys as the backup has them. Writing without the admin needs
-  none of this.
+  none of this. Downtime that the backup does not have comes back with its emails off, and Home names it (2026-12-31). **What components showed comes back too**, as claims by hand for all that no public event explains, since spans are worked out from claims again; imported days come back as days. Home names a component of which this is not possible: its uptime is not on the page and it was changed since, or an incident that the backup has open was ended and deleted. What the page showed more than 90 days ago, and of a component archived since, is lost.
+- **Email that waited in the backup is not sent** (task 1789): the lost server has probably sent it since. `status restore` ends
+  those notices and marks their deliveries `dropped`. How [each other kind](m25-proof-v1.md) is held, so that nobody gets it twice: §6 there.
 - **An old database without that mark** (someone copied a volume by hand) is noticed: `publish.json` names the last
   content change an admin published by a mark of its own, and our change log lacks it, however high our revision is. The
   admin then publishes nothing, leaves the page as it is, and says on every screen that nothing saved now is published,
   and to run `status restore` on the file in place. This does not end by itself.
 - **Leaving is never lost.** What an hour's gap can lose is sign-ups, drafts and team changes. Each leave is also
   written at once to `backupTo` as a keyed hash, and a restore applies those first.
+  *As built (task 1809, 2026-12-30):* the note is the key `leaves/<page id>/<hash>-<time>-<reason>`, kept for ever; the store's
+  outage delays it and never the leaving. Every start of a server reads the notes once; after `status restore` they are read
+  every minute until an owner has pressed, and once more after it, and no email goes before that. A store that has none of the notes
+  the backup knows of holds the email and warns. Whoever confirmed again after the time in a note stays. Without `backupTo` nobody can know, Home says so, and
+  the press alone lets the email go.
 - A nightly CI job restores a backup on an empty host.
 
 ### 16.3 Upgrades
@@ -197,8 +257,9 @@ failed step rolls back, and the server says which version to go back to; the pag
 within a release line. The page keeps its last look until the new version's first pass, so a bad template shows in
 `doctor`'s preview first.
 
-What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file of 0.5.0 is written anew
-once (`VACUUM`), before the server listens: 3.5 seconds for 210 MB. `user_version` 1 marks it. Without room for that the server
+What is deleted is overwritten at once (`secure_delete`), since a backup copies free pages too. A file that is not marked
+is written anew once (`VACUUM`), after its copy and before the steps, while the server does not listen yet: 3.5 seconds for
+210 MB. `user_version` 1 marks it, as 0.5.1 did. Without room for that the server
 starts all the same, and says so in the log.
 
 ### 16.4 How long things are kept
@@ -206,7 +267,7 @@ starts all the same, and says so in the log.
 | What | Kept |
 |---|---|
 | Public history | For ever; the front page and `site.json` hold 90 days |
-| Per-person delivery rows | 30 days, then only counts |
+| Per-person delivery rows, and notices about one subscription | 30 days from the notice, then only counts |
 | Unconfirmed sign-ups, import staging | 7 days |
 | Quarantined | 90 days |
 | Change log | 400 days, then exported or dropped |
@@ -233,7 +294,7 @@ ten minutes.
 
 | Question | Sum | Answer |
 |---|---|---|
-| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 8 at a time: a few seconds at worst |
+| Files per incident update | front page, incident, month, latest history, uptime, 8 JSON, incident and component JSON, RSS, Atom, `site`, `publish`, `live`; other open events' pages | about 20 writes, 32 at a time: a few seconds at worst |
 | Writes when nothing happens | 1 `live.json` and 1 list a minute; a list has 1,000 files a page, so 3 at 2,500 files | 86,400 a month, or 172,800; the R2 store's free part is 1 million (raw 12 G9) |
 | From click to reader | publish, plus 30 s in the CDN, plus 30 s in the browser | about 60 to 70 s; an open page within a minute of the CDN having it |
 | Sign-ups in a rush | 500 confirmations an hour at most (§10.1), none of which touches the page's revision | Incident posts are not slowed |
@@ -246,6 +307,7 @@ ten minutes.
 | Memory | one Node process, the database is read by query | **Budget: 256 MB** |
 | D1 writes, on Cloudflare | 10,000 people x about 6 rows x 40 | 2.4 million a month of 50 million included (D1-PRICE) |
 
+*(2026-12-31: [the load proof](f50-load-proof-v1.md) has a measured figure for each row but the readers and D1, and what does not hold.)*
 Rows marked "budget" are limits that a test holds, not measurements. Row sizes are estimates until M23 measures them.
 
 **What gives way first?** Email. Not our queue but the provider's rate and daily limit. §10.2 is built around that.

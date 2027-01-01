@@ -6,7 +6,7 @@ import type { IIncidentUpdate } from './i-incident-update.js';
 
 /** An incident with its timeline (F50, appendix §A, table `incident`). Times are in milliseconds since 1970. */
 export interface IIncident {
-  /** Its public id, 12 characters as in Statuspage. Its address holds it, so it never changes. */
+  /** Its public id: 12 characters, or up to 40 when it was imported. Its address holds it, so it never changes. */
   id: string;
   /** Where it stands. */
   state: IncidentState;

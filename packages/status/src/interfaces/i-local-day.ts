@@ -11,4 +11,6 @@ export interface ILocalDay {
   readonly startsAt: number;
   /** The moment just after it, in milliseconds since 1970; now for today. */
   readonly endsAt: number;
+  /** The length of the whole day in milliseconds, also of today, which is not over. */
+  readonly lengthMs: number;
 }

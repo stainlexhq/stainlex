@@ -11,6 +11,9 @@ const kindWords: Record<ChangeTargetKind, string> = {
   [ChangeTargetKind.member]: 'person',
   [ChangeTargetKind.apiToken]: 'API key',
   [ChangeTargetKind.emergencyFile]: 'change made without the admin',
+  [ChangeTargetKind.linkedPage]: 'line of the list of status pages',
+  [ChangeTargetKind.template]: 'template',
+  [ChangeTargetKind.subscriber]: 'subscriber',
 };
 
 /**

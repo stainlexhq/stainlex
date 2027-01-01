@@ -10,6 +10,6 @@ export interface ITimePartParts extends Pick<IStatusStore, 'reader'> {
   alerts: TeamAlertService;
   /** `adminUrl` of `status.yml`, where the messages lead; `null` when it does not say. */
   adminUrl: string | null;
-  /** Told, in one line, of steps that wait. */
+  /** Told, in one line, of steps that wait or have no effect. */
   reportFailure: (line: LogLine) => void;
 }

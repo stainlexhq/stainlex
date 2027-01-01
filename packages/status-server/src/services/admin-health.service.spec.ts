@@ -2,7 +2,13 @@ import { PublishTargetFault } from '@stainlex/status/test-support/in-memory-publ
 import { SettableGate } from '@stainlex/status/test-support/status-clock-fixture';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { type IWorkingServer, TickWorld, until } from '../test-support/tick-world.spec-support.js';
+import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-support.js';
+import {
+  FakeHttpRequester,
+  type IWorkingServer,
+  TickWorld,
+  until,
+} from '../test-support/tick-world.spec-support.js';
 
 let world: TickWorld;
 
@@ -21,6 +27,8 @@ async function openHealth({
   const handler = await serverModule.createAdminHandler({
     store: server.store,
     publishTarget: target,
+    httpRequester: new FakeHttpRequester(),
+    guardedFetch: new FakeGuardedFetch(),
     adminUrl: 'https://admin.example.com',
     publicUrl: null,
     generator: '0.0.0-test',

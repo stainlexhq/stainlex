@@ -16,24 +16,26 @@ export function renderPageHero({
   above = null,
   lede = null,
   facts = [],
+  factAttributes,
 }: IPageHero): SafeHtml {
   return safeHtml`<section class="status-hero${describeTone(tone)}" data-status-key="headline"${attributes}><div class="container">
 ${above === null ? '' : safeHtml`${above}\n`}<h1>${title}</h1>
-${lede === null ? '' : safeHtml`<p class="status-lede">${lede}</p>\n`}${renderFacts(facts)}</div></section>`;
+${lede === null ? '' : safeHtml`<p class="status-lede">${lede}</p>\n`}${renderFacts(facts, factAttributes)}</div></section>`;
 }
 
 /** @returns the class with the colours of a state. */
 function describeTone(tone: PageState | null): string {
-  if (tone === null) return '';
-  // An incident without an impact has no colour of its own, and the light behind the headline steps back all the same.
-  return ` is-${tone === 'unknown' ? 'degraded' : tone}`;
+  return tone === null ? '' : ` is-${tone}`;
 }
 
 /** @returns the facts; nothing without one. */
-function renderFacts(facts: readonly IPageFact[]): SafeHtml | string {
+function renderFacts(
+  facts: readonly IPageFact[],
+  attributes: SafeHtml | string = '',
+): SafeHtml | string {
   return facts.length === 0
     ? ''
-    : safeHtml`<dl class="status-facts">${facts.map(renderFact)}</dl>
+    : safeHtml`<dl class="status-facts"${attributes}>${facts.map(renderFact)}</dl>
 `;
 }
 

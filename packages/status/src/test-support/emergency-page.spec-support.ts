@@ -21,6 +21,7 @@ import {
   toEmergencyUpdate,
   toIncidentOpening,
 } from '../services/emergency-fields.function.js';
+import { LinkedPageStateService } from '../services/linked-page-state.service.js';
 import { LocalTimeService } from '../services/local-time.service.js';
 import { OverallStatusService } from '../services/overall-status.service.js';
 import { SchemaStepService } from '../services/schema-step.service.js';
@@ -103,14 +104,17 @@ export async function readAdminModel(
     store.reader,
     rowsService,
     new SiteFiguresService(new OverallStatusService(), new UptimeDayService(), new UptimeService()),
-    new LocalTimeService(clock),
+    {
+      localTimes: new LocalTimeService(clock),
+      linkedPageStates: new LinkedPageStateService(clock),
+    },
   );
-  const { days, figures, lastWrittenAtMs, rows } = await contents.readContent('page', clock.nowMs);
+  const content = await contents.readContent('page', clock.nowMs);
   const edition = {
-    ...{ serial: 1, changedAtMs: lastWrittenAtMs ?? 0, emergencyFileIds },
+    ...{ serial: 1, changedAtMs: content.lastWrittenAtMs ?? 0, emergencyFileIds },
     publicUrl: 'https://status.example.com',
   };
-  return new SiteModelMapperService().mapSiteModel({ rows, days, figures, edition });
+  return new SiteModelMapperService().mapSiteModel({ ...content, edition });
 }
 
 /** @returns the request of one file, whose id is that of its change. */

@@ -21,12 +21,20 @@ Ask your user for these. Do not look for a way around them.
   **Admin**. It is shown once and ends after 30, 90 or 365 days. It never does more than the person who made it may.
 - **Whether to publish.** Unless you were told that you may publish by yourself, show your user what `preview` in section 4
   gives first.
+- **Emails to subscribers.** An owner sends a [test email](../cli/guides/status-page-email.md#4-send-the-test-email-first) and pastes
+  its headers. Before that nobody gets a status update by email.
+- **Moving from Atlassian Statuspage.** It needs a key that opens a whole account there, and it brings people's addresses over.
+  Give your user [the steps](../cli/quickstarts/migrate-from-statuspage.md), and never ask for that key.
 - **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it. Until
   then no key works: every call gets a 403 that says so. Wait for your user.
 
 AI agents wrote the status page, automated tests check it, and no outside person has reviewed its security yet. Tell your user
 so before they put the admin on the internet, with
 [what to do until then](../cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). Never call it safe or secure.
+
+From version 0.6 on, the server also stores the email addresses of subscribers, and its backups keep them for up to 14 days after
+somebody has left. Tell your user that too before they switch emails on or import a list. Never read, print or export subscribers,
+unless your user asks for exactly that.
 
 Keep the key in an environment variable. Never write it into a file, a log, a report or a commit.
 
@@ -216,6 +224,27 @@ which check fails; the alert to the team does. Never put a check's name or an er
 A component can also publish its incidents by itself. Once you change such an incident, it is no longer resolved by itself,
 so resolve it when it is over. [From a failing check to an incident](../cli/guides/status-page-monitor.md) has the rules.
 
+### List other status pages
+
+The page can list the status pages of other products or suppliers, each with its state. Look the addresses up first, which
+saves nothing, and show your user what was found:
+
+```sh
+curl -sS -X POST "$STATUS_API/linked-pages/preview" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -d '{"addresses": ["status.supplier.example", "health.supplier.example"]}'
+curl -sS -X POST "$STATUS_API/linked-pages" -H "Authorization: OAuth $STATUS_KEY" -H 'Content-Type: application/json' -H 'Idempotency-Key: list-supplier' -d '{"linked_page": {"url": "status.supplier.example", "group": "Suppliers"}}'
+```
+
+In PowerShell:
+
+```powershell
+Invoke-RestMethod "$env:STATUS_API/linked-pages/preview" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY" } -ContentType 'application/json' -Body '{"addresses": ["status.supplier.example", "health.supplier.example"]}'
+Invoke-RestMethod "$env:STATUS_API/linked-pages" -Method POST -Headers @{ Authorization = "OAuth $env:STATUS_KEY"; 'Idempotency-Key' = 'list-supplier' } -ContentType 'application/json' -Body '{"linked_page": {"url": "status.supplier.example", "group": "Suppliers"}}'
+```
+
+`refusal` says why an address cannot be added. A page whose `status` is `null` can only be a link: send `"is_read": false`.
+One look-up runs at a time, so after a 429 wait as long as `Retry-After` says. With a shell, `stainlex status hub add` does
+all of it. [List other status pages](../cli/guides/status-page-hub.md) has the rules.
+
 ### The same from the command line
 
 If you have a shell with stainlex, these commands do the same through the API. They take the key from `STAINLEX_STATUS_TOKEN`,
@@ -230,8 +259,8 @@ stainlex status downtime add "Database upgrade" --component payments --start 202
 stainlex status draft list --admin https://status-admin.example.net
 ```
 
-`--dry-run` shows what readers would see and writes nothing. `--format json` gives one document. When the admin does not
-answer, the error holds the same line with `--without-admin`, which writes to the page's store with the store's key. Run that
+`--dry-run` shows what readers would see and writes nothing. `--tell none` emails nobody. `--format json` gives one
+document. When the admin does not answer, the error holds the same line with `--without-admin`, which writes to the page's store with the store's key. Run that
 line only if your user agreed to it: everything it writes is public at once. The
 [runbook](../cli/guides/status-page-outage.md) has the steps.
 
@@ -244,10 +273,12 @@ line only if your user agreed to it: everything it writes is public at once. The
 - An incident that is over can be added to the history: `"backfilled": true`, with `started_at` and `resolved_at`.
 - **Correct a mistake with a new update.** `DELETE` takes an incident out of the page, the feeds and the history. Do that
   only when your user says so.
-- `deliver_notifications` is kept and does nothing yet, because no email goes to readers. Do not tell your user that
-  readers got one.
-- Keys of Statuspage that this page has no use for, such as those for postmortems and tweets, are in the answers as `null`,
-  `false` or empty.
+- **What you publish goes out by email too,** once your user has set emails up. An email cannot be taken back. With
+  `"deliver_notifications": false` nobody is told. The answer has `people_told`: how many people are told of the change, and
+  `null` while no emails go out. Say no more than that to your user.
+- Keys of Statuspage that this API does not fill, such as those for postmortems and tweets, are in the answers as `null`,
+  `false` or empty. A postmortem is written in the admin, on a resolved incident.
+  `DELETE /incidents/{id}/postmortem` takes it back; do that only when your user says so.
 
 ### When readers do not get it
 
@@ -300,8 +331,8 @@ admin is down, use `docker compose run --rm status doctor --format json`.
 | `stainlex status publish --dry-run` | lists what a publish would change |
 | `stainlex status preview --out <folder>` | writes the whole page to a folder, and publishes nothing |
 | `stainlex status backup` | makes a backup now; do it before you change something on the server |
-| `stainlex status export` | prints everything as JSON, with the names and addresses of the team |
-| `stainlex status restore`, `stainlex status sign-in-link` | for your user, not for you |
+| `stainlex status export` | prints everything as JSON, with the names and addresses of the team and of the subscribers |
+| `stainlex status restore`, `stainlex status sign-in-link`, `stainlex status subscribers`, `stainlex status import statuspage` | for your user, not for you: the last two bring in, print and delete personal data |
 
 The server publishes every change by itself, so you need no command for that. Never delete the volume `status-state`: the
 database is in it. Backups, upgrades and going back are in [Look after your status page](../cli/guides/status-page-care.md). Every flag is in the [CLI reference](../cli/commands/status.md).
@@ -338,6 +369,12 @@ switches off its own part and nothing else.
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
 | `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
+| `Status/MailPaused` | The email provider refuses the login or says that a limit is reached. Emails wait up to four hours and go out by themselves. Your user looks at the provider, or corrects `email.smtpUrl`. |
+| `Status/MailLimitLow` | One update goes to more people than `email.perDay`. Your user asks the provider for a higher limit. |
+| `Status/SenderNotVerified` | The domain of `email.from` has no SPF or DMARC record, or no test email has passed. Your user follows [status updates by email](../cli/guides/status-page-email.md). |
+| `Status/LinkedPageUnreadable` | A page on the status hub has given no state for 30 minutes. Look at its address, or remove it with `stainlex status hub remove`. |
+| `Status/ImportIncomplete` | In the report of an import: this stays at Statuspage. The text says what to do. |
+| `Status/NotYetHonoured` | In the report of an import: this waits for a later release. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
 | `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
 | `Status/EmergencyFieldRefused` | A command with `--without-admin` got something that it does not take. The message names it. Nothing was written. |

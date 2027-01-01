@@ -30,9 +30,7 @@ const absentParts = {
   ...({ postmortem_body: null, postmortem_body_last_updated_at: null } as const),
   ...({ postmortem_ignored: false, postmortem_notified_subscribers: false } as const),
   ...({ postmortem_notified_twitter: false, postmortem_published_at: null } as const),
-  ...({ scheduled_remind_prior: false, scheduled_reminded_at: null } as const),
-  ...({ auto_transition_deliver_notifications_at_start: false } as const),
-  ...({ auto_transition_deliver_notifications_at_end: false, reminder_intervals: null } as const),
+  ...({ scheduled_reminded_at: null, reminder_intervals: null } as const),
 };
 
 /** Turns incidents and planned downtime into what the API answers (F50, SP-173, appendix §D). */
@@ -79,6 +77,7 @@ export class ApiEventMapperService {
     return {
       ...absentParts,
       ...mapWindow(event),
+      ...mapTelling(event),
       id,
       page_id: context.pageId,
       name: event.name,
@@ -146,6 +145,23 @@ function mapWindow(
     scheduled_auto_completed: isDowntime && event.steps.end.isOn,
     auto_transition_to_maintenance_state: isDowntime && event.steps.claim.isOn,
     auto_transition_to_operational_state: isDowntime && event.steps.release.isOn,
+  };
+}
+
+/** @returns of which moments of a downtime people are told; of none for an incident. */
+function mapTelling(
+  event: IIncident | IDowntime,
+): Pick<
+  IApiIncident,
+  | 'scheduled_remind_prior'
+  | 'auto_transition_deliver_notifications_at_start'
+  | 'auto_transition_deliver_notifications_at_end'
+> {
+  const telling = 'steps' in event ? event.steps.telling : null;
+  return {
+    scheduled_remind_prior: telling?.isReminding === true,
+    auto_transition_deliver_notifications_at_start: telling?.isTellingStart === true,
+    auto_transition_deliver_notifications_at_end: telling?.isTellingEnd === true,
   };
 }
 

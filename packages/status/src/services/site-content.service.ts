@@ -1,10 +1,12 @@
 import { ChangeActorKind } from '../enums/change-actor-kind.enum.js';
+import { SubscriberChannel } from '../enums/subscriber-channel.enum.js';
 import type { ILastChangeRow } from '../interfaces/i-last-change-row.js';
 import type { ILocalDay } from '../interfaces/i-local-day.js';
 import type { IPageTimeZoneRow } from '../interfaces/i-page-time-zone-row.js';
 import type { ISiteContent } from '../interfaces/i-site-content.js';
 import type { ISiteWindow } from '../interfaces/i-site-window.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
+import type { LinkedPageStateService } from './linked-page-state.service.js';
 import type { LocalTimeService } from './local-time.service.js';
 import type { SiteFiguresService } from './site-figures.service.js';
 import type { SiteRowsService } from './site-rows.service.js';
@@ -12,6 +14,19 @@ import type { SiteRowsService } from './site-rows.service.js';
 /** What `publish.json` calls a change. */
 interface IChangeMarkRow {
   mark: string | null;
+}
+
+/** The row of `mailTest`. */
+interface IPassedMailTestRow {
+  passedSender: string | null;
+}
+
+/** The services whose answers change while nobody changes the page. */
+interface IPresentServices {
+  /** Cuts the days. */
+  localTimes: LocalTimeService;
+  /** Says what each line of the list of other status pages shows. */
+  linkedPageStates: LinkedPageStateService;
 }
 
 /** How many days the page's uptime covers, today included. */
@@ -23,13 +38,13 @@ export class SiteContentService {
    * @param reader - reads the store.
    * @param rows - reads the page's rows, all of one revision.
    * @param figures - works out the figures from them.
-   * @param localTimes - cuts the days.
+   * @param present - works out what depends on the present time.
    */
   constructor(
     private readonly reader: IStatusReader,
     private readonly rows: SiteRowsService,
     private readonly figures: SiteFiguresService,
-    private readonly localTimes: LocalTimeService,
+    private readonly present: IPresentServices,
   ) {}
 
   /**
@@ -42,16 +57,27 @@ export class SiteContentService {
    */
   async readContent(pageId: string, nowMs: number): Promise<ISiteContent> {
     const timeZone = await this.readTimeZone(pageId);
-    const localDays = this.localTimes.cutLatestDays(uptimeDayCount, nowMs, timeZone);
+    const localDays = this.present.localTimes.cutLatestDays(uptimeDayCount, nowMs, timeZone);
     const window = toSiteWindow(localDays);
     const rows = await this.rows.readRows(pageId, window);
     if (rows?.page.timeZone !== timeZone) {
       throw new Error('The page got another time zone while it was read.');
     }
-    const figures = this.figures.workOutFigures(rows, localDays);
+    const linkedPages = new Map(
+      rows.linkedPages.map((row) => [
+        row.id,
+        this.present.linkedPageStates.resolve(row.isRead === 1, row),
+      ]),
+    );
+    const linkedStates = [...linkedPages.values()].map(({ state }) => state);
+    const figures = this.figures.workOutFigures({ ...rows, linkedStates }, localDays);
     const lastWrittenAtMs = await this.readLastWrittenAt(pageId);
     const lastChangeMark = await this.readChangeMark(pageId, rows.page.revision);
-    return { rows, days: window, figures, lastWrittenAtMs, lastChangeMark };
+    const provedMailSender = await this.readProvedMailSender();
+    return {
+      ...{ rows, days: window, figures, linkedPages, provedMailSender },
+      ...{ lastWrittenAtMs, lastChangeMark },
+    };
   }
 
   /** Reads the zone the days are cut in, before the rows, which are read for those days. */
@@ -62,6 +88,15 @@ export class SiteContentService {
     });
     if (page === undefined) throw new Error(`There is no page ${pageId} to publish.`);
     return page.timeZone;
+  }
+
+  /** Reads whose test email has passed: no mail goes out for any other sender, so nobody may be asked to sign up. */
+  private async readProvedMailSender(): Promise<string | null> {
+    const [test] = await this.reader.readAll<IPassedMailTestRow>({
+      sql: 'SELECT passedSender FROM mailTest WHERE channel = ?1',
+      values: [SubscriberChannel.email],
+    });
+    return test?.passedSender ?? null;
   }
 
   /** Reads which change made a revision. */

@@ -1,5 +1,5 @@
 import { WebhookSlackNotifier } from '@stainlex/monitor';
-import type { IStatusStore } from '@stainlex/status';
+import { type IStatusStore, toSignUpSettings } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
 import { createApiRoutes } from './api.module.js';
@@ -10,17 +10,20 @@ import { createDoctor, createDoctorRoutes } from './doctor.module.js';
 import { createDowntimeRoutes } from './downtime-screens.module.js';
 import { createEmailLinks } from './email-link.module.js';
 import { createHomeRoutes } from './home-screens.module.js';
+import { createImportRoutes } from './import-screen.module.js';
 import { createIncidentRoutes } from './incident-screens.module.js';
 import type { IAdminHandlerOptions } from './interfaces/i-admin-handler-options.js';
 import type { IComponentScreenTools } from './interfaces/i-component-screen-tools.js';
 import type { Route } from './interfaces/i-route.js';
 import type { IHomeScreenParts } from './interfaces/i-home-screen-parts.js';
 import type { IIncidentScreenParts } from './interfaces/i-incident-screen-parts.js';
+import type { ILinkedPageTools } from './interfaces/i-linked-page-screen.js';
 import type { ISetUpScreenParts } from './interfaces/i-set-up-screen-parts.js';
 import type { ISignInRoutesParts } from './interfaces/i-sign-in-routes-parts.js';
 import type { IStatusServerModule } from './interfaces/i-status-server-module.js';
 import type { IStatusServerModuleParts } from './interfaces/i-status-server-module-parts.js';
 import type { ITeamAlertOptions } from './interfaces/i-team-alert-options.js';
+import { createLinkedPageRoutes, createLinkedPageTools } from './linked-page-screens.module.js';
 import { createPeopleRoutes } from './people-screens.module.js';
 import type { ITeamAlerter } from './ports/team-alerter.port.js';
 import { AccessGuardService } from './services/access-guard.service.js';
@@ -56,8 +59,17 @@ import { SlackTeamAlerter } from './services/slack.team-alerter.js';
 import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
 import { TeamImageService } from './services/team-image.service.js';
+import { TellChoiceService } from './services/tell-choice.service.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
+import { createSubscriberHandler } from './subscriber-port.module.js';
+import { createStatuspageImportTools } from './statuspage-import-tools.module.js';
+import {
+  createSubscriberScreenRoutes,
+  createSubscriberHostTools,
+} from './subscriber-screens.module.js';
+import { createTemplateRoutes } from './template-screens.module.js';
+import { createSendSwitch, createTestEmailRoutes } from './test-email.module.js';
 import { createTickLoop } from './tick.module.js';
 
 /** @returns the channels that are on: email only when mail can be sent at all. */
@@ -81,12 +93,13 @@ function createTeamAlertService(options: ITeamAlertOptions, clock: IClock): Team
   );
 }
 
-/** @returns what the screens of the components work with. */
+/** @returns what the screens of the components work with, and what finds and adds the pages of the status hub. */
 function createComponentTools(
   { statusModule, clock, random }: IStatusServerModuleParts,
-  { store, publicUrl, monitorHistory }: IAdminHandlerOptions,
+  options: IAdminHandlerOptions,
   shell: AdminShellService,
-): IComponentScreenTools {
+): IComponentScreenTools & ILinkedPageTools {
+  const { store, publicUrl, monitorHistory } = options;
   const content = statusModule.createContentServices(store);
   const pages = new AdminPageService(store.reader, shell, publicUrl);
   return {
@@ -102,19 +115,25 @@ function createComponentTools(
     forms: new AdminFormService(),
     changeForms: new ChangeFormService(random),
     setbacks: new ChangeSetbackService(store.reader),
+    tells: new TellChoiceService(store.reader, createSendSwitch(options)),
     clock,
+    ...createLinkedPageTools(options, content, clock),
   };
 }
 
-/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings. */
+/** @returns Home with the change log, and the screens that change what is on the page: its set-up, its components, its incidents, its look and settings, its mail. */
 function createContentRoutes(
-  { statusModule, clock, random, secretSource }: IStatusServerModuleParts,
-  { store, publicUrl, publishTarget, reportFailure, ...host }: IAdminHandlerOptions,
+  parts: IStatusServerModuleParts,
+  options: IAdminHandlerOptions,
   tools: IIncidentScreenParts &
     Pick<ISetUpScreenParts, 'shell'> &
     IComponentScreenTools &
-    Pick<IHomeScreenParts, 'lastBackup'>,
+    Pick<IHomeScreenParts, 'lastBackup'> &
+    ILinkedPageTools,
 ): readonly Route[] {
+  const { statusModule, clock, random, secretSource } = parts;
+  const { store, publicUrl, publishTarget, reportFailure, ...host } = options;
+  const sendSwitch = createSendSwitch(options);
   const { waitingSteps } = statusModule.createClockServices(store, host.catchUpGate);
   const dues = new DowntimeDueService(waitingSteps);
   const { pageSettings } = tools.content;
@@ -122,28 +141,58 @@ function createContentRoutes(
     ...tools,
     ...{ reader: store.reader, pageSettings, random, secretSource, publicUrl },
   });
+  const images = new TeamImageService(publishTarget);
   const { offParts = [], hasTeamAlerts = false, hasBackups = false } = host;
   return [
     ...createHomeRoutes({
       ...tools,
-      ...{ reader: store.reader, dues, offParts, hasTeamAlerts, hasBackups },
+      ...{ reader: store.reader, store, dues, offParts, hasTeamAlerts, hasBackups, sendSwitch },
       keys: new ApiKeyService(store, { clock, random, secretSource }),
       restoreMarks: new RestoreMarkService(store, clock, random),
       restoreCatchUp: host.restoreCatchUp ?? null,
     }),
     ...setUpScreen.buildRoutes(),
     ...createComponentRoutes(tools),
+    ...createLinkedPageRoutes({ ...tools, store, images, reportFailure }),
     ...createIncidentRoutes(tools),
+    ...createTemplateRoutes(tools),
     ...createDowntimeRoutes(tools, { dues, hasTeamAlerts }),
     ...createSettingsRoutes({
       ...tools,
       settings: pageSettings,
       previews: statusModule.createPagePreview(store),
-      images: new TeamImageService(publishTarget),
+      signUp: toSignUpSettings(options),
+      images,
       customTextDrafts: new CustomTextDraftService(publishTarget),
       reportFailure,
     }),
+    ...createSubscriberScreenRoutes(options, sendSwitch, tools, random),
+    ...createTestEmailRoutes(options, sendSwitch, tools, parts),
   ];
+}
+
+/** @returns what the commands on the host work with. None of it needs a running admin. */
+function createHostServices(
+  parts: IStatusServerModuleParts,
+): Pick<
+  IStatusServerModule,
+  | 'createBackupService'
+  | 'createDoctor'
+  | 'createExportService'
+  | 'createRestoreMarkService'
+  | 'createStatuspageImportTools'
+  | 'createSubscriberTools'
+> {
+  const { clock, random, secretSource } = parts;
+  return {
+    createDoctor: (options) => createDoctor(options, parts),
+    createExportService: ({ reader }) => new ExportService(reader),
+    createSubscriberTools: (store) =>
+      createSubscriberHostTools(store, { clock, random, secretSource }),
+    createStatuspageImportTools: (options) => createStatuspageImportTools(options, parts),
+    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
+    createBackupService: (options) => createBackupService(options, clock),
+  };
 }
 
 /**
@@ -165,10 +214,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
     new SignInLinkService(store, createMembers(store), parts);
   return {
     createSignInLinkService,
-    createDoctor: (options) => createDoctor(options, parts),
-    createExportService: ({ reader }) => new ExportService(reader),
-    createRestoreMarkService: (store) => new RestoreMarkService(store, clock, random),
-    createBackupService: (options) => createBackupService(options, clock),
+    ...createHostServices(parts),
     createAdminHandler: async (options): Promise<RequestHandlerService> => {
       const assets = await AdminAssetService.create();
       const { store, adminUrl, publicUrl, publishTarget } = options;
@@ -202,7 +248,10 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
         ...new SignInRoutesService(signInParts).buildRoutes(),
         ...signInScreen.buildRoutes(),
         ...peopleRoutes,
-        ...createContentRoutes(parts, options, { ...tools, members, shell, lastBackup }),
+        ...createContentRoutes(parts, options, {
+          ...{ ...tools, members, shell, lastBackup, reader: store.reader },
+        }),
+        ...(await createImportRoutes(options, { ...tools, shell }, parts)),
         ...createApiRoutes(parts, options, tools),
         ...createApiScreenRoutes(tools.pages, adminUrl),
         ...createDoctorRoutes(store, options.doctor, parts),
@@ -210,6 +259,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const refusals = new RefusalPageService({ shell, forms, sessions, publicUrl, brands });
       return new RequestHandlerService(table, guard, refusals, options);
     },
+    createSubscriberHandler: (options) => createSubscriberHandler(options, health, parts),
     createTeamAlertService: (options) => createTeamAlertService(options, clock),
     createTickLoop: (options) => createTickLoop(options, health, lastBackup, parts),
   };
