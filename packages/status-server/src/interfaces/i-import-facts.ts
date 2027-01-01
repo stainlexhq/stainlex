@@ -20,6 +20,8 @@ export interface IImportEventFacts {
   maintenanceCount: number;
   /** Maintenances that have not begun. */
   plannedCount: number;
+  /** Those of them that start by themselves at their time. The others wait for somebody. */
+  selfStartingCount: number;
   /** Maintenances that are going on. */
   runningCount: number;
   /** Postmortems that readers see. */
