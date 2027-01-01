@@ -30,7 +30,7 @@ Letters: **E** `test/e2e/`, **R** `packages/release/src/services/`, **M** `packa
 | 6 | **The compile check of a broken Python SDK had never run end to end.** The case of `m6-f41-readers` skips without a pyright in one certain Python, and nothing installs it, on GitHub either | `m6-f41-breaking-python-go` runs it with the seeded pyright |
 | 7 | The CLI's publish workflow could not be started by hand, as F39 asks of each | It can, on a version's tag alone |
 | 8 | `publish.pypi.package_name` raised `Config/NotYetHonoured` and was not read, though the key map says it is a rename | Read where `project_name` is absent, with Stainless's own Warning `Python/PyPiPackageNameDeprecated` |
-| 9 | `stainlex diff` printed nothing of a changed timeout or retry default. Only its JSON and the preview comment had it | One line: `changed default client.timeoutMs: 60000 to 30000` |
+| 9 | A changed timeout or retry default was missing from `stainlex diff` and from the release PR, and the preview comment gave no values | One line in all three: `changed default client.timeoutMs: 60000 to 30000` ([D273](../../06-decisions/decision-log-phase-2-close.md)) |
 
 ## 2. JSR
 
@@ -86,9 +86,9 @@ Since 2027-01-01 acceptance 1 to 5 run on Python and Go as well: E `m6-f41-break
 | The baseline: the tag, else the release branch | `packages/repo` `git-repository.service.spec.ts`: `takes the breaking-change-baseline tag before a newer release branch` | Proved |
 | The compile check of each language | S `baseline-compile-check.service.spec.ts`; E as acceptance 1 | Proved. Python is checked by pyright alone: mypy leaves the tests out in Stainless's SDKs as in ours |
 | The surface diff and its verdicts | S `surface-diff.service.spec.ts`, `*.compatibility-rules.spec.ts`, `position-policy.spec.ts`; E `m18-breaking-parity` | Proved |
-| A changed default | C `cli-program.diff.spec.ts`: `names a changed default, which the surface cannot show, and does not fail for it` | Named, but not judged a break (§6) |
+| A changed default, named and no break (D273) | C `cli-program.diff.spec.ts`: `names a changed default, which the surface cannot show, and does not fail for it`; X `preview-comment-renderer.service.spec.ts`: `shows a changed default on its own line, with both values`; R `release-pull-request.service.spec.ts`: `lists a changed default on its own line, summed up over the commits, and never raises the version for it` | Proved |
 | The preview comment, the release PR, `stainlex diff` | X `preview-comment-renderer.service.spec.ts`; acceptance 3; acceptance 4 | Proved |
-| The generated workflow | A, as above; E `m6-f41-breaking-python-go`: `the script of the generated workflow fails on the renamed model and passes on the added parameter` | Its script is proved in the three languages, with a stand-in for Rye. The workflow is GitHub's (§6) |
+| The generated workflow | A, as above; E `m6-f41-breaking-python-go`: `the script of the generated workflow, with nothing of GitHub, fails on the renamed model and passes on the added parameter` | Its script is proved in the three languages with no `GITHUB_` variable set, with a stand-in for Rye. The workflow around it is GitHub's (D273) |
 
 ## 5. Does each test fail when the behaviour breaks?
 
@@ -120,13 +120,13 @@ back after each.
 
 Not broken on purpose: F41-4, which compares the bytes of two runs with a committed file.
 
-## 6. Not proved, and not decided
+## 6. Not proved
 
 - **No real registry was asked.** That npm, PyPI, JSR, Docker Hub and Homebrew behave as the stand-ins do is not shown here, nor is the
   exchange of an OIDC token with any of them. JSR's OIDC also asks Sigstore, so its stand-in does not serve it.
-- **A changed default is not a break.** F41 lists "default behaviour changed" among the changes to classify. Stainlex names a changed
-  timeout or retry default and gives it no verdict ([M6 design §3.1](m6-design-v1.md)), because the code of the users still compiles.
-- **"Any forge".** The script needs git, one commit and the SDK's own tools, and the test runs it with nothing of GitHub. The workflow file
-  around it is for GitHub alone: SDK repositories on GitLab were left for later ([M6 design §5](m6-design-v1.md)).
+- **GitLab.** The [guide](../../../docs/cli/guides/breaking-changes-in-ci.md) has a job for GitLab CI that calls the same script. It was not run on
+  GitLab.
+- **The release PR knows a changed default only from the commit's message.** A person who rewrites that message in the preview comment
+  can take the line away.
 - **Java, Kotlin, Ruby, PHP, C#, Terraform and SQL** have no target yet, and the Studio (F43) is not built. Ruling M74 gives those lines to
   their own pages.
