@@ -286,14 +286,14 @@ fetching ${handle.origin}/signed/${pinned?.asset ?? ''}
   });
 });
 
-/** The real `process.platform` and `process.arch`, which a spec replaces to be a macOS machine. */
+/** The real `process.platform` and `process.arch`, which a spec replaces to be another machine. */
 const realPlatform = process.platform;
 const realArch = process.arch;
 
-/** Makes the next commands see a macOS arm64 machine, so `linux-x64` is a foreign platform on any CI host. */
-function runOnMacOs(): void {
-  Object.defineProperty(process, 'platform', { value: 'darwin' });
-  Object.defineProperty(process, 'arch', { value: 'arm64' });
+/** Makes the next commands see another machine than `linux-x64`, which is then a foreign platform on any CI host. */
+function runOnMachine(platform: string, arch: string): void {
+  Object.defineProperty(process, 'platform', { value: platform });
+  Object.defineProperty(process, 'arch', { value: arch });
   cleanups.push(() => {
     Object.defineProperty(process, 'platform', { value: realPlatform });
     Object.defineProperty(process, 'arch', { value: realArch });
@@ -303,7 +303,7 @@ function runOnMacOs(): void {
 
 describe('stainlex monitor setup --platform (R-21, task 1116)', () => {
   it('downloads only the linux-x64 binary with --platform linux-x64', async () => {
-    runOnMacOs();
+    runOnMachine('darwin', 'arm64');
     const requests: IDenoSetupRequest[] = [];
     const lambdaOutcome: IDenoSetupOutcome = {
       fetchedUrls: [zipUrl],
@@ -361,7 +361,7 @@ describe('stainlex monitor setup --platform (R-21, task 1116)', () => {
   });
 
   it('fetches nothing for this machine when the foreign binary is refused', async () => {
-    runOnMacOs();
+    runOnMachine('darwin', 'arm64');
     const requests: IDenoSetupRequest[] = [];
     const refused: IDenoSetupOutcome = {
       ...setUpOutcome,
@@ -382,6 +382,37 @@ describe('stainlex monitor setup --platform (R-21, task 1116)', () => {
 
     expect(exitCode).toBe(ExitCode.failed);
     expect(requests).toHaveLength(1);
+  });
+
+  it('still fails on a machine with no pinned Deno, whatever --platform names (docs/cli/troubleshooting.md)', async () => {
+    runOnMachine('freebsd', 'x64');
+    const core = createFakeCore((request) =>
+      Promise.resolve({
+        ...setUpOutcome,
+        fetchedUrls: [],
+        diagnostics: request.isBinaryOnly
+          ? []
+          : [
+              {
+                code: 'Monitor/DenoPlatformUnsupported',
+                severity: DiagnosticSeverity.error,
+                message: `not pinned for ${request.platform}-${request.arch}`,
+                location: { spec: null, config: null, surface: null },
+                target: null,
+                fix: null,
+              },
+            ],
+      }),
+    );
+
+    const { exitCode, stdout } = await runWithCore([], core, new CapturingReporter(), [
+      '--platform',
+      'linux-x64',
+    ]);
+
+    expect(exitCode).toBe(ExitCode.failed);
+    expect(stdout).toContain('Monitor/DenoPlatformUnsupported');
+    expect(stdout).toContain('not pinned for freebsd-x64');
   });
 
   it('refuses --platform linux-arm64', async () => {
