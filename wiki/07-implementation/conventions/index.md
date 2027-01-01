@@ -14,6 +14,7 @@ not the SDKs it writes.
 | [Code conventions v1](code-conventions-v1.md) | The two kinds of TypeScript in the repo (generator source versus SDK runtime files, which are exempt), file placement by suffix, the size and complexity budget, the strict type rules, errors versus diagnostics, formatting, comments, tests, supply chain, and the gates. |
 | [Naming conventions v1](naming-conventions-v1.md) | The naming test, under-naming and over-naming, plain words (SDK model, target writer), verb prefixes, exempt abbreviations, one word per concept, and casing. |
 | [The src/test-support/ folder (note, v1)](test-support-folder-note-v1.md) | 2026-11-10: a target's `src/test-support/` holds only `*.spec-support.ts` files, is never imported by production code, and is the one way an artefacts spec reaches a target. Adds a row to §1 of code conventions v1. |
+| [Explanations of diagnostics v1](diagnostic-explanations-v1.md) | How to write the page of a diagnostic code: the format of `packages/diagnostics/explanations/`, the spec that runs its examples, and the tone. |
 
 ## Phase 2 standards
 

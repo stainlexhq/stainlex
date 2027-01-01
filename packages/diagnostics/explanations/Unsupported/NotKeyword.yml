@@ -1,0 +1,87 @@
+whatHappened: >-
+  A schema in your OpenAPI file uses `not` in a form that stainlex does not apply when it makes up
+  values for the tests of your SDK. The SDK itself is built as if the `not` were not there.
+causes:
+  - >-
+    `not` forbids certain values, for example `not: { enum: [admin] }` or `not: { pattern: '^test' }`.
+  - >-
+    `not` forbids two fields together, but is written with `allOf`, as in the example below. stainlex
+    reads this rule only as `not: { required: [email, phone] }`.
+  - >-
+    `not` holds several rules in a `oneOf`. An `anyOf` works, when each entry is such a `required` list.
+  - >-
+    `not: { required: [...] }` has another key beside it. Only `type: object`, `properties`, `title` and
+    `description` may stand there.
+  - >-
+    `not` has no `required` list at all, for example `not: {}` or `not: { type: 'null' }`.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /owners:
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        email: { type: string }
+                        phone: { type: string }
+                      not:
+                        allOf:
+                          - required: [email]
+                          - required: [phone]
+              responses:
+                '204': { description: Created. }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          owners:
+            methods:
+              create: post /owners
+        targets:
+          typescript:
+            package_name: pet-store
+  message: >-
+    The schema uses a `not` that is not `{required: [...]}`, so stainlex does not apply it to generated
+    test values, which may then match it.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /owners:
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        email: { type: string }
+                        phone: { type: string }
+                      not:
+                        required: [email, phone]
+              responses:
+                '204': { description: Created. }
+ignoring: >-
+  Often, yes. It is a warning, and the types and methods of the SDK are the same with and without the
+  `not`. What can go wrong is a generated test: it may send a value that your API forbids, and a mock
+  server that checks requests against the OpenAPI file can refuse it. If your tests pass, you can ignore
+  the code. Keep the `not` in the OpenAPI file when it is true for your API. Where you can say the same
+  without it, do that: list the allowed values with `enum`, or write a `pattern`.
+related:
+  Unsupported/PropertyNames: >-
+    The same kind of warning for another keyword, `propertyNames`. It has no form that stainlex applies.
+  Schema/SiblingKeywordNotApplied: >-
+    A keyword beside an `allOf` does not fit the type it is added to.
