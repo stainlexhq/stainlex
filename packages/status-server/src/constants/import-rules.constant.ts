@@ -15,6 +15,11 @@ export const importRules = {
   eventBatchSize: 50,
   /** How old what was read before a stop may be to be used by the next reading. */
   staleAfterMs: 3_600_000,
+  /**
+   * The most pages of one list, which are a million rows. The largest plan has 25,000 subscribers, 250 pages (raw 15 §1.2), and at the pace
+   * of an import so many pages take three hours.
+   */
+  listPagesAtMost: 10_000,
   /** How long the key waits in memory until somebody has said which page of the account it is. */
   choiceWaitMs: 600_000,
   /** How often it is looked whether whoever gave the key is still signed in. */

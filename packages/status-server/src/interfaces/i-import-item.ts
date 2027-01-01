@@ -24,6 +24,8 @@ export interface IImportListProgress {
   nextPage: number;
   /** Whether Statuspage does not give this list to this key or this plan (403). Then nothing of it is there. */
   isRefused: boolean;
+  /** The sorted ids of the last page that came, as JSON. An import that an earlier release began has none. */
+  lastIds?: string;
 }
 
 /** The downtime of a component over whole days of the page's zone. */
