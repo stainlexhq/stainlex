@@ -182,4 +182,20 @@ describe('SourceApiClient (F50, task 1801)', () => {
     const [first = 0, second = 0] = requestTimes;
     expect(second - first).toBe(240_000);
   });
+
+  it('stops when a list has no end, since it gives the same page again and again', async () => {
+    const rows = [{ id: 'component001' }, { id: 'component002' }];
+    answerAlways({ status: 200, body: rows });
+    const client = createClient();
+
+    expect((await client.read('/list?per_page=2&page=1')).document).toEqual(rows);
+    await expect(client.read('/list?per_page=2&page=2')).rejects.toMatchObject({
+      problem: SourceProblem.answerUnknown,
+    });
+    // Another list may have the same rows, and the end of one is as empty as that of another.
+    expect((await client.read('/other?per_page=2&page=1')).document).toEqual(rows);
+    answerAlways({ status: 200, body: [] });
+    await client.read('/list?per_page=2&page=3');
+    expect((await client.read('/list?per_page=2&page=4')).document).toEqual([]);
+  });
 });

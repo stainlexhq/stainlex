@@ -587,4 +587,17 @@ describe('InstatusSourceReader: what it cannot read (F50, task 1908)', () => {
 
     expect(JSON.stringify(await world.readRows())).not.toContain('secret');
   });
+
+  it('comes to an end when a list has none', async () => {
+    world.instatus.answerFirst = (path): IStandInAnswer | null => {
+      // So that the test ends without the rule too.
+      if (world.instatus.paths.length > 40) return { status: 401, body: {} };
+      return path.includes('/incidents?')
+        ? { status: 200, body: world.instatus.account.incidents }
+        : null;
+    };
+
+    expect((await readFailure()).problem).toBe(SourceProblem.answerUnknown);
+    expect(world.instatus.paths.length).toBeLessThan(20);
+  });
 });

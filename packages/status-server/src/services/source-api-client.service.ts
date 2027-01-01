@@ -4,11 +4,13 @@ import type { ImportSource } from '../enums/import-source.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
 import type { JsonValue } from '../interfaces/i-json-value.js';
+import type { IListPage } from '../interfaces/i-list-page.js';
 import type { ISourceApi } from '../interfaces/i-source-api.js';
 import type {
   ISourceAnswer,
   ISourceApiClientParts,
 } from '../interfaces/i-source-api-client-parts.js';
+import { isRepeatedPage, readListPage } from './list-page.function.js';
 import { resolveBusyWaitMs, resolveSpentWaitMs } from './source-wait.function.js';
 
 /** The longest of one wait. A longer one is several, so that a lease, which lasts two minutes, is renewed in between. */
@@ -29,6 +31,8 @@ const unauthorizedStatus = 401;
  * **It waits as long as the service says** (`Retry-After`, else `RateLimit-Reset`), but never longer than ten minutes: then it asks
  * again, and after the fifth time it stops with a sentence that says so. A service that says that no request remains is not asked
  * before it takes one again.
+ *
+ * **A list that gives the same page under the next number has no end,** and every list is read until an empty page. So that stops it too.
  */
 export class SourceApiClient {
   /** Before then nothing is asked. */
@@ -36,6 +40,9 @@ export class SourceApiClient {
 
   /** How long that was when it was settled. */
   private waitMs = 0;
+
+  /** The last page of a list that came. */
+  private lastPage: IListPage | null = null;
 
   /** @param parts - the service, its key, and what the client works with. */
   constructor(private readonly parts: ISourceApiClientParts) {
@@ -55,7 +62,7 @@ export class SourceApiClient {
     for (let tryNumber = 1; ; tryNumber += 1) {
       const exchange = await this.request(path);
       const trouble = findPassingTrouble(this.parts.api, exchange);
-      if (trouble === null) return toAnswer(source, path, exchange);
+      if (trouble === null) return this.takeAnswer(path, toAnswer(source, path, exchange));
       if (tryNumber === triesAtMost) {
         throw new SourceUnreadableException(source, trouble, path, exchange.status);
       }
@@ -87,11 +94,30 @@ export class SourceApiClient {
   holdBack(retryAfter: string | null): void {
     const { failureWaitMs, intervalMs } = this.parts.api;
     const headers = new Map(retryAfter === null ? [] : [['retry-after', retryAfter]]);
-    this.waitFrom(Math.max(resolveBusyWaitMs(Object.fromEntries(headers), this.nowMs, failureWaitMs), intervalMs));
+    this.waitFrom(
+      Math.max(
+        resolveBusyWaitMs(Object.fromEntries(headers), this.nowMs, failureWaitMs),
+        intervalMs,
+      ),
+    );
   }
 
   private get nowMs(): number {
     return this.parts.clock.now().getTime();
+  }
+
+  /** Makes sure that a list goes on. @returns the answer. */
+  private takeAnswer(path: string, answer: ISourceAnswer): ISourceAnswer {
+    const page = readListPage(path, answer.document);
+    if (isRepeatedPage(this.lastPage, page)) {
+      const { answerUnknown } = SourceProblem;
+      throw new SourceUnreadableException(
+        this.parts.api.source,
+        ...([answerUnknown, path, answer.status] as const),
+      );
+    }
+    this.lastPage = page ?? this.lastPage;
+    return answer;
   }
 
   /** Settles that nothing is asked for some time from now. */
