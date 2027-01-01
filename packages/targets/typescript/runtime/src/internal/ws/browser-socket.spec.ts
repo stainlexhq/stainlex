@@ -69,6 +69,17 @@ describe('openBrowserSocket', () => {
     expect(listeners.onClose).toHaveBeenCalledWith(1006, '');
   });
 
+  it('reports a close event of code 0, as Deno gives after a dropped connection, as 1006', () => {
+    vi.stubGlobal('WebSocket', FakeBrowserWebSocket);
+    const listeners = recordListeners();
+    openBrowserSocket(new URL('ws://localhost/'), listeners);
+    const built = FakeBrowserWebSocket.built[FakeBrowserWebSocket.built.length - 1];
+
+    built?.fire('close', { code: 0, reason: '' });
+
+    expect(listeners.onClose).toHaveBeenCalledWith(1006, '');
+  });
+
   it('throws when the runtime has no global WebSocket', () => {
     vi.stubGlobal('WebSocket', undefined);
 

@@ -345,7 +345,8 @@ reconnect row is phase 3); see the [main page](f21-typescript.md).
   | no server listening | 1006 | **0** |
   | an empty close frame | 1005 | 1005 |
 
-- **Proof with the scenario.** On Deno, unchanged: `f14-websocket-browser-exchange` passes and `-reconnect` fails as above. With
-  `listeners.onClose(event.code || 1006, event.reason)` in `internal/ws/browser-socket.ts`, both pass on Deno and on Node 24. The line was put
-  back: it changes a file shipped to users, which is the user's call.
-- **Effect on users.** On Deno the browser class never reconnects after a dropped connection, whatever `reconnect` says.
+- **Mended in our adapter.** `internal/ws/browser-socket.ts` reads the code 0 as 1006; no socket closes with 0. Without it, on Deno,
+  `f14-websocket-browser-exchange` passes and `-reconnect` fails as above, and a dropped connection is never opened again. With it, both
+  pass on Deno 2.9.8 and Node 24. The unit test `reports a close event of code 0 … as 1006` (`browser-socket.spec.ts`) fails
+  without the line on any runtime.
+- **The full Deno row** (Deno 2.9.8, Windows, 2027-01-01, 14 minutes): 142 passed, 0 failed, 16 excepted.
