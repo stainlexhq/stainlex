@@ -285,7 +285,7 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 - **Failing tests first.** `it('runs every command of the guide')`, beside `test/e2e/f50-guides-statuspage.e2e.spec.ts`.
 
 - **Written 2026-12-31:** the guide [Move from Instatus](../../../docs/cli/quickstarts/migrate-from-instatus.md), the lines in the other guides, and [raw 22](../../99-method/raw/22-instatus-import-answers-3.md).
-  Not yet: `it('runs every command of the guide')`, and the texts for the website. `docs/cli/whats-new-next.md` gets the number of the release as its name once there is one.
+  Compared with the finished import on 2027-01-01, and `it('runs every command of the guide')` is in `test/e2e/f50-guides-instatus.e2e.spec.ts`. The texts for the website are apart. `docs/cli/whats-new-next.md` gets the number of the release as its name once there is one.
 
 ### Task 1912: the real import (S, gate)
 - **Goal.** What only a real account proves (§7). **Depends on.** 1905, 1911, and a clear review of 1906 to 1910.

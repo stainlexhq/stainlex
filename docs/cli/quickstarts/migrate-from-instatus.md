@@ -40,6 +40,7 @@ You set up a new page beside the old one, import into it, compare the two, and p
 | Postmortems whose text is not on your public page, such as drafts | The names of the incidents. Copy the text if you want it |
 | Maintenances that your public page does not show, those that were called off, and those that could not be read there | Their names |
 | General notices | Their names. Open an incident if readers still have to know |
+| Text inside an update that your page hides, such as a comment in the HTML | Nothing. The rest of the update comes over |
 | Your own CSS and HTML, and translations | Which there are. Write CSS and HTML anew under **Look and settings** |
 | Time zone, headline, description and search setting | Instatus does not give them. Set them here |
 | Your team, sign-in, integrations and analytics | They are not read |
@@ -48,7 +49,7 @@ You set up a new page beside the old one, import into it, compare the two, and p
 
 **A cache can be late.** Instatus lets its public list of components be kept for up to three minutes. If you hide a component there, wait five minutes before you import. A component that recovered within those minutes can come over as down: its next change, or the next import, corrects that.
 
-What is here from an earlier import and cannot be found on the public page any more stays as it is. The report names it. Delete it here if nobody should see it.
+**What came over before is not taken back.** If you hide something at Instatus after an import, it stays here, and readers see it. The report names such components, postmortems and maintenances. It does not name an incident that you made private since. Delete here what nobody should see.
 
 ## Before you start
 
@@ -103,15 +104,19 @@ You get one report with three parts, on the screen and in the terminal: what com
 
 ### How long the reading takes
 
-For most of what the import reads, Instatus takes 100 requests in 5 minutes. So the import asks about once in three seconds. One request gives up to 100 incidents, outages or subscribers. But each past maintenance and each postmortem takes a request of its own, to your public page.
+For most of what the import reads, Instatus takes 100 requests in 5 minutes. So the import asks about once in three seconds. One request gives up to 100 incidents, outages or subscribers. But each past maintenance and each incident with a postmortem takes a request of its own, to your public page.
 
 | An example | Requests | Time |
 |---|---|---|
-| 300 past maintenances | 300 | about 15 minutes |
+| 300 past maintenances | 303 | about 17 minutes |
 | 10 postmortems | 10 | half a minute |
-| 25,000 subscribers | 250 | about 13 minutes |
+| 25,000 subscribers | 251 | about 13 minutes |
+
+**Once your domain leads to the new page,** maintenances and postmortems take twice as long: the import asks at your domain first, and then at `<your name>.instatus.com`. When somebody of an earlier import is missing in the list of subscribers, that list is read twice.
 
 You can close the window: the reading goes on without it. If it stops, give the key again, and it goes on from there. What is older than an hour is read again.
+
+**If Instatus gives a list without an end,** the import notices. Without templates, notices, metrics or subscribers it goes on, and the report says so. For any other list it stops. Start it again in an hour.
 
 ### The one question
 
@@ -137,6 +142,7 @@ $ docker compose exec -e INSTATUS_API_KEY status stainlex status import instatus
 - **Nobody is told:** no status update about old incidents, and none about planned downtime that came over. For downtime to come, switch its emails on yourself.
 - **The page is published once your incidents are here,** so that it does not look well during an outage.
 - **If it stops in the middle,** nothing is lost. Press **Go on** on the screen, or run the command again. Do not wait long: after ten minutes, or twenty while the import is at work again, the page is published as it is, and incidents may be missing. The admin's first screen says so.
+- **If you stopped an import of another page before this one,** the result names what that one left here. Delete it if it does not belong on this page.
 
 **Then set the time zone** under **Look and settings**. Instatus does not give it, and a new page begins in UTC. Import again after that: the uptime of each day is worked out anew.
 
@@ -173,7 +179,7 @@ Then change what you like. A later import never touches what you changed.
 
 **On the day:**
 
-1. **Import once more,** on the screen or with the same command. Do it before you change the DNS. It adds what is new at Instatus, refreshes what you have not changed here, and takes out who has left there since the last import. If new people signed up there, the question comes again, for them alone.
+1. **Import once more,** on the screen or with the same command. Do it before you change the DNS: it is faster then. It adds what is new at Instatus, refreshes what you have not changed here, and takes out who has left there since the last import. If new people signed up there, the question comes again, for them alone.
 
    ```sh
    $ docker compose exec -e INSTATUS_API_KEY status stainlex status import instatus --old-subscribers ask
@@ -213,8 +219,8 @@ An import after the first one compares the list at Instatus with the people whom
 
 **Any doubt keeps everybody.** Nobody is taken out, and the report says why, when:
 
-- the key may not read the list, or the list has a form that this release does not know;
-- the list is empty, was not read twice to its end, or changed while it was read;
+- the key may not read the list, Instatus fails again and again when it is asked for it, or the list has no end or a form that this release does not know;
+- the list is empty, was not read twice to its end, or its order changed while it was read;
 - the people here came from another page at Instatus;
 - more than three people are missing, and they are more than a quarter of those who came from there.
 

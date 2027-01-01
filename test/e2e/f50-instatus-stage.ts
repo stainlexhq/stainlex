@@ -40,7 +40,7 @@ export const strayCall = 'A call that leaves this machine';
  * `fetch`, as for Statuspage. For the public page it answers in place of the DNS with a public address, and changes where the
  * connection ends. So every check of the guarded fetch runs, and so does the one of the certificate. Any other host is refused.
  */
-const preload = `import { Resolver } from 'node:dns/promises';
+export const instatusPreload = `import { Resolver } from 'node:dns/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import tls from 'node:tls';
 
@@ -134,7 +134,7 @@ export class InstatusStage extends ImportServer {
       publicPage.open(),
     ]);
     const served = await serveForImport({
-      preload,
+      preload: instatusPreload,
       files: { 'hosts.pem': `${instatusTestCertificate}${testOnlySmtpCertificate}` },
       environment: {
         INSTATUS_STAND_IN: instatus.localOrigin,
