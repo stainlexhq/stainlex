@@ -80,14 +80,14 @@ On 2026-12-08, at the end of phase 2, it was 24 of 46 done and 8 in use.
 - **Evidence** ([parity report v2](../07-implementation/phase-2/parity-report-v2.md)):
   - hypeman-ts: check 1 at 0 failures.
   - lumaai-python: `[0, 10, 0]`, the 10 rows being a measured runtime-version difference (D109).
-  - hypeman-go: `[0, 0, 1]`.
+  - hypeman-go: checks 1 and 2 at 0. Its mock tests ship skipped; switched on, no request differs (2027-01-01).
   - Language-neutral conformance scenarios run against every target's runtime: 122 at the end of phase 2, over 150 today.
   - Runtime matrix: Node 24 and 22 pass 122/122, Node 20 120/122 (the D115 floor); Python 3.9 and 3.14 × Pydantic
     v1 and v2; Go 1.22 and 1.27 × both surfaces.
 - **Against the field.** No alternative publishes a parity check against Stainless's own output. Ferrule diffs the
   public API against the last Stainless release, for Python only.
-- **Limit.** Success metric M4 (three zero-difference reference SDKs per language) is not met (D121). hypeman-ts's 73
-  check 2 rows (D124) and the wire part of check 3 (D108) are phase 3.
+- **Limit.** Success metric M4 (three zero-difference reference SDKs per language) is not met (D121). hypeman-ts's 61
+  check 2 rows (D124) are open ([F46](../02-spec/f46-stainless-migration.md)).
 
 ### 4. The SDKs you generate are yours
 

@@ -10,7 +10,7 @@ sources:
 This is the continuation of [output parity](output-parity.md), whose page budget is full. It holds the dated appends
 to that page's §8 (Acceptance). The criteria are unchanged. Differences are written `[check 1, check 2, check 3]`,
 a count of failures per check. Everything here is as of e05a2e37 (2026-12-06), from
-`test/parity/*-parity-expectations.ts`.
+`test/parity/*-parity-expectations.ts`, except the last note, which has the numbers of 2027-01-01.
 
 ---
 
@@ -69,3 +69,25 @@ because only Anthropic's private config can trigger them. The last fix row, hype
 
 **Where each count came from.** `m7-parity.spec.ts` runs the fixture matrix, and the three
 `*-parity-expectations.ts` files pin each verdict, so a count that moves fails the spec until the file is updated.
+
+## Note (2027-01-01, F46): the fixtures as measured today
+
+From GitHub's Parity job at `6fa38e6b9`. It replaces the verdict column of the table above; the criteria are unchanged.
+
+| Language | Fixture (tier) | Verdict | Open |
+|---|---|---|---|
+| TypeScript | hypeman-ts (A) | `[0, 61, 1]`. Its skipped mock tests, switched on apart: 81 requests, 8 differ | 61 rows (D124). The 8 were `Accept` on a `DELETE` that returns nothing, mended since ([F21](../02-spec/f21-typescript.md)), to be measured again |
+| TypeScript | isaacus-ts (A) | builds | Not measured yet; the next run prints it |
+| TypeScript | grid (A) | refused: 1 `Config/NotYetHonoured`, 1 `Pagination/MissingProperty`, 45 `Unsupported/NotYetWritten` | D107 |
+| TypeScript | anthropic-ts (B) | `[39, 1960, 0]` | D111 |
+| Python | lumaai-python (A) | `[0, 10, 0]` | Accepted by D109 |
+| Python | honcho (A) | checks 1 and 3 at 0, check 2 fails | Check 2's count was not printed (91 before the surface reader was mended); the next run prints it |
+| Python | isaacus-py (A) | builds | Not measured yet; the next run prints it |
+| Python | onebusaway-python (C) | `[0, 0, 0]`, check 3 not run | None |
+| Python | anthropic-py (B) | `[48, 1102, 0]` | Differences remain |
+| Go | hypeman-go (A) | `[0, 0, 1]`. Its skipped mock tests, switched on apart: no request differs | The one row is the empty recording of the tests as shipped (D108) |
+| Go | onebusaway-go (C) | `[0, 0, 0]`, check 3 not run | None; its 7 rows were `interface{}` read as another type than `any` |
+| Go | anthropic-go (B) | refused, 71 `Unsupported/NotYetWritten` | D112 |
+
+**Criterion 1 (metric M4) is still not met.** How many SDKs Go needs, and whether check 1 alone counts, are open questions for the
+owner ([F46](../02-spec/f46-stainless-migration.md), the note of this date).
