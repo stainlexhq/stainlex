@@ -47,13 +47,17 @@ function showKeyHints(): void {
     const hint = document.createElement('span');
     hint.className = 'key-hint';
     hint.textContent = ` ${isApple ? keyHintWords.apple : keyHintWords.others}`;
-    form.querySelector('.form-send > p')?.append(hint);
+    form.querySelector('.form-send > p, .form-send-text > p')?.append(hint);
   }
 }
 
-/** Marks the pressed button until the answer comes. A form that is sent twice counts once, so it need not be locked. */
-function markBusy({ submitter, defaultPrevented }: SubmitEvent): void {
-  if (!defaultPrevented) {
+/**
+ * Marks the pressed button until the answer comes. A form that is sent twice counts once, so it need not be locked. After a
+ * download the screen stays, and nothing would take the mark away.
+ */
+function markBusy({ defaultPrevented, submitter, target }: SubmitEvent): void {
+  const isDownload = target instanceof HTMLFormElement && 'download' in target.dataset;
+  if (!defaultPrevented && !isDownload) {
     submitter?.setAttribute('aria-busy', 'true');
   }
 }

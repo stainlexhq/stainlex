@@ -10,6 +10,7 @@ import type { IStatusReader } from './ports/status-reader.port.js';
 import { createEmergencyIntake } from './status-intake.module.js';
 import { CarriedFileService } from './services/carried-file.service.js';
 import { DatabaseStandingService } from './services/database-standing.service.js';
+import { LinkedPageStateService } from './services/linked-page-state.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { OldFileService } from './services/old-file.service.js';
 import { OldPageCopyService } from './services/old-page-copy.service.js';
@@ -65,6 +66,7 @@ export function createPublishPassServices(
   { clock, random }: IStatusModuleParts,
 ): IPublishPassServices {
   const { carriedFiles = {}, isNoted = true, settings, store, target } = pass;
+  const { isHeld = (): Promise<boolean> => Promise.resolve(false) } = pass;
   const { outsideWrites, reader } = store;
   const rows = new SiteRowsService(reader);
   const mapper = new SiteModelMapperService();
@@ -82,6 +84,7 @@ export function createPublishPassServices(
   const deletes = new PublishDeleteService(target, clock, new StoreSweepService(clock));
   return {
     ...sources,
+    isHeld,
     starts: new PublishStartService(sources, clock),
     mapper,
     plans,
@@ -147,10 +150,8 @@ function createSiteContentService(reader: IStatusReader, clock: IClock): SiteCon
     new UptimeDayService(),
     new UptimeService(),
   );
-  return new SiteContentService(
-    reader,
-    new SiteRowsService(reader),
-    figures,
-    new LocalTimeService(clock),
-  );
+  return new SiteContentService(reader, new SiteRowsService(reader), figures, {
+    localTimes: new LocalTimeService(clock),
+    linkedPageStates: new LinkedPageStateService(clock),
+  });
 }

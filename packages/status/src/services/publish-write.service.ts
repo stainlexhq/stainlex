@@ -11,8 +11,11 @@ import { resolvePublishHeaders } from './publish-headers.function.js';
 import { isHashedKey, readEmergencyId } from './publish-key.function.js';
 import { readOpenPass } from './publish-number.service.js';
 
-/** How many files are written at a time (F50, design part 3 §18). */
-const batchSize = 8;
+/**
+ * How many files are written at a time (F50, design part 3 §18). A store far away takes 0.4 s for each, and the first publishing of
+ * a large page has 3,000. The AWS SDK opens 50 connections at most.
+ */
+const writesAtOnce = 32;
 
 /** The stages in the order they are written. */
 export const stagesInOrder = [
@@ -55,22 +58,46 @@ export class PublishWriteService {
     const entityTags = new Map<string, string>();
     for (const stage of stagesInOrder) {
       const stageFiles = files.filter((file) => file.stage === stage);
-      for (let start = 0; start < stageFiles.length; start += batchSize) {
-        const batch = stageFiles.slice(start, start + batchSize);
-        const writes = batch.map(async (file) => {
-          const entityTag =
-            guard === null || isHashedKey(file.key)
-              ? await this.writeFile(file)
-              : await this.replaceFile(file, guard);
-          if (entityTag !== null) entityTags.set(file.key, entityTag);
-          return entityTag;
-        });
-        await Promise.allSettled(writes);
-        // All have ended; this throws the first failure.
-        if ((await Promise.all(writes)).includes(null)) return null;
-      }
+      const isWhole = await this.writeStage(stageFiles, async (file) => {
+        const entityTag =
+          guard === null || isHashedKey(file.key)
+            ? await this.writeFile(file)
+            : await this.replaceFile(file, guard);
+        if (entityTag !== null) entityTags.set(file.key, entityTag);
+        return entityTag !== null;
+      });
+      if (!isWhole) return null;
     }
     return entityTags;
+  }
+
+  /**
+   * Writes the files of one stage, the next one as soon as one is done. After a failure or a refusal none is begun.
+   *
+   * @param files - the files.
+   * @param write - writes one; false when the rest is in vain.
+   * @returns whether all were written; rejects with the first failure. By then no write is under way.
+   */
+  private async writeStage(
+    files: readonly IPlannedFile[],
+    write: (file: IPlannedFile) => Promise<boolean>,
+  ): Promise<boolean> {
+    const waiting = files.values();
+    let isStopped = false;
+    const writeWaiting = async (): Promise<boolean> => {
+      for (const file of waiting) {
+        const isWritten = await write(file).catch((error: unknown) => {
+          isStopped = true;
+          throw error;
+        });
+        if (!isWritten) isStopped = true;
+        if (isStopped) return isWritten;
+      }
+      return true;
+    };
+    const writers = Array.from({ length: writesAtOnce }, writeWaiting);
+    await Promise.allSettled(writers);
+    return (await Promise.all(writers)).every((isWritten) => isWritten);
   }
 
   /**

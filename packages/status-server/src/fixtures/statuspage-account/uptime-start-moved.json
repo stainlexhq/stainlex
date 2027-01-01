@@ -1,0 +1,17 @@
+{
+  "id": "component007",
+  "name": "Søk – 検索 🔎",
+  "range_start": "2026-12-30",
+  "range_end": "2026-12-30",
+  "uptime_percentage": 99.93,
+  "major_outage": 44,
+  "partial_outage": 47,
+  "related_events": [
+    {
+      "id": "incident0005"
+    }
+  ],
+  "warnings": [
+    "Start date was adjusted to the component’s start_date or to the component in the group with the earliest start_date. See range_start field in response for start date used."
+  ]
+}

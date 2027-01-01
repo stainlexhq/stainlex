@@ -2,11 +2,14 @@ import type { SchemaObject } from 'ajv';
 
 import { emergencyFileVersion } from '../constants/emergency-file-version.constant.js';
 import { publicIncidentStates } from '../constants/incident-moves.constant.js';
+import { newStatusIdPattern, statusIdPattern } from '../constants/status-id-pattern.constant.js';
 import { ComponentStatus } from '../enums/component-status.enum.js';
 import { EmergencyAction } from '../enums/emergency-action.enum.js';
+import { isOpeningAction } from '../services/emergency-fields.function.js';
 
 const textSchema: SchemaObject = { type: 'string' };
-const idSchema: SchemaObject = { type: 'string', pattern: '^[a-z0-9]{12}$' };
+const idSchema: SchemaObject = { type: 'string', pattern: `^${statusIdPattern}$` };
+const newIdSchema: SchemaObject = { type: 'string', pattern: newStatusIdPattern.source };
 const timeSchema: SchemaObject = {
   type: 'string',
   pattern: String.raw`^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$`,
@@ -76,15 +79,20 @@ const fieldsByAction: Readonly<Record<EmergencyAction, IActionFields>> = {
   },
 };
 
+/** @returns what the id of the incident must be in a file with one action: a new one is made here, and an old one may be imported. */
+function resolveIncidentIdSchema(action: EmergencyAction): SchemaObject {
+  if (action === EmergencyAction.setComponent) return { type: 'null' };
+  return isOpeningAction(action) ? newIdSchema : idSchema;
+}
+
 /** @returns what a file with one action must be like. */
 function buildActionRule(action: EmergencyAction): SchemaObject {
-  const isAboutComponent = action === EmergencyAction.setComponent;
   return {
     if: { type: 'object', required: ['action'], properties: { action: { const: action } } },
     then: {
       type: 'object',
       properties: {
-        incidentId: isAboutComponent ? { type: 'null' } : idSchema,
+        incidentId: resolveIncidentIdSchema(action),
         fields: { type: 'object', additionalProperties: false, ...fieldsByAction[action] },
       },
     },
@@ -104,7 +112,7 @@ export const emergencyFileSchema: SchemaObject = {
   required: ['schemaVersion', 'id', 'at', 'generator', 'pageId', 'incidentId', 'action', 'fields'],
   properties: {
     schemaVersion: { const: emergencyFileVersion },
-    id: idSchema,
+    id: newIdSchema,
     at: timeSchema,
     generator: textSchema,
     pageId: { type: 'string', minLength: 1 },

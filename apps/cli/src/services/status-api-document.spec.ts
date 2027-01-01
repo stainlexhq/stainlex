@@ -44,8 +44,8 @@ describe("the status page's OpenAPI document in stainlex (F50, task 1783)", () =
 
     expect([initCode, code]).toEqual([ExitCode.success, ExitCode.success]);
     expect(printed).not.toMatch(/^error /m);
-    // Of the document it says only which values Go's own tests cannot send yet; all else is about the config.
+    // It says nothing about the document: whatever it says is about the config.
     const aboutDocument = [...printed.matchAll(/^(?:warning|note) (\S+) openapi\.json/gm)];
-    expect(new Set(aboutDocument.map(([, code]) => code))).toEqual(new Set(['Test/ValueOmitted']));
+    expect(aboutDocument.map(([, code]) => code)).toEqual([]);
   });
 });

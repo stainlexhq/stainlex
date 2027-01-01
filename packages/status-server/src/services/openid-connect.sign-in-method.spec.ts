@@ -1,5 +1,5 @@
 import { NewMemberRole } from '@stainlex/status';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { IOpenIdConnectRule } from '../interfaces/i-open-id-connect-rule.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
@@ -15,6 +15,7 @@ import {
   secretSource,
   SignInWorld,
 } from '../test-support/sign-in-world.spec-support.js';
+import { until } from '../test-support/tick-world.spec-support.js';
 import { GoogleRuleService } from './google-rule.service.js';
 import { MemberMatchService } from './member-match.service.js';
 import { MemberService } from './member.service.js';
@@ -47,6 +48,7 @@ function createOtherRule(issuer = 'https://acme.okta.example.com'): OtherProvide
 const issuers: FakeIssuer[] = [];
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(issuers.splice(0).map((issuer) => issuer.close()));
 });
 
@@ -365,13 +367,17 @@ describe('OpenIdConnectSignInMethod and an answer that is not genuine (F50, task
 
   it('waits five seconds for a provider that says nothing', async () => {
     issuer.faults = { isSilent: true };
-    const startedMs = performance.now();
+    const timeLimit = new AbortController();
+    const createTimeLimit = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeLimit.signal);
 
-    await expect(method.start(attempt)).rejects.toMatchObject({
+    const refused = expect(method.start(attempt)).rejects.toMatchObject({
       refusal: 'providerUnavailable',
       detail: 'OAUTH_TIMEOUT',
     });
-    expect(performance.now() - startedMs).toBeLessThan(10_000);
+    await until(() => issuer.calls.length > 0);
+    timeLimit.abort(new DOMException('The time is over.', 'TimeoutError'));
+    await refused;
+    expect(createTimeLimit.mock.calls).toEqual([[5_000]]);
   });
 
   it('says that the provider is down when it answers with a fault, or without end', async () => {

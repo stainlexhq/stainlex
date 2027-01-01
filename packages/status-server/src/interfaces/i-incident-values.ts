@@ -18,4 +18,6 @@ export interface IIncidentValues {
   end: ITypedTime;
   /** Whether it is over already. */
   isOver: boolean;
+  /** Whether subscribers are to be told; `undefined` when the form has not asked. */
+  isTelling: boolean | undefined;
 }

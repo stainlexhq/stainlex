@@ -1,3 +1,5 @@
+import { newStatusIdPattern } from '@stainlex/status';
+
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import type { IDowntimeCheck } from '../interfaces/i-downtime-check.js';
@@ -32,7 +34,7 @@ export function repeatDowntimeForm(
  * @returns the id.
  */
 export function readChangeId(form: FormData): string {
-  return requireText(form, 'changeId', /^[a-z0-9]{12}$/);
+  return requireText(form, 'changeId', newStatusIdPattern);
 }
 
 /** @returns what stands above a form that was not done, because its fields and its button can be far down on a phone. */

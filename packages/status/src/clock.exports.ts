@@ -3,6 +3,8 @@
  * §8.2), re-exported whole by `index.ts`.
  */
 export { clockTimes } from './constants/clock-times.constant.js';
+export { toReminderPastSql } from './constants/reminder-past.constant.js';
+export { usualTelling } from './constants/usual-telling.constant.js';
 export { DowntimeStep } from './enums/downtime-step.enum.js';
 export { DraftHold } from './enums/draft-hold.enum.js';
 export { TeamNoticeKind } from './enums/team-notice-kind.enum.js';
@@ -28,6 +30,7 @@ export type {
 } from './interfaces/i-team-notice.js';
 export type { ICatchUpGate } from './ports/catch-up-gate.port.js';
 export { CatchUpGateService } from './services/catch-up-gate.service.js';
+export { NoticeAudienceService } from './services/notice-audience.service.js';
 export { RestoredGateService } from './services/restored-gate.service.js';
 export { RetentionService } from './services/retention.service.js';
 export type { WaitingStepsService } from './services/waiting-steps.service.js';

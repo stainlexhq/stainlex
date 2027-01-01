@@ -37,6 +37,8 @@ export interface IPublishPassServices {
   >;
   /** Takes in what was written without the admin. */
   readonly intakes: Pick<EmergencyIntakeService, 'takeIn' | 'drainReports'>;
+  /** Says whether what was read must not be public yet. */
+  readonly isHeld: () => Promise<boolean>;
   /** Starts again when somebody else was first. */
   readonly contention: PublishContentionService;
   /** Looks after the files of what has left the model. */

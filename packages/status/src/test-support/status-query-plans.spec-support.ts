@@ -1,14 +1,19 @@
 import { expect, it } from 'vitest';
 
 import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
+import { ComponentStatus } from '../enums/component-status.enum.js';
+import { IncidentImpact } from '../enums/incident-impact.enum.js';
 import type { IncidentState } from '../enums/incident-state.enum.js';
 import { SignalState } from '../enums/signal-state.enum.js';
+import { TemplateKind } from '../enums/template-kind.enum.js';
+import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IStatusClockServices } from '../interfaces/i-status-clock-services.js';
 import type { IStatusContentServices } from '../interfaces/i-status-content-services.js';
 import type { IStatusModuleParts } from '../interfaces/i-status-module-parts.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
+import { ComponentStatusService } from '../services/component-status.service.js';
 import { createStatusClockServices } from '../status-clock.module.js';
 import { createStatusContentServices } from '../status-content.module.js';
 import { createStatusStore } from '../status-store.module.js';
@@ -31,7 +36,7 @@ interface IPlanRow {
  */
 const readWhole: ReadonlySet<string> = new Set([
   ...['json_each', 'place', 'CONSTANT', 'component', 'componentGroup', 'page', 'signal'],
-  ...['part', 'event', 'total', 'step', 'rebuilt', 'claim', 'shown'],
+  ...['part', 'brought', 'event', 'total', 'step', 'rebuilt', 'claim', 'shown'],
 ]);
 
 /** The indexes that hold only what is open now, so reading one whole is cheap. */
@@ -82,7 +87,9 @@ async function useIncidents(
   const end = { state: 'resolved' as IncidentState, message: 'Over.' };
   await incidents.update(describeRequest('i3'), other, end);
   await incidents.change(describeRequest('i4'), other, { startedAt });
-  await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', { message: 'New.' });
+  await incidents.editUpdate(describeRequest('i5'), other, 'firstupdate1', {
+    ...{ message: 'New.', isTellingWanted: false },
+  });
   await incidents.preview(describeRequest('p'), past, startMs);
   await events.read('page', other);
   await events.list('page', { states: [end.state], text: 'over', offset: 0, limit: 9 });
@@ -96,11 +103,13 @@ async function useDowntime(
   componentId: string,
 ): Promise<void> {
   const window = { scheduledFor: startMs, scheduledUntil: startMs + 1000 };
-  const fields = { ...window, componentIds: [componentId], isReleasingComponents: false };
+  const fields = { ...window, componentIds: [], isReleasingComponents: false };
   const opening = { name: 'Upgrade', message: 'Planned work.', ...fields };
   const { id } = (await downtimes.open(describeRequest('d1'), opening)).target;
   await downtimeOverlaps.listOverlaps('page', fields, id);
-  await downtimes.change(describeRequest('d2'), id, { scheduledUntil: startMs + 2000 });
+  await downtimes.change(describeRequest('d2'), id, {
+    ...{ scheduledUntil: startMs + 2000, componentIds: [componentId] },
+  });
   const start = { state: 'in_progress' as IncidentState, message: 'It starts.' };
   await downtimes.update(describeRequest('d3'), id, start);
   const end = { state: 'completed' as IncidentState, updateId: 'endofdowntim' };
@@ -128,6 +137,12 @@ async function useDrafts(
   expect(notices).toHaveLength(1);
 }
 
+/** Notes that readers see all of the page, so that no notice waits for it. */
+const showRevision: IStatusStatement = {
+  sql: "INSERT INTO publication (pageId, publisherId, publishedRevision) VALUES ('page', 'test', 1000000)",
+  values: [],
+};
+
 /** Uses every method of the clock's services, on downtime whose start is due. */
 async function useClock(
   store: IStatusStore,
@@ -146,13 +161,74 @@ async function useClock(
     componentIds: [componentId],
   };
   await content.downtimes.open(describeRequest('t1'), opening);
-  const { downtimeNotices, incidentReminders, timeSteps, waitingSteps } = clockwork;
+  const { downtimeNotices, incidentReminders, noticeRelease, timeSteps, waitingSteps } = clockwork;
   await timeSteps.takeDueSteps('page');
   await waitingSteps.listNotices('page');
   await downtimeNotices.listSoon('page');
   await downtimeNotices.listHeld('page');
   await downtimeNotices.listMissed('page');
   await incidentReminders.listNotices('page');
+  await store.outsideWrites.write([showRevision]);
+  await noticeRelease.releaseDue('page');
+}
+
+/** Imports something of every kind twice, the second time with other texts. */
+async function useImports({
+  componentDayImports,
+  componentImports,
+  eventImports,
+  pageImports,
+  templateImports,
+}: IStatusContentServices): Promise<void> {
+  for (const [run, name] of ['Before', 'After'].entries()) {
+    const ask = (part: string): IContentRequest => describeRequest(`${part}${String(run)}`);
+    const times = { createdAtMs: 1, updatedAtMs: 1, position: run, description: null };
+    await pageImports.write(ask('ip'), { headline: name });
+    await componentImports.writeGroups(ask('ig'), [{ ...times, id: 'group0000001', name }]);
+    await componentImports.writeComponents(ask('ic'), [
+      {
+        ...{ ...times, id: 'component001', name, groupId: 'group0000001' },
+        ...{ startDate: run === 0 ? '2026-12-02' : '2026-12-01', ownStatusSinceMs: startMs },
+        ownStatus: run === 0 ? ComponentStatus.operational : ComponentStatus.majorOutage,
+        ...{ isUptimeShown: true, isShownOnlyWhenDegraded: false },
+      },
+    ]);
+    await componentDayImports.write(ask('id'), [
+      { componentId: 'component001', day: '2026-12-10', majorSeconds: run, partialSeconds: 0 },
+    ]);
+    const { majorOutage: newStatus, operational: oldStatus } = ComponentStatus;
+    const components = [{ id: 'component001', oldStatus, newStatus, isSaid: true }];
+    const event = {
+      ...{ name, impact: IncidentImpact.none, impactOverride: null, metadataJson: null },
+      ...{ createdAt: 1, updatedAt: 1 },
+    };
+    const update = { body: name, displayAt: 1, createdAt: 1, components };
+    await eventImports.writeIncidents(ask('ii'), [
+      {
+        ...{ ...event, id: 'imported0001', startedAt: 1, postmortem: null },
+        updates: [{ ...update, id: 'importedupd1', state: 'investigating' as IncidentState }],
+      },
+    ]);
+    await templateImports.write(ask('it'), [
+      {
+        ...{ id: 'template0001', name, title: name, body: name, isTold: true, componentIds: [] },
+        ...{ kind: TemplateKind.incident, state: 'investigating' as IncidentState },
+      },
+    ]);
+  }
+}
+
+/** Uses every method that reads or writes what the page shows. */
+async function useEverything(
+  store: IStatusStore,
+  content: IStatusContentServices,
+  parts: IStatusModuleParts,
+): Promise<void> {
+  const componentId = await useComponents(content);
+  await useIncidents(content, componentId);
+  await useDowntime(content, componentId);
+  await useClock(store, content, parts, componentId);
+  await useImports(content);
 }
 
 /** Finds the steps of a statement's plan that go through a growing table from end to end. */
@@ -184,10 +260,7 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
     const texts = new Set<string>();
     const store = createStatusStore(recordStatements(database, texts), parts);
     const content = createStatusContentServices(store, parts);
-    const componentId = await useComponents(content);
-    await useIncidents(content, componentId);
-    await useDowntime(content, componentId);
-    await useClock(store, content, parts, componentId);
+    await useEverything(store, content, parts);
 
     const scans: string[] = [];
     for (const sql of texts) {
@@ -195,7 +268,23 @@ export function defineQueryPlanTests(databases: IStatusStoreDatabases): void {
       scans.push(...costly.map((detail) => `${detail} in ${sql}`));
     }
 
-    expect(texts.size).toBeGreaterThan(30);
+    expect([...texts].filter((sql) => sql.startsWith('INSERT INTO delivery'))).toHaveLength(1);
     expect(scans).toEqual([]);
+  });
+
+  it('finds the open claims of a page without going through the closed ones (task 1805)', async () => {
+    const { database } = await openComponentServers(databases);
+    const statuses = new ComponentStatusService(new CountingRandom(5));
+
+    const details: string[] = [];
+    for (const { sql, values } of statuses.toSpanStatements('page', startMs)) {
+      const plan = await database.readAll<IPlanRow>({ sql: `EXPLAIN QUERY PLAN ${sql}`, values });
+      details.push(...plan.map(({ detail }) => detail));
+    }
+
+    // `earlier` is the search for the last moment of one component.
+    const claimSteps = details.filter((detail) => /^(?:SCAN|SEARCH) componentClaim /.test(detail));
+    expect(claimSteps).not.toEqual([]);
+    expect(claimSteps.filter((detail) => !detail.includes('INDEX openClaim'))).toEqual([]);
   });
 }

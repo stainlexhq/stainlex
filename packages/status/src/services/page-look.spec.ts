@@ -14,6 +14,7 @@ import { ImageKindService } from './image-kind.service.js';
 const brand: PageBrand = {
   name: 'Larkmoor',
   theme: PageTheme.auto,
+  accentColour: null,
   logoKey: 'assets/a.png',
   darkLogoKey: 'assets/b.png',
   isNameInLogo: false,
@@ -44,12 +45,12 @@ describe('the look of the page (F50, task 1753)', () => {
     expect(page.match(/viewBox="217 241 540 540"/g)).toHaveLength(1);
     expect(page).toMatch(/class="powered-by"[^>]*><svg viewBox="217 241/);
     const icon = new TextDecoder().decode(files.find(({ key }) => key === keys.iconKey)?.body);
-    expect(icon).toBe(renderLetterIcon('Larkmoor').toString());
+    expect(icon).toBe(renderLetterIcon('Larkmoor', null).toString());
   });
 
   it('writes one letter into the icon, and nothing a name could smuggle in', () => {
-    expect(renderLetterIcon('<ärger>').toString()).toContain('>Ä</text>');
-    expect(renderLetterIcon('<&>').toString()).toContain('middle"></text>');
+    expect(renderLetterIcon('<ärger>', null).toString()).toContain('>Ä</text>');
+    expect(renderLetterIcon('<&>', null).toString()).toContain('middle"></text>');
   });
 
   it('finds the nearest shade that can be read, and leaves a good colour alone', () => {

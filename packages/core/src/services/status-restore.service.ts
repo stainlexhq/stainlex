@@ -2,6 +2,7 @@ import { access } from 'node:fs/promises';
 
 import { DatabaseUnusableException, SchemaStepService } from '@stainlex/status';
 import type { IClosableStatusDatabase } from '@stainlex/status-runners';
+import type { IClock } from '@stainlex/writer-kit';
 
 import { BackupUnusableException } from '../exceptions/backup-unusable.exception.js';
 import type { IStatusRestoreOutcome } from '../interfaces/i-status-restore-outcome.js';
@@ -102,7 +103,7 @@ export class StatusRestoreService {
           `it is of the page "${page.name}", and the database that is there is of another one, "${presentPage.name}". If you mean it, move that file away first`,
         );
       }
-      await new SchemaStepService(database, clock).applyPendingSteps();
+      await upgrade(database, clock);
       const store = statusModule.createStore(database);
       await serverModule.createRestoreMarkService(store).markRestored(page.id);
       return page;
@@ -123,6 +124,12 @@ export class StatusRestoreService {
       throw new BackupUnusableException(backupPath, error.reason);
     }
   }
+}
+
+/** Brings the copy to the schema of this release, without what an earlier one left readable of deleted rows. */
+async function upgrade(database: IClosableStatusDatabase, clock: IClock): Promise<void> {
+  await database.clearDeletedOnce();
+  await new SchemaStepService(database, clock).applyPendingSteps();
 }
 
 /** Refuses a backup whose tables and indexes do not agree; opening it has found any page that is broken. */

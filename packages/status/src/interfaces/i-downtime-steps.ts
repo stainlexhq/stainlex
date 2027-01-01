@@ -13,7 +13,7 @@ export interface IDowntimeStep {
  *
  * @remarks
  * They are worked out anew with each change of the downtime, and only there, so they never contradict its window or its
- * state. The steps that tell people come with the telling itself.
+ * state.
  */
 export interface IDowntimeSteps {
   /** It goes to "in progress". */
@@ -24,4 +24,16 @@ export interface IDowntimeSteps {
   end: IDowntimeStep;
   /** Its components no longer show "under maintenance" once it is completed; without it, a person sets them back. */
   release: IDowntimeStep;
+  /** Of which moments subscribers hear. */
+  telling: IDowntimeTelling;
+}
+
+/** Of which moments of a planned downtime subscribers hear by themselves (F50, design part 2 §8.2; SP-55, SP-61, SP-62). */
+export interface IDowntimeTelling {
+  /** Whether they are reminded one hour before the planned start. */
+  isReminding: boolean;
+  /** Whether they are told when it starts. */
+  isTellingStart: boolean;
+  /** Whether they are told when it ends. */
+  isTellingEnd: boolean;
 }

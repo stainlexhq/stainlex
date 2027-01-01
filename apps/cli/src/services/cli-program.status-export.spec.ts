@@ -28,13 +28,18 @@ interface IColumnRow {
 
 /** What is never exported. A new table or column must join the export or, for a secret, this list. */
 const secretColumns = [
-  ...['apiToken.tokenHash', 'page.suppressionKey'],
+  ...['apiToken.tokenHash', 'mailTest.token', 'page.suppressionKey'],
+  ...['importItem.documentJson', 'importItem.externalId', 'importItem.importId'],
+  ...['importItem.kind', 'importItem.readAt', 'importItem.state', 'importedRow.writtenHash'],
   ...['rateCount.bucket', 'rateCount.count', 'rateCount.windowStart'],
   ...['session.createdAt', 'session.expiresAt', 'session.formToken', 'session.freshAt'],
   ...['session.memberId', 'session.method', 'session.tokenHash'],
   ...['signInAttempt.browserHash', 'signInAttempt.codeVerifier', 'signInAttempt.expiresAt'],
   ...['signInAttempt.memberId', 'signInAttempt.method', 'signInAttempt.nonce'],
   ...['signInAttempt.returnTo', 'signInAttempt.tokenHash', 'signInAttempt.usedAt'],
+  ...['subscriber.addressHash', 'subscriber.linkToken'],
+  ...['suppression.addressHash', 'suppression.at', 'suppression.reason'],
+  'suppression.recordedAt',
 ];
 
 let folder: string;
@@ -101,6 +106,22 @@ describe('stainlex status export (F50, task 1772)', () => {
     expect(textMarks.filter(isSecret).length).toBeGreaterThan(5);
     expect(textMarks.filter((mark) => found.has(mark) === isSecret(mark))).toEqual([]);
     expect(tables.page?.[0]?.settingsJson).toHaveProperty('headline', 'Larkmoor status');
+  });
+
+  it('leaves out who gets mail, and where it went, with --without-subscribers', async () => {
+    const [, everything] = await run();
+    const [exitCode, { stdout, stderr }] = await run('--without-subscribers');
+    const { tables } = JSON.parse(stdout) as IStatusExportJsonReport;
+    const { tables: allTables } = JSON.parse(everything.stdout) as IStatusExportJsonReport;
+
+    expect([exitCode, stderr]).toEqual([ExitCode.success, '']);
+    expect(findPrivateStrings(everything.stdout).join()).toContain('xsubscriberxaddress');
+    expect(findPrivateStrings(stdout).join()).not.toMatch(/xsubscriber|xdelivery|SubscriberId/);
+    const { delivery, subscriber, subscriberComponent, ...others } = allTables;
+    expect([delivery, subscriber, subscriberComponent].map((rows) => rows?.length)).toEqual([
+      1, 1, 1,
+    ]);
+    expect(tables).toEqual(others);
   });
 
   it('gives the same bytes twice', async () => {

@@ -1,14 +1,14 @@
 ---
 title: stainlex status export
 description: "Print everything as JSON, without secrets."
-order: 29
+order: 39
 group: Status
 ---
 
 # stainlex status export
 
 <!-- generated:start -->
-Print everything your status page holds as one JSON document: the page, its components, every incident and downtime, the people, and the change log. It holds no secret, no hash and no session.
+Print everything your status page holds as one JSON document: the page, its components, every incident and downtime, the people, the subscribers, and the change log. It holds no secret, no hash and no session.
 
 **Usage**
 
@@ -22,19 +22,24 @@ stainlex status export [flags]
 
   the database of the status page (default: `/state/status.sqlite`)
 
+- `--without-subscribers`
+
+  leave out who gets mail, and what was sent to each
+
 **Global flags**
 
 Every command also takes the [global flags](../global-flags.md): `--spec`, `--allow-remote-refs`, `--config`, `--format`, `--fail-on`, `--verbose`, `--debug`, `--help`.
 
-**Agent access:** not served over MCP, because it prints the names and email addresses of your team. Run it on the host.
+**Agent access:** not served over MCP, because it prints the names and email addresses of your team and of your subscribers. Run it on the host.
 <!-- generated:end -->
 
 ## Rules
 
 - It prints one JSON document to stdout, also without `--format json`. Send it to a file to keep it.
-- Every table is in it: the page and its settings, components and groups with their status history, incidents and downtime with every update, drafts and notes, people, API keys, what the monitor said, and the whole change log.
-- It leaves out whatever lets somebody in, and every hash: sessions, sign-ins under way, the hash of each API key, the page's key for hashing addresses, and the counts of requests. You cannot sign in or call the API with what is in it.
-- It holds the names and email addresses of your team, and drafts that readers never saw. Keep the file as you keep other personal data.
+- Every table is in it: the page and its settings, components and groups with their status history, incidents and downtime with every update, drafts and notes, templates, people, API keys, subscribers and what was sent to them, what the monitor said, and the whole change log.
+- It leaves out whatever lets somebody in, and every hash: sessions, sign-ins under way, the hash of each API key, the page's key for hashing addresses, the link and the hash of each subscriber, the hashes of those who left, and the counts of requests. You cannot sign in or call the API with what is in it.
+- It holds the names and email addresses of your team, the addresses of your subscribers, and drafts that readers never saw. Keep the file as you keep other personal data.
+- `--without-subscribers` leaves out the subscribers, the components they chose and what was sent to each. What was sent stays, with its counts and without an address.
 - It is of one moment, also beside `status serve`. The same database gives the same bytes.
 - It is not a backup, because no command reads it back. [`status backup`](status-backup.md) makes one.
 - Images are in the store of `publishTo`, and the document holds their keys.

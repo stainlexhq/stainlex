@@ -38,7 +38,8 @@ const clearedFileVersion = 1;
  * (https://www.sqlite.org/wal.html). WAL does not work over a network file system. Several processes may have the file
  * open, a host command beside the server; each batch holds the write lock for its own length only.
  *
- * What is deleted is overwritten with zeros at once (`secure_delete`), since a backup copies the free pages too.
+ * What is deleted is overwritten with zeros at once (`secure_delete`), since a backup copies the free pages too: an address
+ * that somebody had deleted must not be in it.
  */
 export class NodeSqliteStatusDatabase implements IClosableStatusDatabase {
   private constructor(

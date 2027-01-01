@@ -42,7 +42,7 @@ export class AdminShellService {
    */
   renderScreen(screen: IAdminScreen): SafeHtml {
     return this.renderDocument(
-      screen.title,
+      screen.tabTitle ?? screen.title,
       screen.brand,
       safeHtml`<a class="skip-link" href="#main">Skip to content</a>
 <div class="admin">
@@ -82,15 +82,15 @@ ${screen.content}
   async renderDoor(
     title: string,
     content: SafeHtml,
-    { nextAddress, hasScript = false }: IDoorOptions = {},
+    { heading, nextAddress, hasScript = false, isWide = false }: IDoorOptions = {},
   ): Promise<SafeHtml> {
     const brand = await this.brands.readBrand();
     return this.renderDocument(
       title,
       brand,
-      safeHtml`<main class="door"><div>
+      safeHtml`<main class="${isWide ? 'admin admin-main door-wide' : 'door'}"><div>
 <p class="status-brand">${renderOwnBrand(brand)}</p>
-<h1>${title}</h1>
+<h1>${heading ?? title}</h1>
 ${content}
 </div></main>`,
       {
@@ -101,7 +101,14 @@ ${content}
   }
 
   /** @returns the way back, the heading with its state and what stands under it, and the buttons beside it. */
-  private renderHead({ title, back, state, note, actions }: IAdminScreen): SafeHtml {
+  private renderHead({
+    title,
+    heading: drawn,
+    back,
+    state,
+    note,
+    actions,
+  }: IAdminScreen): SafeHtml {
     const backLink =
       back === undefined
         ? ''
@@ -109,8 +116,8 @@ ${content}
 `;
     const heading =
       state === undefined
-        ? safeHtml`<h1>${title}</h1>`
-        : safeHtml`<div class="page-title"><h1>${title}</h1>${state}</div>`;
+        ? safeHtml`<h1>${drawn ?? title}</h1>`
+        : safeHtml`<div class="page-title"><h1>${drawn ?? title}</h1>${state}</div>`;
     const text =
       note === undefined ? heading : safeHtml`<div class="page-head-text">${heading}${note}</div>`;
     return safeHtml`${backLink}<div class="page-head">${text}${actions === null ? '' : safeHtml`<div class="actions">${actions}</div>`}</div>`;

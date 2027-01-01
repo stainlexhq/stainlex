@@ -29,8 +29,22 @@ function formatTime(time: number, now: number): string {
   return formatDay(time) === formatDay(now) ? clock : `${formatDay(time)}, ${clock}`;
 }
 
+/** Takes a headline that nobody knows to be true any more out of the title of the tab, and puts it back. */
+function showTitle(isOld: boolean): void {
+  const { dataset } = document.querySelector('title') ?? document.documentElement;
+  const { statusCurrent, statusOld } = dataset;
+  if (isOld && statusOld !== undefined && statusCurrent === undefined) {
+    dataset.statusCurrent = document.title;
+    document.title = statusOld;
+  } else if (!isOld && statusCurrent !== undefined) {
+    document.title = statusCurrent;
+    delete dataset.statusCurrent;
+  }
+}
+
 /**
- * Shows the notice that fits, if any, and hides the other.
+ * Shows the notice that fits, if any, and hides the other. While the page may be out of date it also shows no state of
+ * another status page, since nobody knows those any more: what the page has to say instead is in its HTML.
  *
  * @param trust - what the page says about itself.
  * @param time - the time the notice names.
@@ -46,6 +60,10 @@ export function showNotice(trust: PageTrust, time: number, now: number): void {
       slot.textContent = slot.textContent === words ? slot.textContent : words;
     }
     notice.hidden = !isWanted;
+  }
+  showTitle(trust === 'old');
+  for (const part of document.querySelectorAll<HTMLElement>('[data-status-when]')) {
+    part.hidden = (part.dataset.statusWhen === 'old') !== (trust === 'old');
   }
 }
 
@@ -72,7 +90,8 @@ export function announceChange(): void {
   }
   announcer.textContent = '';
   setTimeout(() => {
-    const headline = document.querySelector('h1')?.textContent ?? '';
+    // What stands hidden in the headline of a hub is not read out.
+    const headline = document.querySelector('h1')?.innerText ?? '';
     announcer.textContent = `${announcer.dataset.statusAnnounce ?? ''} ${headline}`;
   }, announceAfter);
 }

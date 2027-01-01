@@ -15,6 +15,7 @@ import {
 import { UnwritableSdkModelException } from '@stainlex/writer-kit';
 
 import { goFormats, isWrittenV2TaggedParam } from '../constants/go-formats.constant.js';
+import { isParamFormNamedAsModel } from '../constants/go-param-form-name.constant.js';
 import { paramFormSuffix } from '../constants/go-params-scope.constant.js';
 import { goTarget, sharedPackageName } from '../constants/go-target.constant.js';
 import { toGoUnknownType } from '../constants/go-unknown-type.constant.js';
@@ -153,10 +154,15 @@ export class GoTypeService {
    * Names a declared object model's params form.
    *
    * @param modelName - the model's type name.
-   * @returns `<Model>Param`, for example `IngressMatchParam` (H:ingress.go:149@8dd4897).
+   * @param context - the SDK model, which says whether the config names the model as a params model.
+   * @returns `<Model>Param`, for example `IngressMatchParam` (H:ingress.go:149@8dd4897); or the model's own
+   *   name for one a `param_model` names, unless another type takes it (`isParamFormNamedAsModel`),
+   *   UNCONFIRMED: no page of the reference gives its Go name.
    */
-  toParamFormName(modelName: string): string {
-    return `${modelName}${paramFormSuffix}`;
+  toParamFormName(modelName: string, context: IGoTypeContext): string {
+    return isParamFormNamedAsModel(modelName, context, this.goNamingService)
+      ? modelName
+      : `${modelName}${paramFormSuffix}`;
   }
 
   /**

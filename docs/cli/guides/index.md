@@ -40,7 +40,10 @@ The example checks are in [`monitors/`](monitors/), and the script-free set for 
 | [From a failing check to an incident](status-page-monitor.md) | connecting your monitor, which check watches which component, drafts, and publishing without asking |
 | [Status page runbook: during an outage](status-page-outage.md) | what to type when something is down, with the admin and without it, and how to practise it |
 | [Look after your status page](status-page-care.md) | what to run first when something is wrong, backups and bringing one back, upgrades and going back, moving to another store, and what is kept for how long |
-| [The status page API](status-page-api.md) | every call for components, incidents, planned downtime and drafts, with a command for each, and the limits |
+| [Status updates by email](status-page-email.md) | your own mail server or a provider, SPF, DKIM and DMARC, the test email that comes first, signing up and leaving, refused addresses, and what happens when the provider takes nothing |
+| [What your status page keeps about people](status-page-privacy.md) | what is kept of subscribers, readers and your team, where and for how long, who can see it, and how to give somebody their data or delete it |
+| [List other status pages on yours](status-page-hub.md) | the status hub: one page for many products or for the services you depend on, in the admin, from the terminal and by API |
+| [The status page API](status-page-api.md) | every call for components, incidents, planned downtime, drafts, the status hub and subscribers, with a command for each, and the limits |
 
 ## Postman
 

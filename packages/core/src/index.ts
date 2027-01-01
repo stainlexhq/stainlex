@@ -113,6 +113,10 @@ export type { IStatusPublishRequest } from './interfaces/i-status-publish-reques
 export type { IStatusRestoreOutcome } from './interfaces/i-status-restore-outcome.js';
 export type { IStatusRestoreRequest } from './interfaces/i-status-restore-request.js';
 export type { IStatusServeRequest } from './interfaces/i-status-serve-request.js';
+export type {
+  IStatuspageImportOutcome,
+  IStatuspageImportRequest,
+} from './interfaces/i-statuspage-import-request.js';
 export type { IStoreKey } from './interfaces/i-store-key.js';
 export type { ITargetsOutcome } from './interfaces/i-targets-outcome.js';
 export type { IWorkspaceStatus } from './interfaces/i-workspace-status.js';
@@ -133,8 +137,12 @@ export { ToolchainService } from './services/toolchain.service.js';
 export { toolchainModulesVariable } from './constants/external-toolchains.constant.js';
 export type {
   IApiChangeResult,
+  IApiIncidentChangeResult,
   IApiComponent,
+  IApiFoundPage,
+  IApiFoundPages,
   IApiIncident,
+  IApiLinkedPage,
   IApiPreview,
   IDoctorFinding,
   IDoctorReport,
@@ -142,6 +150,13 @@ export type {
   IMadeBackup,
   ISignInLink,
   IStatusExport,
+  IFoundSubscriber,
+  IImportReport,
+  IImportResult,
+  IOwnerWords,
+  ISubscriberHostTools,
+  ISubscriberListExport,
+  ISubscriberListImport,
 } from '@stainlex/status-server';
 // `migrate`'s outcome and `adopt`'s report carry these, so their callers need not import migrate.
 export {

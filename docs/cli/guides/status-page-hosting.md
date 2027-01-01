@@ -27,7 +27,11 @@ The same goes for the admin, so that you can write during an outage.
 
 ## Before you put the admin on the internet
 
-AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it. If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
+AI agents wrote the code of the status page, automated tests check it, and **no outside person has reviewed its security yet**. Until somebody has, let only your team reach the admin, through a VPN or an identity proxy; your readers never need it.
+
+**From version 0.6 on, the server also stores the addresses of your subscribers,** if you [set up emails](status-page-email.md) or [import your page from Statuspage](../quickstarts/migrate-from-statuspage.md). Its backups hold them too, for up to 14 days after somebody has left. The port where people confirm and leave must be open to the internet, also when the admin is not. If you do not want that before a review, leave `subscriberUrl` out and import nothing: readers can follow the page by RSS and Atom. [What is kept of whom](status-page-privacy.md).
+
+If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
 
 ## Choose a store
 
@@ -185,11 +189,62 @@ email:
 heartbeatUrl: "{{env.STATUS_HEARTBEAT_URL}}"
 ```
 
-- `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS. **No email goes to readers yet.**
+- `email` says how mail is sent: to your team, and for [sign-in links](status-page-sign-in.md#a-link-by-email). `SMTP_URL` looks like `smtps://user:password@smtp.example.com`. The server must offer TLS.
+- `email` also takes `replyTo`, where the answer to a message goes, and two limits for mail to subscribers: `perSecond`, the most messages in one second (10 without it), and `perDay`, how many your provider takes in a day. Ask your provider for both.
+- `subscriberUrl` lets readers [sign up for status updates](#let-readers-sign-up-for-status-updates). It needs `email`.
 - `heartbeatUrl` is called after each minute in which nothing failed. Use a service that tells you when the calls stop, because a server that is down cannot tell you itself.
 - `status init` also wrote a check that opens the page once a minute. Add an [alert channel](monitor-alert-channels.md) in `monitors/config.yml` to hear of it.
 
 Planned downtime starts and ends by itself at its planned times, unless you switch that off for it. Your team is told three hours before it starts. If its checks still fail at the planned end, it stays in progress and your team is asked. Your team is also reminded of an incident that stays open.
+
+## Let readers sign up for status updates
+
+[Status updates by email](status-page-email.md) has all the steps, from the records in your DNS to what happens when an address refuses. This part is about the server.
+
+The page is only files, so the form on it posts to your server, at an address of its own. Give `subscriberUrl` a host that is neither the page's nor the admin's:
+
+```yaml
+subscriberUrl: https://status-mail.example.net
+```
+
+Then let that host reach port 8081 of the server. With the proxy in `compose.yml`, point the name at the server and add this beside the admin's lines:
+
+```text
+https://status-mail.example.net {
+  reverse_proxy status:8081
+}
+```
+
+- This port must be public, also when the admin is behind a VPN. It has no sign-in and nothing of the admin.
+- The form is under **Get updates** while both `subscriberUrl` and `email` are set and [a test email has passed](#switch-the-emails-on). A reader chooses the whole page or some components.
+- Everybody gets the same answer, "Check your email", whether the address is on your list or not. The mail has a link to a page with a button, and nobody is on the list before that button is pressed. A sign-up that nobody confirms is deleted after 7 days.
+- Whoever has confirmed and signs up again gets a mail with the link to their own page. There they change what they hear of, see and download what you keep about them, and leave.
+- Leaving takes one click, in the mail program or on a page. It deletes the address, and only a keyed hash stays, so that no old list brings the person back. Your backups still have the address for up to 14 days: say so in [your privacy notice](status-page-privacy.md#for-your-privacy-notice).
+- **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.
+- With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
+- Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours, and one network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
+- **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network.
+- When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
+
+### Switch the emails on
+
+Until one test email has passed, no status updates go out by email, and the page has no sign-up: **Get updates** shows the feeds alone. An owner does it once, in the admin under **Subscribers**, **The test email**:
+
+1. Send a test email to your own address. Gmail and Outlook show what is needed.
+2. Copy the headers of the email that arrives. The screen says where your mail program has them.
+3. Paste them, and press **Check it**. If something is wrong, the screen says what, and what to do.
+
+The test shows that your provider signs the two headers by which people leave with one click. Gmail and other mail programs ignore them without that signature (DKIM). When you change `from` or the mail server, send another test: until it has passed the form is gone again. Whoever is signed up stays so, and the links to confirm, change and leave always work.
+
+### See who is signed up
+
+The admin has them under **Subscribers**. Everybody on your team sees how many there are and how many emails wait. Only an owner sees who they are, and can:
+
+- find one by a part of the address, see what you keep about them, download it, and delete them;
+- put back an address that refused an email, once it works again;
+- download everybody as CSV or JSON.
+
+For all of this an owner must have signed in within the last hour. When your email provider takes nothing, the screen says since when, why, and when the server tries again. On the server, [`status subscribers`](../commands/status-subscribers.md) exports and deletes too, and [imports a list](../commands/status-subscribers-import.md) from another program. A whole page comes over from Atlassian Statuspage under **Import** in the admin, or with [`status import statuspage`](../commands/status-import-statuspage.md). The [API](status-page-api.md) lists, adds, changes and deletes subscribers, for a key with the scope Admin; whoever it adds is asked to confirm.
 
 ## When something is wrong
 
@@ -203,6 +258,9 @@ $ docker compose exec status stainlex status doctor
 
 ## See also
 
+- [Status updates by email](status-page-email.md), and [what your status page keeps about people](status-page-privacy.md)
+- [Move from Atlassian Statuspage](../quickstarts/migrate-from-statuspage.md)
+- [List other status pages on yours](status-page-hub.md): one page for many products
 - [From a failing check to an incident](status-page-monitor.md): connect your monitor
 - [Sign in to the status page admin](status-page-sign-in.md)
 - [`status serve`](../commands/status-serve.md): what the server does by itself

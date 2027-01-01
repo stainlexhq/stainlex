@@ -1,7 +1,7 @@
 ---
 title: stainlex status doctor
 description: "Say what is wrong with your page, and what to do."
-order: 24
+order: 28
 group: Status
 ---
 
@@ -49,10 +49,15 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | The last backup | A last backup that is over a day old, with its time, or none at all. |
 | The last drill | More than 90 days without a rehearsal of writing without the admin, or none at all. It gives you the command. |
 | Changes made without the admin | Changes that did not fit and wait for a decision, with the reason of each. |
+| The listed status pages | A status page on your list whose last read gave no state, and why. |
 | The public address | See below. |
 | The monitor's news, one check for each store | A monitor that has gone quiet, a clock that is ahead, and news that cannot be read. |
 | The monitor's news without a key | News that anybody can read. It names your checks and hosts. |
 | The providers of the page and the admin | A page or an admin with the DNS provider or in the network of a host that your monitor calls. |
+| The login to the mail server | A mail server that cannot be reached or refuses the login of `email.smtpUrl`. |
+| The records of the mail domain | A missing SPF or DMARC record, or two SPF records. Only with `subscriberUrl`, as the next two. |
+| The daily limit of the mail provider | More subscribers than `email.perDay`, so that one update would not reach everybody, or no `perDay`. |
+| The test email | No [test email](../guides/status-page-hosting.md#switch-the-emails-on) has passed, so nobody is sent anything. |
 
 It opens the public address as a browser on another site does, and says which piece is missing:
 
@@ -70,7 +75,7 @@ It opens the public address as a browser on another site does, and says which pi
 - Every finding has one next step. When there are several, begin at the top.
 - All checks run at once, each for 18 seconds at most. One that fails or hangs is a finding, and the others go on.
 - It writes a small test file to the public store and to the store of the backups, and deletes it again. It changes nothing else.
-- It calls only your page, your admin, your stores and the DNS. It does not try your mail server, Slack or sign-in providers.
+- It calls only your page, your admin, your stores, the DNS and your mail server, where it signs in and sends nothing. It does not try Slack or sign-in providers.
 - It prints no key, no secret and no signed address. It does print the names of your stores and hosts.
 - The providers are compared by their name servers and the networks of their addresses. It cannot see that two networks belong to one cloud.
 - Before the first publish, the public address is tried with the test file, and the front page is not.

@@ -20,8 +20,21 @@ export interface IOpenRoute {
   role: 'none';
   /** Which limit counts the request. */
   limit: RouteLimit.open | RouteLimit.signIn | RouteLimit.signUp;
-  /** Whether nobody's requests are counted, because the answer comes from memory and counting it would cost more. */
+  /**
+   * Whether nobody's requests are counted: the answer comes from memory and counting it would cost more, or, for leaving, no
+   * limit may stand in the way.
+   */
   isUncounted?: boolean;
+  /**
+   * The one other origin whose pages may read the answer, a no included: the public page, whose script sends the sign-up for
+   * emails to another host. No cookie counts there, so it learns nothing that a stranger would not.
+   */
+  readableFrom?: string;
+  /**
+   * Whether a request may come from anywhere, even without an `Origin`: for leaving alone, where mail programs send the POST by
+   * themselves (RFC 8058). The token in the address is the proof, and no other site knows it.
+   */
+  isFromAnywhere?: true;
   /** Nothing has to come with the request. */
   scope: RouteScope.none;
   /** Answers the request. It throws `RequestRefusedException` for a page that says no. */

@@ -1,0 +1,118 @@
+[
+  {
+    "id": "template0001",
+    "components": [
+      {
+        "id": "component001",
+        "page_id": "page00000001",
+        "group_id": null,
+        "created_at": "2026-12-30T16:08:30Z",
+        "updated_at": "2026-12-30T16:08:30Z",
+        "group": false,
+        "name": "API (example)",
+        "description": null,
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "automation_email": "component@automation.example.com",
+        "start_date": "2026-12-30"
+      },
+      {
+        "id": "component003",
+        "page_id": "page00000001",
+        "group_id": null,
+        "created_at": "2026-12-30T16:08:30Z",
+        "updated_at": "2026-12-30T16:08:30Z",
+        "group": false,
+        "name": "Management Portal (example)",
+        "description": null,
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "automation_email": "component@automation.example.com",
+        "start_date": "2026-12-30"
+      }
+    ],
+    "name": "Elevated Errors (Example)",
+    "title": "Elevated API Errors",
+    "body": "We're experiencing an elevated level of API errors and are currently looking into the issue.",
+    "group_id": null,
+    "update_status": null,
+    "should_tweet": null,
+    "should_send_notifications": null
+  },
+  {
+    "id": "template0002",
+    "components": [
+      {
+        "id": "component002",
+        "page_id": "page00000001",
+        "group_id": "group0000001",
+        "created_at": "2026-12-30T16:14:35Z",
+        "updated_at": "2026-12-30T16:16:35Z",
+        "group": false,
+        "name": "Card payments",
+        "description": "Takes <b>cards</b> & wallets",
+        "position": 1,
+        "status": "under_maintenance",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "automation_email": "component@automation.example.com",
+        "start_date": "2025-01-15"
+      }
+    ],
+    "name": "Payments are slow",
+    "title": "Slow payments",
+    "body": "We see slow payments.",
+    "group_id": null,
+    "update_status": "investigating",
+    "should_tweet": false,
+    "should_send_notifications": false
+  },
+  {
+    "id": "template0003",
+    "components": [
+      {
+        "id": "component001",
+        "page_id": "page00000001",
+        "group_id": null,
+        "created_at": "2026-12-30T16:08:30Z",
+        "updated_at": "2026-12-30T16:08:30Z",
+        "group": false,
+        "name": "API (example)",
+        "description": null,
+        "position": 1,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "automation_email": "component@automation.example.com",
+        "start_date": "2026-12-30"
+      },
+      {
+        "id": "component003",
+        "page_id": "page00000001",
+        "group_id": null,
+        "created_at": "2026-12-30T16:08:30Z",
+        "updated_at": "2026-12-30T16:08:30Z",
+        "group": false,
+        "name": "Management Portal (example)",
+        "description": null,
+        "position": 2,
+        "status": "operational",
+        "showcase": true,
+        "only_show_if_degraded": false,
+        "automation_email": "component@automation.example.com",
+        "start_date": "2026-12-30"
+      }
+    ],
+    "name": "Processing Delays (Example)",
+    "title": "Data Processing Delays - Reporting Tools Affected",
+    "body": "Our data processing infrastructure is running behind which is causing inaccuracies in the reporting tools. No data has been lost and the system should be caught up shortly.",
+    "group_id": null,
+    "update_status": null,
+    "should_tweet": null,
+    "should_send_notifications": null
+  }
+]

@@ -40,7 +40,7 @@ export class AdminFormService {
       form.wayOut === undefined
         ? button
         : safeHtml`<div class="actions">${form.wayOut}${button}</div>`;
-    return safeHtml`<form class="panel" method="post" action="${form.path}"${form.hasFiles === true ? safeHtml` enctype="multipart/form-data"` : ''} autocomplete="off">
+    return safeHtml`<form class="panel" method="post" action="${form.path}"${form.hasFiles === true ? safeHtml` enctype="multipart/form-data"` : ''}${form.isDownload === true ? ' data-download' : ''} autocomplete="off">
 ${heading}${this.renderToken(form.member)}${this.renderHiddenFields(form.hiddenFields ?? new Map())}
 ${sections}<div class="form-send"><p>${form.consequence}</p>${buttons}</div>
 </form>`;
@@ -90,6 +90,16 @@ ${this.renderForm(form)}</details>`;
    */
   renderTextField(field: ITextField): SafeHtml {
     return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><input class="input" type="text" id="${field.name}" name="${field.name}" value="${field.value}" ${this.renderTextRules(field)}>${this.renderNotes(field)}</div>`;
+  }
+
+  /**
+   * Draws a field for a secret, such as the key of another service. Nothing puts a value into it, and no browser is to keep it.
+   *
+   * @param field - the field.
+   * @returns the label, the field, its help and its error.
+   */
+  renderSecretField(field: IFormField): SafeHtml {
+    return safeHtml`<div><label class="label" for="${field.name}">${field.label}</label><input class="input" type="password" id="${field.name}" name="${field.name}" autocomplete="off" spellcheck="false" required${this.renderDescription(field)}${this.renderFocus(field)}>${this.renderNotes(field)}</div>`;
   }
 
   /**
@@ -175,7 +185,11 @@ ${field.value}</textarea>${this.renderNotes(field)}</div>`;
   private renderTextRules(field: ITextField): SafeHtml {
     const limit = field.maxLength === undefined ? '' : safeHtml`maxlength="${field.maxLength}"`;
     const purpose = field.purpose === undefined ? '' : safeHtml` autocomplete="${field.purpose}"`;
-    return safeHtml`${limit}${purpose}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
+    const example =
+      field.placeholder === undefined ? '' : safeHtml` placeholder="${field.placeholder}"`;
+    const suggestions =
+      field.suggestionsId === undefined ? '' : safeHtml` list="${field.suggestionsId}"`;
+    return safeHtml`${limit}${purpose}${example}${suggestions}${field.isRequired ? ' required' : ''}${this.renderDescription(field)}${field.isFirst === true ? ' autofocus' : this.renderFocus(field)}`;
   }
 
   /** @returns the attribute that starts at a field with an error, or it stays unseen below the edge of a phone. */

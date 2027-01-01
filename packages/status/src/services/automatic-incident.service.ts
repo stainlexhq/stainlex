@@ -22,7 +22,8 @@ const { draft, investigating, resolved } = IncidentState;
  *
  * @remarks
  * Pure, like the rule about drafts: the same facts always give the same steps. Whatever it does not take on is left to that
- * rule, so a failure is never without a draft.
+ * rule, so a failure is never without a draft. Subscribers hear of an incident only when each of its components may tell them; of
+ * what comes later in it, whoever heard of its beginning.
  */
 export class AutomaticIncidentService {
   private readonly pageTime = new PageTimeService();
@@ -52,7 +53,7 @@ export class AutomaticIncidentService {
         .filter((incident) => this.isPublishable(facts, incident))
         .map((incident) => this.planPublishing(facts, incident)),
       ...facts.incidents.flatMap((incident) => this.planResolving(facts, incident) ?? []),
-      ...[...returns].map(([incident, components]) => planReturn(incident, components)),
+      ...[...returns].map(([incident, components]) => planReturn(facts, incident, components)),
       ...groupByStart(others).map((group) => this.planOpening(facts, group)),
     ];
   }
@@ -109,6 +110,7 @@ export class AutomaticIncidentService {
         ...{ state: investigating, components: components.map(toFailingStatus) },
         ...this.texts.describe(components.map(({ name }) => name)),
         startedAt: Math.min(...group.map(({ startMs }) => startMs)),
+        isTellingWanted: components.every(({ isAutomaticTold }) => isAutomaticTold),
       },
     };
   }
@@ -129,6 +131,7 @@ export class AutomaticIncidentService {
           ...working.map(({ componentId: id }) => ({ id, status: ComponentStatus.operational })),
         ],
         message: draftWords.message(joinNames(others.map(({ name }) => name))),
+        isTellingWanted: components.every(({ isAutomaticTold }) => isAutomaticTold),
       },
     };
   }
@@ -153,6 +156,7 @@ export class AutomaticIncidentService {
       fields: {
         state: resolved,
         message: draftWords.resolved(names, time),
+        isTellingWanted: incident.isTellingWanted,
       },
     };
   }
@@ -190,14 +194,22 @@ function findReturning(
   );
 }
 
-function planReturn({ id }: IDraftIncident, components: readonly IDraftComponent[]): IDraftChange {
+/** @returns the step that opens an incident again: for whoever heard of it, unless a component of it may not tell any more. */
+function planReturn(
+  facts: IDraftFacts,
+  incident: IDraftIncident,
+  components: readonly IDraftComponent[],
+): IDraftChange {
   const names = joinNames(components.map(({ name }) => name));
   return {
-    incidentId: id,
+    incidentId: incident.id,
     componentIds: components.map(({ componentId }) => componentId),
     fields: {
       ...{ state: investigating, components: components.map(toFailingStatus) },
       message: draftWords.returned(names),
+      isTellingWanted:
+        incident.isTellingWanted &&
+        listComponents(facts, incident).every(({ isAutomaticTold }) => isAutomaticTold),
     },
   };
 }

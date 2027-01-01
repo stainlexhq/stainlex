@@ -66,7 +66,12 @@ export class DowntimeScreenService {
     }
     return pages.toDowntimeResponse(view, downtime, {
       content: safeHtml`${renderZoneMarker()}${await contents.renderDowntime(view, downtime)}`,
-      message: renderDowntimeDone(request, view, downtime),
+      message: renderDowntimeDone(
+        request,
+        view,
+        downtime,
+        await this.tools.tells.describeTold(view.page.id, downtime),
+      ),
     });
   }
 

@@ -31,7 +31,7 @@ import { CapturingReporter, FakeHostProcess } from './cli-program.spec-support.j
 import { ExitCodeService } from './exit-code.service.js';
 
 /** What a restore changes on purpose: who was signed in, what servers noted of themselves, and the mark. */
-const changedTables = ['change', 'lease', 'publication', 'stoppedPart'];
+const changedTables = ['change', 'lease', 'mailPause', 'publication', 'stoppedPart'];
 
 const clock = new FakeClock(new Date('2026-12-30T09:00:00.000Z'));
 let folder: string;
@@ -118,10 +118,15 @@ describe('stainlex status restore (F50, task 1769)', () => {
       await exportTables('backup.sqlite'),
       await exportTables('status.sqlite'),
     ];
+    // The lost server may have told people of them, so Home does not ask again.
+    const decidedEntries = (original.emergencyEntry ?? []).map((entry) =>
+      entry.state === 'takenIn' ? { ...entry, isTellingDecided: 1 } : entry,
+    );
+    const expected: typeof original = { ...original, emergencyEntry: decidedEntries };
     const isKept = (table: string): boolean => !changedTables.includes(table);
     expect(Object.keys(original).filter(isKept).length).toBeGreaterThan(10);
     for (const table of Object.keys(original).filter(isKept)) {
-      expect(restored[table], table).toEqual(original[table]);
+      expect(restored[table], table).toEqual(expected[table]);
     }
     expect(restored.change).toHaveLength((original.change?.length ?? 0) + 1);
     expect(restored.publication).toMatchObject([
@@ -166,6 +171,8 @@ describe('stainlex status restore (F50, task 1769)', () => {
     const keptName = 'status.sqlite.before-restore-2026-12-30T09-00-00Z';
     expect(exitCode).toBe(ExitCode.success);
     expect(stdout).toContain(keptName);
+    expect(stdout).toContain('comes back from the public page with its emails switched off');
+    expect(stdout).toContain('Outages since the backup come back from the public page too');
     expect((await exportTables(keptName)).page?.[0]?.name).toBe('Newer');
     expect((await exportTables('status.sqlite')).page?.[0]?.name).not.toBe('Newer');
   });

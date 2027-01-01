@@ -1,5 +1,6 @@
 import { describe } from 'vitest';
 
+import { defineEventImportTests } from './status-events-import.spec-support.js';
 import { defineIncidentDraftTests } from './status-incidents-drafts.spec-support.js';
 import { defineIncidentGuardTests } from './status-incidents-guards.spec-support.js';
 import { defineIncidentListTests } from './status-incidents-lists.spec-support.js';
@@ -30,5 +31,6 @@ export function describeStatusIncidentsContract(
     defineIncidentGuardTests(databases);
     defineQueryPlanTests(databases);
     defineIncidentListTests(databases);
+    defineEventImportTests(databases);
   });
 }

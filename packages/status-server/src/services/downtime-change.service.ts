@@ -70,7 +70,7 @@ export class DowntimeChangeService {
       return this.toResponse(view, downtime, state, { message, status: 422 });
     }
     try {
-      const change = toChange(downtime, sent, check);
+      const change = await this.addTelling(toChange(downtime, sent, check), sent);
       if (Object.keys(change).length > 0) {
         const contentRequest = changeForms.readRequest(form, view.page, view.member);
         await content.downtimes.change(contentRequest, downtime.id, change);
@@ -79,6 +79,16 @@ export class DowntimeChangeService {
     } catch (error) {
       return this.showUnsaved(error, request, sent, check);
     }
+  }
+
+  /** @returns the change with whether people are told: of a new message, or of a component that joins. */
+  private async addTelling(
+    change: IDowntimeChange,
+    { values }: ISentDowntimeForm,
+  ): Promise<IDowntimeChange> {
+    if (change.message === undefined && change.componentIds === undefined) return change;
+    const isTellingWanted = await this.tools.tells.resolveWanted(values.isTelling !== '');
+    return isTellingWanted === undefined ? change : { ...change, isTellingWanted };
   }
 
   /** Shows the form again: with the field that has to change, or with both versions after somebody else came first. */
@@ -182,13 +192,18 @@ function toSwitchChange({
   values,
   seen,
 }: Pick<ISentDowntimeForm, 'values' | 'seen'>): IDowntimeChange {
-  const isOn = (name: 'isStarting' | 'isEnding' | 'isReleasing'): boolean => values[name] !== '';
+  const isOn = (name: keyof IDowntimeValues): boolean => values[name] !== '';
   return {
     ...(values.isStarting === seen.isStarting ? {} : { isStartAutomatic: isOn('isStarting') }),
     ...(values.isEnding === seen.isEnding ? {} : { isEndAutomatic: isOn('isEnding') }),
     ...(values.isReleasing === seen.isReleasing
       ? {}
       : { isReleasingComponents: isOn('isReleasing') }),
+    ...(values.isReminding === seen.isReminding ? {} : { isReminding: isOn('isReminding') }),
+    ...(values.isTellingStart === seen.isTellingStart
+      ? {}
+      : { isTellingStart: isOn('isTellingStart') }),
+    ...(values.isTellingEnd === seen.isTellingEnd ? {} : { isTellingEnd: isOn('isTellingEnd') }),
   };
 }
 

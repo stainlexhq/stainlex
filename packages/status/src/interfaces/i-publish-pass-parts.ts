@@ -24,6 +24,11 @@ export interface IPublishPassParts {
    * notes say what is public there.
    */
   isNoted?: boolean;
+  /**
+   * Says, once the page was read, whether that must not be public yet, as while an import has brought only a part; never held when left
+   * out.
+   */
+  isHeld?: () => Promise<boolean>;
   /** Pages that were copied into the store from another one, to publish as they are; none when left out. */
   carriedFiles?: IPublishManifest['files'];
 }

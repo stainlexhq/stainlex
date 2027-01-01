@@ -14,4 +14,10 @@ export enum ChangeTargetKind {
   apiToken = 'apiToken',
   /** A change made without the admin that did not fit (F50, design part 1 §5.4), by the id of its file. */
   emergencyFile = 'emergencyFile',
+  /** A line of the list of other status pages. */
+  linkedPage = 'linkedPage',
+  /** A ready text for incidents or downtime. */
+  template = 'template',
+  /** Somebody who gets status updates, by their id alone: the change log never has an address. */
+  subscriber = 'subscriber',
 }

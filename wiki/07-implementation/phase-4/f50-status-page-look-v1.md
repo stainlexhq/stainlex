@@ -112,7 +112,7 @@ that can be pressed: 40 and 28 px with a mouse, both 44 px on a phone or any tou
 **Public page.** The order is the same at every width, in the HTML and on the screen:
 
 `.status-header` → `.status-notice` (when needed) → `.status-hero` → open incidents → downtime running or within 7 days
-→ components with their uptime → planned maintenance → past 14 days → get updates → `.status-footer`
+→ components with their uptime → other status pages the team lists → planned maintenance → past 14 days → get updates → `.status-footer`
 
 During an incident, "Get updates" is therefore last on a phone; on a wide screen the header has a button to it. With
 nothing planned within 7 days, the planned panel says "Nothing in the next 7 days. Later:" and lists what is known. With
@@ -121,8 +121,8 @@ nothing planned at all it says "Nothing is planned."
 - `.container` holds the width. `.status-main` is a grid of panels. `.columns` puts two side by side from 1024 px
   (`.columns-even`: 1.2 to 1). Panels in one row share their height, but "Get updates" keeps its own: beside a long "Past 14
   days" it would be a tall empty box.
-- `.status-hero` takes `.is-ok`, `.is-degraded`, `.is-partial`, `.is-major` or `.is-maintenance`. The class sets the
-  colours of `.highlight`, and dims the glow during an incident.
+- `.status-hero` takes `.is-ok`, `.is-degraded`, `.is-partial`, `.is-major`, `.is-maintenance` or, on a hub, `.is-unknown`. The
+  class sets the colours of `.highlight`, and dims the glow during an incident.
 - The team's own headline, if they wrote one, is a small muted line above the `h1`. Their description is only the page's
   `<meta name="description">`.
 - `.status-facts` under the headline: "Started", "Last update", "Impact" in an incident; "Started", "Ends" in downtime;
@@ -152,6 +152,18 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | Downtime running | **Planned maintenance**: Payments API | Planned work until 18:00. The other 6 components are working. |
 | An open incident with no component | The incident's name, nothing highlighted | All 7 components are working. |
 
+**A hub,** a page with only a list of other status pages, speaks about that list ([hub design](f50-status-page-design-hub-v1.md)
+H6, which has every sentence). `/api/v2` has the same headline as plain text. Links without a state are never counted, and the
+line under the headline says "All 23 status pages below" only when there is none of them.
+
+| When | Headline | Line under it |
+|---|---|---|
+| All well | All systems **operational** | All 23 status pages below report no trouble. |
+| Several | Larkmoor Payouts and one more are **affected** | The first three by name and state, those that do not answer, the others |
+| Some do not answer | 22 of 23 **operational** | Larkmoor Terminal has not answered since 14:02. The other 22 report no trouble. |
+| None answers | No **current information** | No status page below has been read since 14:04. Open one to see how it is. |
+| Only links | Status pages of Larkmoor, nothing highlighted | This page has no state of its own. Open one to see how it is. |
+
 - The highlighted phrase is always the state, in the colours of the worst one.
 - The component named first has the worst state; between equals, the first on the page.
 - An incident goes before downtime. The page's `<title>` is the headline, then the page's name.
@@ -174,6 +186,7 @@ It names what is affected. Statuspage's own sentence ("Minor Service Outage") is
 | `.event-head`, `.event-title`, `.event-when`, `.event-parts` | An incident or downtime: state, name, window, components | `.event-wide` with `.event-side`: from 1024 px the updates stand beside it |
 | `.timeline`, `.timeline-item`, `.timeline-state`, `.timeline-text` | Updates, newest first. The newest has a filled dot and full-strength text; older ones are muted | "edited" after the state |
 | `.part-group`, `.part`, `.part-name` | Components in groups that fold. A description is one muted line under the name, of a component and of a group alike, 13 px | A group with trouble is open |
+| `.linked-list`, `.linked-page`, `.linked-logo`, `.group-sum` | Other status pages: the rows of `.part` in two columns from 1024 px, a 24 px logo, the name as a link, the state. `.has-news` has the state under the name on a phone | Up to 30 lines groups are open. From 31 on only those with news are, and each says its sum. Once the page is out of date, every state is "No information" |
 | `.uptime-bars`, `.uptime-axis`, `.uptime-legend`, `.uptime-words` | §7 | |
 | `.past`, `.past-head` | One past event: name, date, text, state | |
 | `.subscribe`, `.feeds` | Sign-up and feeds. Each feed has its logo before its words | The components appear when "Only these components" is chosen, by CSS |
@@ -204,8 +217,8 @@ grid. No icon font, no emoji, no pictures of people or things. Beside a word an 
 appear.
 
 The logos `icon-feed` (RSS, and Atom too, as every reader shows it) and `icon-json` are the exception to the line set (added
-2026-12-29): the marks of Simple Icons 16.40.0 (CC0-1.0), unchanged, filled with `currentcolor`, 13 px in the same 16 by 16
-grid. "Atom" in Simple Icons is a text editor and is not used.
+2026-12-29): the marks of Simple Icons 16.40.0 (CC0-1.0), unchanged, in `currentcolor`, 13 px in the same grid; its "Atom" is a text
+editor and is not used. Statuspage's own tile, in its colours, is before its name in the import only (`status-server/logos/NOTICE`).
 
 **Uptime bars.** 90 days, the newest on the right, in whole pixels so that every bar is equal.
 
@@ -315,8 +328,8 @@ colours.
 
 | Level | What | From |
 |---|---|---|
-| Settings | Name, logo, a second logo for a dark page, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour, checked for contrast | Preview |
-| Settings | The other colours of Statuspage's twelve; the "Powered by" line | Core |
+| Settings | Name, logo, a second logo for a dark page, favicon, headline text of the page, links, theme (dark, light, auto), and one accent colour | Preview |
+| Settings | The "Powered by" line, which can be hidden | Core |
 | Their own CSS | One stylesheet, loaded after ours, on the public page only (D263) | Preview |
 | Their own HTML | A header and a footer, in place of `.status-header` and `.status-footer`, without scripts (D263) | Preview |
 | Their own JavaScript | On the public page only, after a security review | R4 |
@@ -326,18 +339,24 @@ page that says no. Without a logo the name stands alone, and without a favicon t
 the "Powered by" line only. A logo is 28 px high. For one that shows the name already, a switch
 hides the name beside it, and the name becomes the text of the image. The admin follows the page's theme.
 
-**The accent colour** colours the links, the focus ring, and the light and the dots behind the headline. It never colours a state
-or the highlighted words of the headline, because there a colour is news. It is refused when links in it could not be read, with
-the nearest shade that can. With the theme `auto`, each look gets its own readable shade, since no one colour is readable on both.
+**The accent colour** is the one colour a team sets, and everything a reader meets follows it (the user, 2026-12-30): the public
+page, the emails, the pages to confirm, change and leave, and the letter in the browser's tab. The rest is worked out from it, in
+one place, `resolveBrandColours`:
 
-The light in the accent changes the brightness of the page as much as the green one, and never more: the server works out how
-strong it may be. Contrast depends on brightness alone, so the texts on it can be read as well with a yellow, a dark blue or a
-grey. Without an accent colour the light is green.
+- Links, ticks and the focus ring take the colour, or its nearest shade in which a link can be read on that theme.
+- The primary button takes the very colour, with white or dark text, whichever is easier to read, and an edge where it would be lost.
+- The light and the dots behind the headline take it too, and the neutrals (backgrounds, lines, text) lean to its hue instead of
+  our green; for a brand without a hue they are plain greys. No contrast gets less than the approved one.
 
-**The twelve colours** set properties, for both themes at once. Their Statuspage names are UNCONFIRMED until task 1798
-reads them from the API: body background → `surface`; font → `text`; light font → `text-muted`; border → `line`; link →
-`accent` and `focus`; graph → `bar`; no data → `bar-none`; greens → `ok`; yellows → `degraded`; oranges → `partial`; reds
-→ `major`; blues → `maintenance`.
+It never colours a state or the highlighted words of the headline, because there a colour is news: the page of a red brand must
+not look like an outage. No colour is refused, whatever the theme (the user, 2026-12-30): where links take another shade, one line
+below the field says so, and the preview shows it. Without a colour everything stays as approved.
+
+The light in the accent changes the brightness of the page as much as the green one, and never more. Contrast depends on
+brightness alone, so the texts on it can be read as well with any colour.
+
+**Statuspage's twelve colours** are not settings here (changed 2026-12-30, task 1798). An import takes the link colour as the
+accent colour; whoever wants the others sets the properties in their own CSS.
 
 **Their own CSS** can set any `--status-*` property: one value holds for both themes, `light-dark()` gives two. That is
 enough for another brand, as `overrides.css` shows. For more, these class names are **promised**: they keep their meaning

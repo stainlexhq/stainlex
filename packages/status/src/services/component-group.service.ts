@@ -113,13 +113,18 @@ export class ComponentGroupService {
         const present = await requireGroupFields(reader, pageId, groupId);
         const changed = mergeFields(present, fields);
         assertNamed(changed);
+        // A new name moves nothing: an import would take new places for an order that somebody made here.
+        const isRegrouped =
+          JSON.stringify(changed.componentIds) !== JSON.stringify(present.componentIds);
         return {
           statements: [
             {
               sql: 'UPDATE componentGroup SET name = ?2, description = ?3, updatedAt = ?4 WHERE id = ?1',
               values: [groupId, changed.name, changed.description, atMs],
             },
-            ...(await planMembers(reader, pageId, groupId, changed.componentIds)),
+            ...(isRegrouped
+              ? await planMembers(reader, pageId, groupId, changed.componentIds)
+              : []),
           ],
           replacedTexts: toChangeTexts(present, fields),
         };

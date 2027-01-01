@@ -3,7 +3,7 @@ import type { IComponentFields } from './i-component-fields.js';
 
 /** One part of the service on the page (F50, appendix §A, table `component`). */
 export interface IComponent extends IComponentFields {
-  /** Its id, 12 characters as in Statuspage. */
+  /** Its id: 12 characters, or up to 40 when it was imported. */
   id: string;
   /** What the page shows: the worst status claimed for it (F50, design part 1 §4.3). */
   shownStatus: ComponentStatus;

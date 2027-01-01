@@ -27,6 +27,7 @@ the design is corrected to match.
 | [Tasks 6](f50-status-page-plan-tasks-6-v1.md) | M25, email subscribers (1785–1799) |
 | [Tasks 7](f50-status-page-plan-tasks-7-v1.md) | M26, the import, load, the Core gate (1800–1814) |
 | [Tasks 8](f50-status-page-plan-tasks-8-v1.md) | R2 to R5 in outline (1820–1904) |
+| [Tasks 9](f50-status-page-plan-tasks-9-v1.md) | M26, the hub, a list of other status pages (1851–1859). Approved 2026-12-30; its [design](f50-status-page-design-hub-v1.md) |
 | [Checks][ck] | Proof that every Statuspage row, shape and failure case has a task |
 
 Short paths, here and in the tasks: `S/` is `packages/status/src/`, `V/` `packages/status-server/src/`, `N/`
@@ -38,7 +39,7 @@ Short paths, here and in the tasks: `S/` is `packages/status/src/`, `V/` `packag
 |---|---|---|
 | Monitor groundwork | The monitor remembers outages and survives a bad one | Point 100 checks at a server that hangs. The run ends in time, alerts go out, and the feed file says what failed and since when, also after the process is killed |
 | **Preview** | A team runs its page, without email | On a real store and server: five steps to a live page. Stop the product: a draft within five minutes, one click, published. Stop the admin: post from a laptop with `--without-admin`, start the admin, see the incident there once |
-| **Core** | A Statuspage team can move | Import a recorded account, send 10,000 test people one update, kill the process halfway, and everyone has it. Import again: nothing changes |
+| **Core** | A Statuspage team can move | Import a recorded account, send 10,000 test people one update, kill the process halfway, and everyone has it. Import again: nothing changes. Paste twenty addresses, stop one of those pages: the hub says which one it has no news of |
 | **R2** | The same product on Cloudflare, more ways to be told | The Preview demo again on Cloudflare; one incident reaches mail, SMS, a webhook, Slack and Teams |
 | **R3** | Other tools feed it | A PagerDuty incident makes a draft by the same rules as the monitor; a response-time chart is on the page |
 | **R4** | Many pages, many roles, the team's own look | Two pages in one admin. A person who may only plan downtime tries to post an incident and is refused |
@@ -56,7 +57,7 @@ those tasks go first (§3).
 | M23 store, rules, page, publishing | 1720–1743 | 1700 only, not the rest of M22 | A page kept up without an admin, in CI |
 | M24 admin, sign-in, monitor link, API | 1745–1783, 1815–1817 | 1722 to start; M22 for 1763; M23 for 1774 | **Preview**, after gate G2; the review G3 follows it (D270) |
 | M25 email subscribers | 1785–1799 | 1770, so before the Preview gate closes | Mail through a crash and a store outage |
-| M26 the move, load | 1800–1814 | M25 for people; 1766 for postmortems | **Core**, after gates G4 and G5 |
+| M26 the move, the hub, load | 1800–1814, 1851–1859 | M25 for people; 1766 for postmortems; 1785 for the hub | **Core**, after gate G5; the review G4 follows (D271) |
 | M27, M28 | 1820–1850 | Core | **R2** |
 | M29 | 1860–1873 | R2 | **R3** |
 | M30 | 1880–1889 | R3 | **R4** |
@@ -78,16 +79,24 @@ given, and one may start when its dependencies in §4 are merged.
 | 5. Mail | 1785, 1786, 1787, 1788 | 1789, 1790, 1791 | 1792, 1793, 1798 | 1797, 1804, 1801, 1802 |
 | 6. Core | 1794, 1795, 1796, 1799, 1810 | 1803, 1805 | 1806, 1807, 1808 | 1809, 1811, then the gates 1812, 1813, 1814 |
 
+**The hub (approved 2026-12-30)** is two lanes beside stages 5 and 6: E is 1851, 1853, 1854, 1857, 1858, and F is 1852, 1855, 1856,
+1859. Both can begin at once, since 1785 is built. With four lanes at most they take the place of the first two that run out. 1852 goes
+first, because 1803 needs it; 1857 before 1808; 1859 before 1811 and 1813.
+
 A lane waits where a task it needs is in another lane. Stage 5 may begin while a person reviews the released status page (D270).
 
 **Files that lanes share.** `C/constants/cli-command-groups.constant.ts` and its golden,
-`packages/core/src/status.wiring.ts`, `V/services/route-table.service.ts` and the three `index.ts` files. The controller
+`packages/core/src/status.wiring.ts`, `V/services/route-table.service.ts` and the three `index.ts` files. In Core also the front
+page and its headline (1798, 1804, 1856), and the public model (1804, 1855). The controller
 merges one lane at a time and regenerates the golden; nobody edits it by hand.
 
 **The longest chain** through Core has 25 tasks:
 
 1700 → 1720 → 1722 → 1723 → 1724 → 1729 → 1733 → 1735 → 1736 → 1738 → 1742 → 1769 → 1770 → 1785 → 1786 → 1787 → 1792 →
 1798 → 1803 → 1805 → 1807 → 1808 → 1811 → 1812 → 1814.
+
+The hub leaves it at 25. Its own longest way through Core has 23: the same as far as 1785, then 1851 → 1853 → 1854 → 1857 → 1858 →
+1859 → 1811 → 1812 → 1814.
 
 ## 4. Task and dependency table
 
@@ -189,18 +198,27 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | 1800 | What a trial page answers | S | — |
 | 1801 | Reading into staging | M | 1770, 1785, 1800 |
 | 1802 | The preview | M | 1801 |
-| 1803 | Settings, components and uptime | M | 1798, 1802 |
+| 1803 | Settings, components and uptime | M | 1798, 1802, 1852 |
 | 1804 | Postmortems | S | 1766 |
 | 1805 | Incidents, downtime and templates | M | 1797, 1803, 1804 |
 | 1806 | Subscribers and any CSV | M | 1794, 1802 |
 | 1807 | Importing again | M | 1805, 1806 |
-| 1808 | The import screen and command | S | 1807 |
+| 1808 | The import screen and command | S | 1807, 1857 |
 | 1809 | Leaves are never lost | S | 1769, 1787 |
 | 1810 | The load proof | M | 1799 |
-| 1811 | Core's documents | M | 1793, 1808, 1809 |
+| 1811 | Core's documents | M | 1793, 1808, 1809, 1859 |
 | 1812 | The second drill | S | 1810, 1811 |
-| 1813 | The second security review | S | 1799, 1808, 1809 |
+| 1813 | The second security review | S | 1799, 1808, 1809, 1859 |
 | 1814 | The Core gate | S | 1780, 1812, 1813 |
+| 1851 | Linked pages in the database | M | 1785 |
+| 1852 | A fetch that cannot be led inside | M | — |
+| 1853 | From an answer to a state | S | 1851 |
+| 1854 | Reading every minute | M | 1852, 1853 |
+| 1855 | The list in the public model | M | 1851 |
+| 1856 | The list and the hub's headline | M | 1855 |
+| 1857 | Pasting addresses | M | 1852, 1853, 1854 |
+| 1858 | One line of the list | S | 1855, 1857 |
+| 1859 | The API, the commands and the proof | M | 1856, 1858 |
 
 ## 5. Rules every task inherits
 
@@ -241,9 +259,9 @@ merges one lane at a time and regenerates the golden; nobody edits it by hand.
 | G2 | 1778 | **A real outage drill,** below. Held 2026-12-30 in a short version, [passed](preview-drill-v1.md); not signed | The user and an agent together |
 | G3 | 1779 | **Security review of the admin, after the release,** against design part 3 §15. It no longer holds the release back (D270, 2026-12-30). Findings lead to a fix release | A named person, never an agent (D260) |
 | Preview | 1780 | Acceptance 1 to 22 of [F50][f50], the part of 22 that needs a person left out (D270) | The user releases |
-| G4 | 1813 | **Second review before Core:** sign-up, the queue, the import | A named person |
+| G4 | 1813 | **Second review, after the release of Core** (D271, 2026-12-31; it was to come before): sign-up, the queue, the import, the hub's reads of other hosts | A named person |
 | G5 | 1812 | The drill again, with subscribers | The user and an agent |
-| Core | 1814 | Acceptance 1 to 32 | The user releases |
+| Core | 1814 | Acceptance 1 to 40 | The user releases |
 | Later | 1840, 1873, 1889, 1904 | A person reviews outgoing webhooks, the alerts door, custom JavaScript, and viewer sign-in with SAML | A named person |
 
 **The drill (G2).** Real store, real CDN, real server, a phone, a laptop that has only the store's key. A clock runs.
@@ -270,13 +288,13 @@ the queue pause and go on; leave by one click from two mail programs.
 | M23 | 24 | 3 | 21 | 0 |
 | M24 | 42 | 13 | 29 | 0 |
 | M25 | 15 | 3 | 12 | 0 |
-| M26 | 15 | 7 | 8 | 0 |
+| M26 | 24 | 9 | 15 | 0 |
 | M27 | 21 | 13 | 8 | 0 |
 | M28 | 6 | 1 | 5 | 0 |
 | M29 | 14 | 6 | 8 | 0 |
 | M30 | 10 | 4 | 6 | 0 |
 | M31 | 10 | 5 | 5 | 0 |
-| **All** | 169 | 60 | 109 | 0 |
+| **All** | 178 | 62 | 116 | 0 |
 
 S is a change in one place with a few tests. M is one service family with its tests, about as much as one agent holds in
 its head at once. No L is left; every one was split. R2 to R5 are rough until their briefs are written.
@@ -312,10 +330,12 @@ them on 2026-12-28 ([D262][dl]). The design and the tasks are corrected, and **n
 | **A stranger gets into the admin** (1746, 1756) | A refusal test for each rule, the route walk, a person's review, after the release (D270); until then the guides say that there was none, and what to do |
 | **Mail is lost, doubled or sent to someone who left** (1790, 1806) | The kill test with 10,000 rows, invariants, sending off by default, the second review |
 | The drafts are noisy and people stop believing them (1764) | Recorded feeds from real outages; the user's own monitor runs beside Preview for a while before 1780 |
-| No reviewer in time (1779, 1813) | Ask at the end of M23. The release of the status page does not wait (D270). Core still waits for 1813 |
+| No reviewer in time (1779, 1813) | Ask at the end of M23. The release of the status page does not wait (D270). Core does not wait for 1813 either (D271) |
 | `node:sqlite` changes before it is stable | One adapter file; the contract suite; `better-sqlite3` behind the same port |
 | Upgrading the monitor's history loses a user's days (1709) | New files first, old field dropped after; a stopped conversion runs again; G1 tries a real history |
 | Late tasks touch many files (1796) | It runs alone in its lane |
+| **The server is led into the own network by an address somebody typed** (1852, 1857) | One guarded fetch for every such call, tests for name, redirect and changing DNS, a second reviewer, gate G4 |
+| The hub shows green for a page nobody can read (1854 to 1856) | Unknown is worked out from the time of the last good read, in the model and in the page's script |
 | Statuspage changes while we follow it | Recorded shapes; the CSV import works without its API |
 | The plan is long, and v1.0 needs the same people | Each release stands alone; stopping after Preview or Core leaves a finished product (D245) |
 

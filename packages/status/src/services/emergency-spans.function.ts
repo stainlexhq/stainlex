@@ -117,7 +117,10 @@ function guessUnderneath(
 }
 
 /** @returns the worst status claimed at a moment; `undefined` when none is. */
-function readStatus(claims: IComponentClaims['events'], atMs: number): ComponentStatus | undefined {
+export function readStatus(
+  claims: IComponentClaims['events'],
+  atMs: number,
+): ComponentStatus | undefined {
   return findWorstStatus(
     claims
       .filter(({ endedAt, startedAt }) => startedAt <= atMs && (endedAt ?? Infinity) > atMs)
@@ -136,7 +139,7 @@ function listMoments({ after, before, spans }: ISpanChange): number[] {
 }
 
 /** @returns a span with the field names of a claim. */
-function toClaim({
+export function toClaim({
   endedAtMs,
   startedAtMs,
   status,

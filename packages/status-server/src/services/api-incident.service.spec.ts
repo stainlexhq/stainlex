@@ -41,6 +41,9 @@ const hourMs = 3_600_000;
 /** What the answer of every change says beside Statuspage's fields while the server publishes. */
 const noProblem = { publishing_problem: null };
 
+/** What the answer of a call that changed an incident has besides, on a page that nobody can sign up for. */
+const afterChange = { ...noProblem, people_told: null };
+
 let api: ApiCalls;
 
 beforeEach(async () => {
@@ -143,7 +146,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     });
 
     expect(status).toBe(200);
-    expect(describeTypes(body)).toEqual({ ...documentedIncident, ...describeTypes(noProblem) });
+    expect(describeTypes(body)).toEqual({ ...documentedIncident, ...describeTypes(afterChange) });
     expect(body).toMatchObject({ status: 'resolved', resolved_at: '2026-01-01T02:00:00.000Z' });
     expect(body.components).toMatchObject([{ id, status: 'operational' }]);
     expect(describeTypes(body.incident_updates[0] ?? {})).toEqual(documentedUpdate);
@@ -162,7 +165,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
         ...{ old_status: 'major_outage', new_status: 'degraded_performance' },
       },
     ]);
-    expect({ ...(await api.call({ path })).body, ...noProblem }).toEqual(body);
+    expect({ ...(await api.call({ path })).body, ...afterChange }).toEqual(body);
     const makers = await api.screens.access.server.store.reader.readAll({
       sql: 'SELECT DISTINCT actorKind, actorId FROM change WHERE targetId = ?1',
       values: [made.body.id],
@@ -182,7 +185,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
       ...{ status: 'scheduled', impact: 'maintenance', scheduled_for: '2026-01-01T02:00:00.000Z' },
       ...{ scheduled_until: '2026-01-01T03:00:00.000Z', scheduled_auto_in_progress: true },
       ...{ scheduled_auto_completed: false, auto_transition_to_maintenance_state: true },
-      ...{ auto_transition_to_operational_state: false, scheduled_remind_prior: false },
+      ...{ auto_transition_to_operational_state: false, scheduled_remind_prior: true },
       ...{ components: [{ id, status: 'operational' }], resolved_at: null },
     });
     const path = `/incidents/${downtime.id}`;
@@ -470,7 +473,7 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
     expect(refused).toMatchObject({
       ...{ status: 422, body: { message: expect.stringMatching(/cannot become/) as string } },
     });
-    expect({ ...(await api.call({ path })).body, ...noProblem }).toEqual(body);
+    expect({ ...(await api.call({ path })).body, ...afterChange }).toEqual(body);
 
     const fields = { name: 'Renamed', impact_override: 'minor', status: 'investigating' };
     const renamed = (await send('PATCH', path, fields)).body;
@@ -508,7 +511,8 @@ describe('the API for incidents and downtime (F50, task 1761)', () => {
   });
 
   it('deletes an incident with its last state, and says the same when asked again', async () => {
-    const { body } = await openIncident();
+    const made = await openIncident();
+    const { body } = await api.call<IApiIncident>({ path: `/incidents/${made.body.id}` });
     const headers = { 'Idempotency-Key': 'away' };
     const call = { method: 'DELETE', path: `/incidents/${body.id}`, headers };
 
@@ -591,5 +595,22 @@ describe('the times that the API for incidents takes (F50, task 1761)', () => {
       ...{ status: 422, body: { message: expect.stringMatching(/`display_at`/) as string } },
     });
     expect(await readContent()).toEqual(before);
+  });
+
+  it('takes a postmortem back as Statuspage does, once and for a repeated call', async () => {
+    const { body } = await openIncident({ status: 'resolved' });
+    const { postmortems } = api.screens.content;
+    await postmortems.publish(api.screens.asMember('owner'), body.id, 'Too much was said.');
+    const call = {
+      ...{ method: 'DELETE', path: `/incidents/${body.id}/postmortem` },
+      headers: { 'Idempotency-Key': 'too much' },
+    };
+    const answer = await api.call(call);
+    expect([answer.status, answer.body]).toEqual([204, null]);
+    expect(await postmortems.read('page', body.id)).toBeNull();
+    expect((await api.call(call)).status).toBe(204);
+    expect((await api.call({ ...call, headers: {} })).status).toBe(404);
+    const nowhere = { method: 'DELETE', path: '/incidents/nowhere00000/postmortem' };
+    expect((await api.call(nowhere)).status).toBe(404);
   });
 });

@@ -375,7 +375,7 @@ serves must fail, so the suite proves it reaches Prism through that variable and
 
 **2026-12-06 (M5b task 466): the generated Go tests.** The Go writer writes `<resource>_test.go`, `client_test.go` and
 `usage_test.go` ([F23](f23-go-status.md)); `test/e2e/m5-go-generated-tests.e2e.spec.ts` runs them against Prism.
-- **Values** come from the writer-kit deriver for untagged scalar fields only, a divergence from H's and A's fully filled
+- **Values** come from the writer-kit deriver for untagged scalar fields only (every shape since 2026-12-30, [F23](f23-go-v2-runtime.md)), a divergence from H's and A's fully filled
   literals. Any other value is left out or skips the test (`Test/ValueOmitted`), and a value no value satisfies is a
   `testValue` shape, as for the other targets.
 - **`Test/NotWritten`** (Note, new, name to confirm) marks a test or test file left out. It covers `client_test.go` or

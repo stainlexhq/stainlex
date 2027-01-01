@@ -58,7 +58,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - It works only through your admin: `--admin`, or `adminUrl` of `status.yml`. The key is an API key with the scope `write`, in `STAINLEX_STATUS_TOKEN` and never in an argument.
 - Without an id it publishes the only draft that is waiting.
 - Without `--message` readers get the text of the draft. `--state` and `--component` are those of [`status incident update`](status-incident-update.md).
-- `--tell none` emails nobody. This version of stainlex sends no mail to subscribers yet, and keeps what you say.
+- `--tell none` emails nobody. Nobody is emailed until a [test email](../guides/status-page-email.md) has passed.
 - It never asks. `--dry-run` shows the draft and what would be sent.
 - A retry never publishes twice.
 

@@ -57,7 +57,7 @@ export function isApiDowntime(part: IJsonObject): boolean {
  * Reads what a call says in an update of either kind.
  *
  * @param part - the object `incident`.
- * @returns the state, the text and whether people are to be told, which is stored and does nothing yet.
+ * @returns the state, the text and whether people are to be told.
  */
 export function readApiUpdate(part: IJsonObject): IDowntimeUpdateFields {
   return {
@@ -199,6 +199,9 @@ function readDowntimeFields(part: IJsonObject): Omit<IDowntimeChange, 'component
     isClaimingComponents: readApiSwitch(part, 'auto_transition_to_maintenance_state'),
     isEndAutomatic: readApiSwitch(part, 'scheduled_auto_completed'),
     isReleasingComponents: readApiSwitch(part, 'auto_transition_to_operational_state'),
+    isReminding: readApiSwitch(part, 'scheduled_remind_prior'),
+    isTellingStart: readApiSwitch(part, 'auto_transition_deliver_notifications_at_start'),
+    isTellingEnd: readApiSwitch(part, 'auto_transition_deliver_notifications_at_end'),
   };
 }
 

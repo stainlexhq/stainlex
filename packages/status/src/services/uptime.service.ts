@@ -13,9 +13,9 @@ const HUNDREDTHS_PER_PERCENT = 100;
  * degraded performance and maintenance not at all (F50, design part 2 §8.4; raw 15 §2.3).
  *
  * @remarks
- * Figures are in per cent and **rounded down** to two decimals, so 100 always means that no outage was counted. How
- * Statuspage rounds is UNCONFIRMED: raw 15 found nothing on it. The sums are whole numbers throughout, so the last
- * decimal never depends on floating-point error.
+ * Figures are in per cent and **rounded down** to two decimals, so 100 always means that no outage was counted. Statuspage
+ * does the same: its recorded figures say 99.99 for 136 seconds in 90 days, which is 99.998 (task 1800). The sums are whole
+ * numbers throughout, so the last decimal never depends on floating-point error.
  */
 export class UptimeService {
   /**

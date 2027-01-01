@@ -1,0 +1,73 @@
+{
+  "id": "incident0001",
+  "components": [
+    {
+      "id": "component006",
+      "page_id": "page00000001",
+      "group_id": null,
+      "created_at": "2026-12-30T16:14:37Z",
+      "updated_at": "2026-12-30T16:14:37Z",
+      "group": false,
+      "name": "Batch exports",
+      "description": null,
+      "position": 6,
+      "status": "operational",
+      "showcase": false,
+      "only_show_if_degraded": true,
+      "automation_email": "component@automation.example.com",
+      "start_date": "2026-12-30"
+    }
+  ],
+  "created_at": "2026-12-30T16:19:58Z",
+  "impact": "maintenance",
+  "impact_override": null,
+  "incident_updates": [
+    {
+      "id": "update000001",
+      "incident_id": "incident0001",
+      "affected_components": [
+        {
+          "code": "component006",
+          "name": "Batch exports",
+          "old_status": "operational",
+          "new_status": "operational"
+        }
+      ],
+      "body": "Two hours without exports.",
+      "created_at": "2026-12-30T16:19:58.543Z",
+      "custom_tweet": null,
+      "deliver_notifications": false,
+      "display_at": "2026-12-30T16:19:58.543Z",
+      "status": "scheduled",
+      "tweet_id": null,
+      "twitter_updated_at": null,
+      "updated_at": "2026-12-30T16:19:58.543Z",
+      "wants_twitter_update": false
+    }
+  ],
+  "metadata": {},
+  "monitoring_at": null,
+  "name": "Moving to a new data centre",
+  "page_id": "page00000001",
+  "postmortem_body": null,
+  "postmortem_body_last_updated_at": null,
+  "postmortem_ignored": false,
+  "postmortem_notified_subscribers": false,
+  "postmortem_notified_twitter": false,
+  "postmortem_published_at": null,
+  "resolved_at": null,
+  "scheduled_auto_completed": true,
+  "scheduled_auto_in_progress": true,
+  "scheduled_for": "2027-01-29T16:19:47Z",
+  "auto_transition_deliver_notifications_at_end": false,
+  "auto_transition_deliver_notifications_at_start": false,
+  "auto_transition_to_maintenance_state": true,
+  "auto_transition_to_operational_state": true,
+  "scheduled_remind_prior": false,
+  "scheduled_reminded_at": null,
+  "scheduled_until": "2027-01-29T18:19:47Z",
+  "shortlink": "https://stspg.io/example1",
+  "status": "scheduled",
+  "updated_at": "2026-12-30T16:19:58Z",
+  "reminder_intervals": null
+}

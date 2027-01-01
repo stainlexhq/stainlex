@@ -1,10 +1,12 @@
 import { componentTextLimits } from '../constants/component-text-limits.constant.js';
+import { importPath } from '../constants/import-rules.constant.js';
 import { setUpWords as words } from '../constants/set-up-words.constant.js';
 import type { ISetUpScreenParts } from '../interfaces/i-set-up-screen-parts.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { ITypedForm } from '../interfaces/i-typed-form.js';
 import { renderIcon } from './admin-icon.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { renderStatuspageName } from './statuspage-name.function.js';
 import { listTimeZones } from './time-zones.function.js';
 import { toFieldState } from './typed-form.function.js';
 
@@ -47,6 +49,7 @@ export class SetUpContentService {
     const consequence =
       publicUrl === null ? words.publishWillAnywhere : words.publishWill(toPlace(publicUrl));
     return safeHtml`<p class="lead">${words.lead}</p>
+<p class="lead">${words.importLead} <a href="${importPath}">${renderStatuspageName(words.importLink)}</a></p>
 <form class="set-up-form" method="post" action="/set-up" autocomplete="off">
 ${forms.renderToken(member)}${forms.renderHiddenFields(new Map([['pageId', pageId]]))}
 ${name}

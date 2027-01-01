@@ -13,8 +13,10 @@ import { emergencyValidators } from '../../../status/src/test-support/emergency-
 import type { IBackupOptions } from '../interfaces/i-backup-options.js';
 import type { IFeedStore } from '../interfaces/i-feed-store.js';
 import type { IStatusServerModule } from '../interfaces/i-status-server-module.js';
+import type { ISubscriberMailOptions } from '../interfaces/i-subscriber-mail-options.js';
 import type { TickLoopService } from '../services/tick-loop.service.js';
 import { AdminAccess, type ITestServer } from './admin-access.spec-support.js';
+import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 
 /** The page's address. */
 export const publicUrl = 'https://status.example.com';
@@ -84,11 +86,17 @@ export class TickWorld {
   /** Answers for Slack and the heartbeat service. */
   readonly httpRequester = new FakeHttpRequester();
 
+  /** Answers for the listed status pages. */
+  readonly guardedFetch = new FakeGuardedFetch();
+
   /** What the servers logged. */
   readonly logLines: string[] = [];
 
   /** Says whether the clock may change the page; a test may shut it. */
   isCaughtUp = true;
+
+  /** What the servers send the emails to subscribers with; none when `null`. */
+  subscriberMail: ISubscriberMailOptions | null = null;
 
   private readonly target: InMemoryPublishTarget;
 
@@ -105,7 +113,7 @@ export class TickWorld {
     // The full database has a row in every table, also in those that say what servers did before. Of a draft from the
     // monitor the team would hear at once.
     const leftOvers = [
-      ...['publication', 'lease', 'stoppedPart', 'emergencyEntry'],
+      ...['publication', 'lease', 'stoppedPart', 'emergencyEntry', 'linkedPageRead'],
       "incident WHERE origin = 'monitor'",
     ];
     await database.writeBatch(
@@ -129,7 +137,7 @@ export class TickWorld {
     const server = await this.access.openServer();
     const serverModule = this.access.buildServerModule();
     const target = this.target.openWriter();
-    const { httpRequester } = this;
+    const { guardedFetch, httpRequester } = this;
     const shared = {
       store: server.store,
       httpRequester,
@@ -138,12 +146,14 @@ export class TickWorld {
     const loop = serverModule.createTickLoop({
       ...shared,
       target,
+      guardedFetch,
       feedStores,
       backups:
         backupFiles === null
           ? null
           : { files: backupFiles, useCopy: (use): Promise<void> => server.database.useCopy(use) },
       publicUrl,
+      subscriberMail: this.subscriberMail,
       restoreCatchUp: createStatusModule(this.access.parts).createRestoreCatchUp({
         ...{ store: server.store, target },
         isSiteModel: emergencyValidators.siteModel,

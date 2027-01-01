@@ -130,3 +130,7 @@ interactive explorer, shell completion and man pages. It is distinct from the ge
 the idempotency key or an undocumented request, and a streaming command always streams (R46). The conformance scenarios
 that need one of these are `notApplicable` for the CLI, listed in one place
 (`packages/conformance/src/constants/cli-missing-option.constant.ts`), so adding an option turns them on again.
+
+**2026-12-30: `skip_test_reason` is honoured.** The string, or the map's `cli` entry (UNCONFIRMED), skips the test of the
+method's command with `t.Skip("skipped: <reason>")`. TypeScript (`typescript` or `node`), Python and Go read their own entry
+([F35](f35-tests-and-mock-server.md)). `settings.disable_mock_tests` still skips no CLI test (U-4).

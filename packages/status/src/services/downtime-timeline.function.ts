@@ -104,7 +104,7 @@ function listComponentChanges(
 
 /** @returns the steps with when each was done. */
 function resolveDoneSteps(
-  { start, claim, end, release }: IDowntimeSteps,
+  { start, claim, end, release, telling }: IDowntimeSteps,
   begunAt: number | null,
   completedAt: number | null,
 ): IDowntimeSteps {
@@ -113,6 +113,7 @@ function resolveDoneSteps(
     claim: { ...claim, doneAt: claim.isOn ? begunAt : null },
     end: { ...end, doneAt: completedAt },
     release: { ...release, doneAt: release.isOn ? completedAt : null },
+    telling,
   };
 }
 

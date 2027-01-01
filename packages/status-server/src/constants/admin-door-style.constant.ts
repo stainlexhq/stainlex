@@ -10,6 +10,7 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 .door h1 { margin-top: var(--status-space-8); font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.03em; }
 .door .lead { overflow-wrap: anywhere; margin-top: var(--status-space-2); color: var(--status-text-muted); }
 .door :is(form, .door-next) { display: grid; gap: var(--status-space-2); margin-top: var(--status-space-6); }
+.door .subscribe { gap: var(--status-space-4); }
 .door form > .button-secondary { justify-content: flex-start; gap: var(--status-space-3); }
 .door form > .label { margin: 0; }
 .door .door-next > form { margin: 0; }
@@ -23,5 +24,17 @@ export const adminDoorStyle = `/* A page that says no, and what it keeps */
 .set-up-form details { margin: 0; }
 .set-up-form details > div { margin-top: var(--status-space-2); color: var(--status-text); }
 .set-up-form > .button + .hint { margin-top: calc(-1 * var(--status-space-3)); }
+/* The import: the width of a screen, before there is a page and a menu */
+.admin.door-wide { display: block; border-left: 0; }
+.door-wide > div { max-width: 70rem; margin-inline: auto; }
+.door-wide h1 { margin-block: var(--status-space-8) var(--status-space-2); }
+.door-wide h1 + .muted { margin-bottom: var(--status-space-6); }
+.statuspage-name { white-space: nowrap; }
+.statuspage-name svg { width: 1rem; height: 1rem; margin-inline: 0.125rem 0.375rem; vertical-align: -0.1875rem; }
+h1 .statuspage-name svg { width: 1.5rem; height: 1.5rem; margin-inline: 0.125rem 0.5rem; vertical-align: -0.25rem; }
+.import-live { max-width: 44rem; }
+.import-notes { display: grid; gap: var(--status-space-2); padding-left: 1.125rem; list-style: disc; }
+.import-notes + p { margin-top: var(--status-space-3); }
+.fold-end { display: inline-flex; flex: none; align-items: center; gap: var(--status-space-3); color: var(--status-text-muted); font-size: var(--status-size-small); }
 .door-notes { display: grid; gap: var(--status-space-1); margin: var(--status-space-4) 0 var(--status-space-6); padding-left: 1.125rem; color: var(--status-text-muted); list-style: disc; }
 `;

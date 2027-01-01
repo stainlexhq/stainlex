@@ -15,10 +15,23 @@ import { formatDayAndClock } from './incident-time.function.js';
 import { toPersonPath } from './person-path.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 
+/** A thing with the screen where somebody can change it. */
+interface IScreenLink {
+  name: string;
+  path: string;
+}
+
 /** What of Home the panel needs. */
 type RestoredParts = Pick<
   IHomeScreenParts,
-  'pages' | 'forms' | 'changeForms' | 'members' | 'keys' | 'restoreMarks' | 'restoreCatchUp'
+  | 'pages'
+  | 'forms'
+  | 'changeForms'
+  | 'members'
+  | 'keys'
+  | 'restoreMarks'
+  | 'restoreCatchUp'
+  | 'hasBackups'
 >;
 
 /**
@@ -43,7 +56,7 @@ export class HomeRestoredService {
     if (mark === null) return '';
     const findings = mark.isCaughtUp ? await this.readFindings(page.id) : null;
     const since = words.since(formatDayAndClock(mark.restoredAt, nowMs, zone.zoneId));
-    const lines = [`${since} ${words.off}`, words.look];
+    const lines = [`${since} ${words.off}`, words.look, this.describeLeavers()];
     const rows =
       findings === null
         ? [...lines, words.waiting].map(renderLine)
@@ -74,6 +87,11 @@ ${await this.renderAccess(view)}`;
     const mark = await restoreMarks.readMark(page.id);
     if (mark?.isCaughtUp === true) await restoreMarks.confirm(change);
     return new Response(null, { status: 303, headers: { Location: '/' } });
+  }
+
+  /** @returns what an owner has to know of who left after the backup. */
+  private describeLeavers(): string {
+    return this.parts.hasBackups ? words.leaversTakenOut : words.leaversUnknown;
   }
 
   /** @returns what the public page no longer shows; `null` while the public store cannot be read. */
@@ -127,6 +145,11 @@ function renderLine(text: string): SafeHtml {
 `;
 }
 
+function renderLink({ name, path }: IScreenLink): SafeHtml {
+  return safeHtml`<li><a class="row-title" href="${path}">${name}</a></li>
+`;
+}
+
 /** @returns somebody or something of the backup, with the screen where it can be ended. */
 function renderAccessRow(path: string, name: string, text: string): SafeHtml {
   return safeHtml`<li><div><a class="row-title" href="${path}">${name}</a><p>${text}</p></div></li>
@@ -138,7 +161,10 @@ function listFindings({
   components,
   groups,
   incidents,
+  linkedPages,
+  lostRecords,
   ownChanges,
+  silentDowntimes,
   unknownPageCount,
 }: IRestoreFindings): readonly SafeHtml[] {
   const links = [
@@ -148,14 +174,16 @@ function listFindings({
     })),
     ...groups.map(({ name }) => ({ name, path: '/components' })),
     ...components.map((one) => ({ name: one.name, path: toComponentPath(one) })),
+    ...linkedPages.map(({ id, name }) => ({ name, path: `/status-hub/${id}` })),
   ];
   return [
     ...(links.length === 0 ? [] : [renderLine(words.vanished)]),
-    ...links.map(
-      ({ name, path }) => safeHtml`<li><a class="row-title" href="${path}">${name}</a></li>
-`,
-    ),
+    ...links.map(renderLink),
     ...(unknownPageCount === 0 ? [] : [renderLine(words.unknownPages(unknownPageCount))]),
+    ...(silentDowntimes.length === 0 ? [] : [renderLine(words.silentDowntimes)]),
+    ...silentDowntimes.map((one) => renderLink({ name: one.name, path: toDowntimePath(one) })),
+    ...(lostRecords.length === 0 ? [] : [renderLine(words.lostRecords)]),
+    ...lostRecords.map((one) => renderLink({ name: one.name, path: toComponentPath(one) })),
     ...listOwnChanges(ownChanges),
   ];
 }

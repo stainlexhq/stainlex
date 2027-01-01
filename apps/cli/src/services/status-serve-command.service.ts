@@ -6,6 +6,7 @@ import { type Command, Option } from 'commander';
 import {
   statusDefaultAdminPort,
   statusDefaultStatePath,
+  statusDefaultSubscriberPort,
 } from '../constants/status-command-defaults.constant.js';
 import { OutputFormat } from '../enums/output-format.enum.js';
 import { StatusFileUnusableException } from '../exceptions/status-file-unusable.exception.js';
@@ -17,6 +18,13 @@ import type { IStatusServeJsonReport } from '../interfaces/i-status-serve-json-r
 import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
 import { loadStatusFile } from './load-status-file.function.js';
 import { parsePort } from './parse-port.function.js';
+
+/** The ports that are open. */
+interface IOpenPorts {
+  openAdminPort: number;
+  /** The port for subscribers; `null` without a `subscriberUrl`. */
+  openSubscriberPort: number | null;
+}
 
 /**
  * Adds `stainlex status serve` to the `status` group (F50, design part 1 §1): the admin and the publisher of a status page,
@@ -48,6 +56,14 @@ export class StatusServeCommandService {
           .default(statusDefaultAdminPort)
           .argParser(parsePort),
       )
+      .addOption(
+        new Option(
+          '--subscriber-port <n>',
+          'the port where readers sign up for status updates, change them and leave; it is open only with subscriberUrl in status.yml',
+        )
+          .default(statusDefaultSubscriberPort)
+          .argParser(parsePort),
+      )
       .option(
         '--state <file>',
         'the database of the status page, which is made when it is not there',
@@ -59,7 +75,7 @@ export class StatusServeCommandService {
   }
 
   private async serve(
-    { adminPort, state }: IStatusServeCommandOptions,
+    { adminPort, state, subscriberPort }: IStatusServeCommandOptions,
     { config: configPath, debug, format }: ICliOptions,
     commandRun: ICommandRun,
   ): Promise<void> {
@@ -84,7 +100,9 @@ export class StatusServeCommandService {
         configDirectory: file.directory,
         databasePath: resolve(commandRun.startDirectory, state),
         adminPort,
-        onListening: (port) => this.reportListening(config.adminUrl, port, format),
+        subscriberPort,
+        onListening: (openAdminPort, openSubscriberPort) =>
+          this.reportListening(config, { openAdminPort, openSubscriberPort }, format),
         onDiagnostic: (diagnostic) =>
           reporter.writeErr(`${reporter.renderDiagnostic(diagnostic, debug)}\n`),
         reportFailure: (line) => reporter.writeErr(`error: ${line}\n`),
@@ -107,16 +125,25 @@ export class StatusServeCommandService {
   }
 
   /** Says that the admin answers: under `json` as {@link IStatusServeJsonReport}. */
-  private reportListening(adminUrl: string, adminPort: number, format: OutputFormat): void {
+  private reportListening(
+    { adminUrl, subscriberUrl }: IRunnableStatusConfig,
+    { openAdminPort: adminPort, openSubscriberPort: subscriberPort }: IOpenPorts,
+    format: OutputFormat,
+  ): void {
     const report: IStatusServeJsonReport = {
       schemaVersion: cliResultSchemaVersion,
       adminUrl,
       adminPort,
+      ...(subscriberPort === null ? {} : { subscriberPort }),
     };
+    const signUp =
+      subscriberPort === null || subscriberUrl === undefined
+        ? ''
+        : `Readers sign up for status updates on port ${String(subscriberPort)}. It must be reached at ${subscriberUrl}\n`;
     this.diagnosticsReporterService.writeOut(
       format === OutputFormat.json
         ? `${JSON.stringify(report, null, 2)}\n`
-        : `The admin listens on port ${String(adminPort)}. Open it at ${adminUrl}\n`,
+        : `The admin listens on port ${String(adminPort)}. Open it at ${adminUrl}\n${signUp}`,
     );
   }
 }

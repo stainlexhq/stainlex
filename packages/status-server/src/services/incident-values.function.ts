@@ -14,6 +14,7 @@ import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
 import type { ITypedTime } from '../interfaces/i-typed-time.js';
 import { toDayField, toTypedTime } from './incident-time.function.js';
 import { readList, readText } from './sent-form.function.js';
+import { readTelling } from './tell-form.function.js';
 
 const partPrefix = 'part-';
 const { errors: errorWords } = incidentWords;
@@ -33,6 +34,7 @@ export const emptyValues: IIncidentValues = {
   start: toTypedTime(null, 'UTC'),
   end: toTypedTime(null, 'UTC'),
   isOver: false,
+  isTelling: undefined,
 };
 
 /**
@@ -52,6 +54,7 @@ export function toIncidentValues(incident: IIncident, timeZone: string): IIncide
     start: toTypedTime(incident.startedAt, timeZone),
     end: toTypedTime(incident.resolvedAt, timeZone),
     isOver: false,
+    isTelling: undefined,
   };
 }
 
@@ -99,6 +102,7 @@ export function readIncidentForm(form: FormData): ISentIncidentForm {
       start: readTypedTime(form, 'start'),
       end: readTypedTime(form, 'end'),
       isOver: form.has('isOver'),
+      isTelling: readTelling(form),
     },
     seen: {
       ...emptyValues,
@@ -150,6 +154,14 @@ function toStatuses(parts: ReadonlyArray<[string, string]>): ReadonlyMap<string,
   return new Map(affected);
 }
 
+/** @returns the ids of the components that an update is about, once the form is sent: those the incident has, and those it adds. */
+export function listConcernedIds({
+  values,
+  seen,
+}: Pick<ISentIncidentForm, 'values' | 'seen'>): string[] {
+  return [...new Set([...seen.statuses.keys(), ...values.statuses.keys()])];
+}
+
 /** @returns whether a text is the name of a status. */
 export function isComponentStatus(text: string): text is ComponentStatus {
   return (Object.values(ComponentStatus) as string[]).includes(text);
@@ -178,9 +190,11 @@ export function isSameTypedTime(one: ITypedTime, other: ITypedTime): boolean {
  * @returns what the update says of components. The same form always gives the same list, so that sending it twice is one
  *   change.
  */
-export function listChangedParts({ values, seen }: ISentIncidentForm): IClaimedStatus[] {
-  const ids = [...new Set([...seen.statuses.keys(), ...values.statuses.keys()])];
-  return ids
+export function listChangedParts({
+  values,
+  seen,
+}: Pick<ISentIncidentForm, 'values' | 'seen'>): IClaimedStatus[] {
+  return listConcernedIds({ values, seen })
     .filter((id) => values.statuses.get(id) !== seen.statuses.get(id))
     .map((id) => {
       const status = values.statuses.get(id) ?? '';
@@ -200,7 +214,7 @@ export function rebaseValues(
   { values, seen }: ISentIncidentForm,
   present: IIncidentValues,
 ): IIncidentValues {
-  const changedParts = listChangedParts({ values, seen, readBack: '' });
+  const changedParts = listChangedParts({ values, seen });
   return {
     ...values,
     name: values.name === seen.name ? present.name : values.name,

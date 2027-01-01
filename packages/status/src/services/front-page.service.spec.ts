@@ -167,7 +167,12 @@ describe('FrontPageService (F50, task 1733)', () => {
         { firstDay: '2026-11-03', dayCount: 2, status: ComponentStatus.partialOutage },
       ]),
     }));
-    const worstPage = draw({ ...worst, events: createIncidentModel().events });
+    const worstPage = draw({
+      ...worst,
+      // The form for emails names every component once more.
+      page: { ...worst.page, subscriberUrl: 'https://status-mail.example.net' },
+      events: createIncidentModel().events,
+    });
     expect(gzipSync(worstPage).length).toBeLessThan(100_000);
     expect(Buffer.byteLength(worstPage)).toBeLessThan(1_000_000);
   });

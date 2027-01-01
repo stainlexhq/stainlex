@@ -34,7 +34,12 @@ const incidentFields: Record<string, IChangeField> = {
     'Its components go back to working at the end',
     answer,
   ),
+  isReminding: toField('whether subscribers are reminded', 'Subscribers are reminded', answer),
+  isTellingStart: toField('whether the start is told', 'Subscribers are told of the start', answer),
+  isTellingEnd: toField('whether the end is told', 'Subscribers are told of the end', answer),
+  isTellingWanted: toField('whether subscribers are told', 'Subscribers are told', answer),
   message: toField('the text', 'Text'),
+  postmortem: toField('the postmortem', 'Postmortem'),
   displayAt: toField('the time', 'Time', time),
 };
 
@@ -50,6 +55,11 @@ const componentFields: Record<string, IChangeField> = {
     answer,
   ),
   isAutomatic: toField('whether it publishes without asking', 'Publishes without asking', answer),
+  isAutomaticTold: toField(
+    'whether subscribers are told of what it publishes',
+    'Subscribers are told of what it publishes',
+    answer,
+  ),
 };
 
 const pageFields: Record<string, IChangeField> = {
@@ -58,12 +68,18 @@ const pageFields: Record<string, IChangeField> = {
   headline: toField('the line above the headline', 'Line above the headline'),
   timeZone: toField('the time zone', 'Time zone'),
   links: toField('the links', 'Links'),
+  linkedPagesTitle: toField('the title of the list of status pages', 'Title of the list'),
   theme: toField('the look', 'Look', theme),
   accentColour: toField('the accent colour', 'Accent colour'),
   logoKey: toField('the logo', 'Logo', image),
   darkLogoKey: toField('the logo for a dark page', 'Logo for a dark page', image),
   faviconKey: toField('the icon', 'Icon', image),
   isNameInLogo: toField('whether the logo shows the name', 'The logo shows the name', answer),
+  isPoweredByHidden: toField(
+    'whether our line is in the footer',
+    '"Powered by stainlex" is hidden',
+    answer,
+  ),
   isHiddenFromSearch: toField(
     'whether search engines may list it',
     'Search engines are asked to stay away',
@@ -95,4 +111,15 @@ export const changeLogFields: Record<ChangeTargetKind, ReadonlyMap<string, IChan
   [ChangeTargetKind.member]: new Map(),
   [ChangeTargetKind.apiToken]: new Map(),
   [ChangeTargetKind.emergencyFile]: new Map(),
+  [ChangeTargetKind.linkedPage]: new Map(),
+  [ChangeTargetKind.subscriber]: new Map(),
+  [ChangeTargetKind.template]: new Map(
+    Object.entries({
+      ...{ name, state: toField('the state', 'State', state) },
+      title: toField('the title', 'Title'),
+      body: toField('the text', 'Text'),
+      componentIds: toField('the components', 'Components', things),
+      isTold: toField('whether people are told', 'People are told', answer),
+    }),
+  ),
 };

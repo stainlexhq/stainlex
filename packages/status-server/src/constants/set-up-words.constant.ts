@@ -2,6 +2,8 @@
 export const setUpWords = {
   title: 'Set up your status page',
   lead: 'Two answers, and it is live. Everything else has a good default, and you can change all of it later.',
+  importLead: 'Is your page at Atlassian Statuspage?',
+  importLink: 'Import it from Statuspage',
   name: 'Name of the page',
   nameHint: 'Your company or product, such as Larkmoor.',
   components: 'Components',

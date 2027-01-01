@@ -1,6 +1,11 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 import type { IHttpRequester } from '@stainlex/monitor';
-import type { IStatusConfig, IStatusReader, StatusConfigPart } from '@stainlex/status';
+import type {
+  IStatusConfig,
+  IStatusMailOutcome,
+  IStatusReader,
+  StatusConfigPart,
+} from '@stainlex/status';
 
 import type { IDnsLookup } from '../ports/dns-lookup.port.js';
 import type { IHostDisk } from '../ports/host-disk.port.js';
@@ -22,6 +27,8 @@ export interface IDoctorSources {
   httpRequester: IHttpRequester;
   /** Looks up who serves the names. */
   dnsLookup: IDnsLookup;
+  /** Signs in to the mail server and sends nothing; left out without `email`. It never rejects. */
+  checkMailLogin?: (() => Promise<IStatusMailOutcome>) | undefined;
   /** The disk that the database is on. */
   hostDisk: IHostDisk;
   /** Reads the status database; it rejects when the file cannot be used. */

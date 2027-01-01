@@ -8,6 +8,7 @@ import type { IncidentPanelService } from '../services/incident-panel.service.js
 import type { IncidentReportFormService } from '../services/incident-report-form.service.js';
 import type { IncidentSetbackService } from '../services/incident-setback.service.js';
 import type { IncidentTimesService } from '../services/incident-times.service.js';
+import type { TellChoiceService } from '../services/tell-choice.service.js';
 
 /** What every screen of the incidents works with (F50, design appendix §D, screens 2 and 3). */
 export interface IIncidentScreenTools {
@@ -27,6 +28,8 @@ export interface IIncidentScreenTools {
   contents: IncidentContentService;
   /** Reads typed times. */
   times: IncidentTimesService;
+  /** Knows who will be told, and decides whether they are. */
+  tells: TellChoiceService;
   /** Says why a change was not made. */
   setbacks: IncidentSetbackService;
 }

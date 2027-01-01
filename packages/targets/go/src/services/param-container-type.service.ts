@@ -133,7 +133,11 @@ export class ParamContainerTypeService {
       definition !== undefined &&
       this.paramTypeService.isWrittenParamForm(definition, context, seen);
     return isWrittenForm
-      ? this.goTypeService.qualifyModelName(this.goTypeService.toParamFormName(name), name, context)
+      ? this.goTypeService.qualifyModelName(
+          this.goTypeService.toParamFormName(name, context),
+          name,
+          context,
+        )
       : null;
   }
 }

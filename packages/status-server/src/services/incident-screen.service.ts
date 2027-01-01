@@ -18,6 +18,7 @@ import {
   renderDraftNote,
   renderSentDraft,
   toIncidentDraftName,
+  toPostmortemDraftName,
   toReportDraftName,
 } from './form-draft.function.js';
 import { renderDone, renderSetback } from './incident-form-state.function.js';
@@ -29,6 +30,9 @@ import { readText } from './sent-form.function.js';
 
 /** The screen of one incident or draft (F50, design appendix §D, screen 3). */
 export class IncidentScreenService {
+  /** What each button does, by the word it sends. */
+  private readonly actions: ReadonlyMap<string, (request: IIncidentRequest) => Promise<Response>>;
+
   /**
    * @param tools - what the screens of the incidents work with.
    * @param formServices - answer its forms.
@@ -36,7 +40,19 @@ export class IncidentScreenService {
   constructor(
     private readonly tools: IIncidentScreenTools,
     private readonly formServices: IIncidentFormServices,
-  ) {}
+  ) {
+    const { corrections, drafts, postmortems, updates } = formServices;
+    this.actions = new Map([
+      ['update', (request): Promise<Response> => updates.post(request)],
+      ['publish', (request): Promise<Response> => drafts.publish(request)],
+      ['publishText', (request): Promise<Response> => drafts.publishText(request)],
+      ['dismiss', (request): Promise<Response> => drafts.dismiss(request)],
+      ['correct', (request): Promise<Response> => corrections.save(request)],
+      ['publishPostmortem', (request): Promise<Response> => postmortems.publish(request)],
+      ['withdrawPostmortem', (request): Promise<Response> => postmortems.withdraw(request)],
+      ['delete', (request): Promise<Response> => this.delete(request)],
+    ]);
+  }
 
   /** @returns the lines for the route table. Deleting checks the age of the sign-in itself, because the rest does not. */
   buildRoutes(): readonly Route[] {
@@ -73,8 +89,19 @@ export class IncidentScreenService {
     }
     return pages.toIncidentResponse(view, incident, {
       content: safeHtml`${renderZoneMarker()}${renderDraftNote()}${await contents.renderIncident(view, incident)}`,
-      message: safeHtml`${renderDone(request)}${renderSentForm(request, view, incident)}`,
+      message: safeHtml`${renderDone(request, await this.describeTold(request, view, incident))}${renderSentForm(request, view, incident)}`,
     });
+  }
+
+  /** @returns who is told of what was done last; nothing for a deed that tells nobody by its nature. */
+  private describeTold(
+    { url }: Request,
+    { page }: IIncidentScreenView,
+    incident: IIncident,
+  ): Promise<string> {
+    const done = new URL(url).searchParams.get('done') ?? '';
+    const isTelling = ['published', 'posted', 'resolved', 'reopened'].includes(done);
+    return isTelling ? this.tools.tells.describeTold(page.id, incident) : Promise.resolve('');
   }
 
   /** Shows one of the forms that are not on the screen at first. */
@@ -84,6 +111,9 @@ export class IncidentScreenService {
   ): Response | Promise<Response> {
     if (edit === 'draft') {
       return this.formServices.drafts.showText(request);
+    }
+    if (edit === 'postmortem') {
+      return this.formServices.postmortems.show(request);
     }
     if (edit === 'reopen' && isPublicIncident(request.incident)) {
       return this.formServices.updates.showReopening(request);
@@ -107,29 +137,16 @@ export class IncidentScreenService {
 
   /** Does what the pressed button says. */
   private changeIncident(request: IIncidentRequest): Promise<Response> {
-    switch (readText(request.form, 'action')) {
-      case 'update':
-        return this.formServices.updates.post(request);
-      case 'publish':
-        return this.formServices.drafts.publish(request);
-      case 'publishText':
-        return this.formServices.drafts.publishText(request);
-      case 'dismiss':
-        return this.formServices.drafts.dismiss(request);
-      case 'correct':
-        return this.formServices.corrections.save(request);
-      case 'delete':
-        return this.delete(request);
-      default:
-        throw new RequestRefusedException(400);
-    }
+    const act = this.actions.get(readText(request.form, 'action'));
+    if (act === undefined) throw new RequestRefusedException(400);
+    return act(request);
   }
 
   /**
    * Answers a form whose incident is not there any more. A second press on "Delete incident" did what was asked; a text is
    * offered as a new report, so that it is not lost.
    */
-  private answerGone(form: FormData, view: IIncidentScreenView): Response {
+  private answerGone(form: FormData, view: IIncidentScreenView): Response | Promise<Response> {
     if (readText(form, 'action') === 'delete') {
       return this.tools.pages.toRedirect('/incidents', 'deleted');
     }
@@ -193,6 +210,9 @@ function renderSentForm(
   const done = new URL(url).searchParams.get('done') ?? '';
   if (['published', 'past'].includes(done)) {
     return renderSentDraft(toReportDraftName(view));
+  }
+  if (done === 'postmortem') {
+    return renderSentDraft(toPostmortemDraftName(view, id));
   }
   const isUpdate = ['posted', 'resolved', 'reopened'].includes(done);
   return isUpdate ? renderSentDraft(toIncidentDraftName(view, id)) : '';

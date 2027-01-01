@@ -31,21 +31,31 @@ export function readPageFields({
 /** @returns the settings that are words. */
 function readWords(
   settings: IPublicPageSettings,
-): Pick<PageFields, 'headline' | 'description' | 'links' | 'isHiddenFromSearch'> {
+): Pick<
+  PageFields,
+  'headline' | 'description' | 'links' | 'isHiddenFromSearch' | 'linkedPagesTitle'
+> {
   return {
     headline: settings.headline ?? null,
     description: settings.description ?? null,
     links: (settings.links ?? []).map(({ label, url }) => ({ label, url })),
     isHiddenFromSearch: settings.isHiddenFromSearch ?? false,
+    linkedPagesTitle: settings.linkedPagesTitle ?? null,
   };
 }
 
-/** @returns the page's colours and images. */
+/** @returns the page's colours and images, and whether our line is under it. */
 function readLook(
   settings: IPublicPageSettings,
 ): Pick<
   PageFields,
-  'theme' | 'accentColour' | 'logoKey' | 'darkLogoKey' | 'isNameInLogo' | 'faviconKey'
+  | 'theme'
+  | 'accentColour'
+  | 'logoKey'
+  | 'darkLogoKey'
+  | 'isNameInLogo'
+  | 'faviconKey'
+  | 'isPoweredByHidden'
 > {
   return {
     theme: settings.theme ?? PageTheme.dark,
@@ -54,6 +64,7 @@ function readLook(
     darkLogoKey: settings.darkLogoKey ?? null,
     isNameInLogo: settings.isNameInLogo ?? false,
     faviconKey: settings.faviconKey ?? null,
+    isPoweredByHidden: settings.isPoweredByHidden ?? false,
   };
 }
 

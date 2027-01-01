@@ -1,0 +1,11 @@
+[
+  {
+    "id": "subscriber03",
+    "skip_confirmation_notification": false,
+    "mode": "email",
+    "email": "fay@example.com",
+    "quarantined_at": null,
+    "purge_at": null,
+    "created_at": "2026-12-30T16:21:30Z"
+  }
+]

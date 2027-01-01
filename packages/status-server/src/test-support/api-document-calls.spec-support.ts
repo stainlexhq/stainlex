@@ -54,7 +54,7 @@ export class ApiDocumentCalls {
 
   /** Opens the API; close it after the test. */
   static async open(): Promise<ApiDocumentCalls> {
-    const api = await ApiCalls.open();
+    const api = await ApiCalls.open({ isMailOn: true });
     return new ApiDocumentCalls(api, await api.makeKey({ id: 'everything', scope: 'admin' }));
   }
 
@@ -85,6 +85,28 @@ export class ApiDocumentCalls {
     });
   }
 
+  /** Leaves one page on the status hub, whatever the calls before have added. */
+  private async makeLinkedPage(): Promise<string> {
+    const { screens } = this.api;
+    const { linkedPages } = screens.content;
+    for (const { id } of await linkedPages.list('page')) {
+      await linkedPages.remove(screens.asMember('owner'), id);
+    }
+    const added = await linkedPages.add(screens.asMember('owner'), [
+      { name: 'Vendor', url: 'vendor.example.com' },
+    ]);
+    return added?.target.id ?? '';
+  }
+
+  /** Ends an incident and writes about it afterwards. */
+  private async writePostmortem(incidentId: string): Promise<void> {
+    const { screens } = this.api;
+    const { incidents, postmortems } = screens.content;
+    const end = { state: IncidentState.resolved, message: 'It is over.' };
+    await incidents.update(screens.asMember('owner'), incidentId, end);
+    await postmortems.publish(screens.asMember('owner'), incidentId, 'It was the disk.');
+  }
+
   private async makeThings(operationId: string): Promise<ReadonlyMap<string, string>> {
     const { screens } = this.api;
     const { target } = await screens.content.components.create(screens.asMember('owner'), {
@@ -102,6 +124,7 @@ export class ApiDocumentCalls {
         components,
       },
     });
+    if (operationId === 'deletePostmortem') await this.writePostmortem(incident.target.id);
     const downtime = await screens.content.downtimes.open(screens.asMember('owner'), {
       ...{ name: 'Upgrade', message: 'Planned work.', componentIds: [target.id] },
       ...{ scheduledFor: Date.parse('2030-01-13T22:00:00Z') },
@@ -116,14 +139,26 @@ export class ApiDocumentCalls {
     const { updates } = (await screens.content.incidents.read('page', incident.target.id)) ?? {
       updates: [],
     };
+    // Each call finds one subscriber, and nobody who was asked a minute ago.
+    await screens.access.server.store.outsideWrites.write(
+      [
+        'DELETE FROM subscriber',
+        'DELETE FROM suppression',
+        'DELETE FROM rateCount',
+        `INSERT INTO subscriber (id, pageId, channel, address, addressHash, state, isWholePage, linkToken, createdAt, consentJson)
+          VALUES ('subscriber01', 'page', 'email', 'grace@example.com', 'hash', 'active', 1, 'token', 1, '{}')`,
+      ].map((sql) => ({ sql, values: [] })),
+    );
     const isAboutDowntime = operationId.endsWith('Downtime');
     return new Map([
+      ['LINKED_PAGE_ID', await this.makeLinkedPage()],
       ['PAGE_ID', 'page'],
       ['COMPONENT_ID', target.id],
       ['GROUP_ID', group.target.id],
       ['INCIDENT_ID', isAboutDowntime ? downtime.target.id : incident.target.id],
       ['UPDATE_ID', updates[0]?.id ?? ''],
       ['DRAFT_ID', draft.target.id],
+      ['SUBSCRIBER_ID', 'subscriber01'],
     ]);
   }
 }

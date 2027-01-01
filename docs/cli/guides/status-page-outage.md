@@ -50,6 +50,8 @@ $ stainlex status incident open "Card payments are failing" --component payments
 
 If the admin does not answer, the command says so after 20 seconds at most, and prints the line that does the same without it.
 
+To tell readers later why it happened, open the resolved incident and press **Write a postmortem**. It stands on the incident's page and in the feeds. Nobody gets a status update about it. If it says too much, open **Take the postmortem back** under it: about a minute later it is in no public file any more.
+
 ## Without the admin
 
 This writes to the page's store directly. It works on any computer, needs no server and no sign-in, and works while the admin is down.

@@ -4,7 +4,7 @@ import type { IDoctorAdvice } from '../interfaces/i-doctor-finding.js';
 const startCommand = '`docker compose up -d`';
 
 /** How a change of `status.yml` or `.env` gets to the server. */
-const restartText = `then start the server again with ${startCommand}.`;
+export const restartText = `then start the server again with ${startCommand}.`;
 
 /** The words of `status doctor` about the host, the admin and the stores (F50, design part 3 §16.1). */
 export const doctorWords = {
@@ -154,6 +154,14 @@ export const doctorWords = {
     }),
     one: (seenAt: string, reason: string | null): string =>
       reason === null ? `Found ${seenAt}.` : `Found ${seenAt}: ${reason}`,
+  },
+  linkedPages: {
+    name: 'The listed status pages',
+    silent: (count: number, described: readonly string[]): IDoctorAdvice => ({
+      problem: `${String(count)} of the listed status pages ${count === 1 ? 'gives' : 'give'} no state. ${described.join(' ')}${count > described.length ? ` There are ${String(count - described.length)} more.` : ''}`,
+      nextStep:
+        'Open the page in a browser. If it has moved, change its address in the list. If it stays without a state, make it a link only.',
+    }),
   },
   anyStore: {
     halfKey: `Set both variables in .env, ${restartText}`,

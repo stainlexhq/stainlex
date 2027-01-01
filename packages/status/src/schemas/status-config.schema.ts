@@ -108,6 +108,10 @@ export const statusConfigPartsSchema: SchemaObject = {
   properties: {
     publicUrl: webAddressSchema,
     adminUrl: webAddressSchema,
+    subscriberUrl: {
+      ...webAddressSchema,
+      title: 'Where subscribers confirm, change and leave; without it there is no sign-up by email',
+    },
     publishTo: {
       ...storeAddressSchema,
       title: toStoreTitle('The store the public page is published to', 'STAINLEX_STATUS_S3'),
@@ -137,7 +141,22 @@ export const statusConfigPartsSchema: SchemaObject = {
       type: 'object',
       additionalProperties: false,
       required: ['smtpUrl', 'from'],
-      properties: { smtpUrl: secretSchema, from: textSchema },
+      properties: {
+        smtpUrl: secretSchema,
+        from: textSchema,
+        replyTo: { ...textSchema, title: 'Where the answer to a message goes' },
+        perSecond: {
+          type: 'integer',
+          minimum: 1,
+          default: 10,
+          description: 'the most messages to subscribers in one second, 1 or more',
+        },
+        perDay: {
+          type: 'integer',
+          minimum: 1,
+          description: 'how many messages your provider takes in a day, 1 or more',
+        },
+      },
     },
     teamAlerts: {
       type: 'object',

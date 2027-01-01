@@ -10,6 +10,12 @@
 export const outsideContentTables: ReadonlySet<string> = new Set([
   ...['lease', 'publication', 'signal', 'feedSource', 'emergencyEntry', 'rateCount', 'stoppedPart'],
   ...['member', 'memberIdentity', 'session', 'signInAttempt', 'apiToken'],
+  ...['subscriber', 'subscriberComponent', 'suppression', 'notice', 'delivery', 'mailPause'],
+  'mailTest',
+  // What the reads found of a linked page; the line itself is content.
+  'linkedPageRead',
+  // What an import read and what it wrote: what comes of it on the page is content.
+  ...['importItem', 'importedRow'],
 ]);
 
 /**

@@ -4,6 +4,7 @@ import type { IOpenApiSchema } from '../interfaces/i-open-api-document.js';
 import { apiEventStates } from './api-incident-states.constant.js';
 import { apiRules } from './api-rules.constant.js';
 import { componentTextLimits } from './component-text-limits.constant.js';
+import { linkedPageReading } from './linked-page-reading.constant.js';
 import { incidentTextLimits } from './incident-text-limits.constant.js';
 
 const metadataLength = apiRules.maxMetadataLength.toLocaleString('en-US');
@@ -66,13 +67,44 @@ const groupFields = {
   ),
 } satisfies Readonly<Record<string, IOpenApiSchema>>;
 
+const linkedPageFields = {
+  url: {
+    type: 'string',
+    description:
+      'The address of the status page, such as `status.example.com`. A path after it is dropped, and a page that leads on to another one is saved under that one.',
+  },
+  name: { ...componentFields.name, description: 'What readers see. Without it, its own name.' },
+  group: {
+    ...{ type: ['string', 'null'], maxLength: componentTextLimits.name },
+    description: 'The word it stands under, new or known. `null` takes it out of its group.',
+  },
+  position: {
+    ...{ type: 'integer', minimum: 0 },
+    description: 'Its place in the whole list, from 0. A new page is last when it is left out.',
+  },
+  is_read: yesOrNo('Whether its state is read and shown. `false` makes it a link.'),
+} satisfies Readonly<Record<string, IOpenApiSchema>>;
+
+const subscriberEmail: IOpenApiSchema = {
+  ...{ type: 'string', description: 'The address. It gets an email that asks to confirm.' },
+};
+const endpoint: IOpenApiSchema = {
+  ...{
+    type: 'string',
+    description: 'For webhooks, which cannot be added yet: a call with it is refused.',
+  },
+};
+const component_ids = ids(
+  'The components they hear of, one at least. Leave it out for everything on the page.',
+);
+
 /** Beside `component_group` and not in it, as Statuspage has it. */
 const groupDescription = {
   description: { ...componentFields.description, description: 'One line under its name.' },
 };
 
 const deliverNotifications = yesOrNo(
-  'Whether people are to be told. It is kept with the update, but no mail is sent yet.',
+  'Whether subscribers are told of it by email. They are when left out.',
 );
 
 const updateText: IOpenApiSchema = {
@@ -125,6 +157,15 @@ const sharedEventFields = {
   auto_transition_to_operational_state: yesOrNo(
     'Whether its components are released at the end. They are when left out.',
   ),
+  scheduled_remind_prior: yesOrNo(
+    'Whether subscribers are reminded one hour before planned downtime. They are when left out.',
+  ),
+  auto_transition_deliver_notifications_at_start: yesOrNo(
+    'Whether subscribers are told when it starts. They are when left out.',
+  ),
+  auto_transition_deliver_notifications_at_end: yesOrNo(
+    'Whether subscribers are told when it ends. They are when left out.',
+  ),
 } satisfies Readonly<Record<string, IOpenApiSchema>>;
 
 /** Only a new one can be a past one. */
@@ -146,6 +187,18 @@ export const apiBodySchemas = {
   componentChange: wrap('component', componentFields, []),
   newGroup: wrap('component_group', groupFields, ['name', 'components'], groupDescription),
   groupChange: wrap('component_group', groupFields, [], groupDescription),
+  newLinkedPage: wrap('linked_page', linkedPageFields, ['url']),
+  linkedPageChange: wrap('linked_page', linkedPageFields, []),
+  linkedPageLookUp: {
+    type: 'object',
+    properties: {
+      addresses: {
+        ...{ type: 'array', items: { type: 'string' } },
+        description: `The addresses to look up, ${String(linkedPageReading.lookedUpAtMost)} at most.`,
+      },
+    },
+    required: ['addresses'],
+  },
   newEvent: wrap('incident', { ...sharedEventFields, ...pastFields }, ['name']),
   eventChange: wrap('incident', sharedEventFields, []),
   updateChange: wrap(
@@ -166,6 +219,8 @@ export const apiBodySchemas = {
     },
     ['scheduled_until'],
   ),
+  newSubscriber: wrap('subscriber', { email: subscriberEmail, endpoint, component_ids }, ['email']),
+  subscriberChange: { type: 'object', properties: { component_ids } },
   downtimeCancelling: wrap(
     'incident',
     {

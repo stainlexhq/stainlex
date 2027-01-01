@@ -86,6 +86,12 @@ export const statusConfigPartRules: readonly IStatusConfigPartRule[] = [
     secretPath: ['email', 'smtpUrl'],
   }),
   buildRule({
+    part: StatusConfigPart.subscriberSignUp,
+    label: 'sign-up by email',
+    path: ['subscriberUrl'],
+    neededPart: StatusConfigPart.email,
+  }),
+  buildRule({
     part: StatusConfigPart.slackAlerts,
     label: 'team alerts by Slack',
     path: ['teamAlerts', 'slackWebhook'],

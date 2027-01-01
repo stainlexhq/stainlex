@@ -82,7 +82,9 @@ describe('the least a person must give (F50, task 1752)', () => {
     expect(html).toMatch(/data-will="off off" hidden>[^<]*You start and finish it yourself/);
     expect(html).toContain('<span data-starting="yes">It says ');
     expect(html).toContain('<span data-ending="yes">It says ');
-    expect(readWords(html)).not.toMatch(/email|subscriber|team is told/i);
+    // The menu of the admin has the subscribers; the form has not.
+    const main = html.slice(html.indexOf('<main'));
+    expect(readWords(main)).not.toMatch(/email|subscriber|team is told/i);
   });
 
   it('starts and ends by hand when the switches are off', async () => {

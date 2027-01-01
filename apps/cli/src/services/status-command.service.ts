@@ -14,6 +14,8 @@ import { StatusDoctorCommandService } from './status-doctor-command.service.js';
 import { StatusDraftCommandService } from './status-draft-command.service.js';
 import { StatusEmergencyService } from './status-emergency.service.js';
 import { StatusExportCommandService } from './status-export-command.service.js';
+import { StatusHubCommandService } from './status-hub-command.service.js';
+import { StatusImportCommandService } from './status-import-command.service.js';
 import { StatusIncidentCommandService } from './status-incident-command.service.js';
 import { StatusIncidentReadCommandService } from './status-incident-read-command.service.js';
 import { StatusInitCommandService } from './status-init-command.service.js';
@@ -23,6 +25,7 @@ import { StatusRestoreCommandService } from './status-restore-command.service.js
 import { StatusSchemaCommandService } from './status-schema-command.service.js';
 import { StatusServeCommandService } from './status-serve-command.service.js';
 import { StatusSignInLinkCommandService } from './status-sign-in-link-command.service.js';
+import { StatusSubscribersCommandService } from './status-subscribers-command.service.js';
 import { TerminalPromptService } from './terminal-prompt.service.js';
 
 /**
@@ -76,6 +79,11 @@ export class StatusCommandService {
     ).register(status, commandRun);
     new StatusBackupCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusRestoreCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusImportCommandService(this.diagnosticsReporterService).register(status, commandRun);
+    new StatusSubscribersCommandService(this.diagnosticsReporterService).register(
+      status,
+      commandRun,
+    );
     new StatusExportCommandService(this.diagnosticsReporterService).register(status, commandRun);
     new StatusSignInLinkCommandService(this.diagnosticsReporterService).register(
       status,
@@ -101,5 +109,6 @@ export class StatusCommandService {
       status,
       commandRun,
     );
+    new StatusHubCommandService(reporter, adminService).register(status, commandRun);
   }
 }

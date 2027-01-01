@@ -10,7 +10,7 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import type { ISitePostmortem } from '../interfaces/i-site-postmortem.js';
 import { type EventBlockService, renderPlannedWindow } from './event-block.service.js';
-import { resolveEventState } from './event-state.function.js';
+import { resolveIncidentTone } from './event-state.function.js';
 import type { IncidentMarkdownService } from './incident-markdown.service.js';
 import { isEnded, readEnd, readLastChange } from './page-events.service.js';
 import { renderPageHero } from './page-hero.function.js';
@@ -137,5 +137,5 @@ ${updates}</div>
 /** @returns the state whose colours the page's top takes; none when the event is over, since it is no news any more. */
 function resolveTone(event: ISiteEvent): PageState | null {
   if (isEnded(event)) return null;
-  return event.kind === EventKind.maintenance ? 'maintenance' : resolveEventState(event);
+  return event.kind === EventKind.maintenance ? 'maintenance' : resolveIncidentTone(event);
 }

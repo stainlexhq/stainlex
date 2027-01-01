@@ -2,6 +2,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { describe, expect, it } from 'vitest';
 
 import { schemaStep1 } from '../constants/schema-step-1.constant.js';
+import { schemaSteps } from '../constants/schema-steps.constant.js';
 import type { ISchemaStep } from '../interfaces/i-schema-step.js';
 import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusDatabase } from '../ports/status-database.port.js';
@@ -27,32 +28,62 @@ interface IPairRow {
   rowCount: number;
 }
 
-/** Preview's tables: the checks page §3, tasks 1722 and 1725. */
-const previewTables = [
+/** The tables: the checks page §3, tasks 1722, 1725, 1755 and 1785. */
+const tableNames = [
   ...['apiToken', 'change', 'component', 'componentCheck', 'componentClaim', 'componentDay'],
   ...[
     'componentGroup',
     'componentStatusSpan',
+    'delivery',
     'emergencyEntry',
     'feedSource',
+    'importItem',
+    'importedRow',
     'incident',
     'incidentComponent',
   ],
-  ...['incidentUpdate', 'lease', 'member', 'memberIdentity', 'page', 'publication', 'rateCount'],
+  ...[
+    'incidentUpdate',
+    'lease',
+    'linkedPage',
+    'linkedPageRead',
+    'mailPause',
+    'mailTest',
+    'member',
+    'memberIdentity',
+    'notice',
+    'page',
+    'publication',
+    'rateCount',
+  ],
   ...['schemaStep', 'session', 'signInAttempt', 'signal', 'stoppedPart'],
+  ...['subscriber', 'subscriberComponent', 'suppression', 'template'],
 ];
 
 /** The indexes appendix §A names on those tables. */
-const previewIndexes = [
+const indexNames = [
   ...[
     'changeByMark',
     'changeByTime',
     'claimByMaker',
     'claimByTime',
+    'deliveryByNewer',
+    'deliveryBySubscriber',
+    'deliveryDue',
     'incidentByStart',
     'incidentByState',
+    'linkedPageByUrl',
   ],
-  ...['memberByEmail', 'openClaim', 'openSpan', 'spanByTime', 'updateByIncident'],
+  ...[
+    'memberByEmail',
+    'openClaim',
+    'openNotice',
+    'openSpan',
+    'spanByTime',
+    'subscriberByAddress',
+    'unrecordedSuppression',
+    'updateByIncident',
+  ],
 ];
 
 /** Pairs written before the copy starts: enough for a copy of several steps. */
@@ -114,19 +145,22 @@ async function openWithSchema(factory: IStatusDatabaseFactory): Promise<IStatusD
 
 /** The tests of `applyPendingSteps` on the database. */
 function defineSchemaTests(factory: IStatusDatabaseFactory): void {
-  it('creates the tables and indexes of Preview, once', async () => {
+  it('creates every table and index, once', async () => {
     const database = await openWithSchema(factory);
     await new SchemaStepService(database, fixedClock).applyPendingSteps();
 
-    expect(await readNames(database, 'table')).toEqual(previewTables);
-    expect(await readNames(database, 'index')).toEqual(previewIndexes);
+    expect(await readNames(database, 'table')).toEqual(tableNames);
+    expect(await readNames(database, 'index')).toEqual(indexNames);
     expect(await database.readAll({ sql: 'SELECT * FROM schemaStep', values: [] })).toEqual([
       { version: 1, appliedAt: fixedClock.now().getTime() },
+      { version: 2, appliedAt: fixedClock.now().getTime() },
+      { version: 3, appliedAt: fixedClock.now().getTime() },
+      { version: 4, appliedAt: fixedClock.now().getTime() },
     ]);
   });
 
   it('says that an upgrade is to come only for a database that is in use', async () => {
-    const steps = [schemaStep1, { version: 2, lastReleaseBefore: '0.9.4', statements: [] }];
+    const steps = [...schemaSteps, { version: 5, lastReleaseBefore: '0.9.4', statements: [] }];
     const isPending = (database: IStatusDatabase, known = steps): Promise<boolean> =>
       new SchemaStepService(database, fixedClock, known).isUpgradePending();
 
@@ -139,22 +173,22 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
   it('rolls back a failed schema step and names the version to return to', async () => {
     const database = await openWithSchema(factory);
     const failingStep: ISchemaStep = {
-      version: 2,
+      version: 5,
       lastReleaseBefore: '0.9.4',
-      statements: ['CREATE TABLE addedByStep2 (id TEXT)', 'CREATE TABLE component (id TEXT)'],
+      statements: ['CREATE TABLE addedByStep5 (id TEXT)', 'CREATE TABLE component (id TEXT)'],
     };
-    const upgrade = new SchemaStepService(database, fixedClock, [schemaStep1, failingStep]);
+    const upgrade = new SchemaStepService(database, fixedClock, [...schemaSteps, failingStep]);
 
     const failure: unknown = await upgrade.applyPendingSteps().catch((error: unknown) => error);
 
     expect(failure).toMatchObject({ code: 'Status/SchemaStepFailed', exitCode: 1 });
     expect(String(failure)).toContain('Return to stainlex 0.9.4');
-    expect(await readNames(database, 'table')).toEqual(previewTables);
+    expect(await readNames(database, 'table')).toEqual(tableNames);
     const versions = await database.readAll({
       sql: 'SELECT version FROM schemaStep',
       values: [],
     });
-    expect(versions).toEqual([{ version: 1 }]);
+    expect(versions).toEqual([{ version: 1 }, { version: 2 }, { version: 3 }, { version: 4 }]);
   });
 
   it('refuses to open a database with a newer schema than this release knows', async () => {
@@ -177,7 +211,7 @@ function defineSchemaTests(factory: IStatusDatabaseFactory): void {
 
     await Promise.all(services.map((service) => service.applyPendingSteps()));
 
-    expect(await readNames(database, 'table')).toEqual(previewTables);
+    expect(await readNames(database, 'table')).toEqual(tableNames);
   });
 }
 

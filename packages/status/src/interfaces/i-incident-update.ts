@@ -18,7 +18,7 @@ export interface IIncidentUpdateComponent {
 
 /** One entry of an incident's timeline (F50, SP-31, appendix §A, table `incidentUpdate`). */
 export interface IIncidentUpdate {
-  /** Its public id, 12 characters as in Statuspage. */
+  /** Its public id: 12 characters, or up to 40 when it was imported. */
   id: string;
   /** The state of the incident from this update on. */
   state: IncidentState;
@@ -33,8 +33,8 @@ export interface IIncidentUpdate {
   /** Whether readers see it. What is said about a draft stays with the team. */
   isPublic: boolean;
   /**
-   * Whether its maker wants people told of it. Nobody is told of anything before the release that can tell people, and it
-   * says nothing of whether they were: that is the column `isTold`.
+   * Whether its maker wants people told of it: `NoticeService` goes by it. It says nothing of whether they were: that is the
+   * column `isTold`.
    */
   isTellingWanted: boolean;
   /** The components it speaks of. */

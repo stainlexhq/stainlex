@@ -21,23 +21,40 @@ export class TimePartService implements ITickPart {
   /** After a stop, the last states of the checks are old: they are read before downtime is ended over them. */
   readonly runsAfter = LeaseName.feed;
 
+  /** The downtime of which the log says already that its step does not move it. */
+  private readonly loggedIds = new Set<string>();
+
   /** @param parts - what changes the page, and what tells the team. */
   constructor(private readonly parts: ITimePartParts) {}
 
-  /** Takes the steps, then tells the team, also when a step failed. Before the set-up there is no page, and nothing to do. */
+  /** Takes the steps, reminds subscribers, then tells the team, also when a step failed. Before the set-up there is no page, and nothing to do. */
   async run(): Promise<void> {
     const page = await readPage(this.parts.reader);
     if (page === null) return;
     try {
-      await this.parts.clockServices.timeSteps.takeDueSteps(page.id);
+      this.logUnmoved(await this.parts.clockServices.timeSteps.takeDueSteps(page.id));
     } finally {
-      await this.tellTeam(page.id);
+      try {
+        await this.parts.clockServices.downtimeReminders.remindDue(page.id);
+      } finally {
+        await this.tellTeam(page.id);
+      }
     }
   }
 
   /** Keeps nothing: the log and the team have it, and the next run looks at everything again. */
   noteFailure(): Promise<void> {
     return Promise.resolve();
+  }
+
+  /** Writes a line about downtime that a step does not move, once while the server runs. */
+  private logUnmoved(ids: readonly string[]): void {
+    for (const id of ids.filter((one) => !this.loggedIds.has(one))) {
+      this.loggedIds.add(id);
+      this.parts.reportFailure(
+        logLine`Status/StepWithoutEffect: the clock has taken a step of the planned downtime ${id} before, and it is not where that leads. Set its state by hand.`,
+      );
+    }
   }
 
   /** Tells the team each thing once. */

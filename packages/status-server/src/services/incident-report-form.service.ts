@@ -9,10 +9,12 @@ import { renderIcon } from './admin-icon.function.js';
 import type { IncidentFormService } from './incident-form.service.js';
 import { describeValues, renderMarkTemplates, renderPreview } from './incident-preview.function.js';
 import type { IncidentTimesService } from './incident-times.service.js';
-import { checkMessage, checkName } from './incident-values.function.js';
+import { checkMessage, checkName, listConcernedIds } from './incident-values.function.js';
 import { formatPlace } from './incident-time.function.js';
 import { renderZoneData } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import type { TellChoiceService } from './tell-choice.service.js';
+import { renderAudience, renderTellSentence, renderTellSwitch } from './tell-form.function.js';
 
 const { report: words, fields: labels } = incidentWords;
 
@@ -24,10 +26,12 @@ export class IncidentReportFormService {
   /**
    * @param fields - draws the fields.
    * @param times - reads the typed times.
+   * @param tells - knows who will be told.
    */
   constructor(
     private readonly fields: IncidentFormService,
     private readonly times: IncidentTimesService,
+    private readonly tells: Pick<TellChoiceService, 'findAudience' | 'findOffer'>,
   ) {}
 
   /**
@@ -38,10 +42,14 @@ export class IncidentReportFormService {
    * @returns both, side by side where there is room. On a phone the preview stands above the button, so that nobody
    *   publishes what they have not passed.
    */
-  renderReport(view: IIncidentScreenView, report: IIncidentReport): SafeHtml {
+  async renderReport(view: IIncidentScreenView, report: IIncidentReport): Promise<SafeHtml> {
     const { path, state, action = 'report', wayOut, draft = '' } = report;
+    const componentIds = listConcernedIds(state);
+    const offer = await this.tells.findOffer(view.page.id, componentIds);
+    const isOpenEnded = componentIds.length === 0 && view.components.length > 0;
     const end = {
-      consequence: safeHtml`${incidentWords.soon}<span class="when-none"> ${words.nothingAffected}</span>`,
+      tellSwitch: safeHtml`${renderTellSwitch(offer, state.values)}${renderAudience(await this.tells.findAudience(view.page.id))}`,
+      consequence: safeHtml`${incidentWords.soon}${renderTellSentence(offer, { isOpenEnded })}<span class="when-none"> ${words.nothingAffected}</span>`,
       buttonLabel: words.publish,
       confirmLabel: incidentWords.confirm.publish,
       ...(wayOut === undefined ? {} : { wayOut }),

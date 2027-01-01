@@ -2,6 +2,7 @@ import { describePassedStart, PageTimeService } from '@stainlex/status';
 
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import type { IDowntimeFormState } from '../interfaces/i-downtime-form-state.js';
+import type { IDowntimeTold } from '../interfaces/i-downtime-telling.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import { renderAsk } from './downtime-ask.function.js';
 import { toWillName } from '../browser/will-name.js';
@@ -56,13 +57,18 @@ function renderButtons(state: IDowntimeFormState): SafeHtml {
  *
  * @param view - the page, and now.
  * @param state - the form.
+ * @param told - who is told when.
  * @returns the end of the form.
  */
-export function renderDowntimeEnd(view: IDowntimeScreenView, state: IDowntimeFormState): SafeHtml {
+export function renderDowntimeEnd(
+  view: IDowntimeScreenView,
+  state: IDowntimeFormState,
+  { sentence }: IDowntimeTold,
+): SafeHtml {
   const { check, downtime } = state;
   const isNew = downtime === null;
   const asked = check.isTimeAsked
     ? renderAsk('time', confirm.title(check.reading.readBack), confirm.text)
     : '';
-  return safeHtml`<div class="form-send">${asked}<p data-plan${check.isPerhapsRunning ? ' hidden' : ''}>${isNew ? renderWill(state) : change.will}</p>${renderButtons(state)}${isNew ? renderPassed(view, state) : ''}</div>`;
+  return safeHtml`<div class="form-send">${asked}<p data-plan${check.isPerhapsRunning ? ' hidden' : ''}>${isNew ? renderWill(state) : change.will}<span data-people aria-live="polite">${sentence === '' ? '' : ` ${sentence}`}</span></p>${renderButtons(state)}${isNew ? renderPassed(view, state) : ''}</div>`;
 }

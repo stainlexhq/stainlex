@@ -18,6 +18,8 @@ import type { IDowntimeListQuery } from '../interfaces/i-downtime-list-query.js'
 import type { IDowntimeOpening } from '../interfaces/i-downtime-opening.js';
 import type { IDowntimeUpdateFields } from '../interfaces/i-downtime-update-fields.js';
 import type { IIncidentUpdateEdit } from '../interfaces/i-incident-update-edit.js';
+import type { INoticeCause } from '../interfaces/i-notice-cause.js';
+import type { IStatusStatement } from '../interfaces/i-status-statement.js';
 import type { IStatusStore } from '../interfaces/i-status-store.js';
 import type { IStatusReader } from '../ports/status-reader.port.js';
 import { toChangeTexts } from './change-texts.function.js';
@@ -40,6 +42,7 @@ import type { IncidentRecordService } from './incident-record.service.js';
 import { toIncidentTexts } from './incident-texts.function.js';
 import { applyUpdateEdit } from './incident-update.function.js';
 import { assertMomentsInRange } from './moment-range.function.js';
+import type { NoticeService } from './notice.service.js';
 import { readDowntime } from './read-downtime.function.js';
 import { readDowntimeList } from './read-downtime-list.function.js';
 import { assertIdsFree, createStatusId } from './status-id.function.js';
@@ -47,6 +50,14 @@ import { assertIdsFree, createStatusId } from './status-id.function.js';
 /** An update that is decided inside its write. */
 interface IDecidedNewUpdate extends IDecidedUpdate {
   fields: NewDowntimeUpdate;
+}
+
+/** A downtime before and after a change of its fields. */
+interface IChangedDowntime {
+  present: IDowntime;
+  changed: IDowntime;
+  /** Whether people are to be told; they are when its maker does not say. */
+  isTellingWanted: boolean | undefined;
 }
 
 /**
@@ -62,11 +73,13 @@ export class DowntimeService {
   /**
    * @param store - reads and writes the page.
    * @param records - turns a downtime as it is to be into statements.
+   * @param notices - writes down what people are to be told.
    * @param random - for the ids of downtime and updates.
    */
   constructor(
     private readonly store: IStatusStore,
     private readonly records: IncidentRecordService,
+    private readonly notices: NoticeService,
     private readonly random: IRandom,
   ) {}
 
@@ -123,7 +136,8 @@ export class DowntimeService {
       downtime.updates.forEach(assertUpdateText);
       orderDowntimeUpdates(downtime.updates, atMs, opening.displayAt);
       const statements = await this.records.planDowntime(context, pageId, downtime, null);
-      return { statements, replacedTexts: [] };
+      const notices = this.notices.planUpdateNotice({ maker: actor.kind, updateId, atMs });
+      return { statements: [...statements, ...notices], replacedTexts: [] };
     });
   }
 
@@ -222,7 +236,13 @@ export class DowntimeService {
         changed.updates = addDowntimeUpdate(actor.kind, present, update, context.atMs);
       }
       return {
-        statements: await this.records.planDowntime(context, pageId, changed, present),
+        statements: [
+          ...(await this.records.planDowntime(context, pageId, changed, present)),
+          ...this.planChangeNotice(
+            { maker: actor.kind, updateId: newUpdateId, atMs: context.atMs },
+            { present, changed, isTellingWanted },
+          ),
+        ],
         replacedTexts: [
           ...toReplacedTexts(toDowntimeFields(present), parts),
           ...toChangeTexts(present, { metadataJson }),
@@ -250,7 +270,7 @@ export class DowntimeService {
     updateId: string,
     edit: Partial<IIncidentUpdateEdit>,
   ): Promise<IChangeRecord> {
-    const { pageId } = request.change;
+    const { pageId, actor } = request.change;
     const change = {
       ...{ action: 'editUpdate', target: { kind: ChangeTargetKind.incident, id: downtimeId } },
       writtenTexts: toIncidentTexts({ updateId, ...edit }),
@@ -263,7 +283,12 @@ export class DowntimeService {
       updates.forEach(assertUpdateText);
       const changed = { ...present, updates: orderDowntimeUpdates(updates, atMs, edit.displayAt) };
       const statements = await this.records.planDowntime(context, pageId, changed, present);
-      return { statements, replacedTexts: toIncidentTexts(replaced) };
+      const cause = { maker: actor.kind, updateId, atMs };
+      const notices = this.notices.planEditedNotice(cause, edit, replaced);
+      return {
+        statements: [...statements, ...notices],
+        replacedTexts: toIncidentTexts(replaced),
+      };
     });
   }
 
@@ -288,6 +313,20 @@ export class DowntimeService {
     });
   }
 
+  /** @returns the statements that write down whom a change of a downtime concerns: with its update, or with the newest one. */
+  private planChangeNotice(
+    cause: INoticeCause,
+    { present, changed, isTellingWanted = true }: IChangedDowntime,
+  ): IStatusStatement[] {
+    const formerComponentIds = present.components.map(({ id }) => id);
+    if (changed.updates !== present.updates) {
+      return this.notices.planUpdateNotice({ ...cause, formerComponentIds });
+    }
+    const isSpreading = changed.components.some(({ id }) => !formerComponentIds.includes(id));
+    if (!isSpreading || !isTellingWanted) return [];
+    return this.notices.planSpreadNotice({ ...cause, incidentId: present.id, formerComponentIds });
+  }
+
   /** Writes an update that is worked out inside the write. */
   private writeUpdate(
     request: IContentRequest,
@@ -304,7 +343,9 @@ export class DowntimeService {
       const updates = addDowntimeUpdate(actor.kind, present, fields, context.atMs);
       const changed = { ...present, updates };
       const statements = await this.records.planDowntime(context, pageId, changed, present);
-      return { statements, replacedTexts: [], conditions };
+      const cause = { maker: actor.kind, updateId: fields.updateId, atMs: context.atMs };
+      const notices = this.notices.planUpdateNotice(cause);
+      return { statements: [...statements, ...notices], replacedTexts: [], conditions };
     });
   }
 

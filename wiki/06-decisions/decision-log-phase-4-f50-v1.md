@@ -1,7 +1,7 @@
 ---
 title: Decision log — phase 4, F50 (status page)
-count: 25
-date: 2026-12-30
+count: 31
+date: 2026-12-31
 ---
 
 # Decision log — phase 4, F50
@@ -254,9 +254,52 @@ controller (task 1783).
 **Options.** Public docs only; Swagger UI; keys made on the page; trying writes too. **Cost if wrong.** Low: the page can
 go without a change to the API.
 
+## The status hub, accepted by the user 2026-12-30
+
+Asked for by the user on 2026-12-30, for Core. **D265 to D269 were
+accepted by the user on 2026-12-30** with the mock-ups, as proposed. The user named the screen "Status hub". Design:
+[the hub](../07-implementation/phase-4/f50-status-page-design-hub-v1.md); research: [raw
+17](../99-method/raw/17-status-hubs-research.md).
+
+### D265 — A hub is a list on any page, not a kind of page
+
+A page may list other status pages. If it has no components of its own, its headline is about the list, and it is a
+hub.
+
+**Options.** (a) this; (b) a page type of its own; (c) waiting for several pages in one admin (R4). **Proposed: (a).**
+One screen serves twenty products and three suppliers. (c) would leave out every page that is not in the same admin.
+**Cost if wrong.** Low: a type can be added on top.
+
+### D266 — The admin reads the pages once a minute; readers never call another host
+
+**Options.** (a) the admin, into the page's files; (b) the reader's browser, as Atlassian's hub does; (c) both.
+**Proposed: (a).** The page stays plain files, and 20 companies do not learn who reads it. The price: while the admin
+is down nobody reads, and the hub says so for every line. **Cost if wrong.** Medium: (b) would need a script and a
+looser security policy.
+
+### D267 — What was not read is never shown as working
+
+After five minutes without a good read a line says "No information" and since when. The headline says "all" only when
+every page was read and is well. A page written without the admin shows no state at all. **Options for the time.** 2,
+5 or 15 minutes. **Proposed: 5:** five tries. **Cost if wrong.** Low: one constant.
+
+### D268 — `/api/v2` only, and nothing of another page but its state
+
+Any page that serves Statuspage's `/api/v2` files can be listed; everything else is a link without a state. The name
+is the team's. Titles of incidents, descriptions and logos of another page are never shown. **Options.** Titles too; a
+reader for each vendor. **Proposed: neither.** Another company's words on the team's page are a risk, and each format
+is a promise. **Cost if wrong.** Low: both can be added.
+
+### D269 — Mail about listed pages comes after Core
+
+Whoever signs up at a hub gets the hub's own news, and the form says so. Mail when a product's state changes is R2.
+Only the subject of a notice is made ready now. **Options.** (a) this; (b) in Core. **Proposed: (a).** (b) needs a
+choice for each person and a limit against flapping, and the queue it stands on is being built. **Cost if wrong.**
+Low: an added table and one more notice.
+
 ### D270 — The status page is released before the outside review, and without the walk by a person
 
-Ruled by the user on 2026-12-30. It changes D260 for the first release. D265 to D269 are not part of this log.
+Ruled by the user on 2026-12-30. It changes D260 for the first release.
 
 - **Gate G3 no longer holds the release back.** A named person, never an agent, still reviews the admin's security
   (task 1779), after the release. Each finding gets a test that fails first, and goes out in a fix release.
@@ -266,7 +309,24 @@ Ruled by the user on 2026-12-30. It changes D260 for the first release. D265 to 
 - **The walk with a screen reader (task 1776) is waived for the release.** Wherever we speak of accessibility, we say that
   it was checked by automated tests against WCAG 2.2 AA and not yet tried by a person with a screen reader.
 - **What stays:** the outage drill (G2) comes before the release. The second review before Core (G4) is not changed.
+  *(Changed by [D271](#d271--06-is-released-before-an-outside-person-has-reviewed-the-security) on 2026-12-31.)*
 
 **Options.** Wait for a reviewer; release and say nothing; release and say it plainly. **Cost if wrong.** High: somebody
 could get into an admin that a review would have closed. The advice to keep the admin behind a VPN or an identity proxy
 makes that less likely, and only for those who follow it.
+
+### D271 — 0.6 is released before an outside person has reviewed the security
+
+Ruled by the user on 2026-12-31. It does for Core what D270 did for 0.5, and changes D260 and gate G4.
+
+- **Gate G4 no longer holds the release back.** A named person, never an agent, still reviews sign-up, the queue, the import and
+  the hub's reads of other hosts (task 1813), after the release. Each finding gets a test that fails first, and goes out in a fix
+  release.
+- **Users read two things before they use it,** in the README and in the guides about hosting and email: that no outside person has
+  reviewed the security yet, and that from 0.6 on the server stores the addresses of subscribers, also in its backups for up to 14
+  days after somebody has left. The guide about privacy says what is kept of whom.
+- **What stays:** no other gate of the plan is changed by this.
+
+**Options.** Wait for a reviewer; release without emails and the import; release and say it plainly. **Cost if wrong.** High, and
+higher than with D270: somebody could read the addresses of people who never chose this software. The advice to keep the admin behind a
+VPN or an identity proxy does not cover the port for subscribers, which must be public.

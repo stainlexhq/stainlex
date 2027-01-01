@@ -3,16 +3,19 @@ import {
   type ComponentStatus,
   ConflictDecision,
   type IChangeRecord,
+  importActions,
   IncidentState,
   pageWords,
   restoreActions,
 } from '@stainlex/status';
 
+import { formatCount } from '../browser/format-count.js';
 import { changeLogFields } from '../constants/change-log-fields.constant.js';
 import { changeLogWords as words } from '../constants/change-log-words.constant.js';
 import { openIncidentStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { memberActions } from '../constants/member-actions.constant.js';
+import { subscriberActions } from '../constants/subscriber-actions.constant.js';
 import { signInLinkRules } from '../constants/sign-in-link-rules.constant.js';
 import type { MemberRole } from '../enums/member-role.enum.js';
 import type { IChangeDeed } from '../interfaces/i-change-deed.js';
@@ -37,6 +40,7 @@ const downtimeUpdateDeeds: ReadonlyMap<string, IChangeDeed> = new Map([
 const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
   ['editUpdate', incidentDeeds.corrected],
   ['delete', incidentDeeds.deleted],
+  ['withdrawPostmortem', incidentDeeds.postmortemWithdrawn],
   [restoreActions.takeBack, words.tookBack],
 ]);
 
@@ -44,6 +48,15 @@ const incidentActionDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IC
 const pageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
   ['create', words.setUp],
   ['order', words.ordered],
+  [importActions.groups, words.importedGroups],
+  [importActions.components, words.importedComponents],
+  [importActions.days, words.importedDays],
+  [importActions.incidents, words.importedIncidents],
+  [importActions.downtimes, words.importedDowntimes],
+  [importActions.spans, words.importedSpans],
+  [importActions.templates, words.importedTemplates],
+  ['orderLinkedPages', words.orderedHubPages],
+  ['renameLinkedPageGroup', words.renamedHubGroup],
   [restoreActions.restore, words.restored],
   [restoreActions.takeBack, words.tookPageBack],
   [restoreActions.confirm, words.lookedAt],
@@ -159,6 +172,10 @@ function describeIncident(change: IChangeRecord, thing: IChangedThing | undefine
       return isDowntime
         ? describeDowntimeUpdate(change, state)
         : describeIncidentUpdate(change, thing, state);
+    case 'publishPostmortem':
+      return change.replacedTexts.length === 0
+        ? incidentDeeds.postmortemPublished
+        : incidentDeeds.postmortemCorrected;
     default:
       return incidentActionDeeds.get(change.action) ?? describeIncidentChange(change, state);
   }
@@ -207,6 +224,16 @@ function describePage(change: IChangeRecord): IChangeDeed {
   );
 }
 
+/** What was done to a line of the status hub: its fields are not shown in the log. */
+const hubPageDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  ['add', words.addedHubPages],
+  ['remove', words.removedHubPage],
+]);
+
+function describeHubPage({ action }: IChangeRecord): IChangeDeed {
+  return hubPageDeeds.get(action) ?? words.changedHubPage;
+}
+
 function describeAccount(change: IChangeRecord): IChangeDeed {
   const role = readWritten(change, 'role') as MemberRole;
   if (change.action === memberActions.add) {
@@ -226,6 +253,33 @@ function describeSettledConflict({ action }: IChangeRecord): IChangeDeed {
   return action === String(ConflictDecision.discard) ? words.discarded : words.settledByHand;
 }
 
+function describeTemplate(change: IChangeRecord): IChangeDeed {
+  if (change.action === 'create') {
+    return words.addedTemplate;
+  }
+  return change.action === 'delete'
+    ? words.deletedTemplate
+    : describeFieldChange(change, words.changedTemplate);
+}
+
+/** What was done to a subscriber. */
+const subscriberDeeds: ReadonlyMap<string, IChangeDeed> = new Map<string, IChangeDeed>([
+  [subscriberActions.invite, words.invitedSubscriber],
+  [subscriberActions.changeScope, words.changedSubscriber],
+  [subscriberActions.delete, words.deletedSubscriber],
+  [subscriberActions.putBack, words.putSubscriberBack],
+]);
+
+function describeSubscriber(change: IChangeRecord): IChangeDeed {
+  const { action } = change;
+  const readCount = (field: string): string => formatCount(Number(readWritten(change, field)));
+  if (action === subscriberActions.export) return words.exportedSubscribers(readCount('count'));
+  if (action === subscriberActions.import) {
+    return words.importedSubscribers(readCount('count'), readCount('askedCount'));
+  }
+  return subscriberDeeds.get(action) ?? words.savedAsItWas;
+}
+
 /** What puts the changes of each kind of thing into words. */
 const describers: Record<
   ChangeTargetKind,
@@ -238,6 +292,9 @@ const describers: Record<
   [ChangeTargetKind.member]: describeAccount,
   [ChangeTargetKind.apiToken]: describeAccount,
   [ChangeTargetKind.emergencyFile]: describeSettledConflict,
+  [ChangeTargetKind.linkedPage]: describeHubPage,
+  [ChangeTargetKind.template]: describeTemplate,
+  [ChangeTargetKind.subscriber]: describeSubscriber,
 };
 
 /**

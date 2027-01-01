@@ -12,6 +12,12 @@ import type { IBackupOptions } from './i-backup-options.js';
 import type { IDoctorOptions } from './i-doctor-options.js';
 import type { ITeamAlertOptions } from './i-team-alert-options.js';
 import type { IAdminHandlerOptions } from './i-admin-handler-options.js';
+import type {
+  IStatuspageImportToolOptions,
+  IStatuspageImportTools,
+} from './i-statuspage-import-tools.js';
+import type { ISubscriberHostTools } from './i-subscriber-host-tools.js';
+import type { ISubscriberHandlerOptions } from './i-subscriber-handler-options.js';
 import type { ITickLoopOptions } from './i-tick-loop-options.js';
 
 /** What `createStatusServerModule` gives (F50, design part 1 §3). */
@@ -23,6 +29,14 @@ export interface IStatusServerModule {
    * @returns the handler, which a server of the platform calls for each request.
    */
   createAdminHandler(options: IAdminHandlerOptions): Promise<RequestHandlerService>;
+
+  /**
+   * Builds the handler of the subscriber port, where readers sign up for emails. It has no route of the admin.
+   *
+   * @param options - what the host sets.
+   * @returns the handler, for a listener of its own.
+   */
+  createSubscriberHandler(options: ISubscriberHandlerOptions): Promise<RequestHandlerService>;
 
   /**
    * Builds what tells the team, over the channels that `status.yml` switches on.
@@ -55,6 +69,22 @@ export interface IStatusServerModule {
    * @returns the service. It needs no running admin.
    */
   createExportService(store: IStatusStore): ExportService;
+
+  /**
+   * Builds what exports, imports and deletes subscribers, for the commands on the host.
+   *
+   * @param store - the store of the open status database.
+   * @returns the services. They need no running admin.
+   */
+  createSubscriberTools(store: IStatusStore): ISubscriberHostTools;
+
+  /**
+   * Builds what imports a page from Statuspage, for the command on the host. The screen has its own.
+   *
+   * @param options - the store of the open status database, and what calls Statuspage.
+   * @returns the services. They need no running admin.
+   */
+  createStatuspageImportTools(options: IStatuspageImportToolOptions): IStatuspageImportTools;
 
   /**
    * Builds what copies the database to the private store, for the command on the host. The loop has its own.

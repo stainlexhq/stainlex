@@ -63,7 +63,7 @@ export class GoComposedBodyService {
       return [];
     }
     return method.paramsComposedModels.map(({ name }) => {
-      const fieldName = this.goTypeService.toParamFormName(name);
+      const fieldName = this.goTypeService.toParamFormName(name, context);
       const definition = this.goTypeService.findModel(name, context);
       return {
         definition,

@@ -52,4 +52,16 @@ export enum ChangeRefusal {
   customCssUnusable = 'customCssUnusable',
   /** The page's own header or footer cannot be on the page. */
   customHtmlUnusable = 'customHtmlUnusable',
+  /** The address of a linked page is not `https://` and a host, with nothing but a path after it. */
+  linkedAddressUnusable = 'linkedAddressUnusable',
+  /** The page has a line for this address already. */
+  linkedAddressTaken = 'linkedAddressTaken',
+  /** The list would have more lines than a page may hold. */
+  linkedPagesTooMany = 'linkedPagesTooMany',
+  /** The state of a template is not one its kind can have. */
+  templateStateUnusable = 'templateStateUnusable',
+  /** An incident that is not resolved takes no postmortem. */
+  postmortemTooEarly = 'postmortemTooEarly',
+  /** There is no postmortem to take back. */
+  postmortemMissing = 'postmortemMissing',
 }

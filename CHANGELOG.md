@@ -18,7 +18,7 @@ To upgrade, run `docker compose pull` and `docker compose up -d`. Nothing in you
 
 ### Known: `npm audit` reports `js-yaml`
 
-`npm audit` reports [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) in `js-yaml`. It was published after 0.5.0 was built. The package comes with Jest, and there it reads only a settings file of your own project. We take no version of a package before it is a week old, so a stainlex release with the fixed `js-yaml` follows after that.
+`npm audit` reports [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) in `js-yaml`. It was published after 0.5.0 was built. The package comes with Jest, and there it reads only a settings file of your own project. The fixed version comes with the next release.
 
 No outside person has reviewed the security of the status page yet. Until then, let only your team reach the admin. [What to do](https://github.com/stainlexhq/stainlex/blob/v0.5.1/docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet). The security review of the MCP server's `execute` tool is still open too. We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.5.1/docs/targets/mcp-server.md#turn-off-the-code-tool) until then.
 

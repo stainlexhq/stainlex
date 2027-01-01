@@ -236,7 +236,7 @@ A pass runs right after a change and once a minute, in the admin and in the CLI 
    front page and `summary.json`.
 5. **Commit:** write `publish.json` with the next serial number, **only if its entity tag is still the one read in step
    1**.
-6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, with every older
+6. **Delete** what the new `publish.json` no longer lists: a deleted incident's page and JSON at once, and after that or a postmortem that was taken back every older
    `site/<hash>.json`, since those still hold it; after any other change old models and old assets after a day; and
    emergency files that are taken in. A model that was never committed goes too, but only when it is more than a day old,
    so that a slow laptop never loses its own.
@@ -351,7 +351,8 @@ so it is taken in once. The file is deleted by the pass that contains it.
 | Does not fit the state (finish what is already finished) | Its text joins the incident's timeline; the state stays; Home shows a **conflict** |
 | Cannot be read, or its incident is unknown | It stays in the store, and Home and an alert show it as a conflict, until a person adds it by hand or discards it |
 
-Nothing is dropped silently, and nothing blocks the files after it.
+Nothing is dropped silently, and nothing blocks the files after it. As built, the alert goes out within a minute of the pass
+that found the conflict, from a loop of its own: publishing waits for no message to the team.
 
 - **Subscribers are not emailed by the CLI,** which has no list, nor by the admin on its own afterwards, since hours may
   have passed. Home shows "2 updates were published without the admin. Subscribers were not told." with a button.

@@ -3,6 +3,7 @@ import type { ISiteComponent } from './i-site-component.js';
 import type { ISiteDays } from './i-site-days.js';
 import type { ISiteEvent } from './i-site-event.js';
 import type { ISiteGroup } from './i-site-group.js';
+import type { ISiteLinkedPage } from './i-site-linked-page.js';
 import type { ISitePage } from './i-site-page.js';
 
 /**
@@ -24,7 +25,7 @@ export interface ISiteModel {
   changedAtMs: number;
   /** The 90 days the uptime covers. */
   days: ISiteDays;
-  /** The status of the page as a whole. */
+  /** The status of the page as a whole: of its components, or of the list when it has only that. */
   overallStatus: OverallStatus;
   /** The page's name and look. */
   page: ISitePage;
@@ -34,6 +35,8 @@ export interface ISiteModel {
   components: ISiteComponent[];
   /** Open and planned events, those of the 90 days, and at least the 50 newest. The newest start is first. */
   events: ISiteEvent[];
+  /** The list of other status pages, in its order; empty for a page that has none. */
+  linkedPages: ISiteLinkedPage[];
   /** The files of `emergency/` whose change is in this model. An id leaves when its file is deleted. */
   emergencyIds: string[];
 }

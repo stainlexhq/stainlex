@@ -63,7 +63,9 @@ export class DowntimeStepPlanService {
    *
    * @remarks
    * It has its planned time, also when nobody was there to take it then; the text says only what is known. Only an end that
-   * waited for the checks has the present time: until now the page said "in progress", and that was true.
+   * waited for the checks has the present time: until now the page said "in progress", and that was true. Of a step that comes
+   * more than 15 minutes late nobody is told: it is no news any more. Nor of one that was due before the page was restored: the
+   * page did not have it, but the lost server has perhaps told people, while the public store took nothing.
    *
    * @param standing - the downtime as the write reads it.
    * @param step - the step that was found due before the write.
@@ -76,27 +78,42 @@ export class DowntimeStepPlanService {
     if (due?.step !== step || due.isHeld) throw new StepNotDueException();
     const { dueAt } = due;
     if (step === DowntimeStep.end) return planEnd(standing, dueAt, nowMs);
-    const message = isStepMissed(dueAt, nowMs) ? words.maintenanceStartPassed : undefined;
-    return { fields: { displayAt: dueAt, message }, conditions: [] };
+    const isMissed = isStepMissed(dueAt, nowMs);
+    const { isTellingStart } = standing.downtime.steps.telling;
+    const isTellingWanted = !isMissed && isTellingStart && !isDueBeforeRestore(standing, dueAt);
+    const message = isMissed ? words.maintenanceStartPassed : undefined;
+    return { fields: { displayAt: dueAt, message, isTellingWanted }, conditions: [] };
   }
 }
 
 /** @returns what the end puts on record, and what must still hold when it is written. */
 function planEnd(standing: IDowntimeStanding, dueAt: number, nowMs: number): IDecidedUpdate {
-  if (standing.downtime.state === IncidentState.scheduled) {
+  const { state, steps } = standing.downtime;
+  const isMissed = isStepMissed(dueAt, nowMs);
+  const { isTellingEnd } = steps.telling;
+  const isTellingWanted = !isMissed && isTellingEnd && !isDueBeforeRestore(standing, dueAt);
+  if (state === IncidentState.scheduled) {
     // It never showed anything about its components, so whether they fail does not matter.
-    const fields = { displayAt: dueAt, message: words.maintenanceTimeOver };
+    const fields = { displayAt: dueAt, message: words.maintenanceTimeOver, isTellingWanted };
     return { fields, conditions: [] };
   }
   const conditions = toEndConditions(standing);
-  if (standing.reminders.endHeldFor === dueAt) return { fields: {}, conditions };
-  const message = isStepMissed(dueAt, nowMs) ? words.maintenanceTimeOver : undefined;
-  return { fields: { displayAt: dueAt, message }, conditions };
+  if (standing.reminders.endHeldFor === dueAt) {
+    // It comes now and is news, also after a restore: people wait to hear that it is over.
+    return { fields: { isTellingWanted: isTellingEnd }, conditions };
+  }
+  const message = isMissed ? words.maintenanceTimeOver : undefined;
+  return { fields: { displayAt: dueAt, message, isTellingWanted }, conditions };
 }
 
 /** @returns whether a step is taken so late that nobody was there at its time. */
 export function isStepMissed(dueAt: number, takenAt: number): boolean {
   return takenAt - dueAt > clockTimes.missedAfterMs;
+}
+
+/** @returns whether a step was due when the server that is lost may still have taken it. */
+function isDueBeforeRestore({ restoredAt }: IDowntimeStanding, dueAt: number): boolean {
+  return restoredAt !== null && dueAt <= restoredAt;
 }
 
 /** @returns whether the planned end of a downtime still means something for the state it is in. */

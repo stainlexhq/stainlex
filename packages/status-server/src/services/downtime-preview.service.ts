@@ -1,5 +1,6 @@
 import {
   buildUsualMessage,
+  clockTimes,
   downtimeFormWords,
   IncidentState,
   type IReadWindow,
@@ -10,6 +11,7 @@ import { downtimeWords } from '../constants/downtime-words.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
 import { personZoneWords } from '../constants/person-zone.constant.js';
 import type { IDowntimeFormState } from '../interfaces/i-downtime-form-state.js';
+import type { IDowntimeTold } from '../interfaces/i-downtime-telling.js';
 import type { IDowntimeScreenView } from '../interfaces/i-downtime-screen-view.js';
 import { renderDowntimeState } from './downtime-facts.function.js';
 import { formatTeamTime, renderSteps } from './downtime-steps.function.js';
@@ -34,9 +36,14 @@ export class DowntimePreviewService {
    *
    * @param view - the page, and the person's zone.
    * @param state - the form.
+   * @param told - who is told when.
    * @returns the panels.
    */
-  renderBeside(view: IDowntimeScreenView, state: IDowntimeFormState): SafeHtml {
+  renderBeside(
+    view: IDowntimeScreenView,
+    state: IDowntimeFormState,
+    told: IDowntimeTold,
+  ): SafeHtml {
     const { window } = state.check.reading;
     const { zone } = view;
     const toClock = (moment: string): string =>
@@ -44,10 +51,14 @@ export class DowntimePreviewService {
     // What may be running already has no start to come.
     const times =
       window === null || state.check.isPerhapsRunning
-        ? { start: '', end: '', team: '' }
+        ? { start: '', end: '', team: '', before: '' }
         : {
             start: toClock(window.start.moment),
             end: toClock(window.end.moment),
+            before: this.pageTime.formatClock(
+              Date.parse(window.start.moment) - clockTimes.remindBeforeMs,
+              zone.zoneId,
+            ),
             team: formatTeamTime(
               this.pageTime,
               Date.parse(window.start.moment),
@@ -58,6 +69,7 @@ export class DowntimePreviewService {
     const { isStarting, isEnding, isReleasing } = state.values;
     const shown = {
       ...times,
+      told,
       ...{ isStarting: isStarting !== '', isEnding: isEnding !== '' },
       ...{ isReleasing: isReleasing !== '', isNew: state.downtime === null },
       zoneText: personZoneWords.short(zone.place),

@@ -3,7 +3,7 @@ import { ImageKind, ImageKindService, logLine, type LogLine } from '@stainlex/st
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { settingsWords } from '../constants/settings-words.constant.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
-import type { IImageReading, IImageSlot } from '../interfaces/i-image-slot.js';
+import type { IImageField, IImageReading } from '../interfaces/i-image-slot.js';
 import { readOptionalText } from './sent-form.function.js';
 import type { TeamImageService } from './team-image.service.js';
 
@@ -33,7 +33,7 @@ export class ImageUploadService {
    * @returns the key of the image to have, or what is wrong with the file; rejects with 400 when the hidden field does not
    *   name an image, which our own form never sends.
    */
-  async readImage(form: FormData, slot: IImageSlot): Promise<IImageReading> {
+  async readImage(form: FormData, slot: IImageField): Promise<IImageReading> {
     const chosenKey = readOptionalText(form, slot.keyName);
     if (chosenKey !== null && !this.images.isImageKey(chosenKey)) {
       throw new RequestRefusedException(400);
@@ -56,26 +56,41 @@ export class ImageUploadService {
     try {
       return (await this.images.renew(key)) ? undefined : words.gone;
     } catch {
-      this.reportFailure(logLine`An image of the settings could not be stored`);
+      this.reportFailure(logLine`An image could not be stored`);
       return words.notStored;
     }
   }
 
-  /** Stores a new file, or says why not; then the image chosen before it stays. */
-  private async takeFile(
-    file: File,
-    slot: IImageSlot,
+  /**
+   * Stores an image that nobody has looked at yet.
+   *
+   * @param bytes - the whole file, no larger than an image may be.
+   * @param slot - which image it is to be.
+   * @param chosenKey - the image that stays when this one cannot be taken; `null` for none.
+   * @returns its key, or what is wrong with it.
+   */
+  async takeBytes(
+    bytes: Uint8Array<ArrayBuffer>,
+    slot: Pick<IImageField, 'kinds'>,
     chosenKey: string | null,
   ): Promise<IImageReading> {
-    if (file.size > settingsLimits.imageBytes) {
-      return { key: chosenKey, error: words.tooLarge(toMegabytes(file.size)) };
-    }
-    const bytes = new Uint8Array(await file.arrayBuffer());
     const kind = this.kinds.resolveKind(bytes);
     if (kind === null || !slot.kinds.includes(kind)) {
       return { key: chosenKey, error: this.describeWrongKind(bytes, kind, slot) };
     }
     return this.store(bytes, kind, chosenKey);
+  }
+
+  /** Stores a new file, or says why not; then the image chosen before it stays. */
+  private async takeFile(
+    file: File,
+    slot: IImageField,
+    chosenKey: string | null,
+  ): Promise<IImageReading> {
+    if (file.size > settingsLimits.imageBytes) {
+      return { key: chosenKey, error: words.tooLarge(toMegabytes(file.size)) };
+    }
+    return this.takeBytes(new Uint8Array(await file.arrayBuffer()), slot, chosenKey);
   }
 
   private async store(
@@ -86,7 +101,7 @@ export class ImageUploadService {
     try {
       return { key: await this.images.store(bytes, kind) };
     } catch {
-      this.reportFailure(logLine`An image of the settings could not be stored`);
+      this.reportFailure(logLine`An image could not be stored`);
       return { key: chosenKey, error: words.notStored };
     }
   }
@@ -95,7 +110,7 @@ export class ImageUploadService {
   private describeWrongKind(
     bytes: Uint8Array,
     kind: ImageKind | null,
-    { kinds }: IImageSlot,
+    { kinds }: Pick<IImageField, 'kinds'>,
   ): string {
     if (kind === ImageKind.icon) {
       return words.isForTab;

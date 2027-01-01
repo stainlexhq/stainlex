@@ -12,8 +12,10 @@ import { EventListService } from './services/event-list.service.js';
 import { FeedDocumentService } from './services/feed-document.service.js';
 import { FrontPageService } from './services/front-page.service.js';
 import { HistoryPageService } from './services/history-page.service.js';
+import { HubHeadlineService } from './services/hub-headline.service.js';
 import { IncidentMarkdownService } from './services/incident-markdown.service.js';
 import { IncidentPageService } from './services/incident-page.service.js';
+import { LinkedPageListService } from './services/linked-page-list.service.js';
 import { LocalTimeService } from './services/local-time.service.js';
 import { NotFoundPageService } from './services/not-found-page.service.js';
 import { PageAssetService } from './services/page-asset.service.js';
@@ -22,6 +24,7 @@ import { PageHeadlineService } from './services/page-headline.service.js';
 import { PageShellService } from './services/page-shell.service.js';
 import { PageTimeService } from './services/page-time.service.js';
 import { RssFeedService } from './services/rss-feed.service.js';
+import { SignUpFormService } from './services/sign-up-form.service.js';
 import { TroubleDaysService } from './services/trouble-days.service.js';
 import { UptimeService } from './services/uptime.service.js';
 import { UptimeBarService } from './services/uptime-bar.service.js';
@@ -42,22 +45,21 @@ export function createStatusPageServices(): IStatusPageServices {
   const blocks = new EventBlockService(time, markdown);
   const lists = new EventListService(time, blocks, markdown);
   const shell = new PageShellService(time, new CustomHtmlService());
+  const events = new PageEventsService(time);
+  const headlines = new PageHeadlineService(time, new HubHeadlineService(time));
   return {
     assets: new PageAssetService(),
-    frontPage: new FrontPageService(
-      shell,
-      new PageEventsService(time),
-      new PageHeadlineService(time),
-      {
-        blocks,
-        lists,
-        components: new ComponentListService(
-          time,
-          new UptimeBarService(time),
-          new TroubleDaysService(time),
-        ),
-      },
-    ),
+    frontPage: new FrontPageService(shell, events, headlines, {
+      blocks,
+      lists,
+      components: new ComponentListService(
+        time,
+        new UptimeBarService(time),
+        new TroubleDaysService(time),
+      ),
+      linkedPages: new LinkedPageListService(time),
+      signUp: new SignUpFormService(),
+    }),
     historyPage: new HistoryPageService(shell, time, lists),
     uptimePage: new UptimePageService(shell, time, {
       localTimes: new LocalTimeService(unusedClock),
@@ -66,7 +68,12 @@ export function createStatusPageServices(): IStatusPageServices {
     }),
     incidentPage: new IncidentPageService(shell, time, blocks, markdown),
     notFoundPage: new NotFoundPageService(shell),
-    apiV2: new ApiV2SummaryService(new ApiV2ComponentService(), new ApiV2IncidentService()),
+    apiV2: new ApiV2SummaryService(
+      new ApiV2ComponentService(),
+      new ApiV2IncidentService(),
+      events,
+      headlines,
+    ),
     feeds: new FeedDocumentService(time, markdown, new RssFeedService(), new AtomFeedService()),
   };
 }

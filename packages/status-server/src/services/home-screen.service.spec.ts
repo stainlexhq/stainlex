@@ -10,6 +10,7 @@ import {
   hourMs,
   planDowntime,
 } from '../test-support/downtime-screens.spec-support.js';
+import { FakeGuardedFetch } from '../test-support/fake-guarded-fetch.spec-support.js';
 import { IncidentScreens } from '../test-support/incident-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import { FakeHttpRequester } from '../test-support/tick-world.spec-support.js';
@@ -125,6 +126,30 @@ describe('HomeScreenService (F50, task 1768)', () => {
       expect(await screens.open('/log', role)).not.toContain('larkmoor-page');
     }
     expect(await readHome(MemberRole.owner)).toContain(refusal);
+  });
+
+  it('has the test email on the checklist until one has passed, once readers can sign up', async () => {
+    const step = 'Send a test email Status updates by email stay off until it has passed once.';
+    expect(await readHome(MemberRole.owner)).not.toContain('test email');
+
+    const other = await IncidentScreens.open({
+      email: { smtpUrl: 'smtps://smtp.example.com', from: 'status@example.com', perSecond: 10 },
+      subscriberUrl: 'https://status-mail.example.net',
+    });
+    try {
+      expect(readWords(await other.open('/', MemberRole.owner))).toContain(step);
+      expect(await other.open('/', MemberRole.editor)).not.toContain('test email');
+      await other.access.server.store.outsideWrites.write([
+        {
+          sql: `INSERT INTO mailTest (channel, passedSender, passedAt)
+  VALUES ('email', 'status@example.com smtp.example.com', 1)`,
+          values: [],
+        },
+      ]);
+      expect(readWords(await other.open('/', MemberRole.owner))).not.toContain(step);
+    } finally {
+      await other.close();
+    }
   });
 
   it('has the two buttons one press away, and offers a viewer neither', async () => {
@@ -280,7 +305,13 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const { store, database } = access.server;
     const serverModule = access.buildServerModule();
     const handler = await serverModule.createAdminHandler({
-      ...{ store, publishTarget: access.publishTarget, adminUrl: 'https://admin.example.com' },
+      ...{
+        store,
+        publishTarget: access.publishTarget,
+        httpRequester: new FakeHttpRequester(),
+        guardedFetch: new FakeGuardedFetch(),
+      },
+      adminUrl: 'https://admin.example.com',
       ...{ publicUrl: null, generator: '0.0.0-test', trustedProxies: 0, hasBackups: true },
       catchUpGate: { isCaughtUp: () => Promise.resolve(true) },
       reportFailure: () => undefined,
@@ -297,6 +328,7 @@ describe('HomeScreenService (F50, task 1768)', () => {
     const loop = serverModule.createTickLoop({
       ...shared,
       ...{ target: new InMemoryPublishTarget(), feedStores: [], generator: '9.9.9' },
+      guardedFetch: new FakeGuardedFetch(),
       publicUrl: 'https://status.example.com',
       restoreCatchUp: { prepare: () => Promise.resolve(true) },
       isEmergencyFile: emergencyValidators.emergencyFile,

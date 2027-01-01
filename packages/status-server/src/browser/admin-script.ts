@@ -6,10 +6,12 @@ import { forgetSentDrafts, keepDraft, restoreDraft } from './form-draft.js';
 import { helpSending } from './form-sending.js';
 import { enableIncidentPreview } from './incident-preview.js';
 import { enableListFilter } from './list-filter.js';
+import { keepLive } from './live-part.js';
 import { tellZone } from './person-zone.js';
 import { enableResolvedText } from './resolved-text.js';
 import { enableDragging } from './row-dragging.js';
 import { helpSettingsFields } from './settings-fields.js';
+import { enableIncidentTelling } from './tell-people.js';
 import { helpTimeZoneField } from './time-zone-field.js';
 
 /**
@@ -86,9 +88,11 @@ document.querySelectorAll<HTMLFormElement>('form[data-downtime]').forEach(enable
 // Before the preview, which reads the message once this has filled it.
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableResolvedText);
 document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentPreview);
+document.querySelectorAll<HTMLFormElement>('form[data-incident]').forEach(enableIncidentTelling);
 document.querySelectorAll<HTMLFormElement>('form[data-draft]').forEach(keepDraft);
 restoredForms.forEach((form) => form.dispatchEvent(new Event('input')));
 document.querySelectorAll<HTMLElement>('[data-copy]').forEach(enableCopying);
 document.querySelectorAll<HTMLElement>('[data-api-trial]').forEach(enableApiTrial);
+if (document.querySelector('[data-live]') !== null) keepLive();
 keepElapsedTimes();
 helpSending();

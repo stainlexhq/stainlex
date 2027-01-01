@@ -9,6 +9,19 @@ const designPage = new URL(
 /** The releases that are built, as the column "From" names them. A route of a later one, or "not built yet", must not be there. */
 const builtReleases: readonly string[] = ['Preview'];
 
+/** The screens and the calls of later releases that are built already, by the name the design gives them in "Screen" or "Resource". */
+const builtLaterScreens: readonly string[] = [
+  'The test email',
+  'Subscribers, the queue',
+  'Subscribers',
+  'Taking a postmortem back',
+  'Templates',
+  'The import',
+  'Telling people of updates made without the admin',
+  'Status hub: the list, pasting addresses, the order, the title',
+  'Status hub: one page of the list, its logo, its removal',
+];
+
 /** One route as the design has it. */
 export interface IDesignRoute {
   /** The HTTP method. */
@@ -82,6 +95,14 @@ function toRoutes(row: TableRow): IDesignRoute[] {
   });
 }
 
+/** @returns whether the admin has the routes of this line of a table. */
+function isBuilt(row: TableRow): boolean {
+  return (
+    builtReleases.includes(row.get('From') ?? 'Preview') ||
+    builtLaterScreens.includes(row.get('Screen') ?? row.get('Resource') ?? '')
+  );
+}
+
 /**
  * Reads the routes that the admin port must have by now out of the design itself (F50, design appendix §D), so that the
  * page people review and the table that answers cannot drift apart.
@@ -92,6 +113,6 @@ export async function readDesignRoutes(): Promise<IDesignRoute[]> {
   const page = await readFile(designPage, 'utf8');
   const [, section = ''] = /^## D\. Routes$(.*?)^## E\. /ms.exec(page) ?? [];
   return readTables(section)
-    .filter((row) => builtReleases.includes(row.get('From') ?? 'Preview') && !row.has('Is'))
+    .filter((row) => isBuilt(row) && !row.has('Is'))
     .flatMap(toRoutes);
 }

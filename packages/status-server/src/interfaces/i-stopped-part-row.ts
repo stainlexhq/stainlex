@@ -8,4 +8,6 @@ export interface IStoppedPartRow {
   isTold: number;
   /** When somebody began to tell the team, and has not confirmed it; `null` when nobody has. */
   claimedAt: number | null;
+  /** Since when it works again, while the team has still to be told; `null` while it does not work. */
+  backAt: number | null;
 }

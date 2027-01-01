@@ -30,8 +30,8 @@ export interface IApiIncidentUpdate {
   /** A text for Twitter, which we do not have. */
   custom_tweet: null;
   /**
-   * Whether people are to be told of it, as the call said; without a word of it, they are. **It is stored and nothing more:
-   * no mail is sent yet.** An incident that was over when it was written is never told of.
+   * Whether people are to be told of it, as the call said; without a word of it, they are. An incident that was over when it was
+   * written is never told of.
    */
   deliver_notifications: boolean;
   /** The time the page shows for it. */
@@ -100,17 +100,17 @@ export interface IApiIncident {
   scheduled_auto_in_progress: boolean;
   /** The planned start of a downtime. */
   scheduled_for: string | null;
-  /** Whether people are told of that end. Nobody is yet, whatever was sent. */
-  auto_transition_deliver_notifications_at_end: false;
-  /** Whether people are told of that start. Nobody is yet, whatever was sent. */
-  auto_transition_deliver_notifications_at_start: false;
+  /** Whether people are told of that end. */
+  auto_transition_deliver_notifications_at_end: boolean;
+  /** Whether people are told of that start. */
+  auto_transition_deliver_notifications_at_start: boolean;
   /** Whether the components of a downtime are "under maintenance" while it is going on. */
   auto_transition_to_maintenance_state: boolean;
   /** Whether they are released when it ends. */
   auto_transition_to_operational_state: boolean;
-  /** Whether people are reminded of a downtime. Nobody is yet, whatever was sent. */
-  scheduled_remind_prior: false;
-  /** When they were. */
+  /** Whether people are reminded of a downtime one hour before it starts. */
+  scheduled_remind_prior: boolean;
+  /** When they were; that is not said here. */
   scheduled_reminded_at: null;
   /** The planned end of a downtime. */
   scheduled_until: string | null;

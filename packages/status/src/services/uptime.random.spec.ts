@@ -48,18 +48,30 @@ function buildRandomSpans(roll: (bound: number) => number, now: number): IUptime
   return spans;
 }
 
-/** The slow second calculation: asks of every single minute which day it is in and what was shown. */
+/**
+ * The slow second calculation: asks of every single minute which day it is in and what was shown. Of the outage that goes on it
+ * counts the minutes before the last quarter of an hour, and a millisecond when there are none on that day.
+ */
 function countMinutes(spans: readonly IUptimeSpan[], zoneId: string, now: number): IUptimeDay[] {
   const format = new Intl.DateTimeFormat('en-CA', { timeZone: zoneId, dateStyle: 'short' });
   const minutesByDate = new Map<string, Array<ComponentStatus | null>>();
-  for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now; at += MINUTE) {
+  const today = format.format(now - MINUTE);
+  let tooNewCount = 0;
+  for (let at = now - 9 * DAY_MINUTES * MINUTE; at < now + 2 * DAY_MINUTES * MINUTE; at += MINUTE) {
     const date = format.format(at);
+    if (date > today) break;
     const span = spans.find((one) => one.startedAt <= at && at < (one.endedAt ?? now));
     minutesByDate.set(date, [...(minutesByDate.get(date) ?? []), span?.status ?? null]);
+    const isTooNew = span?.endedAt === null && at >= now - (now % (15 * MINUTE));
+    if (isTooNew) tooNewCount += 1;
   }
   return [...minutesByDate].slice(-7).map(([date, minutes]) => {
-    const count = (status: ComponentStatus): number =>
-      minutes.filter((shown) => shown === status).length * MINUTE;
+    const lasting = date === today ? spans.at(-1)?.status : undefined;
+    const count = (status: ComponentStatus): number => {
+      const shownCount = minutes.filter((shown) => shown === status).length;
+      if (status !== lasting) return shownCount * MINUTE;
+      return Math.max((shownCount - tooNewCount) * MINUTE, shownCount > 0 ? 1 : 0);
+    };
     const isKnown = minutes.some((shown) => shown !== null);
     const worst = (
       [
@@ -78,13 +90,13 @@ function countMinutes(spans: readonly IUptimeSpan[], zoneId: string, now: number
   });
 }
 
-/** The formula as the design words it, in whole minutes so that nothing is rounded before the end. */
+/** The formula as the design words it, in whole milliseconds so that nothing is rounded before the end. */
 function percentOf(days: readonly IUptimeDay[]): number {
   let [length, major, partial] = [0, 0, 0];
   for (const day of days) {
-    length += day.countedMs / MINUTE;
-    major += day.majorMs / MINUTE;
-    partial += day.partialMs / MINUTE;
+    length += day.countedMs;
+    major += day.majorMs;
+    partial += day.partialMs;
   }
   const upTenths = 10 * length - 10 * major - 3 * partial;
   return Number((BigInt(upTenths) * 1_000n) / BigInt(length)) / 100;

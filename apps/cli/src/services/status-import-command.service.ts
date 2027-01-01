@@ -1,0 +1,153 @@
+import { resolve } from 'node:path';
+
+import {
+  cliResultSchemaVersion,
+  type IImportReport,
+  type IImportResult,
+  type IStatuspageImportOutcome,
+  type IStatuspageImportRequest,
+} from '@stainlex/core';
+import { type Command, Option } from 'commander';
+
+import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
+import { ExitCode } from '../enums/exit-code.enum.js';
+import { OutputFormat } from '../enums/output-format.enum.js';
+import { StatusFileUnusableException } from '../exceptions/status-file-unusable.exception.js';
+import type { ICliOptions } from '../interfaces/i-cli-options.js';
+import type { ICommandRun } from '../interfaces/i-command-run.js';
+import type { IStatusImportCommandOptions } from '../interfaces/i-status-import-command-options.js';
+import type {
+  IStatusImportJsonReport,
+  StatusImportJsonLine,
+} from '../interfaces/i-status-import-json-report.js';
+import type { DiagnosticsReporterService } from './diagnostics-reporter.service.js';
+import { loadStatusFile } from './load-status-file.function.js';
+import { runStatusAction } from './run-status-action.function.js';
+
+const words = {
+  start:
+    'Reading your page at Statuspage, about one question each second. You can stop this: the next run goes on from there.',
+  stopped:
+    'Stopped before the end. Nothing is lost: run the same command again, and it goes on from there.',
+  dryRun:
+    'Nothing was changed. Run it again without --dry-run within an hour, and it need not read again.',
+  question:
+    'Nothing was changed. Run it again with --old-subscribers keep, or with --old-subscribers ask.',
+};
+
+/**
+ * Adds `stainlex status import statuspage` to the `status` group (F50, design appendix §C): the move from Atlassian Statuspage in one
+ * command, with the report of the admin's screen.
+ *
+ * @remarks
+ * It works on the database file, also beside a running server. The key comes from `STATUSPAGE_API_KEY` and from nowhere else.
+ */
+export class StatusImportCommandService {
+  /** @param reporter - prints the report, and on stderr how far it is. */
+  constructor(private readonly reporter: DiagnosticsReporterService) {}
+
+  /**
+   * Adds `import` with its one source.
+   *
+   * @param status - the `status` command.
+   * @param commandRun - the run the command calls the status page for, and whose signal stops it.
+   */
+  register(status: Command, commandRun: ICommandRun): void {
+    status
+      .command('import')
+      .summary('Import a status page from another product.')
+      .description('Import a status page from another product. Run it on the host.')
+      .command('statuspage')
+      .summary('Import your page from Atlassian Statuspage.')
+      .description(
+        'Import your page from Atlassian Statuspage: its settings, components, uptime, incidents, planned downtime, templates and subscribers. The API key comes from the variable STATUSPAGE_API_KEY. Nobody is sent anything. Run it again to bring over what is new: what you changed here stays.',
+      )
+      .option('--page <id>', 'the page to import, when the account has several')
+      .option('--dry-run', 'say what would come over, and change nothing')
+      .addOption(
+        new Option(
+          '--old-subscribers <keep|ask>',
+          'what to do with people added before 29 February 2024, perhaps without being asked',
+        ).choices(['keep', 'ask']),
+      )
+      .option('--state <file>', 'the database of the status page', statusDefaultStatePath)
+      .action(async (options: IStatusImportCommandOptions, command: Command) => {
+        await runStatusAction(command, commandRun, this.reporter, async () => {
+          const { config, format } = command.optsWithGlobals<ICliOptions>();
+          const request = await this.buildRequest(options, config, commandRun);
+          this.reporter.writeErr(`${words.start}\n`);
+          const status = await commandRun.stainlexCore.loadStatus();
+          const outcome = await status.importStatuspage(request, commandRun.interruptSignal);
+          this.report(outcome, request, format, commandRun);
+        });
+      });
+  }
+
+  /** Puts together what to import. The public store keeps the images, so `status.yml` has to name it. */
+  private async buildRequest(
+    {
+      dryRun: isDryRun = false,
+      oldSubscribers = undefined,
+      page,
+      state,
+    }: IStatusImportCommandOptions,
+    configPath: string | undefined,
+    commandRun: ICommandRun,
+  ): Promise<IStatuspageImportRequest> {
+    const { config, diagnostics, directory, path } = await loadStatusFile(configPath, commandRun);
+    const { publishTo } = config;
+    if (publishTo === undefined) {
+      const faults = diagnostics.map(({ message }) => message).join(' ');
+      throw new StatusFileUnusableException(path, `The import needs its publishTo. ${faults}`);
+    }
+    return {
+      databasePath: resolve(commandRun.startDirectory, state),
+      ...{ storeAddress: publishTo, directory, isDryRun },
+      pageId: page ?? null,
+      oldSubscribers: oldSubscribers ?? null,
+      onProgress: (line) => this.reporter.writeErr(`${line}\n`),
+    };
+  }
+
+  /** Prints how it ended: under `json` as {@link IStatusImportJsonReport}. */
+  private report(
+    { report, result, text }: IStatuspageImportOutcome,
+    { isDryRun }: IStatuspageImportRequest,
+    format: OutputFormat,
+    commandRun: ICommandRun,
+  ): void {
+    if (report === null) {
+      commandRun.exitCode = ExitCode.failed;
+      this.reporter.writeErr(`${words.stopped}\n`);
+      return;
+    }
+    const isQuestionOpen = result === null && !isDryRun;
+    if (isQuestionOpen) commandRun.exitCode = ExitCode.failed;
+    if (format === OutputFormat.json) {
+      this.reporter.writeOut(toJsonReport(report, result));
+      return;
+    }
+    this.reporter.writeOut(text);
+    if (result === null) {
+      this.reporter.writeOut(`${isQuestionOpen ? words.question : words.dryRun}\n`);
+    }
+  }
+}
+
+/** @returns lines without what only the screen has use for. */
+function toJsonLines(lines: IImportReport['lines']): readonly StatusImportJsonLine[] {
+  return lines.map(({ doneText: _doneText, release: _release, ...line }) => line);
+}
+
+/** @returns the JSON document: of what the import did, or of what it would do. */
+function toJsonReport(report: IImportReport, result: IImportResult | null): string {
+  const { pageName, question } = report;
+  const plan = { lines: report.lines, added: [], refreshed: [], problems: [], otherPages: [] };
+  const { added, lines, otherPages, problems, refreshed } = result ?? plan;
+  const document: IStatusImportJsonReport = {
+    ...{ schemaVersion: cliResultSchemaVersion, isRecorded: result !== null, pageName },
+    ...{ lines: toJsonLines(lines), added: toJsonLines(added), refreshed: toJsonLines(refreshed) },
+    ...{ problems, otherPages, question: result === null ? question : null },
+  };
+  return `${JSON.stringify(document, null, 2)}\n`;
+}

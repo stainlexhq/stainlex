@@ -1,4 +1,9 @@
-import { buildUsualMessage, type IDowntimeOpening, IncidentState } from '@stainlex/status';
+import {
+  buildUsualMessage,
+  type IDowntimeOpening,
+  IncidentState,
+  TemplateKind,
+} from '@stainlex/status';
 
 import { downtimeWords } from '../constants/downtime-words.constant.js';
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -22,6 +27,7 @@ import { renderSetback } from './incident-form-state.function.js';
 import { renderDraftNote } from './form-draft.function.js';
 import { readFormZone } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { offerTemplates } from './template-offer.function.js';
 
 const path = '/downtime/new';
 
@@ -40,8 +46,24 @@ export class DowntimeNewScreenService {
         limit: RouteLimit.read,
         handle: async (request, { member }): Promise<Response> => {
           const view = await this.tools.pages.readView(request, member);
-          const state = await this.startForm(view, this.suggestValues(view));
-          return this.toResponse(view, { ...state, isFresh: true });
+          const { picker, filling } = await offerTemplates(
+            this.tools.content.templates,
+            request,
+            view.page.id,
+            TemplateKind.downtime,
+          );
+          const suggested = this.suggestValues(view);
+          const values =
+            filling === null
+              ? suggested
+              : {
+                  ...suggested,
+                  ...{ name: filling.title, message: filling.body },
+                  parts: filling.componentIds.join(' '),
+                  isTelling: filling.isTold ? 'on' : '',
+                };
+          const state = await this.startForm(view, values);
+          return this.toResponse(view, { ...state, isFresh: filling === null }, picker);
         },
       },
       {
@@ -110,11 +132,12 @@ export class DowntimeNewScreenService {
     sent: ISentDowntimeForm,
     check: IDowntimeCheck,
   ): Promise<Response> {
-    const { pages, content, changeForms, setbacks } = this.tools;
+    const { pages, content, changeForms, setbacks, tells } = this.tools;
     try {
+      const isTellingWanted = await tells.resolveWanted(sent.values.isTelling !== '');
       const { target } = await content.downtimes.open(
         changeForms.readRequest(form, view.page, view.member),
-        { ...toOpening(view, sent, check), id: readChangeId(form) },
+        { ...toOpening(view, sent, check), id: readChangeId(form), isTellingWanted },
       );
       return pages.toRedirect(target, sent.isRunning ? 'running' : 'scheduled');
     } catch (error) {
@@ -159,6 +182,9 @@ function toOpening(
     isStartAutomatic: isStarting !== '',
     isEndAutomatic: isEnding !== '',
     isReleasingComponents: isReleasing !== '',
+    isReminding: values.isReminding !== '',
+    isTellingStart: values.isTellingStart !== '',
+    isTellingEnd: values.isTellingEnd !== '',
     ...(isRunning ? { state: IncidentState.inProgress } : {}),
   };
 }

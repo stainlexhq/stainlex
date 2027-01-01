@@ -1,10 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
+import { FakeClock } from '@stainlex/monitor/test-support';
+import { schemaSteps, SchemaStepService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildLambdaRuntime } from '../../../monitor-runners/tools/bundle-monitor-runtimes.mjs';
@@ -27,6 +30,25 @@ const lockHolderScript = [
   "process.send('locked');",
   'setInterval(() => database.isOpen, 1000);',
 ].join('\n');
+
+/**
+ * Runs the statements its second argument lists in one transaction, says so before the end of it, and waits to be killed.
+ * With room for ten pages only, SQLite has written most of them to the disk by then.
+ */
+const halfUpgradeScript = [
+  "const { DatabaseSync } = require('node:sqlite');",
+  'const database = new DatabaseSync(process.argv[1]);',
+  "database.exec('PRAGMA journal_mode = WAL; PRAGMA cache_size = 10; BEGIN IMMEDIATE');",
+  'for (const sql of JSON.parse(process.argv[2])) database.exec(sql);',
+  "process.send('half');",
+  'setInterval(() => database.isOpen, 1000);',
+].join('\n');
+
+/** A database that `status serve` wrote before schema step 2. */
+const previewDatabase = new URL(
+  '../../../../test/fixtures/status/schema-1.sqlite.gz',
+  import.meta.url,
+);
 
 let folder: string;
 let filePath: string;
@@ -89,6 +111,34 @@ describe('NodeSqliteStatusDatabase and other processes (F50, task 1722)', () => 
     const keptIds = new Set(rows.map((row) => row.id));
     expect(committedIds.length).toBeGreaterThanOrEqual(20);
     expect(committedIds.filter((id) => !keptIds.has(id))).toEqual([]);
+  });
+
+  it('upgrades a database whose upgrade was killed half way as if nobody had tried', async () => {
+    await writeFile(filePath, gunzipSync(await readFile(previewDatabase)));
+    const statements = [
+      ...(schemaSteps[1]?.statements ?? []),
+      "UPDATE incident SET name = 'half', metadataJson = printf('%.*c', 200000, 'x')",
+      'INSERT INTO schemaStep (version, appliedAt) VALUES (2, 0)',
+    ];
+    expect(statements.length).toBeGreaterThan(7);
+    const child = startChild(['-e', halfUpgradeScript, filePath, JSON.stringify(statements)]);
+    await waitForMessage(child, (message) => message === 'half');
+    expect((await stat(`${filePath}-wal`)).size).toBeGreaterThan(0);
+
+    await killChild(child);
+
+    const database = await NodeSqliteStatusDatabase.open(filePath);
+    const readAll = (sql: string): Promise<unknown[]> => database.readAll({ sql, values: [] });
+    try {
+      expect(await readAll('SELECT version FROM schemaStep')).toEqual([{ version: 1 }]);
+      expect(await readAll("SELECT 1 FROM incident WHERE name = 'half'")).toEqual([]);
+      const clock = new FakeClock(new Date('2026-12-31T10:00:00.000Z'));
+      await new SchemaStepService(database, clock).applyPendingSteps();
+      expect(await readAll('SELECT version FROM schemaStep')).toHaveLength(4);
+      expect(await readAll('SELECT id FROM subscriber')).toEqual([]);
+    } finally {
+      database.close();
+    }
   });
 
   it('refuses a file another server has locked', async () => {

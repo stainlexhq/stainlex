@@ -5,9 +5,9 @@ import { ChangeTargetKind } from '../enums/change-target-kind.enum.js';
 import { ChangeRefusedException } from '../exceptions/change-refused.exception.js';
 import { TargetMissingException } from '../exceptions/target-missing.exception.js';
 import type { IChangeRecord } from '../interfaces/i-change-record.js';
-import type { IChangeText } from '../interfaces/i-change-text.js';
 import type { IContentRequest } from '../interfaces/i-content-request.js';
 import type { IContentWriteCondition } from '../interfaces/i-content-write-condition.js';
+import type { IContentWritePlan } from '../interfaces/i-content-write-plan.js';
 import type { INewPage } from '../interfaces/i-new-page.js';
 import type { PageFields } from '../interfaces/i-page-fields.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
@@ -18,6 +18,7 @@ import { mergeFields, toChangeTexts } from './change-texts.function.js';
 import type { ComponentStatusService } from './component-status.service.js';
 import { CustomHtmlService } from './custom-html.service.js';
 import { CustomStyleService } from './custom-style.service.js';
+import { toFieldTexts } from './page-field-texts.function.js';
 import { readPageFields } from './read-page-fields.function.js';
 import { createStatusId } from './status-id.function.js';
 
@@ -58,11 +59,16 @@ export class PageSettingsService {
    *
    * @param request - who asks. Its `pageId` is the id the page gets: a request that is sent again must bring the same one.
    * @param page - what it is made from.
+   * @param notes - what an import notes of it, in the same write.
    * @returns the change as logged; for a request that was sent again, the record of the first one.
    * @throws {ChangeRefusedException} when there is a page already, a name is empty or too long, or the time zone is not
    *   known.
    */
-  create(request: IContentRequest, page: INewPage): Promise<IChangeRecord> {
+  create(
+    request: IContentRequest,
+    page: INewPage,
+    notes: readonly IStatusStatement[] = [],
+  ): Promise<IChangeRecord> {
     const { name, timeZone, componentNames } = page;
     const { pageId } = request.change;
     return this.store.contentWrites.write({
@@ -86,6 +92,7 @@ export class PageSettingsService {
             },
             this.toComponentsInsert(pageId, componentNames, atMs),
             ...this.statuses.toSpanStatements(pageId, atMs),
+            ...notes,
           ],
           replacedTexts: [],
         };
@@ -127,25 +134,39 @@ export class PageSettingsService {
         target: { kind: ChangeTargetKind.page, id: pageId },
         writtenTexts: toFieldTexts(fields),
       },
-      plan: async ({ reader }) => {
-        const row = await requireRow(reader, pageId);
-        const present = readPageFields(row);
-        const { name, timeZone, ...settings } = mergeFields(present, fields);
-        assertNamed(name);
-        assertKnownTimeZone(timeZone);
-        this.assertUsable(fields);
-        const settingsJson = JSON.stringify({ ...readSettings(row), ...settings });
-        return {
-          statements: [
-            {
-              sql: 'UPDATE page SET name = ?2, timeZone = ?3, settingsJson = ?4 WHERE id = ?1',
-              values: [pageId, name, timeZone, settingsJson],
-            },
-          ],
-          replacedTexts: toFieldTexts(present, fields),
-        };
-      },
+      plan: ({ reader }) => this.planChange(reader, pageId, fields),
     });
+  }
+
+  /**
+   * Works out what {@link change} writes, for a write that does more than this.
+   *
+   * @param reader - the write's reader.
+   * @param pageId - the page.
+   * @param fields - as for {@link change}.
+   * @returns the plan; rejects as {@link change}.
+   */
+  async planChange(
+    reader: IStatusReader,
+    pageId: string,
+    fields: Partial<PageFields>,
+  ): Promise<IContentWritePlan> {
+    const row = await requireRow(reader, pageId);
+    const present = readPageFields(row);
+    const { name, timeZone, ...settings } = mergeFields(present, fields);
+    assertNamed(name);
+    assertKnownTimeZone(timeZone);
+    this.assertUsable(fields);
+    const settingsJson = JSON.stringify({ ...readSettings(row), ...settings });
+    return {
+      statements: [
+        {
+          sql: 'UPDATE page SET name = ?2, timeZone = ?3, settingsJson = ?4 WHERE id = ?1',
+          values: [pageId, name, timeZone, settingsJson],
+        },
+      ],
+      replacedTexts: toFieldTexts(present, fields),
+    };
   }
 
   /** Refuses a text of the team's own that is new and cannot be on the page, whatever door it comes through. */
@@ -212,16 +233,4 @@ async function requireRow(reader: IStatusReader, pageId: string): Promise<Settin
 /** @returns every setting of the row, those that are not {@link PageFields} too, so that they stay. */
 function readSettings({ settingsJson }: SettingsRow): object {
   return JSON.parse(settingsJson) as object;
-}
-
-/** @returns the fields as the change log keeps them, each link on a line of its own. */
-function toFieldTexts(
-  values: Partial<PageFields>,
-  changed: Partial<PageFields> = values,
-): IChangeText[] {
-  const linkText = values.links?.map(({ label, url }) => `${label} ${url}`).join('\n') ?? '';
-  return toChangeTexts(values, changed).map(({ name, text }) => ({
-    name,
-    text: name === 'links' ? linkText : text,
-  }));
 }

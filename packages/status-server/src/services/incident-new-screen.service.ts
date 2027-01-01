@@ -1,4 +1,10 @@
-import { type IIncidentOpening, IncidentState } from '@stainlex/status';
+import {
+  ComponentStatus,
+  type IIncidentOpening,
+  IncidentState,
+  type ITemplateFilling,
+  TemplateKind,
+} from '@stainlex/status';
 
 import { openIncidentStates } from '../constants/incident-choices.constant.js';
 import { incidentWords } from '../constants/incident-words.constant.js';
@@ -9,6 +15,7 @@ import type { IIncidentFormState } from '../interfaces/i-incident-form-state.js'
 import type { IIncidentScreenTools } from '../interfaces/i-incident-screen-tools.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { IIncidentTimesReading } from '../interfaces/i-incident-times-reading.js';
+import type { IIncidentValues } from '../interfaces/i-incident-values.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
 import type { ISentIncidentForm } from '../interfaces/i-sent-incident-form.js';
@@ -28,6 +35,7 @@ import {
 } from './incident-values.function.js';
 import { readFormZone, renderZoneMarker } from './person-zone.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { offerTemplates } from './template-offer.function.js';
 
 const path = '/incidents/new';
 
@@ -46,8 +54,15 @@ export class IncidentNewScreenService {
         limit: RouteLimit.read,
         handle: async (request, { member }): Promise<Response> => {
           const view = await this.tools.pages.readView(request, member);
-          const message = safeHtml`${renderZoneMarker()}${renderDraftNote()}`;
-          return this.toResponse(view, startForm(view, emptyValues), message);
+          const { picker, filling } = await offerTemplates(
+            this.tools.content.templates,
+            request,
+            view.page.id,
+            TemplateKind.incident,
+          );
+          const message = safeHtml`${renderZoneMarker()}${renderDraftNote()}${picker}`;
+          const values = filling === null ? emptyValues : toTemplateValues(filling);
+          return this.toResponse(view, startForm(view, emptyValues, values), message);
         },
       },
       {
@@ -67,7 +82,7 @@ export class IncidentNewScreenService {
    * @param sent - the form of the update.
    * @returns the screen.
    */
-  offerAgain(view: IIncidentScreenView, { values, seen }: ISentIncidentForm): Response {
+  offerAgain(view: IIncidentScreenView, { values, seen }: ISentIncidentForm): Promise<Response> {
     const isOpen = openIncidentStates.some((state) => String(state) === values.state);
     const kept = {
       ...values,
@@ -106,10 +121,10 @@ export class IncidentNewScreenService {
     const { pages, content, changeForms } = this.tools;
     const { page, member } = view;
     try {
-      const { target } = await content.incidents.open(
-        changeForms.readRequest(form, page, member),
-        toOpening(sent, reading),
-      );
+      const { target } = await content.incidents.open(changeForms.readRequest(form, page, member), {
+        ...toOpening(sent, reading),
+        isTellingWanted: await this.resolveWanted(sent),
+      });
       return pages.toRedirect(`/incidents/${target.id}`, sent.values.isOver ? 'past' : 'published');
     } catch (error) {
       const setback = await this.tools.setbacks.describe(error, member, true);
@@ -120,23 +135,46 @@ export class IncidentNewScreenService {
     }
   }
 
-  private toResponse(
+  /** @returns whether people are told: never of an incident that is over already. */
+  private async resolveWanted({ values }: ISentIncidentForm): Promise<boolean | undefined> {
+    return values.isOver ? false : this.tools.tells.resolveWanted(values.isTelling);
+  }
+
+  private async toResponse(
     view: IIncidentScreenView,
     state: IIncidentFormState,
     message: SafeHtml | string = '',
     status = 200,
-  ): Response {
+  ): Promise<Response> {
     const screen = {
       title: incidentWords.report.title,
       actions: null,
-      content: safeHtml`${message}${this.tools.reports.renderReport(view, {
+      content: safeHtml`${message}${await this.tools.reports.renderReport(view, {
         path,
         state,
-        draft: renderDraftData(toReportDraftName(view), status === 200),
+        draft: renderDraftData(
+          toReportDraftName(view),
+          status === 200 && state.values === state.seen,
+        ),
       })}`,
     };
     return this.tools.pages.toResponse(view, screen, status);
   }
+}
+
+/** @returns the form of a new report as a template fills it. It names its components, and says that each is degraded. */
+function toTemplateValues({
+  title,
+  body,
+  state,
+  componentIds,
+  isTold,
+}: ITemplateFilling): IIncidentValues {
+  const statuses = componentIds.map((id) => [id, ComponentStatus.degradedPerformance] as const);
+  return {
+    ...{ ...emptyValues, name: title, message: body, state },
+    ...{ statuses: new Map(statuses), isTelling: isTold },
+  };
 }
 
 /** @returns the new incident as the form describes it. */

@@ -1,5 +1,6 @@
 import {
   ChangeActorKind,
+  ChangeTargetKind,
   createStatusModule,
   type IDowntime,
   type IDowntimeOpening,
@@ -86,6 +87,39 @@ async function plan(parts: Partial<IDowntimeOpening> = {}): Promise<() => Promis
 }
 
 describe('the steps of the clock (F50, task 1754)', () => {
+  it('writes one line to the log about a downtime that its step does not move (task 1805)', async () => {
+    const { id } = await readDowntimeAt(screens, await planDowntime(screens));
+    const time = await startServer();
+    goToTime(plannedStart + 1_000);
+    await time.run();
+    const { change } = screens.asMember('owner');
+    await screens.access.server.store.contentWrites.write({
+      seenRevision: null,
+      change: {
+        ...{ ...change, id: 'set back', action: 'change', writtenTexts: [] },
+        target: { kind: ChangeTargetKind.incident, id },
+      },
+      plan: () =>
+        Promise.resolve({
+          statements: [
+            { sql: "UPDATE incident SET state = 'scheduled' WHERE id = ?1", values: [id] },
+            {
+              sql: "DELETE FROM incidentUpdate WHERE incidentId = ?1 AND state <> 'scheduled'",
+              values: [id],
+            },
+          ],
+          replacedTexts: [],
+        }),
+    });
+
+    await time.run();
+    await time.run();
+
+    expect(logLines.filter((line) => line.includes(id))).toEqual([
+      `Status/StepWithoutEffect: the clock has taken a step of the planned downtime ${id} before, and it is not where that leads. Set its state by hand.`,
+    ]);
+  });
+
   it('does not start downtime that was cancelled from a laptop', async () => {
     const read = await plan();
     const { id } = await read();

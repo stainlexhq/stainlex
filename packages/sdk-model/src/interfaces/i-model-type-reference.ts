@@ -20,4 +20,9 @@ export interface IModelTypeReference {
    * model's name and is written as the model (F19, M58).
    */
   isEmptyObject: boolean;
+  /**
+   * The model the spec names here, where a target names its params model instead (`param_model`,
+   * `ModelRenameService.nameParamsModels`); absent otherwise.
+   */
+  specModelName?: string;
 }

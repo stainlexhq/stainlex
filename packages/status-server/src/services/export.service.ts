@@ -1,8 +1,9 @@
 import type { IStatusReader } from '@stainlex/status';
 
-import { exportColumns } from '../constants/export-columns.constant.js';
+import { exportColumns, subscriberTables } from '../constants/export-columns.constant.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { IStatusExport } from '../interfaces/i-status-export.js';
+import type { IStatusExportRequest } from '../interfaces/i-status-export-request.js';
 
 /** One table, its rows as the text of a JSON array. */
 interface IExportedTableRow {
@@ -23,9 +24,17 @@ export class ExportService {
   /** @param reader - reads the database. */
   constructor(private readonly reader: IStatusReader) {}
 
-  /** @returns everything there is. */
-  async exportAll(): Promise<IStatusExport> {
-    const tables = Object.entries(exportColumns).filter(([, { columns }]) => columns.length > 0);
+  /**
+   * Reads everything.
+   *
+   * @param request - whether the subscribers stay inside.
+   * @returns everything there is.
+   */
+  async exportAll({ isWithoutSubscribers }: IStatusExportRequest): Promise<IStatusExport> {
+    const tables = Object.entries(exportColumns).filter(
+      ([name, { columns }]) =>
+        columns.length > 0 && !(isWithoutSubscribers && subscriberTables.has(name)),
+    );
     const rows = await this.reader.readAll<IExportedTableRow>({
       sql: tables.map(([name, { columns }]) => toTableQuery(name, columns)).join('\nUNION ALL '),
       values: [],

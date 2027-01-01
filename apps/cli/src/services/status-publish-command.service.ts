@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 
 import { cliResultSchemaVersion, type IStatusPublishRequest } from '@stainlex/core';
-import { type IStorePublishOutcome, PublishResult } from '@stainlex/status';
+import { type IStorePublishOutcome, PublishResult, toSignUpSettings } from '@stainlex/status';
 import { type Command, Option } from 'commander';
 
 import { statusDefaultStatePath } from '../constants/status-command-defaults.constant.js';
@@ -107,6 +107,7 @@ export class StatusPublishCommandService {
     return {
       databasePath: resolve(startDirectory, state),
       publicUrl,
+      signUp: toSignUpSettings(config),
       storeAddress,
       directory: to === undefined ? directory : startDirectory,
       isOtherStore: to !== undefined,

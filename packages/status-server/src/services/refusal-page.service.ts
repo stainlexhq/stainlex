@@ -1,4 +1,5 @@
 import { heldFormWords } from '../constants/held-form-words.constant.js';
+import { importKeyField } from '../constants/import-rules.constant.js';
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
 import type { RequestRefusedException } from '../exceptions/request-refused.exception.js';
 import type { IHeldFormWords } from '../interfaces/i-held-form-words.js';
@@ -81,13 +82,15 @@ export class RefusalPageService {
   }
 
   /**
-   * @returns the texts of a sent form without its token; `null` when the request is no form. A file cannot be kept, so a
+   * @returns the texts of a sent form without its token; `null` when the request is no form, or has a secret in it. A file cannot be kept, so a
    *   field says that there was one.
    */
   private async readFields(request: Request): Promise<HeldFields | null> {
     if (request.method !== 'POST') return null;
     try {
       const fields = [...(await request.formData())];
+      // The key of another service is typed anew: a page that has it in it could be saved, or shown to somebody else.
+      if (fields.some(([name]) => name === importKeyField)) return null;
       const texts = fields.filter(
         (field): field is [string, string] =>
           typeof field[1] === 'string' && field[0] !== formTokenField,

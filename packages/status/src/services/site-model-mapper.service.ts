@@ -1,7 +1,9 @@
 import { siteModelVersion } from '../constants/site-model-version.constant.js';
+import { PublicEventState } from '../enums/public-event-state.enum.js';
 import type { ISiteComponent } from '../interfaces/i-site-component.js';
 import type { ISiteComponentFigures } from '../interfaces/i-site-component-figures.js';
 import type { ISiteComponentRow } from '../interfaces/i-site-component-row.js';
+import type { ISiteEdition } from '../interfaces/i-site-edition.js';
 import type { ISiteEvent } from '../interfaces/i-site-event.js';
 import type { ISiteEventRow } from '../interfaces/i-site-event-row.js';
 import type { ISiteEventUpdate } from '../interfaces/i-site-event-update.js';
@@ -10,10 +12,11 @@ import type { ISiteModel } from '../interfaces/i-site-model.js';
 import type { ISiteModelSource } from '../interfaces/i-site-model-source.js';
 import type { ISitePage } from '../interfaces/i-site-page.js';
 import type { ISitePageRow } from '../interfaces/i-site-page-row.js';
-import type { ISiteRows } from '../interfaces/i-site-rows.js';
+import type { ISiteRows, SiteEventRows } from '../interfaces/i-site-rows.js';
 import type { ISiteUpdateRow } from '../interfaces/i-site-update-row.js';
 import type { ISiteUptime } from '../interfaces/i-site-uptime.js';
 import type { IStoredStatusChange } from '../interfaces/i-stored-status-change.js';
+import { LinkedPageMapperService } from './linked-page-mapper.service.js';
 import { readPageFields } from './read-page-fields.function.js';
 
 /** The rows of the 90 days by the component they are of, each list in the order of the rows. */
@@ -33,14 +36,17 @@ interface IComponentHistory {
  * It is pure: the same source gives the same model, with every list in the order of the rows.
  */
 export class SiteModelMapperService {
+  private readonly linkedPages = new LinkedPageMapperService();
+
   /**
    * Makes the model.
    *
    * @param source - the rows, what was worked out from them, and what the publishing pass adds.
    * @returns the model.
-   * @throws Error when a component on the page has no figures.
+   * @throws Error when a component on the page has no figures, or a linked page no state.
    */
-  mapSiteModel({ rows, days, figures, edition }: ISiteModelSource): ISiteModel {
+  mapSiteModel(source: ISiteModelSource): ISiteModel {
+    const { rows, days, figures, edition } = source;
     const storedFileIds = new Set(edition.emergencyFileIds);
     // Looked up once for each component, of which there can be 1,100.
     const history: IComponentHistory = {
@@ -53,7 +59,7 @@ export class SiteModelMapperService {
       changedAtMs: edition.changedAtMs,
       days: { firstDay: days.firstDay, lastDay: days.lastDay },
       overallStatus: figures.overallStatus,
-      page: this.mapPage(rows.page, edition.publicUrl),
+      page: this.mapPage(rows.page, edition, source.provedMailSender),
       groups: rows.groups.map((group) => ({
         id: group.id,
         name: group.name,
@@ -66,14 +72,23 @@ export class SiteModelMapperService {
         .filter(({ archivedAtMs }) => archivedAtMs === null)
         .map((component) => this.mapComponent(component, history, figures.components)),
       events: this.mapEvents(rows),
+      linkedPages: this.linkedPages.mapLinkedPages(source),
       emergencyIds: rows.heldEmergencyIds.filter((id) => storedFileIds.has(id)),
     };
   }
 
   /** Makes the page's name and look, with the default of each setting nobody made. */
-  private mapPage(row: ISitePageRow, publicUrl: string): ISitePage {
+  private mapPage(
+    row: ISitePageRow,
+    { publicUrl, signUp }: Pick<ISiteEdition, 'publicUrl' | 'signUp'>,
+    provedMailSender: string | null,
+  ): ISitePage {
     const url = publicUrl.endsWith('/') ? publicUrl.slice(0, -1) : publicUrl;
-    return { id: row.id, url, ...readPageFields(row) };
+    return {
+      ...{ id: row.id, url },
+      ...(signUp?.mailSender === provedMailSender ? { subscriberUrl: signUp.subscriberUrl } : {}),
+      ...readPageFields(row),
+    };
   }
 
   /** Makes one component on the page. */
@@ -115,7 +130,10 @@ export class SiteModelMapperService {
         endedAtMs,
       })),
       importedDays: (importedDays.get(componentId) ?? []).map(
-        ({ day, majorSeconds, partialSeconds }) => ({ day, majorSeconds, partialSeconds }),
+        ({ day, dayCount = 1, majorSeconds, partialSeconds }) => ({
+          ...{ day, majorSeconds, partialSeconds },
+          ...(dayCount === 1 ? {} : { dayCount }),
+        }),
       ),
     };
   }
@@ -126,7 +144,7 @@ export class SiteModelMapperService {
    * @param rows - the page's rows, with the events wanted.
    * @returns the events, in the order of their rows.
    */
-  mapEvents(rows: ISiteRows): ISiteEvent[] {
+  mapEvents(rows: SiteEventRows): ISiteEvent[] {
     const componentsByEvent = Map.groupBy(rows.eventComponents, ({ eventId }) => eventId);
     const updatesByEvent = Map.groupBy(rows.updates, ({ eventId }) => eventId);
     return rows.events.map((event) => {
@@ -149,6 +167,8 @@ export class SiteModelMapperService {
   /** Makes what an event says besides its components and updates. */
   private mapEventFacts(row: ISiteEventRow): Omit<ISiteEvent, 'components' | 'updates'> {
     const { postmortemText: text, postmortemPublishedAtMs: publishedAtMs } = row;
+    // Over an incident that is open again it would speak of an end that has not come.
+    const isPublished = row.state === PublicEventState.resolved;
     return {
       id: row.id,
       kind: row.kind,
@@ -162,7 +182,8 @@ export class SiteModelMapperService {
       resolvedAtMs: row.resolvedAtMs,
       scheduledForMs: row.scheduledForMs,
       scheduledUntilMs: row.scheduledUntilMs,
-      postmortem: text === null || publishedAtMs === null ? null : { text, publishedAtMs },
+      postmortem:
+        !isPublished || text === null || publishedAtMs === null ? null : { text, publishedAtMs },
     };
   }
 

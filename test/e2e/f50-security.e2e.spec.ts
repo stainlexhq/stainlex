@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -49,7 +49,6 @@ const secretText = `${privateTextMark}Error of someone@example.com at https://us
 
 describe('the pages of a hostile database in a browser (F50, task 1775)', options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let stage: SecurityStage;
   let publicPages: IPageReport[];
   let screens: IPageReport[];
@@ -58,7 +57,7 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-security-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-security-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     stage = await SecurityStage.open();
     await watchPages(browser);
@@ -76,7 +75,6 @@ describe('the pages of a hostile database in a browser (F50, task 1775)', option
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     await stage.close();
   });
 

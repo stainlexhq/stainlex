@@ -77,7 +77,7 @@ async function findReadFields(files: readonly string[]): Promise<string[]> {
     files.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
   );
   const patterns = [
-    /readApi(?:Text|Switch|Choice|Ids|Moment)\(\s*\w+,\s*'(\w+)'/g,
+    /readApi(?:Text|Switch|Choice|Ids|Moment|Number)\(\s*\w+,\s*'(\w+)'/g,
     /\bpart\.(\w+)/g,
     /\[('\w+'(?:, '\w+')*)\]\.some\(\(name\) => \(part\[name\]/g,
     /\{ (metadata) \}: IJsonObject/g,
@@ -119,34 +119,47 @@ describe('the OpenAPI document of the API (F50, task 1783)', () => {
   it('describes every field a call reads, and no other', async () => {
     const { newComponent, componentChange, newGroup, groupChange } = apiBodySchemas;
     const { newEvent, eventChange, updateChange, downtimeEnd, downtimeCancelling } = apiBodySchemas;
+    const { newLinkedPage, linkedPageChange, linkedPageLookUp } = apiBodySchemas;
     const read = {
       component: await findReadFields(['api-component.service.ts']),
       group: await findReadFields(['api-component-group.service.ts']),
       event: await findReadFields([
         ...['api-event-body.function.ts', 'api-metadata.function.ts', 'api-moment.function.ts'],
       ]),
+      linkedPage: await findReadFields(['api-linked-page.service.ts']),
       update: await findReadFields(['api-incident-update.service.ts']),
+      subscriber: await findReadFields(['api-subscriber.service.ts']),
     };
     expect(read.component).toEqual(mergeFields(newComponent, componentChange));
+    const { newSubscriber, subscriberChange } = apiBodySchemas;
+    expect(read.subscriber).toEqual(mergeFields(newSubscriber, subscriberChange));
     expect(read.group).toEqual(mergeFields(newGroup, groupChange));
+    expect(read.linkedPage).toEqual(mergeFields(newLinkedPage, linkedPageChange, linkedPageLookUp));
     expect(read.event).toEqual(mergeFields(newEvent, eventChange));
     // Cancelling and extending read their text as every update does.
     expect(read.update).toEqual(mergeFields(updateChange, downtimeEnd, downtimeCancelling));
   });
 
   it('describes every parameter of the lists, and no other', async () => {
-    const files = ['api-list.service.ts', 'api-incident.service.ts', 'api-preview.service.ts'];
+    const files = [
+      ...['api-list.service.ts', 'api-incident.service.ts', 'api-preview.service.ts'],
+      'api-subscriber.service.ts',
+    ];
     const sources = await Promise.all(
       files.map((file) => readFile(new URL(file, import.meta.url), 'utf8')),
     );
     const read = [
-      ...sources.join('').matchAll(/query\.get\('(\w+)'\)|readNumber\(query, '(\w+)'/g),
+      ...sources
+        .join('')
+        .matchAll(/query\.get\('(\w+)'\)|(?:readNumber|readChoice)\(query, '(\w+)'/g),
     ].map(([, text, number]) => text ?? number);
     const written = calls
       .flatMap(({ operation }) => operation.parameters)
       .filter((parameter) => parameter.in === 'query')
       .map(({ name }) => name);
-    expect([...new Set(written)].sort()).toEqual([...read, 'limit', 'per_page'].sort());
+    expect([...new Set(written)].sort()).toEqual(
+      [...new Set([...read, 'limit', 'per_page'])].sort(),
+    );
   });
 
   it('describes every field of every real answer', async () => {

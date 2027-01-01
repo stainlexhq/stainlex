@@ -26,10 +26,13 @@ stainlex status <command>
 - [`stainlex status draft`](status-draft.md): List the drafts of incidents, and publish or dismiss them.
 - [`stainlex status downtime`](status-downtime.md): Plan downtime, move it, start it and end it.
 - [`stainlex status component`](status-component.md): List the components of the page, and set the status of one.
+- [`stainlex status hub`](status-hub.md): List other status pages on yours, add them and remove them.
 - [`stainlex status publish`](status-publish.md): Publish the page once, also to another store.
 - [`stainlex status preview`](status-preview.md): Write the whole page to a folder, and publish nothing.
 - [`stainlex status backup`](status-backup.md): Copy the database to the store of the backups, now.
 - [`stainlex status restore`](status-restore.md): Put a backup in the place of the database.
+- [`stainlex status import`](status-import.md): Import a status page from another product.
+- [`stainlex status subscribers`](status-subscribers.md): Export or import the subscribers, or delete one.
 - [`stainlex status export`](status-export.md): Print everything as JSON, without secrets.
 - [`stainlex status sign-in-link`](status-sign-in-link.md): Print a link that signs one person in to the admin.
 
@@ -46,6 +49,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - [`status serve`](status-serve.md) is the server: it runs the admin and publishes the page.
 - [`status doctor`](status-doctor.md) says what is wrong and what to do, also when the server is down.
 - [`status preview`](status-preview.md) writes the page to a folder to look at, and [`status publish`](status-publish.md) publishes it once, also to another store.
+- [`status subscribers`](status-subscribers.md) exports whoever gets status updates, and deletes one of them.
 - [`status export`](status-export.md) prints everything as JSON, without secrets.
 - [`status incident`](status-incident.md), [`status downtime`](status-downtime.md) and [`status component`](status-component.md) change the page. They work through the admin, with an API key. With `--without-admin` they write to the page's store directly, also while the admin is down.
 - [`status draft`](status-draft.md) lists what your checks prepared, and publishes or dismisses it.

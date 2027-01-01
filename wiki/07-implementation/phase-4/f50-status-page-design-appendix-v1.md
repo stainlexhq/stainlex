@@ -17,7 +17,7 @@ releases, §K sources, §L names) say what, once. A later task may correct a sha
 One schema for SQLite and D1. Times are whole milliseconds since 1970, UTC. Ids are 12 characters, lower-case letters
 and digits, as Statuspage's, so imported ids fit. Columns ending in `Json` hold JSON. The statements below were run on
 `node:sqlite` (SQLite 3.53.4) on 2026-12-28, with every deletion the clean-up makes; on D1 they are UNCONFIRMED until
-the spike before release R2.
+the spike before release R2. The hub's tables, screens, API and commands are on [its own page, H3](f50-status-page-design-hub-v1.md) (approved 2026-12-30).
 
 ```sql
 CREATE TABLE schemaStep (version INTEGER PRIMARY KEY, appliedAt INTEGER NOT NULL);
@@ -72,7 +72,8 @@ CREATE INDEX spanByTime ON componentStatusSpan (componentId, startedAt);
 CREATE TABLE componentClaim (            -- who claimed which status for a component, and when; the spans follow from it
   componentId TEXT NOT NULL REFERENCES component(id),
   claimedBy TEXT NOT NULL,               -- an incident's id, which stays when the incident is deleted; 'hand' for a status set by hand
-  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER
+  status TEXT NOT NULL, startedAt INTEGER NOT NULL, endedAt INTEGER,
+  isImported INTEGER NOT NULL DEFAULT 0  -- claimed by an import itself; what was recorded here is not (step 4)
 );
 CREATE UNIQUE INDEX openClaim ON componentClaim (componentId, claimedBy) WHERE endedAt IS NULL;
 CREATE INDEX claimByTime ON componentClaim (componentId, startedAt);
@@ -158,7 +159,12 @@ CREATE TABLE subscriberComponent (
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE, componentId TEXT NOT NULL REFERENCES component(id),
   PRIMARY KEY (subscriberId, componentId)
 );
-CREATE TABLE suppression (addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE TABLE suppression (
+  addressHash TEXT PRIMARY KEY, at INTEGER NOT NULL, reason TEXT NOT NULL,
+  recordedAt INTEGER                     -- when backupTo got its note of it; empty until then
+);
+CREATE INDEX unrecordedSuppression ON suppression (at) WHERE recordedAt IS NULL;
+ALTER TABLE publication ADD COLUMN leavesMissingSince INTEGER; -- since a restore, until who left after the backup is out: no mail
 CREATE TABLE notice (                    -- one thing to tell people. The subject has no key, so deleting it deletes its notices by hand
   id TEXT PRIMARY KEY, pageId TEXT NOT NULL,
   subjectKind TEXT NOT NULL CHECK (subjectKind IN ('incident','component','subscriber')), subjectId TEXT NOT NULL,
@@ -166,15 +172,15 @@ CREATE TABLE notice (                    -- one thing to tell people. The subjec
   occasion TEXT NOT NULL,                -- the update's id; a reminder's own due time; the change's id
   isByPerson INTEGER NOT NULL, detailJson TEXT NOT NULL, createdAt INTEGER NOT NULL, fannedOutAt INTEGER,
   finishedAt INTEGER, countsJson TEXT, UNIQUE (subjectKind, subjectId, kind, occasion)
-);
+); CREATE INDEX openNotice ON notice (pageId) WHERE finishedAt IS NULL;
 CREATE TABLE delivery (                  -- one person, one notice
   noticeId TEXT NOT NULL REFERENCES notice(id) ON DELETE CASCADE,
   subscriberId TEXT NOT NULL REFERENCES subscriber(id) ON DELETE CASCADE,
   state TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, dueAt INTEGER NOT NULL, leaseUntil INTEGER, reason TEXT,
-  PRIMARY KEY (noticeId, subscriberId)
+  newerNoticeId TEXT REFERENCES notice(id) ON DELETE SET NULL, PRIMARY KEY (noticeId, subscriberId)  -- the newer update they get instead
 );
-CREATE INDEX deliveryDue ON delivery (dueAt) WHERE state IN ('waiting','sending');
-CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL);
+CREATE INDEX deliveryDue ON delivery (noticeId, newerNoticeId, dueAt) WHERE state IN ('waiting','sending'); CREATE INDEX deliveryByNewer ON delivery (newerNoticeId) WHERE newerNoticeId IS NOT NULL; CREATE INDEX deliveryBySubscriber ON delivery (subscriberId);
+CREATE TABLE mailPause (channel TEXT PRIMARY KEY, since INTEGER NOT NULL, untilAt INTEGER NOT NULL, reason TEXT NOT NULL, isForAll INTEGER NOT NULL DEFAULT 1); CREATE TABLE mailTest (channel TEXT PRIMARY KEY, token TEXT, address TEXT, sender TEXT, sentAt INTEGER, passedSender TEXT, passedAt INTEGER);
 
 CREATE TABLE importItem (                -- staging; deleted when an import ends, or after 7 days
   importId TEXT NOT NULL, kind TEXT NOT NULL, externalId TEXT NOT NULL, documentJson TEXT NOT NULL, state TEXT NOT NULL,
@@ -188,7 +194,10 @@ CREATE TABLE stoppedPart (               -- a part that does not work, so that t
   part TEXT PRIMARY KEY, stoppedAt INTEGER NOT NULL, isTold INTEGER NOT NULL DEFAULT 0,
   claimedAt INTEGER                      -- since when a server is telling the team; after two minutes another may
 );
+ALTER TABLE stoppedPart ADD COLUMN backAt INTEGER; -- it works again since then, and only the team has still to be told
 ```
+
+`importedRow` also has `waitingQuestion` and `askedQuestion` (task 1806): the id of a subscriber who is to be asked or was, with the hash of the address in `writtenHash`. Of somebody whom only a note in the private store names, `externalId` is `note-` and the start of the hash.
 
 `held` is an imported SMS, webhook, Slack or Teams subscriber waiting for the release that adds its channel. Limits, as
 Statuspage's: an incident's name has 255 characters, an update 25,000.
@@ -203,12 +212,13 @@ and `waitingToldFor`, and the late steps it knows of, `missedTold`. Each part ke
 
 `componentClaim` was added on 2026-12-29 (task 1725). A start or end time that is changed later needs to know what a
 component would have shown without that incident, and the spans hold only the worst status of each moment.
-
 `incidentUpdate.isTellingWanted` was added on 2026-12-29 (task 1761): it keeps the API's `deliver_notifications` for
-Core, which sends the first mail. `isTold` says something else, that people were told.
+Core; `isTold` says that people were told. `deliveryBySubscriber` was added on 2026-12-30 (task 1785): without it, each leave
+reads every delivery. `openNotice` followed (1789). `notice.detailJson` of an update is `{ revision, componentIds }`, `countsJson` `{ sent: 2 }`, by a delivery's state; `consentJson` is `{ at, text, source }`, with `isOwn: true` when the person said it here themselves.
 
 Three columns of the page's own tables are bookkeeping that no reader can see, so writing them needs no log row and moves
-no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`.
+no revision (ruled 2026-12-29): `incident.teamRemindersJson`, `component.isAutomaticTold` and `incidentUpdate.isTold`. The
+second is set in one logged change with `isAutomatic` (task 1796). `incident.stepsJson` has `telling` since then; without it, all is told.
 
 ## B. `status.yml`
 
@@ -281,8 +291,9 @@ for a failed operation, 2 for wrong use.
 | `status incident update\|resolve <id> --message …` | A S | An update, or the last one |
 | `status incident list\|show`, `status draft list\|publish\|dismiss` | A | Reads, and acts on drafts |
 | `status component list\|set <name> <status>` | A S | `set` is a change without an incident |
+| `status hub list`, `status hub add <address>…`, `status hub remove <id>` | A | The status hub. `add` takes `--name`, `--group`, `--link-only`; `--dry-run` looks up and adds nothing |
 | `status subscribers export\|delete\|import <csv>` | H | Core. The CSV's columns are in design §13 |
-| `status import statuspage --page <id> [--dry-run]` | H | Core. Key in `STATUSPAGE_API_KEY` |
+| `status import statuspage [--page <id>] [--dry-run] [--old-subscribers keep\|ask]` | H | Core. Key in `STATUSPAGE_API_KEY`. `--page` only when the account has several |
 | `status publish [--to <store> [--allow-older]] [--plain]` | H S | A full publish, to another store if asked. `--plain` leaves the team's own CSS, header and footer out (D263); the texts stay in the database, so the next pass of a running server brings them back until they are cleared on the screen. With `--without-admin` it copies old pages from the public address, or, if that is down, warns how many the new store will lack |
 | `status preview [--out <folder>]` | H, A | Writes the whole page to a folder and publishes nothing |
 | `status backup`, `status restore <file>` | H | `restore` needs the server stopped |
@@ -311,6 +322,7 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | # | Screen | Address | Role | From |
 |---|---|---|---|---|
 | 1 | Home; its form says that an owner has looked at a restored page | `GET, POST /` | viewer; owner to post | Preview |
+| 1 | Telling people of updates made without the admin | `POST /untold` | editor | Core |
 | 2 | Report a problem | `GET, POST /incidents/new` | editor | Preview |
 | 3 | Incidents, one incident, a draft | `GET /incidents`, `GET, POST /incidents/<id>` | viewer; editor to post | Preview |
 | 4 | Add downtime | `GET, POST /downtime/new` | editor | Preview |
@@ -319,10 +331,13 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | 7 | People and keys | `GET, POST /people` | owner | Preview |
 | 7 | Own ways to sign in: each person their own | `GET, POST /me` | viewer | Preview |
 | 8 | Look and settings, with preview | `GET, POST /settings` | owner | Preview |
-| 9 | Change log | `GET /log` | viewer | Preview |
-| 9 | Deciding a conflict | `POST /log` | editor | Preview |
-| 10, 11 | Subscribers, the queue, the test email; the import | `GET, POST /subscribers`, `GET, POST /import` | owner | Core |
+| 9 | Change log, and deciding a conflict | `GET, POST /log` | viewer; editor to post | Preview |
+| 10 | The test email | `GET, POST /subscribers/test` | owner | Core |
+| 10 | Subscribers, the queue | `GET, POST /subscribers` | viewer; owner to post, and to see more than counts | Core |
+| 11 | The import | `GET, POST /import` | owner | Core |
 | 12 | Templates | `GET, POST /templates` | viewer; editor to post | Core |
+| 13 | Status hub: the list, pasting addresses, the order, the title | `GET, POST /status-hub` | viewer; editor to post | Core |
+| 13 | Status hub: one page of the list, its logo, its removal | `GET, POST /status-hub/<id>` | viewer; editor to post | Core |
 
 **The other routes of the admin port**
 
@@ -337,12 +352,12 @@ Screens have `read` for a GET and `write` for a POST. A test compares the tables
 | `GET /api`, `GET /api/openapi.json` | The API's documentation (D264), and the OpenAPI document it is drawn from | viewer | `read` | session |
 | `GET /healthz` | Whether a tick finished lately; no detail | none | `open` | none |
 
-**Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything.
+**Subscriber port** (8081). No role and no scope; a token in the address is the proof. A GET never changes anything. As built: appendix 2 §I.
 
 | Route | Limit | From |
 |---|---|---|
 | `POST /subscribe`, `POST /manage` | `signUp` | Core |
-| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /healthz` | `open` | Core |
+| `GET, POST /confirm/<token>`, `GET, POST /leave/<token>`, `GET, POST /manage/<token>`, `GET /assets/<hash>.<ext>`, `GET /brand/<colour>.css`, `GET /healthz` | `open` | Core |
 
 **API** (port 8080, `Authorization: OAuth <key>` as Statuspage, or `Bearer <key>`). `P` is `/v1/pages/{page_id}`. Bodies
 and answers have Statuspage's names; `+` marks what it lacks. Every call has the limit `api`; the role is the key's scope:
@@ -352,10 +367,12 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 |---|---|---|---|
 | Components, groups | `GET, POST P/components`, `GET, PATCH, PUT, DELETE P/components/{id}`, `GET, POST P/component-groups`, `GET, PATCH, PUT, DELETE P/component-groups/{id}` | read, write | Preview |
 | Incidents, maintenances | `GET, POST P/incidents`, `GET, PATCH, PUT, DELETE P/incidents/{id}`, `PATCH, PUT P/incidents/{id}/incident_updates/{id}`; lists: `GET P/incidents/unresolved`, `GET P/incidents/scheduled`, `GET P/incidents/upcoming`, `GET P/incidents/active_maintenance` | read, write | Preview |
+| Taking a postmortem back | `DELETE P/incidents/{id}/postmortem` | write | Core |
 | + What theirs lacks | `GET P/drafts`, `POST P/drafts/{id}/publish`, `POST P/drafts/{id}/dismiss`, `POST P/incidents/{id}/cancel`, `POST P/incidents/{id}/extend` | read, write | Preview |
 | + An incident as it would be, and for the CLI every file as it would be published; neither writes anything | `POST P/incidents/preview`, `GET P/preview` | read | Preview |
 | + For the CLI: the findings of `status doctor` | `GET P/doctor` | admin | Preview |
-| Subscribers | list, get, create, change, delete, `count` | admin | Core |
+| + Status hub; the look-up saves nothing, and calls the addresses it is given | `GET, POST P/linked-pages`, `GET, PATCH, PUT, DELETE P/linked-pages/{id}`, `POST P/linked-pages/preview` | read, write | Preview |
+| Subscribers | `GET, POST P/subscribers`, `GET P/subscribers/count`, `GET, PATCH, DELETE P/subscribers/{id}` | admin | Core |
 | Page, templates, postmortems, uptime, metadata, the other subscriber calls, + the log | Statuspage's | as theirs | R2 |
 | `metrics`, + `alerts` | Statuspage's; ours | write | R3 |
 | `page_access_*` | Statuspage's | admin | R5 |
@@ -363,32 +380,10 @@ and answers have Statuspage's names; `+` marks what it lacks. Every call has the
 Lists take `page` and `per_page` (`limit` where theirs does), 100 at most. `Idempotency-Key` + sets the change id. Too
 many calls answers 429 with `Retry-After`. As built (task 1760, 2026-12-29): an address may end in `.json`, as those in their reference do. Bodies are JSON or
 form-encoded, with names like `component[status]`, and `PUT` does what `PATCH` does. An error is `{ "message": … }`, as
-their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now;
-if that was deleted since, it answers 404 and says so. The same key for another call answers 422. Since 0.5.1 `change.id` is a keyed hash of the key, as a script may take an address for one.
+their reference has it. A repeated `Idempotency-Key` does nothing twice and answers with what it made, as that is now; if that was deleted since, it answers 404 and says so. The same key for another call, or for another
+person, answers 422. Since 0.5.1 `change.id` is a keyed hash of the key, since a script may take an address for one; a key that 0.5.0 kept as it was sent is still known.
 
-As built (task 1761, 2026-12-29), for incidents, downtime and drafts:
-
-- **No mail is sent yet.** `deliver_notifications` is stored with the update and comes back as it was sent. The other
-  switches about telling people are taken, not kept, and come back as `false`. So are
-  `reminder_intervals` (`null`) and the keys for tweets, until the release that has them.
-- **A state of an incident without a `body`** gets a fixed public sentence, such as "We know what is wrong."
-  (`pageWords.usualUpdates`); a draft that is published keeps its own text. The rule that readers never see an empty
-  update stays: anything else without a text answers 422, unless it starts, completes or cancels downtime. A time needs
-  its offset, and is in the years 2000 to 2100, on the screens as well.
-- **`metadata` is kept and comes back,** for either kind: an object of objects, 5 levels deep and 10,000 characters of
-  JSON at most. A new one takes the place of the old. It is on no public file.
-- **Lists** are in the order of the `/api/v2` files, the newest start first. `unresolved` has incidents only, `scheduled`
-  all planned downtime, `upcoming` what is to come and `active_maintenance` what is going on. `GET P/incidents` has both,
-  with `q`, `page` and `limit`. No list and no address of an incident gives a draft.
-- **A cancelled downtime is `completed`,** and its last update says that it was cancelled, as in the `/api/v2` files.
-- **A past incident** has `backfilled` and `backfill_date`. With + `started_at` and + `resolved_at` its components count
-  in uptime. One created as `resolved` without any time is over now, and has no length.
-- **+ `extend`** takes `scheduled_until`, and **+ `cancel`** needs no body; both may have a `body` for readers.
-- **+ `publish`** needs no body, and takes what a change of an incident takes. `GET P/drafts` has the drafts that wait for
-  a decision, not the dismissed and the withdrawn ones.
-- **+ `preview`** answers with the incident as it would be, and with `html`, the admin's own drawing. It writes nothing, so
-  a `read` key may ask. It does not preview downtime.
-- **`GET P/preview`** (task 1762): its shapes are in the API's document. `-` stands for the page's id.
+As built, for incidents, downtime, drafts and the previews: [appendix 3 §D](f50-status-page-design-appendix-3-v1.md).
 
 ## E. Public files
 

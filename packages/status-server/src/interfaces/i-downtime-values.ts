@@ -17,4 +17,12 @@ export interface IDowntimeValues extends ITypedDowntimeWindow {
   isEnding: string;
   /** `on` when its components go back to working at the end; empty when not. */
   isReleasing: string;
+  /** `on` when subscribers are told of it now, or of a new message; empty when not. */
+  isTelling: string;
+  /** `on` when they are reminded one hour before; empty when not. */
+  isReminding: string;
+  /** `on` when they are told of the start; empty when not. */
+  isTellingStart: string;
+  /** `on` when they are told of the end; empty when not. */
+  isTellingEnd: string;
 }
