@@ -206,6 +206,27 @@ describe('SurfaceDiffService', () => {
     ]);
   });
 
+  it.each([
+    ['a member of its own type', 'Account | null', 'Customer | null'],
+    ["Go's metadata, a type that is not exported", 'accountJSON', 'customerJSON'],
+  ])('pairs a renamed type that names itself in %s', (_case, baseType, headType) => {
+    const base = surfaceOf(declaredClass('Account'), property('Account#parent', baseType));
+    const head = surfaceOf(declaredClass('Customer'), property('Customer#parent', headType));
+
+    expect(service.diff(base, head)).toMatchObject([
+      { kind: SurfaceChangeKind.renamed, path: 'Customer', renamedFrom: 'Account' },
+    ]);
+  });
+
+  it('does not pair types whose members name another type', () => {
+    const base = surfaceOf(declaredClass('Account'), property('Account#parent', 'AccountGroup'));
+    const head = surfaceOf(declaredClass('Customer'), property('Customer#parent', 'CustomerGroup'));
+
+    expect(service.diff(base, head).map(({ kind }) => kind)).not.toContain(
+      SurfaceChangeKind.renamed,
+    );
+  });
+
   it('does not pair a renamed type whose members differ, nor a prefix-sharing sibling', () => {
     const base = surfaceOf(declaredClass('Message'), property('Message#id'));
     const head = surfaceOf(declaredClass('Reply'), property('Reply#id'), property('Reply#role'));

@@ -93,10 +93,34 @@ function indexDescendants(symbols: readonly ISurfaceSymbol[]): Map<string, ISurf
   return descendantsByOwner;
 }
 
+/** What stands in a pairing key for the symbol's own name. */
+const ownNameToken = '<self>';
+
+/** Every identifier of a type text. */
+const identifierPattern = /[\p{L}_$][\p{L}\p{N}_$]*/gu;
+
+/**
+ * Writes a symbol's own name out of a member, so a type whose members name it (`parent: Account`) still pairs with the
+ * same type under another name. Go's response structs name themselves in their metadata as well (`JSON accountJSON`).
+ *
+ * \param member - the symbol itself, or one below it.
+ * \param ownName - the last segment of the symbol's path.
+ * \returns the member, each whole mention of the name in its type text replaced.
+ */
+function eraseOwnName(member: ISurfaceSymbol, ownName: string): ISurfaceSymbol {
+  const metadataName = `${ownName.charAt(0).toLowerCase()}${ownName.slice(1)}JSON`;
+  return {
+    ...member,
+    typeText: member.typeText.replaceAll(identifierPattern, (identifier) =>
+      identifier === ownName || identifier === metadataName ? ownNameToken : identifier,
+    ),
+  };
+}
+
 /**
  * Writes a symbol's rename-pairing key: its parent path, its own fields, and each descendant's path
- * relative to it with its fields. Two symbols share a key when they sit under one parent with an
- * identical member set (design §3.1.3).
+ * relative to it with its fields, its own name left out of them. Two symbols share a key when they sit
+ * under one parent with an identical member set (design §3.1.3).
  *
  * @param symbol - the symbol.
  * @param descendantsByOwner - its surface's {@link indexDescendants}.
@@ -106,11 +130,15 @@ function writePairingKey(
   symbol: ISurfaceSymbol,
   descendantsByOwner: ReadonlyMap<string, readonly ISurfaceSymbol[]>,
 ): string {
+  const ownName = symbol.path.split(pathSeparators).pop() ?? '';
   const members = (descendantsByOwner.get(symbol.path) ?? [])
-    .map((member) => `${member.path.slice(symbol.path.length)} ${describeFields(member)}`)
+    .map(
+      (member) =>
+        `${member.path.slice(symbol.path.length)} ${describeFields(eraseOwnName(member, ownName))}`,
+    )
     .sort(compareOrdinal);
   const parent = listOwnerPaths(symbol.path).pop() ?? '';
-  return [parent, describeFields(symbol), ...members].join('\n');
+  return [parent, describeFields(eraseOwnName(symbol, ownName)), ...members].join('\n');
 }
 
 /**
