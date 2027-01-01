@@ -124,7 +124,7 @@ export class SubscriberRoutesService {
     await limits.countForm('signUp', clientAddress);
     // A program is told the same as a person, so it learns nothing to do better.
     if (!signUps.isFromProgram(form)) {
-      await limits.countSignUp(signUpDayRate);
+      await limits.countSignUp(signUpDayRate).catch(showWait);
       runAfterAnswer(() => signUps.keep(wish));
     }
     if (isFromScript) return new Response(null, { status: 204 });
@@ -161,6 +161,13 @@ export class SubscriberRoutesService {
     const content = pages.renderPageLink(subscriberWords.signUpAgain, '#get-updates');
     return pages.answer({ ...subscriberWords.refused, content }, 400);
   }
+}
+
+/** Lets the script of the public page, which is on another host, read how long a pause of sign-up lasts; then refuses as before. */
+function showWait(error: unknown): never {
+  if (!(error instanceof RequestRefusedException)) throw error;
+  const headers = new Map([...error.headers, ['Access-Control-Expose-Headers', 'Retry-After']]);
+  throw new RequestRefusedException(error.status, headers, error.words);
 }
 
 /** @returns the token of the address. */

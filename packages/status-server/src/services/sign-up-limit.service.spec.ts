@@ -212,6 +212,13 @@ describe('SignUpLimitService (F50, task 1788)', () => {
       expect(world.alerts[0]?.text).toContain('by itself at 2026-01-02 00:00 UTC');
       expect(world.logLines).toEqual([expect.stringContaining(`${String(most)} in 24 hours`)]);
 
+      const headers = { Accept: 'application/json' };
+      const answer = await world.signUp('late@example.com', [], { headers, address: '192.0.2.9' });
+      expect(answer.status).toBe(429);
+      // The script of the page may read how long it lasts, and says so.
+      expect(answer.headers.get('Access-Control-Expose-Headers')).toBe('Retry-After');
+      expect(Number(answer.headers.get('Retry-After'))).toBeGreaterThan(3_600);
+
       world.access.clock.advance(24 * hourMs);
       expect((await signUpFromElsewhere('late@example.com', 2_000)).status).toBe(303);
     },

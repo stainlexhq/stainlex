@@ -19,23 +19,27 @@ function showFailure(form: HTMLFormElement, failure: SignUpFailure | null): void
   }
 }
 
-/** Sends the form as a browser would, but for the header that asks for an answer without a page. */
-async function sendForm(form: HTMLFormElement): Promise<number | null> {
+/**
+ * Sends the form as a browser would, but for the header that asks for an answer without a page.
+ *
+ * @returns why it did not arrive; `null` when it did.
+ */
+async function sendForm(form: HTMLFormElement): Promise<SignUpFailure | null> {
   const fields = new URLSearchParams();
   new FormData(form).forEach((value, name) => {
     if (typeof value === 'string') fields.append(name, value);
   });
   try {
-    const { status } = await fetch(form.action, {
+    const { headers, status } = await fetch(form.action, {
       method: 'POST',
       body: fields,
       headers: { Accept: 'application/json' },
       credentials: 'omit',
       signal: AbortSignal.timeout(giveUpAfter),
     });
-    return status;
+    return judgeSignUp(status, headers.get('Retry-After'));
   } catch {
-    return null;
+    return judgeSignUp(null, null);
   }
 }
 
@@ -43,7 +47,7 @@ async function sendForm(form: HTMLFormElement): Promise<number | null> {
 async function signUp(form: HTMLFormElement): Promise<void> {
   isSending = true;
   showFailure(form, null);
-  const failure = judgeSignUp(await sendForm(form));
+  const failure = await sendForm(form);
   isSending = false;
   if (failure === null) {
     form.reset();
