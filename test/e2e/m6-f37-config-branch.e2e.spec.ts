@@ -76,8 +76,13 @@ describe('F37 config branches through build --integrate (569-W)', () => {
         writeAcmeWorkspace(workspace, {
           specVariant: variant,
           isBindingHealth: false,
-          typescriptKeys: ', production_repo: acme/acme-sdk',
-          outputPath: '../../clone',
+          targets: [
+            {
+              target: 'typescript',
+              configKeys: 'package_name: acme, production_repo: acme/acme-sdk',
+              outputPath: '../../clone',
+            },
+          ],
         });
         return runJson(workspace, ['build', '--integrate', '--skip-tests', ...extraArguments]);
       };

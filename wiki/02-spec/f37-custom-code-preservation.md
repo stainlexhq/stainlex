@@ -7,15 +7,9 @@ phase: 2
 depends_on: [F4, F34, F42]
 stainless_keys: ["targets.*.production_repo", "targets.*.keep_files", organization.github_org]
 open_in_later_phase:
-  - criterion: Acceptance 4, a resolution on a config branch is not reopened on `next`
-    owner: phase 4
-    reason: automatic rerere replay was descoped by ON-59; the e2e holds an `it.todo`
   - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
     owner: phase 4
     reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
-  - criterion: Acceptance 1 to 5 on the Python and Go targets
-    owner: phase 4
-    reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance matrix runs on TypeScript only
 ---
 
 # F37 — Repo model and custom-code preservation
@@ -61,10 +55,10 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   conflict PR resumes integration and cherry-picks the queue. A second pause trigger, a release PR open
   more than 60 days, comes only from a bot note seen in one SDK repo (**UNCONFIRMED**); stainlex does not
   implement it unless confirmed.
-- **Replay on branch merge.** When a config branch merges into its parent, earlier conflict resolutions
-  are replayed with git's rerere so the same conflict is never resolved twice. **Phase 3**
-  ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)): in phase 2 every conflict the AST merge
-  does not settle opens a conflict PR, and stainlex replays no recorded resolution.
+- **Replay on branch merge.** When a config branch merges into its parent, a conflict that was resolved on
+  it is not resolved twice. Stainlex reads the resolution from `integrated/<B>` in the build that merges
+  `<B>`, and uses it only for exactly the same conflict ([2027-01-01 note](f37-custom-code-notes.md)). Git's
+  rerere stays off ([ON-59](../06-decisions/overnight-decisions-2026-11-13.md)).
 - **The invariant.** `git diff generated..next` always equals exactly the custom code. Stainlex checks it
   after every integration and refuses to continue if it does not hold.
 - **Never force-push** the integrated branch. Never write to `examples/` or to paths in
@@ -73,7 +67,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
   user-owned GitHub App, a bot account, or a token. Stainless's `stainless-app[bot]` has no equivalent.
 
 **Stainless behaviour honoured**
-- The branch model, the merge order, the conflict-PR pause, the rerere replay (phase 3, ON-59), the guidance to keep
+- The branch model, the merge order, the conflict-PR pause, the replay of a resolution on branch merge (without rerere, ON-59), the guidance to keep
   custom code in new files, and `keep_files`, all from the
   [custom code](https://www.stainless.com/docs/sdks/configure/custom-code/) and
   [publish](https://www.stainless.com/docs/sdks/publish/) docs.
@@ -107,7 +101,7 @@ AST-aware merge, then a conflict pull request for a human. Custom code is never 
    merges, two further builds land on `generated` only; after it merges, both reach `next` in order.
 3. A path in `keep_files` that the generator would delete is left untouched.
 4. Resolving a conflict on config branch `feature-x`, then merging that branch, does not reopen the same
-   conflict on `next`. **Phase 3** ([ON-59](../06-decisions/overnight-decisions-2026-11-11.md)).
+   conflict on `next`.
 5. No stainlex command ever force-pushes `next` or `main`.
 
 **M0 status** (2026-10-29, `specified`). Rulings G*n* are in

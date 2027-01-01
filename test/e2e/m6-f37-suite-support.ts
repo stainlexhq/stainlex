@@ -15,9 +15,10 @@ import { expect } from 'vitest';
 
 import { findPushArguments } from '../support/forced-push-arguments.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
-import { repositoryRoot, runJson } from './e2e-support.js';
+import { repositoryRoot, runJson, testTimeoutMs } from './e2e-support.js';
 import type { IAcmeWorkspace } from './interfaces/i-acme-workspace.js';
 import type { IF37Build } from './interfaces/i-f37-build.js';
+import { f37Languages } from './m6-f37-languages.js';
 
 /**
  * What the F37 suites share (M6b task 570): the SDK builds every scenario commits, git run in an
@@ -29,6 +30,9 @@ const acmeFixture = join(repositoryRoot, 'test/fixtures/acme/m0');
 
 /** The ten spec variants (`test/fixtures/repo/spec-variants`). */
 const variantsDirectory = join(repositoryRoot, 'test/fixtures/repo/spec-variants');
+
+/** How long one build of every F37 language may run: the first also makes the Python check environment. */
+const everyLanguageBuildTimeoutMs = 2 * testTimeoutMs;
 
 /** The acme config's line the `health` resource is added after. */
 const healthAnchor = '      create: post /accounts\n';
@@ -112,7 +116,7 @@ function hashText(text: string): string {
  * from the acme config (so it never drifts from it), and `.stainlex/workspace.json`.
  *
  * @param workspace - the directory; it is created, and files already there are overwritten.
- * @param options - the spec variant, the config's variations and the output path.
+ * @param options - the spec variant, the config's variations and the targets.
  */
 export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): void {
   mkdirSync(join(workspace, '.stainlex'), { recursive: true });
@@ -128,41 +132,58 @@ export function writeAcmeWorkspace(workspace: string, options: IAcmeWorkspace): 
   const config = replaceOnce(
     withHealth,
     'typescript: { package_name: acme }',
-    `typescript: { package_name: acme${options.typescriptKeys} }`,
+    options.targets.map(({ target, configKeys }) => `${target}: { ${configKeys} }`).join('\n  '),
   );
   writeFileSync(join(workspace, 'stainlex.yml'), config);
   writeFileSync(
     join(workspace, '.stainlex/workspace.json'),
-    JSON.stringify({ targets: { typescript: { output_path: options.outputPath } } }),
+    JSON.stringify({
+      targets: Object.fromEntries(
+        options.targets.map(({ target, outputPath }) => [target, { output_path: outputPath }]),
+      ),
+    }),
   );
 }
 
 /**
- * Builds the acme TypeScript SDK from one variant with the built CLI (`stainlex build
- * --skip-tests`), into its own workspace.
+ * Builds the acme SDK in every F37 language from one variant, in one run of the built CLI
+ * (`stainlex build --skip-tests`), into its own workspace.
  *
  * @param scratchRoot - the suite's scratch directory.
  * @param variant - `00` for the acme spec as it is, `01` to `10` for `openapi-<variant>.yml`, or
  *   `health` for the acme spec with a config that also binds `get /internal/health`.
- * @returns the output tree and the hashes its generated commit records.
+ * @returns each target's output tree and the hashes its generated commit records.
  */
-export async function buildSpecVariant(scratchRoot: string, variant: string): Promise<IF37Build> {
+export async function buildSpecVariant(
+  scratchRoot: string,
+  variant: string,
+): Promise<ReadonlyMap<string, IF37Build>> {
   const workspace = join(scratchRoot, 'builds', variant);
   const isBindingHealth = variant === 'health';
   writeAcmeWorkspace(workspace, {
     specVariant: isBindingHealth ? '00' : variant,
     isBindingHealth,
-    typescriptKeys: '',
-    outputPath: '../out/typescript',
+    targets: f37Languages.map(({ target, configKeys }) => ({
+      target,
+      configKeys,
+      outputPath: `../out/${target}`,
+    })),
   });
-  const { result } = await runJson(workspace, ['build', '--skip-tests']);
+  const { result } = await runJson(
+    workspace,
+    ['build', '--skip-tests'],
+    everyLanguageBuildTimeoutMs,
+  );
   expect(result.error, `the ${variant} build`).toBeNull();
-  expect(result.writtenTargets).toHaveLength(1);
-  return {
-    tree: join(workspace, 'out/typescript'),
-    specHash: hashText(readFileSync(join(workspace, 'openapi.yml'), 'utf8')),
-    configHash: hashText(readFileSync(join(workspace, 'stainlex.yml'), 'utf8')),
-  };
+  expect(result.writtenTargets).toHaveLength(f37Languages.length);
+  const specHash = hashText(readFileSync(join(workspace, 'openapi.yml'), 'utf8'));
+  const configHash = hashText(readFileSync(join(workspace, 'stainlex.yml'), 'utf8'));
+  return new Map(
+    f37Languages.map(({ target }) => [
+      target,
+      { tree: join(workspace, 'out', target), specHash, configHash },
+    ]),
+  );
 }
 
 /**

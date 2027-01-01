@@ -46,3 +46,34 @@ named whole only when a package manager, a tool's cache or the build fills it (`
 is a file, so `man/guide.md` or `<program>/custom.go` is refused and kept. **Lock files are carried over:** `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `uv.lock`,
 `requirements.lock` and `requirements-dev.lock` go into the new output byte for byte, unless the build writes that file itself, as it does `go.sum`
 and Python's `requirements-dev.lock`.
+
+**2027-01-01: acceptance 1 to 5 run on TypeScript, Python and Go.** `test/e2e/m6-f37-custom-code.e2e.spec.ts` describes each
+line once and runs it on the three targets (`f37Languages` in `test/e2e/m6-f37-languages.ts`), fifteen tests: `f37-acceptance-1` to
+`f37-acceptance-5`. One CLI run builds the three SDKs of a spec variant. Each pick passes the production type check: `tsc --noEmit`, pyright
+with the SDK's dependencies installed, or `go vet`; none may land unvetted (with the TypeScript stand-in of
+before, `f37-acceptance-1`, 2 and 4 raised `Repo/MergeVetAlreadyFailing`, so their picks were not really vetted). On CI the file moved from the `rest` shard to
+`go-checks`, which now also has the Python wheelhouse and pyright. This closes what
+[D117](../06-decisions/decision-log-phase-2-close.md) left open on this page.
+
+**2027-01-01: acceptance 4, a conflict resolved on a config branch is not reopened on `next`.** This ends the deferral of
+[ON-59](../06-decisions/overnight-decisions-2026-11-13.md) for this line, and supersedes "every conflicting cherry-pick opens a conflict
+review" in the 2026-11-13 note (task 565) for the one case below. Stainlex-own, UNCONFIRMED against Stainless.
+- **What happens.** A build that merges `<B>` (the action's `merge` mode) first integrates the generated change, then copies `<B>`'s
+  own code. When the first step conflicts and the AST merge does not settle it, the conflicting files are taken from `integrated/<B>`, where
+  a human resolved the same conflict. `Repo/ResolutionReplayed` (Note) names the files. No conflict PR opens.
+- **No rerere and no record.** Nothing is stored. A resolution is read only from the branch this build merges.
+- **When it is used.** For a whole pick, and only when all of this holds. Otherwise a conflict PR opens, as before:
+  1. `<B>` contains the tip of `integrated/<B>`, and `integrated/<B>` holds no merge commit since it left the parent;
+  2. each conflicting file has, byte for byte, the three versions the human had: the older generated file, the file with custom code, and
+     the newer generated file;
+  3. no commit on the parent touched one of these files since `<B>` left it, not even to change it and back;
+  4. the custom-code invariant holds for what the human did, so no custom code moved to another file or was lost away from the conflict;
+  5. no line that the human wrote (neither side has it) was deleted in any file of the parent since `<B>` left it.
+- **Why deleted code does not come back** (ON-63, ON-64). The file that lands holds the parent's file as it is now (2, 3), the generator's
+  new text (2), and lines the human wrote, none of which the parent deleted since (5). No other file is touched. The pick then passes
+  post-merge vetting and the invariant, as every pick does.
+- **Limits.** A comparison of lines does not see a deleted line that the human retyped in other words. `<B>` and `integrated/<B>` must be
+  local branches when the build starts, as for the merge itself. A second config branch that touches the same file opens a conflict PR.
+- **Tested.** `config-branch-resolution.service.spec.ts`: the resolution is used, and a review opens for each condition that fails; each
+  condition was removed once to see its test fail. `f37-acceptance-4` runs on the three targets, and in
+  `build-integrate.merge-config-branch.acceptance.spec.ts` through the real pipeline.
