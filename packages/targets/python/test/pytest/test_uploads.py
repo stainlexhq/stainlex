@@ -67,6 +67,32 @@ def test_a_multipart_upload_sends_the_file_part_and_the_text_parts() -> None:
     assert sorted(_names(request)) == ["file", "meta[k]", "purpose", "tags[]", "tags[]"]
 
 
+
+def test_a_path_parameter_and_a_header_beside_an_upload_are_no_form_fields() -> None:
+    requests: List[httpx.Request] = []
+
+    _client(_recording(requests)).files.upload_scoped(
+        workspace_id="w1", x_trace_id="t1", file=b"bytes", purpose="p", tags=["a"]
+    )
+
+    [request] = requests
+    assert request.url.raw_path == b"/workspaces/w1/files"
+    assert request.headers["x-trace-id"] == "t1"
+    assert sorted(_names(request)) == ["file", "purpose", "tags[]"]
+
+
+@pytest.mark.asyncio
+async def test_the_async_twin_sends_a_path_parameter_in_the_path_alone() -> None:
+    requests: List[httpx.Request] = []
+    client = AsyncAcme(api_key="k", http_client=httpx.AsyncClient(transport=_recording(requests)))
+
+    await client.files.upload_scoped(workspace_id="w1", x_trace_id="t1", file=b"bytes")
+
+    [request] = requests
+    assert request.url.raw_path == b"/workspaces/w1/files"
+    assert _names(request) == ["file"]
+
+
 def test_a_path_like_file_is_read_and_named_after_its_file(tmp_path: Path) -> None:
     requests: List[httpx.Request] = []
     path = tmp_path / "notes.txt"

@@ -2,6 +2,7 @@ import {
   type IMethodModel,
   type IParameterModel,
   type ISdkModel,
+  ParameterLocation,
   RequestEncoding,
   TypeReferenceKind,
 } from '@stainlex/sdk-model';
@@ -13,6 +14,7 @@ import { buildConformanceFixtureModel } from '../../test/fixture-model.js';
 import {
   createTestResourceFileService,
   createTestTypesServices,
+  scopeUpload,
   withPythonPackage,
 } from './python-fixture.spec-support.js';
 import { RuffFormatter } from './ruff.formatter.js';
@@ -253,5 +255,48 @@ describe('UploadBodyService through the resource writer (M5a task 413)', () => {
         ),
       })),
     ).toBe('a multipart file field fileData renamed in Python');
+  });
+
+  it.each([
+    [['file'], 'body = deepcopy_with_paths({"file": file}, [["file"]])'],
+    [
+      ['file', 'purpose'],
+      'body = deepcopy_with_paths(\n            {\n                "file": file,\n                "purpose": purpose,\n            },\n            [["file"]],\n        )',
+    ],
+  ])(
+    'puts only the body fields %j in the form, sync and async: a path parameter fills the path and a header its header (F46, T1)',
+    async (bodyNames, copy) => {
+      const scoped = await writeFiles(uploads, ['upload'], (method) => {
+        const wide = scopeUpload(method);
+        return {
+          ...wide,
+          parameters: wide.parameters.filter(
+            ({ location, name }) => location !== ParameterLocation.body || bodyNames.includes(name),
+          ),
+        };
+      });
+
+      expect(scoped.split(copy).length - 1).toBe(2);
+      expect(scoped).not.toContain('"workspace_id": workspace_id');
+      expect(scoped).not.toContain('"x_trace_id": x_trace_id');
+      expect(
+        scoped.split('path_template("/workspaces/{workspace_id}/files", workspace_id=workspace_id)')
+          .length - 1,
+      ).toBe(2);
+      expect(scoped.split('"X-Trace-Id": x_trace_id').length - 1).toBe(2);
+    },
+  );
+
+  it('refuses a query parameter beside an upload, so none is sent in the form (F46, T1)', () => {
+    expect(
+      describeRefusal(uploads, 'files', 'upload', (method) => ({
+        ...method,
+        parameters: method.parameters.map((parameter): IParameterModel =>
+          parameter.name === 'purpose'
+            ? { ...parameter, location: ParameterLocation.query }
+            : parameter,
+        ),
+      })),
+    ).toBe('query and body parameters together');
   });
 });

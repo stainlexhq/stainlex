@@ -99,6 +99,18 @@ paths:
           multipart/form-data:
             schema: { type: object, required: [metadata], properties: { metadata: { type: object, properties: { main_module: { type: string } } }, script: { type: string, format: binary } } }
       responses: { '204': { description: ok } }
+  /workspaces/{workspace_id}/files:
+    post:
+      parameters:
+        - { name: workspace_id, in: path, required: true, schema: { type: string } }
+        - { name: dry_run, in: query, schema: { type: boolean } }
+        - { name: X-Trace-Id, in: header, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { type: object, required: [file], properties: { file: { type: string, format: binary }, title: { type: string } } }
+      responses: { '204': { description: ok } }
   /convert:
     post:
       requestBody:
@@ -195,6 +207,7 @@ paths:
 /** The methods every build binds; `/jsonl` and `/optional-lines` are bound only by the build that checks its refusal. */
 const uploadsMethods = [
   '      upload: post /files',
+  '      upload_scoped: { endpoint: "post /workspaces/{workspace_id}/files", positional_params: [] }',
   '      download: get /files/{file_id}/content',
   '      read_script: get /scripts/content',
   '      put_object: put /objects/{key}',
@@ -611,6 +624,26 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
 
     expect(runWithSdk(buildCommonJs(files), script)).toBe(
       'application/x-www-form-urlencoded name=a%20b~&count=2',
+    );
+  });
+
+  it('a path, a query and a header parameter beside an upload are no form fields (F46, T1)', async () => {
+    const files = await typeScriptWriter.write(await buildModel(), context);
+    const script = [
+      'let sent;',
+      'const fetch = async (url, init) => {',
+      "  sent = [new URL(url).pathname + new URL(url).search, new Headers(init.headers).get('x-trace-id'), [...init.body.keys()].join()].join(' ');",
+      '  return new Response(null, { status: 204 });',
+      '};',
+      'const Client = sdk.default.default ?? sdk.default;',
+      "const client = new Client({ token: 't', fetch, maxRetries: 0 });",
+      "const file = await sdk.toFile(Buffer.from('x'), 'a.txt');",
+      "await client.files.uploadScoped({ workspace_id: 'w1', dry_run: true, 'X-Trace-Id': 't1', file, title: 'a' });",
+      'process.stdout.write(sent);',
+    ].join(' ');
+
+    expect(runWithSdk(buildCommonJs(files), script)).toBe(
+      '/workspaces/w1/files?dry_run=true t1 file,title',
     );
   });
 
