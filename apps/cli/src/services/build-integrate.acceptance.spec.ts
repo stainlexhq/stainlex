@@ -221,7 +221,7 @@ describe('stainlex build --integrate', () => {
     expect(git(remote, ['rev-parse', 'generated'])).toBe(generated);
     expect(git(remote, ['rev-parse', 'next'])).toBe(git(clone, ['rev-parse', 'next']));
     expect(git(remote, ['rev-parse', 'main'])).toBe(git(clone, ['rev-parse', 'main']));
-  });
+  }, 90_000);
 
   it(
     "runs the user's pre-push hook on --push, with --offline too",

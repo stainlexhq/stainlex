@@ -34,8 +34,8 @@ import type { IVersionedFilesRequest } from '../interfaces/i-versioned-files-req
  *   - the files release-please bumps for the `release-type` with no `extra-files` entry (task
  *     597-S), which F38's release PR bumps by the same `ImplicitVersionFilesService`: for `node`
  *     the lock files, `samples/package.json` and `package.json`, for `python` `setup.cfg`,
- *     `setup.py`, `pyproject.toml`, the package `__init__.py` and every `version.py`, and nothing
- *     for `go`. A file in both is bumped by the implicit update first and the entry's second, as
+ *     `setup.py`, `pyproject.toml`, the package `__init__.py` and every `version.py`, and for each
+ *     type, `go` too, the file the SDK reports its version from when it has the marker. A file in both is bumped by the implicit update first and the entry's second, as
  *     the release PR does. Only tracked files are searched for `version.py`, as a release PR
  *     lists tracked files: those of G0's tree (`GitPathHistoryService.listFilesAt`), so an
  *     untracked directory such as `node_modules` or `.venv` is never bumped, and a `version.py`

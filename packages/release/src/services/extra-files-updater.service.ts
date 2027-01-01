@@ -147,6 +147,18 @@ export class ExtraFilesUpdaterService {
     return lines.join('\n');
   }
 
+  /**
+   * Replaces the version on the lines release-please's `version` marker names, as for a path entry.
+   *
+   * @param content - the file's content.
+   * @param version - the new version, without a `v`.
+   * @returns the new content; `content` itself, line ends included, when it has no such marker.
+   */
+  replaceMarkedVersion(content: string, version: string): string {
+    const { text, isRewritten } = this.rewriteMarkedLines(content, version);
+    return isRewritten ? text : content;
+  }
+
   private updateMarkedLines(
     file: string,
     content: string,

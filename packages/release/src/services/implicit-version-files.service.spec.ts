@@ -125,6 +125,7 @@ describe('ImplicitVersionFilesService, python (strategies/python.ts@ea20bc26)', 
       'version.py',
       'src/acme/version.py',
       'src/acme/versions.py',
+      'src/acme/_version.py',
     ];
     expect(service.listCandidatePaths('python', pyproject('acme-sdk'), repositoryFiles)).toEqual([
       'setup.cfg',
@@ -136,8 +137,30 @@ describe('ImplicitVersionFilesService, python (strategies/python.ts@ea20bc26)', 
       'src/acme_sdk/__init__.py',
       'version.py',
       'src/acme/version.py',
+      'src/acme/_version.py',
     ]);
     expect(service.listCandidatePaths('node', null, [])).toContain('package.json');
-    expect(service.listCandidatePaths('go', null, [])).toEqual([]);
+  });
+});
+
+describe('ImplicitVersionFilesService, the file an SDK reports its version from', () => {
+  const marked = [
+    ['node', 'src/version.ts', "export const VERSION = '1.2.3';", ' // '],
+    ['python', 'src/acme/_version.py', '__title__ = "acme"\n__version__ = "1.2.3"', '  # '],
+    ['go', 'internal/version.go', 'const PackageVersion = "1.2.3"', ' // '],
+    ['go', 'pkg/cmd/version.go', 'const Version = "1.2.3"', ' // '],
+  ] as const;
+
+  it.each(marked)('bumps it for %s in %s when it has the marker', (type, path, line, comment) => {
+    const content = `${line}${comment}x-release-please-version\n`;
+
+    expect(service.listCandidatePaths(type, null, [path])).toContain(path);
+    expect(service.update(type, [file(path, content)], '1.3.0-beta.1')).toEqual([
+      file(path, content.replace('1.2.3', '1.3.0-beta.1')),
+    ]);
+  });
+
+  it.each(marked)('leaves it alone for %s in %s without the marker', (type, path, line) => {
+    expect(service.update(type, [file(path, `${line}\r\n`)], '1.3.0')).toEqual([]);
   });
 });

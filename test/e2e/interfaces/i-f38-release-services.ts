@@ -1,4 +1,5 @@
 import type { ConventionalCommitService } from '../../../packages/release/src/services/conventional-commit.service.js';
+import type { ImplicitVersionFilesService } from '../../../packages/release/src/services/implicit-version-files.service.js';
 import type { ReleaseBreakDetectionService } from '../../../packages/release/src/services/release-break-detection.service.js';
 import type { ReleaseManifestService } from '../../../packages/release/src/services/release-manifest.service.js';
 import type { ReleasePublicationService } from '../../../packages/release/src/services/release-publication.service.js';
@@ -16,4 +17,6 @@ export interface IF38ReleaseServices {
   readonly breaks: ReleaseBreakDetectionService;
   /** Reads `.release-please-manifest.json`. */
   readonly manifests: ReleaseManifestService;
+  /** Names the files a release reads and bumps with no `extra-files` entry. */
+  readonly implicitFiles: ImplicitVersionFilesService;
 }

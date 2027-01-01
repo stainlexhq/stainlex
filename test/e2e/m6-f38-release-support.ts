@@ -3,7 +3,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { join } from 'node:path';
 
 import {
-  type DiagnosticCollector,
+  DiagnosticCollector,
   DiagnosticSuppressionService,
   diagnosticCatalogue,
 } from '@stainlex/diagnostics';
@@ -24,10 +24,8 @@ import {
 } from '@stainlex/surface';
 import type { IClock, IOutputFile } from '@stainlex/writer-kit';
 
-import { observedChangelogSections } from '../../packages/release/src/constants/changelog.constant.js';
-import { defaultReleaseFileFormat } from '../../packages/release/src/constants/release-files.constant.js';
-import { titleVersionPlaceholder } from '../../packages/release/src/constants/release-pull-request.constant.js';
-import { VersioningStrategy } from '../../packages/release/src/enums/versioning-strategy.enum.js';
+import { pythonProjectManifestPath } from '../../packages/release/src/constants/implicit-version-files.constant.js';
+import { releaseConfigFileName } from '../../packages/release/src/constants/release-files.constant.js';
 import type { IChangelogCommit } from '../../packages/release/src/interfaces/i-changelog-commit.js';
 import type { IReleaseConfig } from '../../packages/release/src/interfaces/i-release-config.js';
 import type { IReleasePublicationOutcome } from '../../packages/release/src/interfaces/i-release-publication-outcome.js';
@@ -38,6 +36,7 @@ import { ConventionalCommitService } from '../../packages/release/src/services/c
 import { ExtraFilesUpdaterService } from '../../packages/release/src/services/extra-files-updater.service.js';
 import { ImplicitVersionFilesService } from '../../packages/release/src/services/implicit-version-files.service.js';
 import { ReleaseBreakDetectionService } from '../../packages/release/src/services/release-break-detection.service.js';
+import { ReleaseConfigService } from '../../packages/release/src/services/release-config.service.js';
 import { ReleaseJsonService } from '../../packages/release/src/services/release-json.service.js';
 import { ReleaseManifestService } from '../../packages/release/src/services/release-manifest.service.js';
 import { ReleasePublicationService } from '../../packages/release/src/services/release-publication.service.js';
@@ -49,6 +48,7 @@ import {
 } from '../../packages/release/src/services/spawn-process-runner.spec-support.js';
 import { VersionRulesService } from '../../packages/release/src/services/version-rules.service.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
+import { repositoryRoot } from './e2e-support.js';
 import type { IF38Language } from './interfaces/i-f38-language.js';
 import type { IF38MergedRelease } from './interfaces/i-f38-merged-release.js';
 import type { IF38ReleaseServices } from './interfaces/i-f38-release-services.js';
@@ -58,30 +58,39 @@ import type { IF38SdkHistory } from './interfaces/i-f38-sdk-history.js';
 export const repositoryUrl = 'https://github.com/acme/acme-node';
 
 /** The release files a commit on `next` keeps when an SDK tree replaces the rest. */
-const releaseFiles: readonly string[] = ['.git', 'CHANGELOG.md', '.release-please-manifest.json'];
+const releaseFiles: readonly string[] = [
+  '.git',
+  'CHANGELOG.md',
+  '.release-please-manifest.json',
+  releaseConfigFileName,
+];
 
 /**
- * The release configuration: the observed release-please shape (F38; release workflow observed §2),
- * `bump-minor-pre-major` on and `bump-patch-for-minor-pre-major` off.
+ * The `release-please-config.json` a new SDK gets: stainlex writes none, and the guide has the reader copy the one
+ * in "Release a CLI" and name the release type of the language, which is all that is changed here.
  *
- * @param language - the SDK's language, whose release type and version files it names.
+ * @param language - the SDK's language.
+ * @returns the file's text.
+ */
+function readGuideReleaseConfig(language: IF38Language): string {
+  const guide = readFileSync(join(repositoryRoot, 'docs/cli/guides/release-a-cli.md'), 'utf8');
+  const example = /```json\r?\n([^`]+)```/u.exec(guide)?.[1] ?? '';
+  return example.replace('"release-type": "go"', `"release-type": "${language.releaseType}"`);
+}
+
+/**
+ * Reads the release configuration the history's `main` holds.
+ *
+ * @param history - the SDK repository.
  * @returns the configuration.
  */
-const toReleaseConfig = (language: IF38Language): IReleaseConfig => ({
-  schema: 'https://example.invalid/schema.json',
-  includeVInTag: true,
-  includeComponentInTag: false,
-  versioning: VersioningStrategy.prerelease,
-  prerelease: true,
-  bumpMinorPreMajor: true,
-  bumpPatchForMinorPreMajor: false,
-  pullRequestHeader: 'Automated Release PR',
-  pullRequestTitlePattern: `release: ${titleVersionPlaceholder}`,
-  changelogSections: observedChangelogSections,
-  releaseType: language.releaseType,
-  extraFiles: language.extraFiles,
-  format: defaultReleaseFileFormat,
-});
+export function readReleaseConfig({ clonePath }: IF38SdkHistory): IReleaseConfig {
+  return new ReleaseConfigService(new ReleaseJsonService(), new YamlSourceService()).read(
+    git(clonePath, ['show', `main:${releaseConfigFileName}`]),
+    releaseConfigFileName,
+    new DiagnosticCollector(diagnosticCatalogue),
+  );
+}
 
 /**
  * Runs one git command under a fixed identity and none of the caller's `GIT_` variables.
@@ -109,7 +118,7 @@ export function git(cwd: string, args: readonly string[]): string {
 }
 
 /**
- * Makes an SDK repository released at a version: `main` holds the manifest, the changelog and the
+ * Makes an SDK repository released at a version: `main` holds the release config, the manifest, the changelog and the
  * tree, tagged `v<version>`; `next` starts there. Both are pushed to a bare remote.
  *
  * @param root - a fresh directory for the remote and the clone.
@@ -133,6 +142,7 @@ export function createSdkHistory(
   git(clonePath, ['init', '--quiet', '--initial-branch=main']);
   copySdk(tree, { clonePath, version, language });
   writeFileSync(join(clonePath, '.release-please-manifest.json'), `{\n  ".": "${version}"\n}\n`);
+  writeFileSync(join(clonePath, releaseConfigFileName), readGuideReleaseConfig(language));
   writeFileSync(
     join(clonePath, 'CHANGELOG.md'),
     `# Changelog\n\n## ${version} (2026-01-01)\n\n### Features\n\n* the release before\n`,
@@ -196,13 +206,14 @@ export function createReleaseServices(api: IScriptedGithubApi, clock: IClock): I
   const titles = new ReleaseTitleService(versions);
   const extraFiles = new ExtraFilesUpdaterService(json, new YamlSourceService());
   const manifests = new ReleaseManifestService(json);
+  const implicitFiles = new ImplicitVersionFilesService(json, extraFiles);
   return {
     pullRequests: new ReleasePullRequestService(host, {
       versions,
       changelog: new ChangelogWriterService(clock),
       manifests,
       extraFiles,
-      implicitFiles: new ImplicitVersionFilesService(json, extraFiles),
+      implicitFiles,
       titles,
     }),
     publication: new ReleasePublicationService(
@@ -221,12 +232,13 @@ export function createReleaseServices(api: IScriptedGithubApi, clock: IClock): I
       new DiagnosticSuppressionService(diagnosticCatalogue),
     ),
     manifests,
+    implicitFiles,
   };
 }
 
 /**
- * Reads what the release PR is planned from, as release mode does: the manifest and changelog of
- * the release branch, and the commits on `next` since the manifest version's tag.
+ * Reads what the release PR is planned from, as release mode does: the config, manifest and changelog of
+ * the release branch, the version files the release asks for, and the commits on `next` since the manifest version's tag.
  *
  * @param history - the SDK repository.
  * @param services - the release services.
@@ -238,12 +250,15 @@ export async function readReleaseSource(
   services: IF38ReleaseServices,
   overrides: Partial<IReleasePullRequestSource> = {},
 ): Promise<IReleasePullRequestSource> {
-  const { clonePath, version, language } = history;
-  const config = toReleaseConfig(language);
-  const versionFiles = Object.keys(language.versionFiles).map((path) => ({
-    path,
-    content: `${git(clonePath, ['show', `next:${path}`])}\n`,
-  }));
+  const { clonePath, version } = history;
+  const config = readReleaseConfig(history);
+  const trackedFiles = git(clonePath, ['ls-tree', '-r', '--name-only', 'next']).split('\n');
+  const readNext = (path: string): string => `${git(clonePath, ['show', `next:${path}`])}\n`;
+  const implicitPaths = services.implicitFiles.listCandidatePaths(
+    config.releaseType,
+    trackedFiles.includes(pythonProjectManifestPath) ? readNext(pythonProjectManifestPath) : null,
+    trackedFiles,
+  );
   const manifestText = git(clonePath, ['show', 'main:.release-please-manifest.json']);
   return {
     config,
@@ -256,8 +271,10 @@ export async function readReleaseSource(
     reviewers: [],
     repositoryUrl,
     changelog: `${git(clonePath, ['show', 'main:CHANGELOG.md'])}\n`,
-    extraFiles: versionFiles.filter(({ path }) => config.extraFiles.includes(path)),
-    implicitFiles: versionFiles.filter(({ path }) => !config.extraFiles.includes(path)),
+    extraFiles: [],
+    implicitFiles: implicitPaths
+      .filter((path) => trackedFiles.includes(path))
+      .map((path) => ({ path, content: readNext(path) })),
     ...overrides,
   };
 }
@@ -346,7 +363,7 @@ export function publishMergedRelease(
       headCommit: null,
       createdAt: null,
     },
-    config: toReleaseConfig(history.language),
+    config: readReleaseConfig(history),
     repositoryPath: history.clonePath,
     remote: 'origin',
     releaseCommit: merged.commit,

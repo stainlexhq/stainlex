@@ -240,10 +240,7 @@ export class CliReleaseFixture {
     git(root, ['init', '--quiet', '--bare', '--initial-branch=main', this.cliRemote]);
     git(root, ['init', '--quiet', '--initial-branch=main', this.cliSeed]);
     this.writeCli({
-      'release-please-config.json': releaseConfigText.replace(
-        'internal/version.go',
-        'pkg/cmd/version.go',
-      ),
+      'release-please-config.json': releaseConfigText.replace('"internal/version.go"', ''),
       '.release-please-manifest.json': '{\n  ".": "1.2.3"\n}\n',
       'CHANGELOG.md': '# Changelog\n\n## 1.2.3 (2026-11-01)\n\n* old\n',
       'pkg/cmd/version.go': 'package cmd\n\nconst Version = "1.2.3" // x-release-please-version\n',

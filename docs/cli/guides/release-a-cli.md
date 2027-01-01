@@ -81,11 +81,13 @@ Commit `release-please-config.json` to `main`, with `git -C sdks/cli switch main
     { "type": "fix", "section": "Bug Fixes" }
   ],
   "release-type": "go",
-  "extra-files": ["pkg/cmd/version.go"]
+  "extra-files": []
 }
 ```
 
-`extra-files` must name `pkg/cmd/version.go`, or the program prints an old version. Then create the `next` branch from `main` and push it. The release pull request goes from `next` to `main`.
+A release changes the version in `pkg/cmd/version.go` by itself. `extra-files` is for other files that hold the version: each needs the comment `x-release-please-version` on the line with the version.
+
+Then create the `next` branch from `main` and push it. The release pull request goes from `next` to `main`.
 
 If you protect `next`, let the token push to it.
 
