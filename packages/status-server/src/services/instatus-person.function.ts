@@ -22,6 +22,11 @@ function isYesOrNo(value: JsonValue | undefined): value is boolean {
   return typeof value === 'boolean';
 }
 
+/** @returns a time; `null` for none, and for what is no time: nobody stays behind for it. */
+function readTimeOrNull(value: JsonValue | undefined): string | null {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
 /** @returns the ids of what somebody chose, which the reference gives as texts and its examples as objects; else `null`. */
 function readChosenIds(value: JsonValue | undefined): readonly string[] | null {
   if (!Array.isArray(value)) return null;
@@ -46,7 +51,8 @@ export function readInstatusSubscriber(
   if (email === undefined || phone === undefined || webhook === undefined) return null;
   if (!isYesOrNo(all) || !isYesOrNo(approved) || !isYesOrNo(confirmed)) return null;
   if (componentIds === null) return null;
-  return { id, email, phone, webhook, confirmed, approved, all, componentIds };
+  const listedAt = readTimeOrNull(row.createdAt);
+  return { id, email, phone, webhook, confirmed, approved, all, listedAt, componentIds };
 }
 
 /** @returns each way in which somebody is told. An id says which way it is, so that it stays when another one is added there. */
@@ -73,12 +79,13 @@ export function toStagedInstatusPeople(
   readAt: string,
 ): readonly StagedSubscriber[] {
   if (!person.confirmed || !person.approved) return [];
-  const { all, componentIds } = person;
+  const { all, componentIds, listedAt } = person;
   // Whoever has both the whole page and a choice gets the choice: that can only be less.
   const components = all && componentIds.length === 0 ? null : [...componentIds];
   return listPlaces(person).map((place) => ({
     ...{ email: null, endpoint: null, phone_country: null, phone_number: null },
     ...{ created_at: readAt, quarantined_at: null, components },
+    ...(listedAt === null ? {} : { listed_at: listedAt }),
     ...{ display_phone_number: place.phone_number ?? null },
     ...place,
   }));

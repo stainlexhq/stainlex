@@ -16,6 +16,8 @@ export interface IInstatusSubscriber {
   approved: boolean;
   /** Whether they hear of the whole page. */
   all: boolean;
+  /** Since when they are in the list, as ISO 8601 writes it; `null` when it does not say. It is not when they agreed. */
+  listedAt: string | null;
   /** The ids of what they chose. */
   componentIds: readonly string[];
 }

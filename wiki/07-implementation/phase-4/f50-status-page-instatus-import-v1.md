@@ -316,7 +316,7 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 ### Task 1909 as built (2026-12-31)
 
 Built on the documentation: **no real list of subscribers was seen yet**, so all of it that Instatus answers is UNCONFIRMED.
-**On 2027-01-01 one was** ([raw 23 §3][r23]): the shape below holds for somebody told by email. It also has `createdAt`, which the import does not use: the proof still has the day of the reading. The list takes 45 requests in 5 minutes, so 25,000 people
+**On 2027-01-01 one was** ([raw 23 §3][r23]): the shape below holds for somebody told by email. It also has `createdAt`. The proof keeps it as what it is, "on the list at Instatus since 3 May 2025", beside the day of the reading, which stays the time of the proof: it is not when somebody agreed. The list takes 45 requests in 5 minutes, so 25,000 people
 take about 27 minutes. A confirmed person and somebody who leaves between two imports are still UNCONFIRMED.
 
 - **For the reader of the account (1908).** Its `readAccount` calls `InstatusPeopleReader.askAccess(run)` before anything else and `.read(run)` after everything else. Paths begin with `/v2`, so the base address of its

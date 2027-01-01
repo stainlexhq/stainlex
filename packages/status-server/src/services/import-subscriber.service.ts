@@ -286,7 +286,7 @@ export class ImportSubscriberService {
 
   /** @returns somebody as they are here. Whoever is asked first starts anew, and has seven days from then. */
   private toPerson(
-    { created_at, quarantined_at }: StagedSubscriber,
+    { created_at, listed_at, quarantined_at }: StagedSubscriber,
     place: ComingPlace,
     isDoubtful: boolean,
     { source, sourcePageId }: IComingPass,
@@ -295,15 +295,16 @@ export class ImportSubscriberService {
     const nowMs = clock.now().getTime();
     // Their clock may be ahead of ours, and nobody has agreed in the future.
     const createdAt = Math.min(Date.parse(created_at), nowMs);
+    const listedAt = listed_at === undefined ? null : Math.min(Date.parse(listed_at), nowMs);
     const proof =
       source === ImportSource.instatus
-        ? consents.createInstatusProof(createdAt, isDoubtful, sourcePageId)
+        ? consents.createInstatusProof({ listedAt, readAt: createdAt }, isDoubtful, sourcePageId)
         : consents.createStatuspageProof(createdAt, isDoubtful);
     const isAsked = place.state === SubscriberState.unconfirmed;
     const isSetAside = place.state === SubscriberState.quarantined;
     return {
       ...{ ...place, isDoubtful },
-      createdAt: isAsked ? nowMs : createdAt,
+      createdAt: isAsked ? nowMs : (listedAt ?? createdAt),
       confirmedAt: isAsked ? null : createdAt,
       // The question takes the place of the words, and leaves which import it was.
       consent: isAsked ? { ...proof, ...consents.createQuestion(nowMs, proof.source) } : proof,

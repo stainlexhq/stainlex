@@ -6,8 +6,12 @@ export const importConsentWords = {
   /** For somebody who may have been added without being asked, and whom the team keeps. */
   statuspageKept:
     'Active in Atlassian Statuspage, and added before 29 February 2024, when a team could add people without asking them. The team chose to keep them.',
-  /** @returns where the person comes from: Instatus gives no day at all, so it is that of the reading. */
-  instatusSource: (day: string): string => `Imported from Instatus, read on ${day}`,
+  /**
+   * @returns where the person comes from: the day of the reading, and since when the list there has them. That is not when they agreed,
+   *   which Instatus does not say.
+   */
+  instatusSource: (day: string, listedDay: string | null): string =>
+    `Imported from Instatus,${listedDay === null ? '' : ` on the list at Instatus since ${listedDay},`} read on ${day}`,
   instatus: (day: string): string => `Marked as confirmed at Instatus on ${day}.`,
   /** For somebody whom the team keeps, since Instatus does not say who was added without being asked. */
   instatusKept: (day: string): string =>

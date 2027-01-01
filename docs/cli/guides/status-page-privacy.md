@@ -32,7 +32,7 @@ This page is for the owner of a status page. It helps you to answer when a subsc
 
 There is no name, no password, and no record of who opened an email or clicked in it. The emails load your logo from your page, so the log of your CDN can show that somebody opened one. The network address of somebody who signs up is not kept with them.
 
-**What an import keeps of somebody from Instatus:** the address or number, what they chose, and which page there they came from. Instatus does not say when or how they agreed, so the proof has only the day of the reading and, if so, that your team chose to keep them. The names and addresses of your team there are not kept.
+**What an import keeps of somebody from Instatus:** the address or number, what they chose, which page there they came from, and since when they are on the list there. Instatus does not say when or how they agreed. So the proof has the day of the reading, since when they were on the list and, if so, that your team chose to keep them. The names and addresses of your team there are not kept.
 
 **A later import takes out whoever is missing at Instatus,** and keeps only the code. [When it does, and when a doubt keeps everybody](../quickstarts/migrate-from-instatus.md#who-is-taken-out-later).
 

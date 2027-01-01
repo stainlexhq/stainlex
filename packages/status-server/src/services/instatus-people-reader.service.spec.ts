@@ -1,3 +1,4 @@
+import type { ISubscriberConsent } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
@@ -14,6 +15,7 @@ import {
   roleRefusal,
 } from '../test-support/instatus-people-world.spec-support.js';
 import { describeImportReport } from './describe-import.function.js';
+import { formatDay } from './format-day.function.js';
 
 const { ask, keep } = OldSubscriberChoice;
 
@@ -60,9 +62,45 @@ describe('the people of Instatus: who comes over (F50, task 1909)', () => {
     expect(proof.text).toMatch(
       /^Marked as confirmed at Instatus on \d+ \w+ \d{4}\. The team chose to keep them\.$/,
     );
-    // The day of the reading, since Instatus gives no other.
+    // The day of the reading, since Instatus does not say when they agreed.
     const now = world.access.clock.now().getTime();
     expect(now - Number(proof.at)).toBeLessThan(60_000);
+  });
+
+  it('keeps since when somebody is on the list there, and never calls it the day on which they agreed', async () => {
+    world.people = [
+      person('ada', { createdAt: '2025-05-03T23:30:00.000Z' }),
+      person('bob', { createdAt: null }),
+      person('cyd', { createdAt: 'yesterday' }),
+      // Their clock may be ahead of ours.
+      person('dan', { createdAt: '2999-01-01T00:00:00.000Z' }),
+    ];
+    await world.importPeople(keep);
+    const today = formatDay(world.access.clock.now().getTime(), 'UTC');
+    const rows = await world.query<{ consentJson: string; confirmedAt: number; createdAt: number }>(
+      'SELECT consentJson, confirmedAt, createdAt FROM subscriber ORDER BY address',
+    );
+    const proofs = rows.map(({ consentJson }) => JSON.parse(consentJson) as ISubscriberConsent);
+    expect(proofs.map(({ source }) => source)).toEqual([
+      `Imported from Instatus, on the list at Instatus since 3 May 2025, read on ${today}`,
+      `Imported from Instatus, read on ${today}`,
+      `Imported from Instatus, read on ${today}`,
+      `Imported from Instatus, on the list at Instatus since ${today}, read on ${today}`,
+    ]);
+    expect(rows[0]?.createdAt).toBe(Date.parse('2025-05-03T23:30:00.000Z'));
+    expect(proofs.map(({ at }) => at)).toEqual(rows.map(({ confirmedAt }) => confirmedAt));
+    for (const { at, text } of proofs) {
+      expect(world.access.clock.now().getTime() - at).toBeLessThan(60_000);
+      expect(text).not.toContain('2025');
+    }
+  });
+
+  it('keeps it of whoever is asked first, too', async () => {
+    world.people = [person('ada', { createdAt: '2025-05-03T23:30:00.000Z' })];
+    await world.importPeople(ask);
+    const [row] = await world.listSubscribers();
+    expect(row?.state).toBe('unconfirmed');
+    expect(row?.consentJson).toContain('on the list at Instatus since 3 May 2025');
   });
 
   it('asks each once, and mails nobody by itself', async () => {

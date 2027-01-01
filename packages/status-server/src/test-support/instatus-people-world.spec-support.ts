@@ -44,7 +44,7 @@ const instatusTestApi: ISourceApi = {
   toAuthorization: (apiKey) => `Bearer ${apiKey}`,
 };
 
-/** A row of the list as the reference documents it. **Nobody has seen a real one** (raw 19 §9, raw 20 §1). */
+/** What the import reads of a row of the list. A real one has more (raw 23 §3). */
 export interface IInstatusPersonRow {
   id: string;
   email: string | null;
@@ -55,6 +55,8 @@ export interface IInstatusPersonRow {
   approved: boolean;
   all: boolean;
   components: ReadonlyArray<string | IJsonObject>;
+  /** Since when they are in the list. The reference leaves it out. */
+  createdAt?: string | null;
 }
 
 /** One answer in place of the list. */

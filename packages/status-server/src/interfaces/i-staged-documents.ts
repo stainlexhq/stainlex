@@ -187,4 +187,7 @@ export type StagedSubscriber = Pick<
   | 'phone_country'
   | 'phone_number'
   | 'quarantined_at'
->;
+> & {
+  /** Since when they are in the list, of a service whose `created_at` is the day of the reading. Left out when nobody knows. */
+  listed_at?: string;
+};

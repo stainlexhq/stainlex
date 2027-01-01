@@ -15,6 +15,13 @@ interface IRowProof {
   text: string;
 }
 
+/** What is known of when somebody came to the list at Instatus, in milliseconds since 1970. */
+interface IInstatusTimes {
+  /** Since when the list has them; `null` when it does not say. */
+  listedAt: number | null;
+  readAt: number;
+}
+
 /**
  * Says what shows that somebody from another list agreed (F50, design part 3 §13, D259). Its time is always the real one: by it a
  * restore tells whoever came back from whoever left.
@@ -38,17 +45,21 @@ export class ImportConsentService {
   /**
    * Makes the proof of somebody who is confirmed at Instatus. It names the page there, by which whoever is missing later is told.
    *
-   * @param readAt - when the list was read, in milliseconds since 1970: Instatus does not say when they agreed.
+   * @param times - when the list was read, and since when it has them. Instatus does not say when they agreed.
    * @param isKept - whether they may have been added without being asked, and the team keeps them.
    * @param importPageId - the id of the page there.
    * @returns the proof.
    */
-  createInstatusProof(readAt: number, isKept: boolean, importPageId: string): ISubscriberConsent {
+  createInstatusProof(
+    { listedAt, readAt }: IInstatusTimes,
+    isKept: boolean,
+    importPageId: string,
+  ): ISubscriberConsent {
     const day = formatDay(readAt, 'UTC');
     return {
       at: readAt,
       text: isKept ? words.instatusKept(day) : words.instatus(day),
-      source: words.instatusSource(day),
+      source: words.instatusSource(day, listedAt === null ? null : formatDay(listedAt, 'UTC')),
       ...{ importSource: ImportSource.instatus, importPageId },
     };
   }
