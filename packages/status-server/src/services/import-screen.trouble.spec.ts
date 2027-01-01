@@ -6,6 +6,7 @@ import {
   createOtherPage,
   importForms,
   ImportScreens,
+  statuspageStartPath,
 } from '../test-support/import-screens.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import {
@@ -292,7 +293,7 @@ describe('the import in trouble (F50, task 1808)', () => {
     const { promise: arrived, resolve } = Promise.withResolvers<undefined>();
     screens.statuspage.isSilent = true;
     screens.onRequest = (): void => resolve(undefined);
-    await screens.post(importForms.read, { apiKey: standInKey });
+    await screens.post(importForms.read, { apiKey: standInKey }, statuspageStartPath);
     await arrived;
     expect(await screens.readText()).toContain('Finding your page');
 

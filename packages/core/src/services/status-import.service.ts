@@ -1,6 +1,6 @@
 import {
+  findImportKeyFault,
   ImportSource,
-  isStatuspageKey,
   type IStatusImportTools,
   OldSubscriberChoice,
 } from '@stainlex/status-server';
@@ -38,7 +38,8 @@ export class StatusImportService {
   async import(request: IStatusImportRequest, signal: AbortSignal): Promise<IStatusImportOutcome> {
     const source = ImportSource[request.source];
     const apiKey = this.parts.readKey(source)?.trim() ?? '';
-    if (!isStatuspageKey(apiKey)) throw new ImportKeyRefusedException(source, apiKey !== '');
+    const fault = findImportKeyFault(source, apiKey);
+    if (fault !== null) throw new ImportKeyRefusedException(source, fault);
     const { databasePath, directory, storeAddress } = request;
     const { guardedFetch, httpRequester, openDatabase, pageStoreService } = this.parts;
     const publishTarget = pageStoreService.open(storeAddress, directory, () => undefined);
@@ -59,13 +60,20 @@ export class StatusImportService {
 
   /** Reads the page, and says how far it is. @returns the import; `null` after a stop. */
   private async read(
-    { describeProgress, readings }: IStatusImportTools,
+    { describePeopleGap, describeProgress, readings }: IStatusImportTools,
     apiKey: string,
     { onProgress, pageId, source: sourceName }: IStatusImportRequest,
     signal: AbortSignal,
   ): Promise<string | null> {
     const source = ImportSource[sourceName];
+    let isGapTold = false;
     const tellProgress = async (): Promise<void> => {
+      const gap = isGapTold ? null : await describePeopleGap();
+      // Another look may have begun meanwhile.
+      if (gap !== null && !isGapTold) {
+        isGapTold = true;
+        onProgress(gap);
+      }
       const line = await describeProgress();
       if (line !== null) onProgress(line);
     };

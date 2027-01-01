@@ -3,7 +3,7 @@ import { ImportOutcome } from '../enums/import-outcome.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { MissingDoubt } from '../enums/missing-doubt.enum.js';
 import { PeopleGap } from '../enums/people-gap.enum.js';
-import type { IImportReportRule } from '../interfaces/i-import-report.js';
+import type { IImportObstacle, IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IMissingDoubt } from '../interfaces/i-missing-people.js';
 import { countThings } from './import-report-words.constant.js';
 
@@ -32,6 +32,14 @@ const gapTexts: Readonly<Record<PeopleGap, string>> = {
     'Their list is not as this release expects it, so please report that at github.com/stainlexhq/stainlex/issues, and until then import the people from a CSV file with "stainlex status subscribers import"; what is already here stays.',
 };
 
+/** What is said when the people stay there. */
+const gapTitle = 'Your subscribers stay at Instatus';
+
+/** @returns what is said while the account is still read: the same as in the report. */
+export function describePeopleGap(gap: PeopleGap): IImportObstacle {
+  return { title: `${gapTitle}.`, text: gapTexts[gap] };
+}
+
 /** What the report says of the people of Instatus (F50, the import from Instatus §5). One of the same subject goes before the usual one. */
 export const instatusPeopleRules: ReadonlyArray<readonly [ImportOutcome, IImportReportRule]> = [
   [
@@ -51,7 +59,7 @@ export const instatusPeopleRules: ReadonlyArray<readonly [ImportOutcome, IImport
     {
       subject: ImportSubject.refusedSubscribers,
       count: ({ peopleGap }) => (peopleGap === null ? 0 : 1),
-      title: () => 'Your subscribers stay at Instatus',
+      title: () => gapTitle,
       text: ({ peopleGap }) => (peopleGap === null ? '' : gapTexts[peopleGap]),
     },
   ],

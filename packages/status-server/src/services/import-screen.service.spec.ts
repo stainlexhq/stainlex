@@ -5,6 +5,7 @@ import {
   createOtherPage,
   importForms,
   ImportScreens,
+  statuspageStartPath,
 } from '../test-support/import-screens.spec-support.js';
 import { createPeople } from '../test-support/import-world.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
@@ -67,7 +68,7 @@ describe('ImportScreenService (F50, task 1808)', () => {
     screens.onRequest = (path): void => {
       if (path.includes('/uptime') && !hasRestarted) resolve(undefined);
     };
-    await screens.post(importForms.read, { apiKey: standInKey });
+    await screens.post(importForms.read, { apiKey: standInKey }, statuspageStartPath);
     await isReading;
     // The browser is gone, and nobody asks for the screen. Whoever comes back sees how far it is.
     const underWay = await screens.readHtml();
@@ -89,10 +90,10 @@ describe('ImportScreenService (F50, task 1808)', () => {
 
   it('asks for a fresh sign-in', async () => {
     screens = await ImportScreens.start();
-    const html = await screens.readHtml();
+    const html = await screens.readHtml(statuspageStartPath);
     screens.access.clock.advance(2 * hourMs);
 
-    const late = await screens.readHtml();
+    const late = await screens.readHtml(statuspageStartPath);
     expect(readWords(late)).toContain('You signed in more than an hour ago. Sign in again');
     expect(late).not.toContain('name="apiKey"');
 
@@ -108,7 +109,7 @@ describe('ImportScreenService (F50, task 1808)', () => {
   it('imports a recorded account end to end', async () => {
     screens = await ImportScreens.start();
     expect(await screens.readText('/set-up')).toContain('Import it from Statuspage');
-    const start = await screens.readText();
+    const start = await screens.readText(statuspageStartPath);
     expect(start).toContain('API key');
 
     await screens.readAccount();

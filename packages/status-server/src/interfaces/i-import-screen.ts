@@ -7,7 +7,7 @@ import type { ImportPreviewContentService } from '../services/import-preview-con
 import type { ImportProgressContentService } from '../services/import-progress-content.service.js';
 import type { ImportResultContentService } from '../services/import-result-content.service.js';
 import type { ImportRunService } from '../services/import-run.service.js';
-import type { ImportStartContentService } from '../services/import-start-content.service.js';
+import type { ImportStartScreenService } from '../services/import-start-screen.service.js';
 import type { SafeHtml } from '../services/safe-html.function.js';
 import type { IStatusImport } from './i-status-import.js';
 
@@ -24,7 +24,7 @@ export interface IImportScreenParts {
   pages: AdminPageService;
   /** Frames the screen while there is none. */
   shell: AdminShellService;
-  starts: ImportStartContentService;
+  starts: ImportStartScreenService;
   progresses: ImportProgressContentService;
   previews: ImportPreviewContentService;
   results: ImportResultContentService;

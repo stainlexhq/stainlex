@@ -4,6 +4,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { ImportStage } from '../enums/import-stage.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type {
   IImportListReading,
   IImportProgress,
@@ -36,6 +37,8 @@ interface ICountRow {
 interface IListRow {
   kind: ImportItemKind;
   state: ImportItemState;
+  /** Of the people of Instatus: why there is nothing of the list. */
+  gap: PeopleGap | null;
 }
 
 const uptimeKinds: readonly ImportItemKind[] = [ImportItemKind.uptime, ImportItemKind.dayUnderWay];
@@ -98,7 +101,7 @@ export class ImportStandingService {
         values: [importId],
       }),
       this.reader.readAll<IListRow>({
-        sql: 'SELECT externalId AS kind, state FROM importItem WHERE importId = ?1 AND kind = ?2',
+        sql: "SELECT externalId AS kind, state, documentJson ->> 'gap' AS gap FROM importItem WHERE importId = ?1 AND kind = ?2",
         values: [importId, ImportItemKind.list],
       }),
     ]);
@@ -111,6 +114,7 @@ export class ImportStandingService {
     const { read, waiting } = ImportItemState;
     return {
       lists: new Map(readings),
+      peopleGap: lists.find(({ gap }) => gap !== null)?.gap ?? null,
       askedCount: sum(({ kind, state }) => uptimeKinds.includes(kind) && state === read),
       waitingCount: sum(({ kind, state }) => uptimeKinds.includes(kind) && state === waiting),
     };

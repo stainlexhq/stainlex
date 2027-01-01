@@ -1,3 +1,4 @@
+import type { IHttpRequester } from '@stainlex/monitor';
 import { ChangeActorKind, createStatusModule, IncidentState } from '@stainlex/status';
 import { vi } from 'vitest';
 
@@ -8,6 +9,15 @@ import type { IStatuspagePage } from '../interfaces/i-statuspage-page.js';
 import { formTokenField } from '../services/admin-form.service.js';
 import { ImportStandingService } from '../services/import-standing.service.js';
 import { AdminAccess, type ITestRequest, type ITestServer } from './admin-access.spec-support.js';
+import {
+  createPublicPageRule,
+  type IInstatusAccount,
+  instatusOrigin,
+  instatusPublicHost,
+  instatusRecordedMs,
+  InstatusStandIn,
+  readInstatusAccount,
+} from './instatus-stand-in.spec-support.js';
 import { FakeGuardedFetch } from './fake-guarded-fetch.spec-support.js';
 import { readSentForm, readWords } from './sent-page.spec-support.js';
 import {
@@ -19,6 +29,12 @@ import {
 
 /** The day after the trial page was recorded, so that its days are over. */
 const startMs = Date.parse('2026-12-31T09:00:00Z');
+
+/** The form for the key of Statuspage, as the first choice and the set-up page lead to it. */
+export const statuspageStartPath = '/import?from=statuspage';
+
+/** The same of Instatus. */
+export const instatusStartPath = '/import?from=instatus';
 
 /** What stands in a form of the screen that no other has. */
 export const importForms = {
@@ -61,12 +77,20 @@ export class ImportScreens {
   private constructor(
     readonly access: AdminAccess,
     readonly statuspage: StatuspageStandIn,
+    /** Answers for Instatus; `null` when a spec does not need it. */
+    readonly instatus: InstatusStandIn | null = null,
   ) {
     // Waiting from one question to the next takes no time here.
-    statuspage.onRequest = (path): void => {
-      access.clock.advance(1_100);
-      this.onRequest(path);
-    };
+    const createListener =
+      (intervalMs: number) =>
+      (path: string): void => {
+        access.clock.advance(intervalMs);
+        this.onRequest(path);
+      };
+    statuspage.onRequest = createListener(1_100);
+    if (instatus === null) return;
+    instatus.onRequest = createListener(3_100);
+    this.guardedFetch.rules.set(instatusPublicHost, createPublicPageRule(instatus.account));
   }
 
   /** @param account - what Statuspage holds; the recorded page unless said otherwise. */
@@ -74,6 +98,21 @@ export class ImportScreens {
     const access = await AdminAccess.open();
     access.clock.advance(startMs - access.clock.now().getTime());
     const screens = new ImportScreens(access, await StatuspageStandIn.start(account));
+    await screens.startServer();
+    await screens.signIn();
+    return screens;
+  }
+
+  /** The same with a stand-in for Instatus, a minute after its account was recorded. */
+  static async startInstatus(
+    account: IInstatusAccount = readInstatusAccount(),
+  ): Promise<ImportScreens> {
+    const access = await AdminAccess.open();
+    const { clock } = access;
+    clock.advance(instatusRecordedMs - clock.now().getTime());
+    const instatus = await InstatusStandIn.start(account, () => clock.now().getTime());
+    const statuspage = await StatuspageStandIn.start(readRecordedAccount());
+    const screens = new ImportScreens(access, statuspage, instatus);
     await screens.startServer();
     await screens.signIn();
     return screens;
@@ -87,13 +126,21 @@ export class ImportScreens {
     this.stopping = new AbortController();
     this.works = [];
     this.send = await this.access.openAdmin({
-      httpRequester: this.statuspage,
+      httpRequester: {
+        send: (request, signal) => this.findStandIn(request.url).send(request, signal),
+      },
       guardedFetch: this.guardedFetch,
       stopSignal: this.stopping.signal,
       runInBackground: (work) => void this.works.push(work()),
       reportFailure: (line) => void this.log.push(line),
       ...options,
     });
+  }
+
+  /** @returns who answers at an address: each takes the calls for its own host only. */
+  private findStandIn(url: string): IHttpRequester {
+    const { instatus, statuspage } = this;
+    return instatus !== null && url.startsWith(instatusOrigin) ? instatus : statuspage;
   }
 
   /** Stops the server as SIGTERM does, and waits for what is under way. */
@@ -189,7 +236,7 @@ export class ImportScreens {
   }
 
   /** Gives the key, and waits until the reading has ended or asks something. */
-  async readAccount(apiKey = standInKey, path?: string): Promise<Response> {
+  async readAccount(apiKey = standInKey, path = statuspageStartPath): Promise<Response> {
     const answer = await this.post(importForms.read, { apiKey }, path);
     await vi.waitFor(async () => assertAtRest(await this.readHtml()), {
       timeout: 60_000,
@@ -219,6 +266,7 @@ export class ImportScreens {
   async close(): Promise<void> {
     await this.stopServer();
     await this.statuspage.close();
+    await this.instatus?.close();
     await this.access.close();
   }
 }

@@ -42,7 +42,13 @@ export const importPath = '/import';
 /** The same with the form for one more import. */
 export const importAgainPath = `${importPath}?again=yes`;
 
-/** The field with the key of Statuspage's API. No page has its value in it, a refused form included. */
+/** The parameter and the field that say which service it is. Without it a form is for Statuspage, as every one was before task 1910. */
+export const importSourceField = 'from';
+
+/** The first screen of the import, which asks for the service, whatever was imported before. */
+export const importServicePath = `${importAgainPath}&${importSourceField}=other`;
+
+/** The field with the key of the service's API. No page has its value in it, a refused form included. */
 export const importKeyField = 'apiKey';
 
 /** How many people of a list are in memory at once, and in one write: some milliseconds, after which the server does other things. */

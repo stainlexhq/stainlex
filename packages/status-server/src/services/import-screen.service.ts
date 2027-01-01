@@ -1,6 +1,12 @@
-import { importAgainPath, importKeyField, importPath } from '../constants/import-rules.constant.js';
+import {
+  importAgainPath,
+  importKeyField,
+  importPath,
+  importSourceField,
+} from '../constants/import-rules.constant.js';
 import { importScreenWords as words } from '../constants/import-screen-words.constant.js';
-import { ImportSource } from '../enums/import-source.enum.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import { ImportStage } from '../enums/import-stage.enum.js';
 import { ImportStep } from '../enums/import-step.enum.js';
 import { MemberRole } from '../enums/member-role.enum.js';
@@ -8,7 +14,7 @@ import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { RouteLimit } from '../enums/route-limit.enum.js';
 import { RouteScope } from '../enums/route-scope.enum.js';
 import { RequestRefusedException } from '../exceptions/request-refused.exception.js';
-import type { IImportStanding } from '../interfaces/i-import-run.js';
+import type { IImportResult, IImportStanding } from '../interfaces/i-import-run.js';
 import type { IImportScreenBody, IImportScreenParts } from '../interfaces/i-import-screen.js';
 import type { IMemberRouteContext } from '../interfaces/i-route-context.js';
 import type { Route } from '../interfaces/i-route.js';
@@ -16,17 +22,19 @@ import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import { renderMessage } from './admin-message.function.js';
 import { formatClockBeside } from './incident-time.function.js';
 import { resolvePersonZone } from './person-zone.function.js';
-import { isLackingIncidents } from './import-hold.function.js';
+import { findLackingImport } from './import-hold.function.js';
+import { findImportKeyFault } from './import-key-fault.function.js';
+import { findNamedSource, readImportSource } from './import-source.function.js';
+import { renderSourceName } from './import-source-name.function.js';
 import { isSessionOpen } from './is-session-open.function.js';
-import { isStatuspageKey } from './is-statuspage-key.function.js';
 import { readPage } from './read-page.function.js';
-import { safeHtml, type SafeHtml } from './safe-html.function.js';
+import { safeHtml } from './safe-html.function.js';
 import { readOptionalText, readText } from './sent-form.function.js';
 import { renderSignInAgain } from './sign-in-again.function.js';
-import { renderStatuspageName } from './statuspage-name.function.js';
+import { findUnlistedPages } from './unlisted-pages.function.js';
 
 /**
- * The screen of the import (F50, design appendix §D, screen 11): from the key of Statuspage to the report, on one address. What it shows
+ * The screen of the import (F50, design appendix §D, screen 11): from the key of the old service to the report, on one address. What it shows
  * follows from how far the import is, so whoever comes back, or another owner, sees the same.
  */
 export class ImportScreenService {
@@ -58,9 +66,7 @@ export class ImportScreenService {
   }
 
   private async show(request: Request, { member }: IMemberRouteContext): Promise<Response> {
-    const { searchParams } = new URL(request.url);
-    const isAgain = searchParams.has('again');
-    return this.respond(member, await this.resolveBody(request, member, isAgain));
+    return this.respond(member, await this.resolveBody(request, member));
   }
 
   /** Does what the pressed button says. */
@@ -85,12 +91,16 @@ export class ImportScreenService {
 
   private read(form: FormData, member: ISignedInMember): Response | Promise<Response> {
     const apiKey = readText(form, importKeyField);
-    if (!isStatuspageKey(apiKey)) {
-      const error = apiKey === '' ? words.start.keyMissing : words.start.notAKey;
-      return this.respond(member, this.toStart(member, error), 422);
+    const source = readImportSource({
+      source: findNamedSource(readOptionalText(form, importSourceField)),
+    });
+    const fault = findImportKeyFault(source, apiKey);
+    if (fault !== null) {
+      const error = words.start.keyFaults[fault];
+      return this.respond(member, this.parts.starts.toStart(member, source, error), 422);
     }
     const { clock, reader, runs } = this.parts;
-    runs.startReading(ImportSource.statuspage, apiKey, () =>
+    runs.startReading(source, apiKey, () =>
       isSessionOpen(reader, member.formToken, clock.now().getTime()),
     );
     return toScreen();
@@ -99,11 +109,11 @@ export class ImportScreenService {
   private async choose(form: FormData, member: ISignedInMember): Promise<Response> {
     const { runs, starts } = this.parts;
     if (await runs.choosePage(readText(form, 'page'))) return toScreen();
-    const { pages } = runs.state;
+    const { pages, source } = runs.state;
     // Somebody else has chosen, or the key is dropped: the screen says how it is.
     if (pages === null) return toScreen();
-    const content = starts.renderChoice(pages, member, words.choice.missing);
-    return this.respond(member, toChoice(content), 422);
+    const { missing } = words.choice;
+    return this.respond(member, starts.toChoice(pages, member, source, missing), 422);
   }
 
   /** Begins to write, once the question has its answer. */
@@ -134,31 +144,32 @@ export class ImportScreenService {
   }
 
   /** @returns what the screen shows now. */
-  private async resolveBody(
-    request: Request,
-    member: ISignedInMember,
-    isAgain: boolean,
-  ): Promise<IImportScreenBody> {
+  private async resolveBody(request: Request, member: ISignedInMember): Promise<IImportScreenBody> {
     const { importer, runs, starts } = this.parts;
-    const { isBusy, pages } = runs.state;
-    if (pages !== null) {
-      return this.guard(member, toChoice(starts.renderChoice(pages, member)));
-    }
+    const { isBusy, pages, source } = runs.state;
+    if (pages !== null) return this.guard(member, starts.toChoice(pages, member, source));
     const standing = await importer.standings.find();
     // The lease alone can also be that of a list from a file.
     const isElsewhere =
       standing.isAtWork && [ImportStage.reading, ImportStage.writing].includes(standing.stage);
     if (isBusy || isElsewhere) return this.toProgress(standing);
     if (new URL(request.url).searchParams.has('last') && standing.result !== null) {
-      return this.guard(member, await this.toResult(member, standing));
+      return this.guard(member, await this.toResult(standing.result, member));
     }
-    const body = await this.resolveRest(request, member, standing, isAgain);
-    return this.guard(member, this.addFailure(body, standing));
+    const body = await this.resolveRest(request, member, standing);
+    return this.guard(member, this.addFailure(request, body, standing));
   }
 
-  /** @returns the screen with why the last work here failed, when it did. */
-  private addFailure(body: IImportScreenBody, standing: IImportStanding): IImportScreenBody {
-    const { failure: text } = this.parts.runs.state;
+  /** @returns the screen with why the last work here failed, when it did, and not in the form of another service than it failed at. */
+  private addFailure(
+    request: Request,
+    body: IImportScreenBody,
+    standing: IImportStanding,
+  ): IImportScreenBody {
+    const { failure: text, source } = this.parts.runs.state;
+    const wantedText = new URL(request.url).searchParams.get(importSourceField);
+    const isOther = wantedText !== null && findNamedSource(wantedText) !== source;
+    if (isOther && source !== null) return body;
     const title = this.describeSetback(standing);
     return text === null ? body : { ...body, message: renderMessage({ tone: 'bad', title, text }) };
   }
@@ -174,61 +185,53 @@ export class ImportScreenService {
     request: Request,
     member: ISignedInMember,
     standing: IImportStanding,
-    isAgain: boolean,
   ): Promise<IImportScreenBody> {
-    const { note, stage } = standing;
-    if (isAgain) return this.toStart(member);
-    if (stage === ImportStage.writing) return this.toStopped(member, note?.step ?? ImportStep.page);
+    const { runs, starts } = this.parts;
+    const { stage } = standing;
+    const source = starts.findSource(request, standing, runs.state.source);
+    if (new URL(request.url).searchParams.has('again')) return starts.toStart(member, source);
+    if (stage === ImportStage.writing) return this.toStopped(member, standing);
     if (stage === ImportStage.read) return this.toPreview(request, member, standing);
-    if (stage === ImportStage.done) return this.toDone(member, standing);
-    return stage === ImportStage.reading ? this.toStartAfterStop(member) : this.toStart(member);
-  }
-
-  /** @returns the form for the key after a stop that took the key along. */
-  private toStartAfterStop(member: ISignedInMember): IImportScreenBody {
-    const { stopped: title, stoppedText: text } = words.start;
-    return { ...this.toStart(member), message: renderMessage({ tone: 'ask', title, text }) };
+    if (stage === ImportStage.done) return this.toDone(member, standing, source);
+    return stage === ImportStage.reading && source === standing.source
+      ? starts.toStartAfterStop(member, source)
+      : starts.toStart(member, source);
   }
 
   /** @returns the report; or the form for the key, when one more import has failed since. */
   private async toDone(
     member: ISignedInMember,
-    standing: IImportStanding,
+    { result }: IImportStanding,
+    source: ImportSource | null,
   ): Promise<IImportScreenBody> {
-    const hasFailedSince = this.parts.runs.state.failure !== null;
-    return hasFailedSince ? this.toStartBesideReport(member) : this.toResult(member, standing);
-  }
-
-  /** @returns the form for the key after one more import has failed, with the way to the report of the last one. */
-  private toStartBesideReport(member: ISignedInMember): IImportScreenBody {
-    const link = safeHtml`<a href="${`${importPath}?last=yes`}">${words.start.lastReport}</a>`;
-    return { ...this.toStart(member), note: safeHtml`${words.start.note} ${link}` };
-  }
-
-  private toStart(member: ISignedInMember, error?: string): IImportScreenBody {
-    const { note, title } = words.start;
-    const content = this.parts.starts.renderStart(member, error);
-    return { title, heading: renderStatuspageName(title), note, content };
+    const { runs, starts } = this.parts;
+    return runs.state.failure !== null || result === null
+      ? starts.toStartBesideReport(member, source)
+      : this.toResult(result, member);
   }
 
   /** @returns how far the work is that goes on now, here or in another process. */
-  private async toProgress({ importId, note, stage }: IImportStanding): Promise<IImportScreenBody> {
+  private async toProgress(standing: IImportStanding): Promise<IImportScreenBody> {
+    const { importId, stage } = standing;
     const { importer, progresses, runs } = this.parts;
-    if (stage === ImportStage.writing || (stage === ImportStage.read && !runs.state.isReading)) {
-      const content = progresses.renderWriting(note?.step ?? ImportStep.page);
+    const { isReading, source: readSource } = runs.state;
+    if (stage === ImportStage.writing || (stage === ImportStage.read && !isReading)) {
+      const content = progresses.renderWriting(toStep(standing));
       return { title: words.writing.title, content };
     }
     const progress =
       stage === ImportStage.reading ? await importer.standings.readProgress(importId) : null;
-    const { title } = words.reading;
-    const content = progresses.renderReading(progress);
-    return { title, heading: renderStatuspageName(title), content };
+    // Before the page is found, the newest import is still another one.
+    const source = (isReading ? readSource : null) ?? standing.source;
+    const { title } = importSourceWords[source].reading;
+    const content = progresses.renderReading(progress, source);
+    return { title, heading: renderSourceName(source, title), content };
   }
 
   private async toPreview(
     request: Request,
     member: ISignedInMember,
-    { atMs, importId }: IImportStanding,
+    { atMs, importId, source }: IImportStanding,
     error?: string,
   ): Promise<IImportScreenBody> {
     const { clock, importer, previews, reader } = this.parts;
@@ -238,44 +241,41 @@ export class ImportScreenService {
       reader.readAll<IPageZoneRow>({ sql: 'SELECT timeZone FROM page LIMIT 1', values: [] }),
     ]);
     // It was deleted since.
-    if (report === null) return this.toStart(member);
+    if (report === null) return this.parts.starts.toStart(member, source);
     const { zoneId } = resolvePersonZone(request, page?.timeZone ?? 'UTC');
     const time = words.readAt(formatClockBeside(atMs, clock.now().getTime(), zoneId));
-    const title = words.title(report.pageName);
+    const title = importSourceWords[source].title(report.pageName);
     return {
       title,
-      heading: renderStatuspageName(title),
+      heading: renderSourceName(source, title),
       note: safeHtml`${words.note} ${time} <a href="${importAgainPath}">${words.readAgain}</a>`,
       content: previews.renderContent(report, member, choice, error),
     };
   }
 
-  private async toStopped(member: ISignedInMember, step: ImportStep): Promise<IImportScreenBody> {
+  private async toStopped(
+    member: ISignedInMember,
+    standing: IImportStanding,
+  ): Promise<IImportScreenBody> {
     const { clock, progresses, reader } = this.parts;
-    const { lacking, stopped, stoppedText: text, stoppedTitle: title } = words.writing;
-    const isLacking = await isLackingIncidents(reader, clock.now().getTime());
+    const { stopped, stoppedText: text, stoppedTitle: title } = words.writing;
+    const { source } = standing;
+    const { lacking } = importSourceWords[source].stopped;
+    const isLacking = (await findLackingImport(reader, clock.now().getTime())) !== null;
     return {
       title,
-      ...(isLacking ? { note: renderStatuspageName(lacking) } : {}),
+      ...(isLacking ? { note: renderSourceName(source, lacking) } : {}),
       message: renderMessage({ tone: 'ask', title: stopped, text }),
-      content: progresses.renderStopped(step, member),
+      content: progresses.renderStopped(toStep(standing), member, source),
     };
   }
 
   private async toResult(
+    result: IImportResult,
     member: ISignedInMember,
-    { result }: IImportStanding,
   ): Promise<IImportScreenBody> {
     const { reader, results } = this.parts;
-    if (result === null) return this.toStart(member);
-    const listed = await reader.readAll<ILinkedAddressRow>({
-      sql: 'SELECT url FROM linkedPage',
-      values: [],
-    });
-    const listedHosts = new Set(listed.map(({ url }) => new URL(url).hostname));
-    const others = result.otherPages.filter(
-      ({ url }) => url !== null && !listedHosts.has(new URL(url).hostname),
-    );
+    const others = await findUnlistedPages(reader, result.otherPages);
     const { imported: title, importedText: text } = words.done;
     return {
       title: words.done.title(result.pageName),
@@ -331,15 +331,9 @@ interface IPageZoneRow {
   timeZone: string;
 }
 
-/** A line of the status hub. */
-interface ILinkedAddressRow {
-  url: string;
-}
-
-/** @returns the question which page of the account it is. */
-function toChoice(content: SafeHtml): IImportScreenBody {
-  const { note, title } = words.choice;
-  return { title, note: renderStatuspageName(note), content };
+/** @returns the step that is under way. */
+function toStep({ note }: IImportStanding): ImportStep {
+  return note?.step ?? ImportStep.page;
 }
 
 /** @returns the way back to the screen, so that loading it again sends nothing. */

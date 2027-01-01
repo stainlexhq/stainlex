@@ -1,3 +1,4 @@
+import { describePeopleGap } from './constants/instatus-people-rules.constant.js';
 import { ImportStage } from './enums/import-stage.enum.js';
 import type {
   IStatusImportToolOptions,
@@ -29,10 +30,18 @@ export function createStatusImportTools(
   return {
     ...{ previews, readings, writer },
     describeProgress: async (): Promise<string | null> => {
-      const { importId, stage } = await standings.find();
+      const { importId, source, stage } = await standings.find();
       return stage === ImportStage.reading
-        ? describeImportProgress(await standings.readProgress(importId))
+        ? describeImportProgress(await standings.readProgress(importId), source)
         : null;
+    },
+    describePeopleGap: async (): Promise<string | null> => {
+      const { importId, stage } = await standings.find();
+      if (stage !== ImportStage.reading) return null;
+      const { peopleGap } = await standings.readProgress(importId);
+      if (peopleGap === null) return null;
+      const { text, title } = describePeopleGap(peopleGap);
+      return `${title} ${text}`;
     },
     describeReport: describeImportReport,
     describeResult: describeImportResult,

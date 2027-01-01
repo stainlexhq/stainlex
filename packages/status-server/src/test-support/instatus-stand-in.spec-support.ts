@@ -10,6 +10,7 @@ import {
 } from '@stainlex/monitor';
 
 import type { IJsonObject } from '../interfaces/i-json-value.js';
+import type { HostAnswer, HostRule } from './fake-guarded-fetch.spec-support.js';
 import type { IStandInAnswer } from './statuspage-stand-in.spec-support.js';
 
 const fixtureFolder = new URL('../fixtures/instatus-account/', import.meta.url);
@@ -19,6 +20,12 @@ export const instatusOrigin = 'https://api.instatus.com';
 
 /** The key of the stand-in. */
 export const instatusStandInKey = 'inst_sk_sentinelKey0123456789';
+
+/** Where the readers of the recorded page find it. */
+export const instatusPublicHost = 'larkmoor.instatus.com';
+
+/** A minute after the trial page was recorded, so that what was open then still is. */
+export const instatusRecordedMs = Date.parse('2026-12-03T13:05:00Z');
 
 /** Over how long the requests to one address count (raw 20 §2). */
 const limitWindowMs = 300_000;
@@ -67,6 +74,68 @@ export function readInstatusAccount(): IInstatusAccount {
     metrics: null,
     people: null,
     unlistedIds: [],
+  };
+}
+
+/** Where the public page lists its components. */
+export const instatusPublicListPath = '/components.json';
+
+/** @returns the components as the public page lists them: those of a group beside it. */
+function listPublicComponents({ components, unlistedIds }: IInstatusAccount): string {
+  const all = components.flatMap((one) => [
+    one,
+    ...((one.children ?? []) as readonly IJsonObject[]),
+  ]);
+  const shown = all.filter(({ id }) => typeof id === 'string' && !unlistedIds.includes(id));
+  return JSON.stringify({
+    components: shown.map(({ id, name, status }) => ({ id, name, status })),
+  });
+}
+
+/** Where the public page says what is active. */
+export const instatusSummaryPath = '/v3/summary.json';
+
+/** @returns the summary, with the public maintenances that go on or are to come. */
+function summarize({ maintenances, unlistedIds }: IInstatusAccount): string {
+  const active = maintenances
+    .filter(({ status }) => status !== 'COMPLETED')
+    .filter(({ id }) => !unlistedIds.includes(id as string))
+    .map(({ id, name }) => ({ id, name }));
+  return JSON.stringify({ page: {}, activeMaintenances: active });
+}
+
+/** @returns whether a maintenance was over before it could begin. */
+function isCalledOff({ resolved = null, start = null }: IJsonObject): boolean {
+  return typeof resolved === 'string' && typeof start === 'string' && resolved < start;
+}
+
+/**
+ * @returns what the page of a maintenance answers, as it was seen (raw 21 §1 and §5): 200 for a public one, the way to the front page for
+ *   a private one, and 500 for one that was called off.
+ */
+function answerMaintenance(maintenance: IJsonObject, unlistedIds: readonly string[]): HostAnswer {
+  if (unlistedIds.includes(maintenance.id as string)) {
+    return { text: '<h1>Larkmoor</h1>', address: `https://${instatusPublicHost}/` };
+  }
+  if (isCalledOff(maintenance)) return { status: 500 };
+  return { text: `<h1>${maintenance.name as string}</h1>` };
+}
+
+/**
+ * @returns what the public page answers: its list of components, its summary, and of an incident everything that was written about it.
+ */
+export function createPublicPageRule(account: IInstatusAccount): HostRule {
+  return (path) => {
+    if (path === instatusPublicListPath) return { text: listPublicComponents(account) };
+    if (path === instatusSummaryPath) return { text: summarize(account) };
+    const { incidents, maintenances, unlistedIds } = account;
+    const isAsked = ({ id }: IJsonObject): boolean => path === `/${id as string}`;
+    const maintenance = maintenances.find(isAsked);
+    if (maintenance !== undefined) return answerMaintenance(maintenance, unlistedIds);
+    const updates = (incidents.find(isAsked)?.updates ?? []) as readonly IJsonObject[];
+    return {
+      text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
+    };
   };
 }
 
@@ -145,6 +214,11 @@ export class InstatusStandIn implements IHttpRequester {
   /** Is called when a request has come, before its answer. */
   onRequest: (path: string) => void = () => undefined;
 
+  /** Where it listens. */
+  get localOrigin(): string {
+    return `http://127.0.0.1:${String((this.server.address() as AddressInfo).port)}`;
+  }
+
   /** Stops it. */
   close(): Promise<void> {
     this.server.closeAllConnections();
@@ -157,9 +231,7 @@ export class InstatusStandIn implements IHttpRequester {
     const { origin, pathname, search } = new URL(request.url);
     if (origin !== instatusOrigin) throw new Error(`A call to ${origin}.`);
     if (request.method !== 'GET') throw new Error(`A ${request.method} was sent.`);
-    const { port } = this.server.address() as AddressInfo;
-    const url = `http://127.0.0.1:${String(port)}${pathname}${search}`;
-    return this.inner.send({ ...request, url }, signal);
+    return this.inner.send({ ...request, url: `${this.localOrigin}${pathname}${search}` }, signal);
   }
 
   /** Answers from the account, with the headers that count the requests. */

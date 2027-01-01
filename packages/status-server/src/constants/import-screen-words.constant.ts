@@ -1,27 +1,30 @@
 import { formatCount } from '../browser/format-count.js';
+import { ImportKeyFault } from '../enums/import-key-fault.enum.js';
 import { ImportStep } from '../enums/import-step.enum.js';
 import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 
+/** The first screen: which service it is. */
+const service = {
+  title: 'Import your status page',
+  note: 'Where is it now?',
+  label: 'Services',
+};
+
 /** Before anything is read. */
 const start = {
-  title: 'Import from Statuspage',
-  note: 'Your page comes over from Atlassian Statuspage: components, uptime, incidents, templates and subscribers.',
   form: 'Read your page',
-  key: 'API key of Statuspage',
   keyHint: 'It is used for this one reading, and not saved.',
   where: 'Where to get the key',
-  whereSteps: [
-    'An owner of your Statuspage account makes it there. Statuspage shows it once.',
-    'It opens everything in the account, so give it an end.',
-    'You need it again on the day you switch. Delete it at Statuspage once you have moved.',
-  ],
-  help: 'How to make one, by Atlassian',
-  /** The support page that raw 15 §10 cites. */
-  helpUrl: 'https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/',
+  facts: 'What to know first',
+  otherService: 'Is your page at another service?',
   consequence: 'Nothing changes yet. You see first what comes over.',
   button: 'Read my page',
-  keyMissing: 'Paste the key.',
-  notAKey: 'This is not a key. A key is one word without spaces.',
+  keyFaults: {
+    [ImportKeyFault.missing]: 'Paste the key.',
+    [ImportKeyFault.unusable]: 'This is not a key. A key is one word without spaces.',
+    [ImportKeyFault.ofInstatus]:
+      'This is a key of Instatus, so it was not sent. Choose Instatus as the service first.',
+  } satisfies Record<ImportKeyFault, string>,
   failed: 'Nothing was imported.',
   stopped: 'Not everything was read.',
   stoppedText:
@@ -31,11 +34,9 @@ const start = {
 
 /** While it is read. */
 const reading = {
-  title: 'Reading your page at Statuspage',
   finding: 'Finding your page',
   close: 'You can close this window.',
   closeText: 'The reading goes on without it. Come back here to see how far it is.',
-  slow: 'Statuspage takes about one question each second. Many components or subscribers take a while.',
   lookAgain: 'Look again',
   progress: 'How far it is',
   parts: {
@@ -56,7 +57,6 @@ const reading = {
 /** When the account has several pages. */
 const choice = {
   title: 'Which page?',
-  note: 'Your Statuspage account has several. Choose the one that becomes this status page. You can list the others on it later.',
   label: 'Page',
   none: 'Choose one',
   consequence: 'It is read next. Nothing changes yet.',
@@ -84,9 +84,6 @@ const writing = {
   stoppedTitle: 'The import is not finished',
   stopped: 'It was stopped before its end.',
   stoppedText: 'What came over stays, and nothing is lost.',
-  lacking:
-    'The import from Statuspage stopped before all incidents were here, so your page may lack some.',
-  readAfresh: 'If it stops again and again, read everything afresh from Statuspage.',
   goOnConsequence: 'It goes on from where it was. You need no key for that.',
   goOn: 'Go on',
 };
@@ -102,7 +99,6 @@ const done = {
   refreshed: 'What was refreshed',
   unchanged: 'Everything else is as it was.',
   nothingNew: 'Nothing is new since the last import.',
-  remaining: 'What waits or stays at Statuspage',
   manyThings: (count: number): string => `${formatCount(count)} things`,
   next: 'What to do next',
   nextSteps: {
@@ -112,10 +108,7 @@ const done = {
     emailText:
       'Do it on the day you switch: once the test email has passed, subscribers get what you publish here. Until then they get nothing.',
     team: 'Let your team in',
-    teamText: 'Statuspage does not say who they are.',
-    again: 'Import from Statuspage again on the day you switch',
     againText: 'It adds what is new, and keeps what you changed here.',
-    key: 'Delete the API key at Statuspage',
     keyText: 'Once you have imported for the last time.',
   },
   others: 'Other pages of your account',
@@ -125,17 +118,18 @@ const done = {
     `${formatCount(count)} more. They are offered here once these are on the list.`,
 };
 
-/** Every fixed word of the import (F50, design part 3 §13; appendix §D, screen 11). */
+/**
+ * Every fixed word of the import (F50, design part 3 §13; appendix §D, screen 11). Those that name the service, or are other ones for
+ * each, are `importSourceWords`.
+ */
 export const importScreenWords = {
-  ...{ start, reading, choice, writing, done },
+  ...{ service, start, reading, choice, writing, done },
   menu: 'Import',
-  title: (pageName: string): string => `Import ${pageName} from Statuspage`,
   note: 'Everything there is read. Nothing has changed here yet.',
   readAt: (time: string): string => `Read ${time}.`,
   readAgain: 'Read it again',
   carried: 'What comes over',
   waiting: 'What waits for a later release',
-  left: 'What stays at Statuspage',
   never: 'What no import can bring',
   neverCount: (count: number): string => `${formatCount(count)} things`,
   later: 'A later release',

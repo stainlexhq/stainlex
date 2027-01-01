@@ -4,6 +4,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import type { ImportSource } from '../enums/import-source.enum.js';
 import type { ImportStage } from '../enums/import-stage.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
+import type { PeopleGap } from '../enums/people-gap.enum.js';
 import type { ImportChangeService } from '../services/import-change.service.js';
 import type { ImportChoiceService } from '../services/import-choice.service.js';
 import type { ImportPreviewService } from '../services/import-preview.service.js';
@@ -55,13 +56,13 @@ export interface IImportWritingNote {
 
 /** What an import did. */
 export interface IImportResult extends IImportSourceNote {
-  /** What the page is called at Statuspage. */
+  /** What the page is called at its service. */
   pageName: string;
   /** Whether no import came before it. */
   isFirst: boolean;
   /** What it added: names where there are few, else a number. */
   added: readonly IImportReportLine[];
-  /** What it wrote anew because Statuspage had something else by now, in the same way. */
+  /** What it wrote anew because the service had something else by now, in the same way. */
   refreshed: readonly IImportReportLine[];
   /** What waits for a later release, and what stayed. */
   lines: readonly IImportReportLine[];
@@ -99,6 +100,8 @@ export interface IImportListReading {
 export interface IImportProgress {
   /** The lists that were begun, by the kind of their rows. */
   lists: ReadonlyMap<string, IImportListReading>;
+  /** Why the people of the account will not be read; `null` while nothing speaks against it. */
+  peopleGap: PeopleGap | null;
   /** How many questions about uptime were asked. */
   askedCount: number;
   /** How many are still to ask, as far as is known. */
@@ -157,6 +160,8 @@ export interface IImportRunState {
   isBusy: boolean;
   /** Whether that is a reading; else it writes. */
   isReading: boolean;
+  /** The service of the last reading in this process; `null` before the first one. */
+  source: ImportSource | null;
   /** The pages to choose from; `null` when there is nothing to choose. */
   pages: readonly IAccountPage[] | null;
   /** Why the last work ended, in sentences for people; `null` when it did not fail. */

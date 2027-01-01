@@ -2,10 +2,12 @@ import { type IContentRequest, isColourText, isSafeLink, type PageFields } from 
 
 import { imageSlots } from '../constants/image-slots.constant.js';
 import { importProblemWords as words } from '../constants/import-problem-words.constant.js';
-import { importObstacleWords } from '../constants/import-report-words.constant.js';
+import { describePrivatePage } from '../constants/import-report-words.constant.js';
 import { usualTimeZone } from '../constants/import-rules.constant.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
 import { settingsLimits } from '../constants/settings-limits.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import { ImportRefusedException } from '../exceptions/import-refused.exception.js';
 import type { IImageSlot } from '../interfaces/i-image-slot.js';
 import type {
@@ -14,6 +16,7 @@ import type {
   IImportProblem,
 } from '../interfaces/i-import-writing.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
+import { findImportSource } from './find-import-source.function.js';
 import { isPrivatePage } from './import-facts.function.js';
 import { toImportRequest } from './import-request.function.js';
 import { resolveImportZone } from './import-time-zone.function.js';
@@ -52,8 +55,12 @@ export class ImportPageService {
     const [item] = await staging.list(importId, ImportItemKind.page, '', 1);
     if (item === undefined) throw new RangeError('There is no page among what was read.');
     const { document } = item;
-    if (isPrivatePage(document)) throw new ImportRefusedException(importObstacleWords.privatePage);
-    const parts = [readWords(document), readColour(document), await this.fetchImages(document)];
+    const source = await findImportSource(staging, importId);
+    if (isPrivatePage(document)) throw new ImportRefusedException(describePrivatePage(source));
+    const parts = [
+      ...[readWords(document), readColour(document, source)],
+      await this.fetchImages(document, source),
+    ];
     const pageId =
       (await readPage(reader))?.id ??
       (await this.createPage(toImportRequest(random, document.id), document));
@@ -78,7 +85,7 @@ export class ImportPageService {
   }
 
   /** Fetches the images that have a place here. UNCONFIRMED: that `transactional_logo` is the logo of the page (raw 18). */
-  private async fetchImages(page: IStagedPage): Promise<ISettingsPart> {
+  private async fetchImages(page: IStagedPage, source: ImportSource): Promise<ISettingsPart> {
     const addresses: ReadonlyMap<IImageSlot['keyName'], string | undefined> = new Map([
       ['logoKey', page.transactional_logo.original_url],
       ['faviconKey', page.favicon_logo.url],
@@ -88,7 +95,7 @@ export class ImportPageService {
     for (const slot of imageSlots) {
       const address = addresses.get(slot.keyName) ?? '';
       if (address === '') continue;
-      const { error, key } = await this.parts.images.fetchImage(address, slot);
+      const { error, key } = await this.parts.images.fetchImage(address, slot, source);
       if (error === undefined) fields[slot.keyName] = key;
       else problems.push({ name: slot.label, text: error });
     }
@@ -145,9 +152,10 @@ function isUsableLink({ url }: PageFields['links'][number]): boolean {
 }
 
 /** @returns the link colour as the one colour of the page. */
-function readColour({ css_link_color: digits }: IStagedPage): ISettingsPart {
+function readColour({ css_link_color: digits }: IStagedPage, source: ImportSource): ISettingsPart {
+  const { notAColour } = importSourceWords[source].problems;
   const accentColour = `#${digits.toLowerCase()}`;
   return isColourText(accentColour)
     ? { fields: { accentColour }, problems: [] }
-    : { fields: {}, problems: [{ name: words.linkColour, text: words.notAColour }] };
+    : { fields: {}, problems: [{ name: words.linkColour, text: notAColour }] };
 }

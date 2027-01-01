@@ -1,7 +1,7 @@
 ---
 title: stainlex status subscribers delete
 description: "Delete one subscriber."
-order: 38
+order: 39
 group: Status
 ---
 

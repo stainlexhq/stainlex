@@ -3,16 +3,20 @@ import type { PageState } from '@stainlex/status';
 import { formatLength } from '../browser/format-length.js';
 import { importAgainPath, importPath } from '../constants/import-rules.constant.js';
 import { importScreenWords } from '../constants/import-screen-words.constant.js';
+import { importSourceWords } from '../constants/import-source-words.constant.js';
+import { describePeopleGap } from '../constants/instatus-people-rules.constant.js';
 import { statuspageApi } from '../constants/statuspage-api.constant.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import type { ImportStep } from '../enums/import-step.enum.js';
 import type { IImportPart, ImportPartState, IImportProgress } from '../interfaces/i-import-run.js';
 import type { ISignedInMember } from '../interfaces/i-signed-in-member.js';
 import type { AdminFormService } from './admin-form.service.js';
+import { renderMessage } from './admin-message.function.js';
+import { renderSourceName } from './import-source-name.function.js';
 import { listReadParts, listWrittenParts } from './import-parts.function.js';
 import { renderPanel } from './incident-facts.function.js';
 import { renderMark } from './incident-preview.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
-import { renderStatuspageName } from './statuspage-name.function.js';
 
 const { reading, writing } = importScreenWords;
 
@@ -38,6 +42,13 @@ function renderParts(
   return renderPanel(reading.progress, safeHtml`<ul class="rows">${rows}</ul>`);
 }
 
+/** @returns the parts, under the reason why the people of the account will not be read when there is one. */
+function renderWithGap({ peopleGap }: IImportProgress, parts: SafeHtml): SafeHtml {
+  if (peopleGap === null) return parts;
+  const message = renderMessage({ tone: 'ask', ...describePeopleGap(peopleGap) });
+  return safeHtml`<div>${message}${parts}</div>`;
+}
+
 /** @returns news that the script keeps up to date. */
 function renderLive(title: string, text: string, content: SafeHtml): SafeHtml {
   return safeHtml`<div class="stack import-live" data-live>
@@ -55,10 +66,11 @@ export class ImportProgressContentService {
    * Draws how far the reading is.
    *
    * @param progress - what is read; `null` while the page is still being found.
+   * @param source - the service it is read from.
    * @returns the content.
    */
-  renderReading(progress: IImportProgress | null): SafeHtml {
-    const { close, closeText, finding, parts, slow, states } = reading;
+  renderReading(progress: IImportProgress | null, source: ImportSource): SafeHtml {
+    const { close, closeText, finding, parts, states } = reading;
     if (progress === null) {
       const others = Object.values(parts).map(
         (name) => ({ name, state: 'later', text: '' }) as const,
@@ -68,7 +80,8 @@ export class ImportProgressContentService {
     }
     const leftMs = progress.waitingCount * statuspageApi.intervalMs;
     const timeLeft = leftMs < worthSayingMs ? '' : ` ${reading.timeLeft(formatLength(leftMs))}`;
-    const content = safeHtml`${renderParts(listReadParts(progress), states)}<p class="small muted">${slow}${timeLeft}</p>`;
+    const parted = renderParts(listReadParts(progress, source), states);
+    const content = safeHtml`${renderWithGap(progress, parted)}<p class="small muted">${importSourceWords[source].reading.slow}${timeLeft}</p>`;
     return renderLive(close, closeText, content);
   }
 
@@ -88,16 +101,17 @@ export class ImportProgressContentService {
    *
    * @param step - the step it was at.
    * @param member - who looks.
+   * @param source - the service it is from.
    * @returns the content.
    */
-  renderStopped(step: ImportStep, member: ISignedInMember): SafeHtml {
-    const { goOn, goOnConsequence, readAfresh, states } = writing;
+  renderStopped(step: ImportStep, member: ISignedInMember, source: ImportSource): SafeHtml {
+    const { goOn, goOnConsequence, states } = writing;
     const form = this.forms.renderForm({
       ...{ path: importPath, member, sections: [] },
       hiddenFields: new Map([['action', 'goOn']]),
       ...{ consequence: goOnConsequence, buttonLabel: goOn },
     });
-    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${renderStatuspageName(readAfresh)}</a></p>`;
+    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${renderSourceName(source, importSourceWords[source].stopped.readAfresh)}</a></p>`;
     return safeHtml`<div class="columns"><div class="stack">${renderParts(listWrittenParts(step, true), states)}</div>
 <div class="stack">${form}${afresh}</div></div>`;
   }

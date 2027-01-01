@@ -1,7 +1,9 @@
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
+import type { ImportSource } from '../enums/import-source.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import type { IImportObstacle } from '../interfaces/i-import-report.js';
 import { formatCount } from '../browser/format-count.js';
+import { importSourceNames } from './import-source-names.constant.js';
 
 /** @returns a number with its word, such as `1 template` or `1,200 templates`. */
 export function countThings(count: number, one: string, many = `${one}s`): string {
@@ -15,18 +17,22 @@ export function joinWords(words: readonly string[]): string {
     : `${words.slice(0, -1).join(', ')} and ${words.at(-1) ?? ''}`;
 }
 
-/** Why an account cannot be imported. */
-export const importObstacleWords: Readonly<Record<'privatePage' | 'unusableId', IImportObstacle>> =
-  {
-    privatePage: {
-      title: 'This page is private at Statuspage, so it cannot be imported yet.',
-      text: 'Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at Statuspage first, then read the account again.',
-    },
-    unusableId: {
-      title: 'The id of this page at Statuspage cannot be used here.',
-      text: 'Here the id of a page has 12 to 40 lower-case letters and digits. Nothing was written. Import another page of the account, or set your page up here by hand and bring its subscribers over as a CSV file.',
-    },
+/** @returns why a page that only some people may read at its service cannot be imported. */
+export function describePrivatePage(source: ImportSource): IImportObstacle {
+  const name = importSourceNames[source];
+  return {
+    title: `This page is private at ${name}, so it cannot be imported yet.`,
+    text: `Everybody could read it here: pages for some readers only come with a later release. If everybody may read it, make it public at ${name} first, then read the account again.`,
   };
+}
+
+/** @returns why a page cannot be imported whose id could be no part of an address here. */
+export function describeUnusableId(source: ImportSource): IImportObstacle {
+  return {
+    title: `The id of this page at ${importSourceNames[source]} cannot be used here.`,
+    text: 'Here the id of a page has 12 to 40 lower-case letters and digits. Nothing was written. Import another page of the account, or set your page up here by hand and bring its subscribers over as a CSV file.',
+  };
+}
 
 /** The one question of the import. */
 export const importQuestionWords = {
@@ -49,6 +55,7 @@ export const importListNames: ReadonlyMap<ImportItemKind, string> = new Map([
   [ImportItemKind.incident, 'Incidents and maintenances'],
   [ImportItemKind.template, 'Templates'],
   [ImportItemKind.metric, 'Metrics'],
+  [ImportItemKind.notice, 'General notices'],
   [ImportItemKind.activeSubscriber, 'Subscribers'],
   [ImportItemKind.quarantinedSubscriber, 'Addresses that refuse email'],
   [ImportItemKind.unsubscribed, 'People who left'],

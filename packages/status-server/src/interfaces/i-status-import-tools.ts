@@ -20,6 +20,8 @@ export interface IStatusImportTools extends Pick<
 > {
   /** Says in one line how far the reading is; `null` before there is anything to say. */
   describeProgress: () => Promise<string | null>;
+  /** Says why the people of the account will not be read, as soon as that is known; `null` when nothing speaks against it. */
+  describePeopleGap: () => Promise<string | null>;
   /** Writes what an import will do as the screen has it. */
   describeReport: (report: IImportReport) => string;
   /** Writes what an import did as the screen has it. */

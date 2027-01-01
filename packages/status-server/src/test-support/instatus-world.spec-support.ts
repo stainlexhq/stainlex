@@ -8,7 +8,6 @@ import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportItem, IImportItemRow } from '../interfaces/i-import-item.js';
 import type { IImportReading } from '../interfaces/i-import-reading.js';
 import type { IImportResult } from '../interfaces/i-import-run.js';
-import type { IJsonObject } from '../interfaces/i-json-value.js';
 import type { IStatusImport } from '../interfaces/i-status-import.js';
 import { ImportFactsService } from '../services/import-facts.service.js';
 import { ImportReaderService } from '../services/import-reader.service.js';
@@ -18,19 +17,16 @@ import { createImportSources, createStatusImport } from '../status-import.module
 import { AdminAccess } from './admin-access.spec-support.js';
 import { FakeGuardedFetch, type HostRule } from './fake-guarded-fetch.spec-support.js';
 import {
+  createPublicPageRule,
   type IInstatusAccount,
+  instatusPublicHost,
+  instatusPublicListPath,
+  instatusRecordedMs,
   InstatusStandIn,
   instatusStandInKey,
+  instatusSummaryPath,
   readInstatusAccount,
 } from './instatus-stand-in.spec-support.js';
-
-/** A minute after the trial page was recorded, so that what was open then still is. */
-const startMs = Date.parse('2026-12-03T13:05:00Z');
-
-/** @returns whether a maintenance was over before it could begin. */
-function isCalledOff({ resolved = null, start = null }: IJsonObject = {}): boolean {
-  return typeof resolved === 'string' && typeof start === 'string' && resolved < start;
-}
 
 /** An importer over one database file and one stand-in for Instatus. Waiting moves the clock and takes no time. */
 export class InstatusWorld {
@@ -63,11 +59,14 @@ export class InstatusWorld {
         throw new Error(line);
       },
     });
-    this.images.rules.set('larkmoor.instatus.com', (path) => {
-      if (path === '/components.json') return (this.answerPublicList ?? this.listComponents)(path);
-      if (path === '/v3/summary.json') return this.answerSummary(path);
-      const { maintenances } = instatus.account;
-      const isMaintenance = maintenances.some(({ id }) => path === `/${id as string}`);
+    this.images.rules.set(instatusPublicHost, (path) => {
+      const isMaintenance = instatus.account.maintenances.some(
+        ({ id }) => path === `/${id as string}`,
+      );
+      if (path === instatusPublicListPath && this.answerPublicList !== null) {
+        return this.answerPublicList(path);
+      }
+      if (path === instatusSummaryPath) return this.answerSummary(path);
       return (isMaintenance ? this.answerMaintenancePage : this.answerIncidentPage)(path);
     });
     instatus.onRequest = (path): void => {
@@ -80,41 +79,19 @@ export class InstatusWorld {
   static async open(account: IInstatusAccount = readInstatusAccount()): Promise<InstatusWorld> {
     const access = await AdminAccess.open([]);
     const { clock } = access;
-    clock.advance(startMs - clock.now().getTime());
+    clock.advance(instatusRecordedMs - clock.now().getTime());
     const instatus = await InstatusStandIn.start(account, () => clock.now().getTime());
     return new InstatusWorld(access, instatus);
   }
 
-  /** What the public page of an incident answers: everything that was written, unless a spec says otherwise. */
-  answerIncidentPage: HostRule = (path) => {
-    const incident = this.instatus.account.incidents.find(({ id }) => path === `/${id as string}`);
-    const updates = (incident?.updates ?? []) as readonly IJsonObject[];
-    return {
-      text: updates.map(({ messageHtml }) => `<div>${messageHtml as string}</div>`).join(''),
-    };
-  };
+  /** What the public page answers for an incident, and for everything that has no answer of its own here. */
+  answerIncidentPage: HostRule = (path) => createPublicPageRule(this.instatus.account)(path);
 
-  /** What the summary answers: the maintenances that go on or are to come. */
-  answerSummary: HostRule = () => {
-    const active = this.instatus.account.maintenances
-      .filter(({ status }) => status !== 'COMPLETED')
-      .filter(({ id }) => !this.instatus.account.unlistedIds.includes(id as string))
-      .map(({ id, name }) => ({ id, name }));
-    return { text: JSON.stringify({ page: {}, activeMaintenances: active }) };
-  };
+  /** What its summary answers. */
+  answerSummary: HostRule = (path) => createPublicPageRule(this.instatus.account)(path);
 
-  /**
-   * What the public page of a maintenance answers, as it was seen (raw 21 §1 and §5): 200 for a public one, the way to the front page
-   * for a private one, and 500 for one that was called off.
-   */
-  answerMaintenancePage: HostRule = (path) => {
-    const { maintenances, unlistedIds } = this.instatus.account;
-    const found = maintenances.find(({ id }) => path === `/${id as string}`);
-    if (unlistedIds.includes(path.slice(1))) {
-      return { text: '<h1>Larkmoor</h1>', address: 'https://larkmoor.instatus.com/' };
-    }
-    return isCalledOff(found) ? { status: 500 } : { text: `<h1>${found?.name as string}</h1>` };
-  };
+  /** What it answers for a maintenance. */
+  answerMaintenancePage: HostRule = (path) => createPublicPageRule(this.instatus.account)(path);
 
   /** What the stand-in does when a request comes, beside noting the time. */
   onRequest: (path: string) => void = (): void => undefined;
@@ -153,21 +130,6 @@ export class InstatusWorld {
     });
     return reading ?? { importId: '', isComplete: false };
   }
-
-  /** Lists the components as the public page does: those of a group beside it. */
-  private readonly listComponents: HostRule = () => {
-    const { components, unlistedIds } = this.instatus.account;
-    const all = components.flatMap((one) => [
-      one,
-      ...((one.children ?? []) as readonly IJsonObject[]),
-    ]);
-    const shown = all.filter(({ id }) => typeof id === 'string' && !unlistedIds.includes(id));
-    return {
-      text: JSON.stringify({
-        components: shown.map(({ id, name, status }) => ({ id, name, status })),
-      }),
-    };
-  };
 
   /**
    * Reads the account as it is now, and writes it.

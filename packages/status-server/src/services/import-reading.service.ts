@@ -1,6 +1,9 @@
 import type { IStatusReader } from '@stainlex/status';
 
-import { importObstacleWords } from '../constants/import-report-words.constant.js';
+import {
+  describePrivatePage,
+  describeUnusableId,
+} from '../constants/import-report-words.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
@@ -45,8 +48,8 @@ export class ImportReadingService {
     if (pages === null) return null;
     const page = await this.findPage(pages, request);
     if (page === null) return null;
-    if (page.isPrivate) throw new ImportRefusedException(importObstacleWords.privatePage);
-    if (!isUsableId(page.id)) throw new ImportRefusedException(importObstacleWords.unusableId);
+    if (page.isPrivate) throw new ImportRefusedException(describePrivatePage(source));
+    if (!isUsableId(page.id)) throw new ImportRefusedException(describeUnusableId(source));
     const reading = await this.pageReader.read({
       ...{ source, pageId: page.id, apiKey, signal, finishedKeptMs },
     });

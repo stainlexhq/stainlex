@@ -19,6 +19,7 @@ stainlex status import <command>
 **Subcommands**
 
 - [`stainlex status import statuspage`](status-import-statuspage.md): Import your page from Atlassian Statuspage.
+- [`stainlex status import instatus`](status-import-instatus.md): Import your page from Instatus.
 
 **Global flags**
 
