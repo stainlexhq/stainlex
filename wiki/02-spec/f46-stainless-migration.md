@@ -9,7 +9,7 @@ stainless_keys: []
 open_in_later_phase:
   - criterion: Acceptance 3 on TypeScript, and F21 acceptance 4
     owner: phase 4
-    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; check 2 had 61 rows on 2027-01-01 (D124), classed by kind since, and 50 are expected after that day's mends
+    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; check 2 had 61 rows on 2027-01-01 (D124), classed by kind since, and 50 are left after that day's mends
   - criterion: isaacus TypeScript and Python, check 2, and a check 3 with requests in it
     owner: phase 4
     reason: both build and were measured on 2027-01-01 (23 and 2 rows, all of a newer runtime); their baselines' tests send no request; whether such rows may be accepted is an open question for the owner
@@ -300,10 +300,15 @@ Per acceptance criterion:
 
 **Status note, 2027-01-01, later: what GitHub's Parity job measured at `c97e1ec96`.** The page stays `in-progress`.
 - **hypeman-ts** `[0, 61, 1]`; switched on, its tests send 81 requests and **none differs**. Two kinds of the 61 rows broke a caller's code
-  and are mended ([F21](f21-typescript.md), the note of this date). Expected next, not measured: `[0, 50, 1]`.
+  and are mended ([F21](f21-typescript.md), the note of this date). Expected next: `[0, 50, 1]`; measured since, the next note.
 - **honcho** `[0, 17, 0]`: 10 optional arguments of the client and the streams, 6 of `model_dump` and `model_dump_json`, 1 added export.
 - **isaacus, Python** `[0, 2, 1]`: the streams' optional `options`; its baseline's tests send no request.
 - **isaacus, TypeScript** `[2, 23, not run]`. The 2 were the harness's: `createTypescriptWriterCheck` also ran the two commands that check
   the MCP server's package, which need the folder `CheckWorkspaceService` prepares. It leaves them out now, as the product's own
   `listSdkCheckCommands` does, and the SDK's compile of the old tests is kept. Spec: `parity-typescript-writer-check.spec.ts`. Expected
   next, not measured: `[0, 23, 1]`.
+
+**Status note, 2027-01-01, the third run, at `34c5a7f32`.** hypeman-ts is `[0, 50, 1]` as expected, and its pinned tree has 52
+`Adoption/PublicSurfaceDrift` rows (63 before) in `m7-regeneration.spec.ts`. isaacus-ts is `[3, 23, 1]`: its old tests run now, and three
+failed, because its SDK refuses a list, an object and a date in the query and stainlex sent them. Mended by rule
+([F19](f19-serialisation-and-presence.md), the note of this date); `[0, 23, 1]` is expected next, not measured.

@@ -94,5 +94,5 @@ owner ([F46](../02-spec/f46-stainless-migration.md), the note of this date).
 
 **Measured again the same day, at `c97e1ec96`**, and it replaces these rows of the table: hypeman-ts `[0, 61, 1]` with 81 requests and
 none different; honcho `[0, 17, 0]`; isaacus-py `[0, 2, 1]`; isaacus-ts `[2, 23, not run]`, whose 2 were the harness's own. After the mends
-of that day `[0, 50, 1]` is expected for hypeman-ts and `[0, 23, 1]` for isaacus-ts, neither measured yet
+of that day, at `34c5a7f32`, hypeman-ts is `[0, 50, 1]` and isaacus-ts `[3, 23, 1]`, whose 3 are mended since (`[0, 23, 1]` is expected)
 ([F46](../02-spec/f46-stainless-migration.md), the last note).

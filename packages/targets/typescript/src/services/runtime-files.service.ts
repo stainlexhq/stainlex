@@ -62,6 +62,13 @@ const queryStringLibraryDirectory = 'internal/qs/';
 const queryStringEncoderPath = 'internal/utils/query-qs.ts';
 const runtimeQueryEncoderPath = 'internal/utils/query.ts';
 
+/**
+ * The encoder that takes plain values alone and throws for any other, in place of the runtime's own in
+ * an SDK with no other query parameter (`isScalarQueryEncoderShipped`), as isaacus-typescript
+ * `3c85fd30` ships.
+ */
+const scalarQueryEncoderPath = 'internal/utils/query-scalar.ts';
+
 /** The runtime's own unit tests. They test the runtime here and never ship. */
 const runtimeSpecSuffix = '.spec.ts';
 
@@ -140,8 +147,8 @@ export class RuntimeFilesService {
     const qsPaths = (await this.listRuntimePaths()).filter((path) =>
       path.startsWith(queryStringLibraryDirectory),
     );
-    const [encoderContent, qsFiles] = await Promise.all([
-      readFile(join(this.runtimeSourceDirectory, queryStringEncoderPath), 'utf8'),
+    const [encodedFiles, qsFiles] = await Promise.all([
+      this.replaceQueryEncoder(runtimeFiles, queryStringEncoderPath),
       Promise.all(
         qsPaths.map(async (relativePath) => ({
           path: `src/${relativePath}`,
@@ -149,14 +156,43 @@ export class RuntimeFilesService {
         })),
       ),
     ]);
-    return [
-      ...runtimeFiles.map((file) =>
-        file.path === `src/${runtimeQueryEncoderPath}`
-          ? { path: file.path, content: encoderContent }
-          : file,
-      ),
-      ...qsFiles,
-    ].sort((first, second) => (first.path < second.path ? -1 : 1));
+    return [...encodedFiles, ...qsFiles].sort((first, second) =>
+      first.path < second.path ? -1 : 1,
+    );
+  }
+
+  /**
+   * Writes the scalar query encoder (`internal/utils/query-scalar.ts`) as `internal/utils/query.ts`, in
+   * place of the runtime's own.
+   *
+   * @param runtimeFiles - the runtime files `readRuntimeFiles` read for the SDK.
+   * @param clientClassName - the SDK's client class, which names the error the encoder throws.
+   * @returns the runtime files with the encoder replaced, in the same order.
+   */
+  async useScalarQueryEncoder(
+    runtimeFiles: readonly IOutputFile[],
+    clientClassName: string,
+  ): Promise<IOutputFile[]> {
+    const files = await this.replaceQueryEncoder(runtimeFiles, scalarQueryEncoderPath);
+    return files.map((file) =>
+      file.path === `src/${runtimeQueryEncoderPath}`
+        ? { ...file, content: this.renamePlaceholders(file.content, clientClassName, false) }
+        : file,
+    );
+  }
+
+  /**
+   * Gives `internal/utils/query.ts` the content of another encoder of the runtime, unrenamed. Each
+   * keeps the query template's slots and exports.
+   */
+  private async replaceQueryEncoder(
+    runtimeFiles: readonly IOutputFile[],
+    encoderPath: string,
+  ): Promise<IOutputFile[]> {
+    const content = await readFile(join(this.runtimeSourceDirectory, encoderPath), 'utf8');
+    return runtimeFiles.map((file) =>
+      file.path === `src/${runtimeQueryEncoderPath}` ? { path: file.path, content } : file,
+    );
   }
 
   /**
@@ -202,6 +238,7 @@ export class RuntimeFilesService {
         path !== clientStandInPath &&
         path !== clientBaseTemplatePath &&
         path !== queryStringEncoderPath &&
+        path !== scalarQueryEncoderPath &&
         !path.startsWith(queryStringLibraryDirectory) &&
         (shipsWebSocketRuntime || !this.isWebSocketRuntimePath(path)),
     );

@@ -2,11 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { type ISdkModel, TypeReferenceKind } from '@stainlex/sdk-model';
+import { type ISdkModel, RequestEncoding, TypeReferenceKind } from '@stainlex/sdk-model';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { buildModel } from '../test-support/sdk-pipeline.spec-support.js';
-import { isQueryStringLibraryShipped } from './query-string-library.constant.js';
+import {
+  isQueryStringLibraryShipped,
+  isScalarQueryEncoderShipped,
+} from './query-string-library.constant.js';
 
 const temporaryDirectory = mkdtempSync(join(tmpdir(), 'stainlex-query-string-library-rule-'));
 
@@ -172,5 +175,55 @@ describe('isQueryStringLibraryShipped (hypeman-ts H1-qs trigger, UNCONFIRMED)', 
     );
 
     expect(isQueryStringLibraryShipped(model)).toBe(true);
+  });
+});
+
+describe('isScalarQueryEncoderShipped (isaacus-typescript-3c85fd30 stringifyQuery trigger, UNCONFIRMED)', () => {
+  it.each([
+    ['scalars alone', limitLine, true],
+    [
+      'an enum',
+      '        - { name: state, in: query, schema: { type: string, enum: [Running, Stopped] } }',
+      true,
+    ],
+    [
+      'a union of scalars',
+      '        - { name: at, in: query, schema: { oneOf: [{ type: string }, { type: integer }] } }',
+      true,
+    ],
+    [
+      'an array of strings, which the SDK itself sends',
+      '        - { name: ids, in: query, schema: { type: array, items: { type: string } } }',
+      false,
+    ],
+    [
+      'a union with an array variant',
+      '        - { name: ids, in: query, schema: { oneOf: [{ type: string }, { type: array, items: { type: string } }] } }',
+      false,
+    ],
+    ['a value with no type', '        - { name: anything, in: query, schema: {} }', false],
+    [
+      'a declared object model',
+      "        - { name: filter, in: query, style: deepObject, explode: true, schema: { $ref: '#/components/schemas/Filter' } }",
+      false,
+    ],
+  ])('for %s', async (_case, parameterLine, isShipped) => {
+    expect(isScalarQueryEncoderShipped(await buildQueryModel([parameterLine]))).toBe(isShipped);
+  });
+
+  it('is false for a form-urlencoded body, which the same encoder writes', async () => {
+    const model = await buildQueryModel([limitLine]);
+    const withForm: ISdkModel = {
+      ...model,
+      resources: model.resources.map((resource) => ({
+        ...resource,
+        methods: resource.methods.map((method) => ({
+          ...method,
+          requestEncoding: RequestEncoding.formUrlEncoded,
+        })),
+      })),
+    };
+
+    expect(isScalarQueryEncoderShipped(withForm)).toBe(false);
   });
 });
