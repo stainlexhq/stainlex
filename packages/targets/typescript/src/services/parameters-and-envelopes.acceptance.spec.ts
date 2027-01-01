@@ -240,8 +240,8 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     expect(typeScriptWriter.findUnwritableShapes(model)).toEqual([]);
     expect(accounts).toContain('kinds(options?: RequestOptions): APIPromise<void> {');
     expect(accounts).not.toContain('KindsParams');
-    expect(accounts).toContain(
-      "return this._client.get('/accounts/kinds', { query: { kind: 'checking' }, ...options });",
+    expect(accounts.replace(/\s+/g, ' ')).toContain(
+      "return this._client.get('/accounts/kinds', { query: { kind: 'checking' }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(compileStrictly(files, temporaryDirectory, 'acme')).toEqual({ status: 0, output: '' });
   });
@@ -275,8 +275,8 @@ describe('parameters and envelopes in TypeScript (F6)', () => {
     expect(accounts).toContain(
       'batch(body: Array<string>, options?: RequestOptions): APIPromise<void> {',
     );
-    expect(accounts).toContain(
-      "return this._client.post('/accounts/batch', { body, ...options });",
+    expect(accounts.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/accounts/batch', { body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(accounts).toContain('list(limit: number, options?: RequestOptions)');
     expect(accounts).toContain("'/accounts', { query: { limit }, ...options }");

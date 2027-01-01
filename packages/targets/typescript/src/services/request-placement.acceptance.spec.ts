@@ -392,8 +392,8 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toContain(
       'createBatch(items: Array<ItemParam>, options?: RequestOptions): APIPromise<void> {',
     );
-    expect(items).toContain(
-      "return this._client.post('/items/batch', { body: items, ...options });",
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/items/batch', { body: items, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(items).not.toContain('ItemCreateBatchParams');
     expect(stubServer.received).toEqual([
@@ -411,8 +411,8 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toContain(
       'list(\n    cursor?: string,\n    query: ItemListParams | null | undefined = {},\n    options?: RequestOptions,\n  ): APIPromise<void> {',
     );
-    expect(items).toContain(
-      "return this._client.get('/items', { query: { ...query, cursor }, ...options });",
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.get('/items', { query: { ...query, cursor }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(items).toMatch(/export interface ItemListParams \{\n {2}limit\?: number;\n\}/);
     expect(stubServer.received).toEqual([
@@ -430,8 +430,8 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toContain(
       'tag(name: string, body: ItemTagParams | null | undefined = {}, options?: RequestOptions): APIPromise<void> {',
     );
-    expect(items).toContain(
-      "return this._client.post('/items/tags', { body: { ...body, name }, ...options });",
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/items/tags', { body: { ...body, name }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(stubServer.received).toEqual([
       { method: 'POST', url: '/items/tags', body: { colour: 'blue', name: 'red' } },
@@ -449,8 +449,8 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
       /export interface ItemSearchParams \{\n {2}limit\?: number;\n\n {2}query_text\?: string;\n\}/,
     );
     expect(items).toContain('const { query_text: queryText, ...query } = params ?? {};');
-    expect(items).toContain(
-      "return this._client.get('/items/search', { query: { ...query, q: queryText }, ...options });",
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.get('/items/search', { query: { ...query, q: queryText }, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
     expect(contentOf(files, 'tests/api-resources/items.test.ts')).toContain(
       "client.items.search({ limit: 0, query_text: 'query_text' })",
@@ -474,6 +474,20 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     );
     expect(stubServer.received).toEqual([{ method: 'DELETE', url: '/items/i1', body: null }]);
     expect(stubServer.receivedHeaders[0]).toMatchObject({ accept: '*/*', 'x-trace': 't1' });
+  });
+
+  it('a response with no content is asked for with Accept: */*, on a DELETE and on any other verb, under the caller headers (F46 T3)', async () => {
+    const client = await startClient();
+
+    await client.items.deletePair('s1', { item_id: 'i1', body: { force: true } });
+    await client.items.archive('i1', { headers: { 'X-Trace': 't1' } });
+    await client.items.archive('i1', { headers: { Accept: 'text/plain' } });
+
+    expect(stubServer.receivedHeaders).toMatchObject([
+      { accept: '*/*' },
+      { accept: '*/*', 'x-trace': 't1' },
+      { accept: 'text/plain' },
+    ]);
   });
 
   it('a success response sent as application/scim+json asks for it in Accept, under the caller headers (T12)', async () => {
@@ -501,7 +515,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     await client.items.lookup();
 
     expect(items).toContain('lookup(options?: RequestOptions): APIPromise<void> {');
-    expect(items).toContain("return this._client.get('/items/lookup', options);");
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.get('/items/lookup', { ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
+    );
     expect(itemsTest).toContain('client.items.lookup()');
     expect(itemsTest).not.toContain('client.items.lookup({');
     expect(stubServer.received).toEqual([{ method: 'GET', url: '/items/lookup', body: null }]);
@@ -530,7 +546,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toContain(
       'createBare(body?: unknown, options?: RequestOptions): APIPromise<void> {',
     );
-    expect(items).toContain("'/items/bare', { body, ...options }");
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "'/items/bare', { body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), }",
+    );
     expect(stubServer.received).toEqual([{ method: 'POST', url: '/items/bare', body: { a: 1 } }]);
   });
 
@@ -579,8 +597,8 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
 
     await client.items.amend({ name: 'n' }, { headers: { 'X-Trace': 't1' } });
 
-    expect(items).toContain(
-      "headers: buildHeaders([{ 'Content-Type': 'application/merge-patch+json' }, options?.headers])",
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "headers: buildHeaders([ { 'Content-Type': 'application/merge-patch+json', Accept: '*/*' }, options?.headers, ])",
     );
     expect(stubServer.received).toEqual([
       { method: 'PATCH', url: '/items/amend', body: { name: 'n' } },
@@ -616,7 +634,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     expect(items).toMatch(
       /dryBatch\(\s*body\?: Array<string>,\s*query: ItemDryBatchParams \| null \| undefined = \{\},\s*options\?: RequestOptions,\s*\): APIPromise<void> \{/,
     );
-    expect(items).toContain("'/items/dry-batch', { query, body, ...options }");
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "'/items/dry-batch', { query, body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), }",
+    );
     expect(stubServer.received).toEqual([
       { method: 'POST', url: '/items/dry-batch?dry_run=true', body: ['a', 'b'] },
     ]);
@@ -637,7 +657,9 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
     );
     expect(items).toContain('export interface ItemPingParams {}');
     expect(items).toContain('export interface ItemCloseParams {}');
-    expect(items).toContain("return this._client.post('/items/ping', { body, ...options });");
+    expect(items.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/items/ping', { body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
+    );
   });
 
   it('names a renamed positional path parameter by its SDK name in the signature and the path (40-R1)', async () => {
@@ -665,7 +687,7 @@ describe('whole bodies, non-path positionals and renamed parameters in TypeScrip
 
     expect(items).toContain('trace(xTrace?: string, options?: RequestOptions): APIPromise<void> {');
     expect(items.replace(/\s+/g, ' ')).toContain(
-      "headers: buildHeaders([ { ...(xTrace?.toString() != null ? { 'x-trace': xTrace?.toString() } : undefined) }, options?.headers, ])",
+      "headers: buildHeaders([ { ...(xTrace?.toString() != null ? { 'x-trace': xTrace?.toString() } : undefined), Accept: '*/*' }, options?.headers, ])",
     );
   });
 

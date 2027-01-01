@@ -461,7 +461,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       'putRaw(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/octet-stream' }, options?.headers]) }",
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/octet-stream', Accept: '*/*' }, options?.headers]) }",
     );
   });
 
@@ -477,7 +477,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       'writeNote(body: string, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "buildHeaders([{ 'Content-Type': 'text/plain' }, options?.headers])",
+      "buildHeaders([{ 'Content-Type': 'text/plain', Accept: '*/*' }, options?.headers])",
     );
   });
 
@@ -487,7 +487,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
 
     expect(resource).toContain('body: stringifyQuery(body, queryFormat)');
     expect(resource).toContain(
-      "buildHeaders([{ 'Content-Type': 'application/x-www-form-urlencoded' }, options?.headers])",
+      "buildHeaders([{ 'Content-Type': 'application/x-www-form-urlencoded', Accept: '*/*' }, options?.headers])",
     );
     expect(resource).toContain(
       "import { queryFormat, stringifyQuery } from '../internal/utils/query';",
@@ -502,7 +502,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
       'lines(body: Uploadable, options?: RequestOptions): APIPromise<void> {',
     );
     expect(resource).toContain(
-      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson' }, options?.headers]) }",
+      "{ body, ...options, headers: buildHeaders([{ 'Content-Type': 'application/x-ndjson', Accept: '*/*' }, options?.headers]) }",
     );
   });
 
@@ -664,7 +664,7 @@ describe('uploads, binary and text bodies and responses (F15, M2b task 69)', () 
     const files = await typeScriptWriter.write(await buildModel(), context);
 
     expect(squash(contentOf(files, 'src/client.ts'))).toContain(
-      'multipartFormRequestOptions({ body, ...options }, this)',
+      "multipartFormRequestOptions({ body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]) }, this)",
     );
     // `upload_avatar`'s file sits inside its params, whose type is in `top-level.ts`.
     expect(contentOf(files, 'src/client.ts')).not.toContain('type Uploadable');

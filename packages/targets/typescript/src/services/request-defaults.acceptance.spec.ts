@@ -210,18 +210,20 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
   it("a method's timeout 2000 is written before ...options", () => {
     const cards = readWritten('src/resources/cards.ts');
 
-    expect(cards).toContain(
-      "return this._client.post('/cards/export', { timeout: 2000, maxRetries: 0, ...options });",
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/cards/export', { timeout: 2000, maxRetries: 0, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
   });
 
-  it('the params entries come first, and a method without defaults passes options alone', () => {
+  it('the params entries come first, and a method without defaults adds none', () => {
     const cards = readWritten('src/resources/cards.ts');
 
-    expect(cards).toContain(
-      "return this._client.post('/cards', { body, maxRetries: 0, ...options });",
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "return this._client.post('/cards', { body, maxRetries: 0, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
-    expect(cards).toContain('encodeURIComponent(cardID)}`, options);');
+    expect(cards.replace(/\s+/g, ' ')).toContain(
+      "encodeURIComponent(cardID)}`, { ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
+    );
   });
 
   it('a paginated GET passes its defaults to getAPIList', () => {
@@ -231,8 +233,8 @@ describe('method request defaults in TypeScript (F12 contract 2, M2-Q45, M2a tas
   });
 
   it('a $client method writes its defaults in client.ts', () => {
-    expect(readWritten('src/client.ts')).toContain(
-      "return this.get('/health', { maxRetries: 0, ...options });",
+    expect(readWritten('src/client.ts').replace(/\s+/g, ' ')).toContain(
+      "return this.get('/health', { maxRetries: 0, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), });",
     );
   });
 

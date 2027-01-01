@@ -201,8 +201,8 @@ describe('allOf compositions and intersections, written (F7, F21)', () => {
 
     expect(unwritableShapes).toEqual([]);
     expect(accounts).toContain('const { limit, ...body } = params ?? {};');
-    expect(accounts).toContain(
-      "'/lookups', { query: { limit }, body, ...options, __security: {} }",
+    expect(accounts.replace(/\s+/g, ' ')).toContain(
+      "'/lookups', { query: { limit }, body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), __security: {}, }",
     );
     expect(accounts).toContain('/**\n   * Query param\n   */\n  limit?: number;');
     expect(compileStrictly(files, temporaryDirectory, 'compositions')).toEqual({

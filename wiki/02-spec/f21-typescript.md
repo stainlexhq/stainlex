@@ -12,7 +12,7 @@ open_in_later_phase:
     reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is not found (UNCONFIRMED); Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
-    reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
+    reason: hypeman-ts passes check 1 and has 61 open check 2 rows (D124), not yet classed row by row; its requests were first compared on 2027-01-01, with one cause of difference, now mended and to be measured again (the note of that date)
   - criterion: `nullable-model-alias` (3): one instance, no rule
     owner: phase 4
     reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
@@ -204,3 +204,15 @@ does (observed H-M7 1).
 **Note, 2026-12-25 (D129, D168).** The Deno reconnect row `f14-websocket-browser-reconnect` (D115) stays owned by `phase 3`: F31's code tool needs a pinned, seeded Deno, and phase 3 now holds F31. It is the only phase 2 carry-over item that does not move to phase 4.
 
 **Note, 2026-12-25 (D129, D168).** Wire equality for acceptance 3 and 4 (D108) and Bun's owner (proposed at the phase 2 close, no ruling) are owned by `phase 4`. Bun has no recorded run on the Node 20 floor; the owner is still a proposal, not a ruling.
+
+**Note, 2027-01-01 (F46 T3): a method with no response content sends `Accept: */*`.** It sent the runtime's default,
+`application/json`. hypeman-ts sends `*/*` on all eight of its `DELETE`s that return nothing
+([H-M7 19](../03-stainless-reference/typescript-output-observed-2.md)), and our Go and Python SDKs did already; the CLI sends
+through the Go SDK and the MCP server through this one. The rule is `resolveAcceptMediaType`, for every verb (UNCONFIRMED on
+any but `DELETE`). An `Accept` given with the call still wins; one in the client's default headers does not, as with every
+`Accept` a method writes (T12) and as in Python. Spec: `request-placement.acceptance.spec.ts`, "a response with no
+content is asked for with Accept: */*".
+
+**Acceptance 4, where it stands (2027-01-01).** Not met. On hypeman-ts, the one tier A TypeScript SDK with a measured verdict,
+check 1 passes with 0 and check 2 has 61 rows. Of the 81 requests its switched-on mock tests send, 8 differed, all by the
+`Accept` above; the next parity run has to show 0. isaacus builds now and is not measured yet; grid is refused (D107).

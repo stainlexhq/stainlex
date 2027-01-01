@@ -330,7 +330,9 @@ describe('TypeDeclarationService through TypeScriptWriter (F7 shapes)', () => {
 
     expect(shapes.map(({ kind }) => kind)).not.toContain(UnwritableShapeKind.jsonBodyWithoutFields);
     expect(payments).toMatch(/create\(\s*body\?: \{ amount\?: number \} & \(/);
-    expect(payments).toContain("'/payments', { body, ...options }");
+    expect(payments.replace(/\s+/g, ' ')).toContain(
+      "'/payments', { body, ...options, headers: buildHeaders([{ Accept: '*/*' }, options?.headers]), }",
+    );
   });
 
   it('writes an object with an unmerged part as { … } & (U), and lists nothing for it', () => {
