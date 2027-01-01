@@ -146,7 +146,7 @@ Each step checks what is there first, so it is safe to run a job again. It does 
 | `Release/CliNotBumped`: the release is a prerelease | A stable CLI does not take a prerelease of the SDK. To take it, raise the CLI by hand as above. |
 | `Release/CliNotInstallable` | The CLI requires a version of the SDK with no hash in `go.sum`, or `go.mod` replaces a module. Raise the CLI by hand as above, or run `./scripts/unlink`. |
 | `The cli target is built on the go target, which this run does not build` | Build both in one run: add `--target go`. |
-| `publish-release.yml` fails | Fix the cause and run the job again. It replaces files that are already on the release. |
+| `publish-release.yml` fails | Fix the cause and run the job again, or start the workflow by hand and choose the version's tag. It replaces files that are already on the release. |
 
 ## Version 2 of the CLI
 

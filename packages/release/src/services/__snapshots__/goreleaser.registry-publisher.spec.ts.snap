@@ -275,8 +275,11 @@ nfpms:
 
 exports[`the workflows of a CLI release (F39, M10 task 821) > writes the publish workflow with homebrew, macos and an environment 1`] = `
 "# Runs when a version tag is pushed, which merging a release pull request does.
+# To run it by hand after a failure, choose the tag, not a branch.
 name: Publish Release
 on:
+  workflow_dispatch:
+
   push:
     tags:
       - 'v*'
@@ -287,6 +290,7 @@ jobs:
   publish:
     name: publish
     runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
     # Its deployment rules must allow the tags 'v*': this runs on a tag, not on a branch.
     environment: "production: \\"x\\""
     permissions:
@@ -324,8 +328,11 @@ jobs:
 
 exports[`the workflows of a CLI release (F39, M10 task 821) > writes the publish workflow without homebrew and macos 1`] = `
 "# Runs when a version tag is pushed, which merging a release pull request does.
+# To run it by hand after a failure, choose the tag, not a branch.
 name: Publish Release
 on:
+  workflow_dispatch:
+
   push:
     tags:
       - 'v*'
@@ -336,6 +343,7 @@ jobs:
   publish:
     name: publish
     runs-on: ubuntu-latest
+    if: github.ref_type == 'tag'
     permissions:
       contents: write
 

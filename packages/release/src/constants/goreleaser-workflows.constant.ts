@@ -12,6 +12,7 @@ export const goreleaserPublishWorkflowPath = '.github/workflows/publish-release.
  *   only the workflow's own token, so `contents: write` is the one permission, on this one job (ruling R62).
  * - Nothing is taken from a cache another branch could have filled, and nothing changes the checkout before the build:
  *   GoReleaser refuses a changed one.
+ * - It can be run by hand too (F39), on a tag alone: a branch has no version to release.
  * - The tag reaches GoReleaser as a variable, since a commit can carry two tags. No expression stands in a command.
  *
  * @param releaseEnvironment - the GitHub environment the job runs in, or `null`.
@@ -24,8 +25,11 @@ export const renderPublishReleaseWorkflow = (
 ): string =>
   `${[
     '# Runs when a version tag is pushed, which merging a release pull request does.',
+    '# To run it by hand after a failure, choose the tag, not a branch.',
     'name: Publish Release',
     'on:',
+    '  workflow_dispatch:',
+    '',
     '  push:',
     '    tags:',
     "      - 'v*'",
@@ -36,6 +40,7 @@ export const renderPublishReleaseWorkflow = (
     '  publish:',
     '    name: publish',
     '    runs-on: ubuntu-latest',
+    "    if: github.ref_type == 'tag'",
     ...(releaseEnvironment === null
       ? []
       : [

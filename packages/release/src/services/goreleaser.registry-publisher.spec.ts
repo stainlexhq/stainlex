@@ -140,12 +140,17 @@ const workflowPath = '.github/workflows/publish-release.yml';
 
 /** The parts of a workflow the specs read. */
 interface IWorkflow {
-  on: { push: { tags?: string[]; branches?: string[] }; pull_request?: null };
+  on: {
+    workflow_dispatch?: null;
+    push: { tags?: string[]; branches?: string[] };
+    pull_request?: null;
+  };
   permissions: Record<string, string>;
   jobs: Record<
     string,
     {
       environment?: string;
+      if?: string;
       permissions?: Record<string, string>;
       steps: Array<{ run?: string; uses?: string; env?: Record<string, string>; with?: object }>;
     }
@@ -175,10 +180,11 @@ describe('the workflows of a CLI release (F39, M10 task 821)', () => {
     expect(readFile(publishing(fullPublishing), workflowPath)).toMatchSnapshot();
   });
 
-  it('runs on a version tag alone, and may write to the repository only where it uploads', () => {
+  it('runs on a version tag, also by hand, and never on a branch; it may write to the repository only where it uploads', () => {
     const workflow = parse(readFile(publishing(fullPublishing), workflowPath)) as IWorkflow;
 
-    expect(workflow.on).toEqual({ push: { tags: ['v*'] } });
+    expect(workflow.on).toEqual({ workflow_dispatch: null, push: { tags: ['v*'] } });
+    expect(workflow.jobs.publish?.if).toBe("github.ref_type == 'tag'");
     expect(workflow.permissions).toEqual({});
     expect(workflow.jobs.publish?.permissions).toEqual({ contents: 'write' });
     expect(workflow.jobs.publish?.environment).toBe('production: "x"');
