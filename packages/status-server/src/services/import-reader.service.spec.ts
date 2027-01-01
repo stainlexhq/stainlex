@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { importKeptMs, RetentionService } from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { importRules } from '../constants/import-rules.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
@@ -479,5 +480,50 @@ describe('ImportReaderService (F50, task 1801)', () => {
     expect(await world.listAll(importId, ImportItemKind.component)).toHaveLength(1_100);
     expect(await world.listAll(importId, ImportItemKind.incident)).toHaveLength(3_000);
     expect(await world.listAll(importId, ImportItemKind.uptime)).toHaveLength(1_100);
+  });
+});
+
+describe('ImportReaderService: a list without an end (F50, task 1801)', () => {
+  it('stops at a list that gives the same rows again and again, in whatever order, and loses nothing', async () => {
+    await world.read();
+    const wholeRows = await world.readRows();
+    await openWith(readRecordedAccount());
+    const { account, paths } = world.statuspage;
+    let turn = 0;
+    world.statuspage.answerFirst = (path): IStandInAnswer | null => {
+      if (!path.includes('/incidents?')) return null;
+      // So that the test ends without the rule too.
+      if (paths.length > 40) return { status: 401, body: {} };
+      turn += 1;
+      const place = turn % account.incidents.length;
+      const body = [...account.incidents.slice(place), ...account.incidents.slice(0, place)];
+      return { status: 200, body };
+    };
+
+    // The second time it goes on with the page at which it stopped.
+    for (const pageCount of [2, 3]) {
+      await expect(world.read()).rejects.toMatchObject({ problem: StatuspageProblem.listEndless });
+      expect(paths.filter((path) => path.includes('/incidents?'))).toHaveLength(pageCount);
+    }
+
+    world.statuspage.answerFirst = (): null => null;
+    expect((await world.read()).isComplete).toBe(true);
+    expect(await world.readRows()).toEqual(wholeRows);
+  });
+
+  it('stops at a list of more pages than any account has', async () => {
+    const importId = await world.staging.open(world.statuspage.account.page.id);
+    const progress = { nextPage: importRules.listPagesAtMost + 1, isRefused: false };
+    await world.staging.save(importId, [
+      {
+        kind: ImportItemKind.list,
+        externalId: ImportItemKind.component,
+        state: ImportItemState.waiting,
+        document: progress,
+      },
+    ]);
+
+    await expect(world.read()).rejects.toMatchObject({ problem: StatuspageProblem.listEndless });
+    expect(world.statuspage.paths.filter((path) => path.includes('/components?'))).toEqual([]);
   });
 });

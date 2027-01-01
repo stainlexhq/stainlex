@@ -1,3 +1,5 @@
+import { isHidingStyle } from './hiding-style.function.js';
+
 /** A tag that begins an element, or ends one. */
 interface ITag {
   /** In lower case. */
@@ -13,14 +15,27 @@ interface ITag {
 const longestTag = 2_000;
 
 /** The elements that no browser shows, and in which nothing but their own end is a tag. */
-const rawTags: ReadonlySet<string> = new Set(['script', 'style']);
+const rawTags: ReadonlySet<string> = new Set([
+  ...['script', 'style', 'title', 'noscript', 'noembed', 'noframes'],
+]);
+
+/** Other elements that no browser shows, or only when what they stand for fails. */
+const unseenTags: ReadonlySet<string> = new Set([
+  ...['template', 'datalist', 'object', 'audio', 'video', 'canvas', 'svg'],
+]);
 
 /** The elements that have no end. */
-const singleTags: ReadonlySet<string> = new Set(['br', 'hr', 'img', 'input', 'wbr']);
+const singleTags: ReadonlySet<string> = new Set([
+  ...['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source'],
+  ...['track', 'wbr'],
+]);
+
+/** The attributes of a tag: a name, and a value in quotes of either kind or in none. */
+const attributeParts = /([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
 
 /**
- * Takes out of a text what no reader sees where it is shown as HTML (F50, task 1907): comments, `script`, `style`, `template`, and
- * elements with `hidden` or `display:none`. A team writes notes to itself there.
+ * Takes out of a text what no reader sees where it is shown as HTML (F50, task 1907): comments, elements that no browser shows, and
+ * those with `hidden` or a style that hides them ({@link isHidingStyle}). A team writes notes to itself there.
  *
  * @remarks
  * What is hidden and has no end goes to the end of the text, as in a browser: too little is better than a note in public. In code
@@ -66,23 +81,41 @@ function findHiddenEnd(text: string, start: number): number | null {
   const tag = readTag(text, start);
   if (tag === null || tag.isClosing) return null;
   if (rawTags.has(tag.name)) return findRawEnd(text, tag);
-  if (tag.name !== 'template' && !isHidden(tag)) return null;
-  return singleTags.has(tag.name) ? tag.end : findElementEnd(text, tag);
+  if (!isHidden(tag)) return null;
+  return singleTags.has(tag.name) || isClosedByItself(tag) ? tag.end : findElementEnd(text, tag);
 }
 
-/** `<!-->` is a whole comment. */
+/** `<!-->` is a whole comment, and `--!>` ends one too. */
 function findCommentEnd(text: string, start: number): number {
-  const end = text.indexOf('-->', start + 2);
-  return end === -1 ? text.length : end + 3;
+  const ends = /--!?>/g;
+  ends.lastIndex = start + 2;
+  return ends.exec(text) === null ? text.length : ends.lastIndex;
 }
 
-/** @returns where a script or a style ends. */
+/** @returns whether a script goes on behind an end that it holds: within a comment it may hold another script. */
+function isWithinInner(content: string, startsInComment: boolean): boolean {
+  let [isInComment, isInner] = [startsInComment, false];
+  for (const { 0: mark, index } of content.matchAll(/>|<!--|<script(?=[\s/>])/gi)) {
+    if (mark === '<!--') isInComment = true;
+    else if (mark !== '>') isInner = isInComment;
+    else if (content.endsWith('--', index)) [isInComment, isInner] = [false, false];
+  }
+  return isInner;
+}
+
+/** @returns where a script, a style or another element without tags in it ends. */
 function findRawEnd(text: string, { end, name }: ITag): number {
   const closings = /<\//g;
   closings.lastIndex = end;
+  let from = end;
   for (let found = closings.exec(text); found !== null; found = closings.exec(text)) {
     const tag = readTag(text, found.index);
-    if (tag?.name === name) return tag.end;
+    if (tag?.name !== name) continue;
+    if (name !== 'script' || !isWithinInner(text.slice(from, found.index), from > end)) {
+      return tag.end;
+    }
+    // It goes on in the comment. Each piece is looked at once.
+    from = tag.end;
   }
   return text.length;
 }
@@ -95,8 +128,8 @@ function findElementEnd(text: string, { end, name }: ITag): number {
   for (let sign = signs.exec(text); sign !== null; sign = signs.exec(text)) {
     const { index } = sign;
     const tag = readTag(text, index);
-    if (tag?.name !== name) {
-      signs.lastIndex = findInnerEnd(text, index, tag);
+    if (!isOfKind(tag, name)) {
+      signs.lastIndex = findInnerEnd(text, index, tag, name);
       continue;
     }
     // A paragraph ends where the next one begins.
@@ -108,11 +141,27 @@ function findElementEnd(text: string, { end, name }: ITag): number {
   return text.length;
 }
 
+/** @returns whether a tag begins or ends an element of a name. */
+function isOfKind(tag: ITag | null, name: string): tag is ITag {
+  return tag?.name === name && !isClosedByItself(tag);
+}
+
 /** @returns where to read on in a hidden element: behind a comment, a script, a style or another tag. */
-function findInnerEnd(text: string, start: number, tag: ITag | null): number {
+function findInnerEnd(text: string, start: number, tag: ITag | null, within: string): number {
   if (text.startsWith('<!--', start)) return findCommentEnd(text, start);
   if (tag === null) return start + 1;
-  return rawTags.has(tag.name) && !tag.isClosing ? findRawEnd(text, tag) : tag.end;
+  const isRaw = rawTags.has(tag.name) && !tag.isClosing;
+  return isRaw && !(within === 'svg' && endsWithSlash(tag)) ? findRawEnd(text, tag) : tag.end;
+}
+
+/** @returns whether an element has no content: only a drawing can say so, and a browser takes `<div/>` for a beginning. */
+function isClosedByItself(tag: ITag): boolean {
+  return tag.name === 'svg' && !tag.isClosing && endsWithSlash(tag);
+}
+
+/** @returns whether a slash ends a tag. In `<svg width=1/>` it belongs to the value. */
+function endsWithSlash({ attributes }: ITag): boolean {
+  return attributes.endsWith('/') && attributes.replaceAll(attributeParts, '').endsWith('/');
 }
 
 /** @returns the tag that begins at a place; `null` when none does. */
@@ -152,12 +201,16 @@ function findValueEnd(rest: string, start: number): number {
   return end === -1 ? start : end + 1;
 }
 
-/** @returns whether an element says of itself that nobody is to see it. */
-function isHidden({ attributes }: ITag): boolean {
-  const parts = /([^\s"'=/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
-  return [...attributes.matchAll(parts)].some(([, name = '', ...values]) => {
-    if (name.toLowerCase() === 'hidden') return true;
-    const style = name.toLowerCase() === 'style' ? values.join('') : '';
-    return style.toLowerCase().split(/\s/).join('').includes('display:none');
-  });
+/** @returns whether nobody sees an element: no browser shows its kind, or it says so of itself. */
+function isHidden({ attributes, name }: ITag): boolean {
+  const parts = [...attributes.matchAll(attributeParts)];
+  const names = parts.map(([, written = '']) => written.toLowerCase());
+  return (
+    unseenTags.has(name) ||
+    names.includes('hidden') ||
+    (name === 'dialog' && !names.includes('open')) ||
+    parts.some(
+      ([, , ...values], place) => names[place] === 'style' && isHidingStyle(values.join('')),
+    )
+  );
 }

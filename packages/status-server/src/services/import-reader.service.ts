@@ -32,7 +32,8 @@ const closedStates = ['completed', 'postmortem'];
  * @remarks
  * It changes nothing that anybody sees. At most a hundred rows are in memory at a time. A stop at any moment, a crash included,
  * costs at most the request that was under way: the next reading of the same page goes on from there. A list that was read more than an
- * hour before is read again, since what it had may have changed. A lease keeps two readings apart.
+ * hour before is read again, since what it had may have changed. A lease keeps two readings apart. Every list is read until an empty page:
+ * one that gives the same rows twice in a row, in any order, or more pages than any account has, stops the reading.
  */
 export class ImportReaderService {
   /**
@@ -99,18 +100,25 @@ export class ImportReaderService {
     for (;;) {
       const progress = await this.staging.find(run.importId, ImportItemKind.list, list.kind);
       if (progress?.state === ImportItemState.read) return;
-      await this.readPage(run, list, progress?.document.nextPage ?? list.paging?.firstPage ?? 0);
+      await this.readPage(run, list, progress?.document ?? toBeginning(list));
     }
   }
 
-  /** Reads one page of a list, and writes its rows together with how far the list is now. */
-  private async readPage(run: IImportRun, list: IStatuspageList, page: number): Promise<void> {
+  /** Reads the next page of a list, and writes its rows together with how far the list is now. */
+  private async readPage(
+    run: IImportRun,
+    list: IStatuspageList,
+    { lastIds: idsBefore, nextPage: page }: IImportListProgress,
+  ): Promise<void> {
     const path = `/pages/${encodeURIComponent(run.pageId)}${toPagePath(list, page)}`;
+    assertHasEnd(path, page <= importRules.listPagesAtMost);
     const answer = await run.client.read(path);
     if (list.kind === ImportItemKind.page) assertPageIsThere(path, answer.status);
     const isRefused = answer.status === 403;
     if (!isRefused) assertAnswered(path, answer);
     const found = isRefused ? [] : toItems(run.pageId, list, path, answer);
+    const lastIds = JSON.stringify(found.map(({ externalId }) => externalId).sort());
+    assertHasEnd(path, found.length === 0 || lastIds !== idsBefore);
     const { items, unusable } = splitByIds(found);
     // Only an empty page is surely the last one: Statuspage may give fewer rows at a time than it is asked for.
     const isLast = list.paging === null || found.length === 0;
@@ -118,7 +126,7 @@ export class ImportReaderService {
       ...items,
       ...unusable,
       ...(await this.planQuestions(run, list.kind, items)),
-      toProgressItem(list.kind, { nextPage: page + 1, isRefused }, isLast),
+      toProgressItem(list.kind, { nextPage: page + 1, isRefused, lastIds }, isLast),
     ]);
   }
 
@@ -185,6 +193,11 @@ function assertPageIsThere(path: string, status: number): void {
   throw new StatuspageUnreadableException(problem, path, status);
 }
 
+/** Throws when a list would never give an empty page. */
+function assertHasEnd(path: string, hasEnd: boolean): void {
+  if (!hasEnd) throw new StatuspageUnreadableException(StatuspageProblem.listEndless, path, 200);
+}
+
 /** @returns the rows of an answer, under the page's id when it is a single object. */
 function toItems(
   pageId: string,
@@ -202,6 +215,11 @@ function toItems(
     state: ImportItemState.read,
     document: document as unknown as IImportItem['document'],
   }));
+}
+
+/** @returns how far a list is of which nothing is read. */
+function toBeginning({ paging }: IStatuspageList): IImportListProgress {
+  return { nextPage: paging?.firstPage ?? 0, isRefused: false };
 }
 
 /** @returns how far a list is, as a row. */
