@@ -14,6 +14,7 @@ import { pipeline } from 'node:stream';
 
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
+import { FormRefusal, GateForms } from './gate-forms';
 import type { CallPolicy } from './methods-resolver';
 import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules';
 import type { SecretMask } from './secret-mask';
@@ -82,19 +83,21 @@ const refusedAnswerHeaders = new Set([
 export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   const secret = randomBytes(32).toString('hex');
   const running = new Set<ClientRequest>();
+  const forms = new GateForms();
   let isClosed = false;
   let port = 0;
   const server = createServer((request, response) => {
     const forward = async (): Promise<void> => {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
+      const form = await forms.read(response, target.httpMethod, readBodyHeaders(outgoing));
       // The client may have fetched a token for that, and the run may be over since. Nobody waits for the answer then.
       if (isClosed || response.destroyed) {
         return;
       }
       const { authorization } = outgoing.headers;
       const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
-      const call = send(outgoing, target, { request, response, mask: options.mask });
+      const call = send(outgoing, target, { request, form, response, mask: options.mask });
       call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
@@ -254,6 +257,15 @@ async function buildOutgoing(
   return { path: `${basePath}${path}${fullQuery === '' ? '' : `?${fullQuery}`}`, headers };
 }
 
+/** Gives the headers that say how the body of a request is to be read, as the API gets them. */
+function readBodyHeaders({ headers }: OutgoingCall): Headers {
+  return new Headers(
+    ['content-type', 'content-encoding'].flatMap((name) =>
+      headers[name] === undefined ? [] : [[name, String(headers[name])]],
+    ),
+  );
+}
+
 /** Lets the server's client build the request, for its credentials and its default headers and query. */
 async function buildOwnRequest(
   client: ApiClient,
@@ -286,11 +298,20 @@ function readSecurity(text: string): unknown {
   }
 }
 
-/** Sends a call to the API and its answer back, both as they arrive. */
+/** The two ends of a call at the gate. */
+interface GateExchange {
+  request: IncomingMessage;
+  /** The body of the request, when it is a form and so read already. */
+  form: Buffer | undefined;
+  response: ServerResponse;
+  mask: SecretMask;
+}
+
+/** Sends a call to the API and its answer back, both as they arrive but for a form. */
 function send(
   { path, headers }: OutgoingCall,
   target: GateTarget,
-  { request, response, mask }: { request: IncomingMessage; response: ServerResponse; mask: SecretMask },
+  { request, form, response, mask }: GateExchange,
 ): ClientRequest {
   const { baseUrl, httpMethod } = target;
   const start = baseUrl.protocol === 'https:' ? sendHttps : sendHttp;
@@ -319,7 +340,12 @@ function send(
   response.once('close', () => {
     call.destroy();
   });
-  if (request.headers['content-length'] === undefined && request.headers['transfer-encoding'] === undefined) {
+  if (form !== undefined) {
+    call.end(form);
+  } else if (
+    request.headers['content-length'] === undefined &&
+    request.headers['transfer-encoding'] === undefined
+  ) {
     call.end();
   } else {
     // An error of either side is reported by the listener above.
@@ -367,6 +393,9 @@ function toGateLocation(location: string, { baseUrl, basePath, path, gateUrl }: 
 function toRefusal(error: unknown, mask: SecretMask): GateRefusal {
   if (error instanceof GateRefusal) {
     return new GateRefusal(error.status, mask.maskText(error.message));
+  }
+  if (error instanceof FormRefusal) {
+    return new GateRefusal(403, error.message);
   }
   return new GateRefusal(500, 'The MCP server could not send this call. Try again.');
 }

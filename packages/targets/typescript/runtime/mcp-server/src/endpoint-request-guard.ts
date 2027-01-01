@@ -1,6 +1,11 @@
 import { endpointLimits } from './endpoint-limits.js';
 import type { CallPolicy } from './methods-resolver.js';
-import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules.js';
+import {
+  methodFieldPattern,
+  overridingHeaderPattern,
+  readFormNames,
+  redirectStatuses,
+} from './request-rules.js';
 import { readPath } from './request-templates.js';
 import type { SecretMask } from './secret-mask.js';
 
@@ -112,9 +117,7 @@ export function guardClient(client: SendingClient, options: GuardOptions): Reque
         throw misplaced;
       }
       const answer = await sendJudged(new URL(url), request, {
-        judge: (address, judged) => {
-          judge(address, judged, client.baseURL, options);
-        },
+        judge: (address, judged) => judge(address, judged, client.baseURL, options),
         send: async (address, judged) => {
           try {
             const received = await send(address, judged, milliseconds, controller);
@@ -189,7 +192,7 @@ function isTokenRequest({ method, path, body }: RequestSource): boolean {
 /** How a request is judged and sent. */
 interface Sender {
   /** Throws when the request may not be sent. */
-  judge: (address: URL, request: RequestInit) => void;
+  judge: (address: URL, request: RequestInit) => Promise<void>;
   send: (address: string, request: RequestInit) => Promise<Response>;
 }
 
@@ -198,7 +201,7 @@ async function sendJudged(firstAddress: URL, firstRequest: RequestInit, sender: 
   let address = firstAddress;
   let request = firstRequest;
   for (let redirects = 0; ; redirects += 1) {
-    sender.judge(address, request);
+    await sender.judge(address, request);
     const answer = await sender.send(address.href, { ...request, redirect: 'manual' });
     const location = answer.headers.get('location');
     if (location === null || !redirectStatuses.has(answer.status)) {
@@ -219,7 +222,12 @@ function toPolicyRefusal(path: string): RequestRefusal {
 }
 
 /** Refuses a request that the policy does not allow, or that a server could take for another one. */
-function judge(address: URL, request: RequestInit, baseUrl: string, options: GuardOptions): void {
+async function judge(
+  address: URL,
+  request: RequestInit,
+  baseUrl: string,
+  options: GuardOptions,
+): Promise<void> {
   const base = new URL(baseUrl);
   const basePath = base.pathname.replace(/\/+$/, '');
   if (address.origin !== base.origin || !address.pathname.startsWith(`${basePath}/`)) {
@@ -233,7 +241,11 @@ function judge(address: URL, request: RequestInit, baseUrl: string, options: Gua
     throw toPolicyRefusal(path);
   }
   const headers = new Headers(request.headers);
-  const fields = [...address.searchParams.keys(), ...listFormFields(request.body, headers)];
+  const formNames = await readFormNames(request.body, httpMethod, headers);
+  if (formNames === undefined) {
+    throw new RequestRefusal('The form of this request cannot be read, so it is not sent.');
+  }
+  const fields = [...address.searchParams.keys(), ...formNames];
   const headerNames = [...headers.keys()].map((name) => name.replaceAll('_', '-'));
   if (
     fields.some((name) => methodFieldPattern.test(name)) ||
@@ -258,15 +270,6 @@ function addSecrets(headers: Headers, { mask, credentialHeaders }: GuardOptions)
       mask.add(value.replace(/^\S+ +/, ''));
     }
   }
-}
-
-/** Lists the names in a body that is a form. */
-function listFormFields(body: unknown, headers: Headers): string[] {
-  if (body instanceof FormData || body instanceof URLSearchParams) {
-    return [...body.keys()];
-  }
-  const isForm = headers.get('content-type')?.includes('application/x-www-form-urlencoded') === true;
-  return isForm && typeof body === 'string' ? [...new URLSearchParams(body).keys()] : [];
 }
 
 /** Gives the request that follows a redirect, as a browser makes it. */

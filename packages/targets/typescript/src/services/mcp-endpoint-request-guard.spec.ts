@@ -184,6 +184,16 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
       '/pets',
       { method: 'post', body: new URLSearchParams('_method=delete') },
     ],
+    [
+      'another method in a form without a type',
+      '/pets',
+      { method: 'post', body: '_method=delete' },
+    ],
+    [
+      'a form that cannot be read',
+      '/pets',
+      { method: 'post', body: 'a', headers: { 'content-type': 'multipart/form-data' } },
+    ],
   ])('refuses %s, and sends nothing', async (_what, path, init) => {
     expect(await send(path, init)).toEqual(refused);
     expect(fetchMock).not.toHaveBeenCalled();

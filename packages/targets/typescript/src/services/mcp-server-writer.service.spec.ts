@@ -111,6 +111,7 @@ describe('McpServerWriterService', () => {
       'packages/mcp-server/src/endpoint-tools-handler.ts',
       'packages/mcp-server/src/endpoint-tools.ts',
       'packages/mcp-server/src/gate-fetch.ts',
+      'packages/mcp-server/src/gate-forms.ts',
       'packages/mcp-server/src/http-guard.ts',
       'packages/mcp-server/src/http-limits.ts',
       'packages/mcp-server/src/http-listener.ts',

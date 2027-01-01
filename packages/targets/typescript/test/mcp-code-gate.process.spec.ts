@@ -1,6 +1,7 @@
 import { request as sendRequest, type OutgoingHttpHeaders } from 'node:http';
 import { connect } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+import { gzipSync } from 'node:zlib';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,6 +84,89 @@ function sendRaw(text: string): Promise<string> {
       resolve(answer);
     });
     socket.on('error', reject);
+  });
+}
+
+const formType = 'application/x-www-form-urlencoded';
+const multipartType = 'multipart/form-data; boundary=edge';
+
+/** Writes a form with one field as multipart. */
+const toMultipart = (name: string, value: string): string =>
+  `--edge\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n--edge--\r\n`;
+
+/** The tests of the forms that code sends, which can hold a field that chooses another method. */
+function describeForms(): void {
+  describe('a form', () => {
+    it.each<[string, OutgoingHttpHeaders, string | Buffer, RegExp]>([
+      [
+        'chooses another method',
+        { 'Content-Type': formType },
+        'name=Rex&_method=DELETE',
+        /another HTTP method/u,
+      ],
+      [
+        'chooses one in several parts',
+        { 'Content-Type': multipartType },
+        toMultipart('_method', 'DELETE'),
+        /another HTTP method/u,
+      ],
+      ['chooses one and has no type', {}, '_method=DELETE', /another HTTP method/u],
+      [
+        'is compressed',
+        { 'Content-Type': formType, 'Content-Encoding': 'gzip' },
+        gzipSync('name=Rex'),
+        /cannot be read/u,
+      ],
+      ['is broken', { 'Content-Type': multipartType }, 'name=Rex', /cannot be read/u],
+      [
+        'is too long',
+        { 'Content-Type': formType },
+        `name=${'x'.repeat(8 * 1024 * 1024)}`,
+        /larger than 8 MB/u,
+      ],
+    ])('refuses a form that %s', async (_what, headers, form, reason) => {
+      const { status, body } = await send('POST', '/pets', { headers, body: form });
+
+      expect(status).toBe(403);
+      expect(body).toMatch(reason);
+      expect(petstore.calls).toEqual([]);
+    });
+
+    it.each<[string, OutgoingHttpHeaders, string]>([
+      ['a form', { 'Content-Type': formType }, 'name=R%65x+%C3%A9&&tag=&method=a'],
+      [
+        'a form in several parts',
+        { 'Content-Type': multipartType },
+        toMultipart('photo', '_method'),
+      ],
+      ['a chunked form', { 'Content-Type': formType, 'Transfer-Encoding': 'chunked' }, 'name=Rex'],
+      ['an empty form', { 'Content-Type': formType }, ''],
+      ['JSON', { 'Content-Type': 'application/json' }, '{"name":"Rex"}'],
+    ])('sends %s on unchanged', async (_what, headers, text) => {
+      expect((await send('POST', '/pets', { headers, body: text })).status).toBe(200);
+      expect(petstore.calls[0]?.body.toString()).toBe(text);
+      expect(petstore.calls[0]?.headers['content-type']).toBe(headers['Content-Type']);
+    });
+
+    it('holds only so much of forms at once, and has room again when they are sent', async () => {
+      const headers = { 'Content-Type': formType };
+      const body = `name=${'x'.repeat(7 * 1024 * 1024)}`;
+      const held = Promise.withResolvers<undefined>();
+      petstore.answer = (response): void => {
+        void held.promise.then(() => response.end('{}'));
+      };
+      const first = Array.from({ length: 4 }, () => send('POST', '/pets', { headers, body }));
+      await vi.waitFor(() => {
+        expect(petstore.calls).toHaveLength(4);
+      }, 20_000);
+      const refused = await send('POST', '/pets', { headers, body });
+      held.resolve(undefined);
+
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatch(/fewer at once/u);
+      expect((await Promise.all(first)).map(({ status }) => status)).toEqual([200, 200, 200, 200]);
+      expect((await send('POST', '/pets', { headers, body })).status).toBe(200);
+    });
   });
 }
 
@@ -221,6 +305,8 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
       await restricted.close();
     }
   });
+
+  describeForms();
 
   it('refuses a gate route to an unmodelled host', async () => {
     const { status, body } = await send('GET', '/__host/evil.example/v1/pets');
