@@ -84,8 +84,11 @@ generic seam; reuse; the standard tool; least brain work). The maintainer may ov
      --allow-net=127.0.0.1:<gate port> --allow-env=<SDK env names> --v8-flags=--max-old-space-size=512`. Network
      reaches only D195's host-side gate; the child's environment holds no secret (D195), so `--allow-env` lets the
      SDK read its non-secret settings and nothing else.
-  4. **Limits:** 300 s wall clock (E-31's stated limit), 100 000 characters of result (E-17), 512 MB heap (the type
+  4. **Limits:** 300 s wall clock (E-31's stated limit), 100 000 characters of result (E-17), 512 MB of JavaScript heap (the type
      check loads the SDK's declarations; the monitor's 128 MB is for small scripts, `script-sandbox.constant.ts:7`).
+     The heap is not the whole memory: buffers and workers have their own. So the server reads the memory of the process
+     from outside, four times a second, and stops it above 1 GB; code gets no start before the first reading. It is not
+     exact, as the process can pass the limit between two readings. The gate ends each request after 30 s, its answer included.
   5. **Spawn seam:** `src/code-tool-runner.ts` takes its `spawn` function as a parameter, so tests count spawns.
 - **Why.** Native Windows support with the transport stainlex already proves on Windows (the monitor's Deno specs);
   one Deno version across M8, M9 and the monitor; no socket. Each pin already spawns and kills a worker per call
@@ -126,7 +129,9 @@ generic seam; reuse; the standard tool; least brain work). The maintainer may ov
   the permitted set (raw `client.get(path)` calls that match no method are refused whenever permissions are
   restricted), injects the credentials from the server's own client, and forwards to the real host. Credentials never
   enter the sandbox. The pre-check and its message stay for parity. `execute` gets `readOnlyHint: true` only when the
-  permitted set is GET-only, which the gate now makes true.
+  permitted set is GET-only, which the gate now makes true
+  for an API whose GET requests change nothing. The gate judges the method that is sent. It refuses the names by which an
+  API may take another one in a header, the query or a form; an API with a way of its own to choose a method is not covered.
 - **Why.** The proxy trap was bypassable: the SDK exposes raw verbs (`packages/targets/typescript/runtime/src/client-base.ts:626-642`),
   and with the key in the sandbox, injected code could `fetch` the host directly or leak the key through API data.
   Cloudflare's Code Mode keeps keys with the supervisor. The gate also settles which hosts may be reached (M-4).
@@ -206,7 +211,7 @@ generic seam; reuse; the standard tool; least brain work). The maintainer may ov
 | M-3 | **One Deno pin**, `denoPins` 2.9.8, read by the optional dependency, the floor check and the Docker template | D192 | A Deno bump re-seeds once for all three users |
 | M-4 | **Hosts**: the model's environment hosts plus per-operation server hosts, reached only through the gate | D195 | An unmodelled host fails with a gate error naming it |
 | M-5 | `intent` keeps its name; its description becomes "The task you are trying to perform." | Stainlex sends it nowhere, so "used for improving the service" would be false (deliberate divergence from E-10) | One string |
-| M-6 | Heap cap 512 MB, named test `it('stops a run at the heap limit')` | D192 | One constant |
+| M-6 | JavaScript heap cap 512 MB, and 1 GB for the process, watched from outside; named test `it('stops a run at the heap limit')` | D192 | One constant |
 | M-7 | The Node HTTP server stays stateless per request (a new server per POST, E-2), so replicas scale; OAuth state lives only in the Worker's KV | D196 | README states session ids are log correlation only |
 
 ---
