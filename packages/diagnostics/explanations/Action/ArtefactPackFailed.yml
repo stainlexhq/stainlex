@@ -30,8 +30,7 @@ example:
         requires = ["hatchling==0.0.99"]
         build-backend = "hatchling.build"
   message: >-
-    The python artefact could not be packed: build --out-dir stainlex-preview/artefacts/python
-    stainlex-preview/sdk/python failed (exit 2).
+    The python artefact could not be packed: build --out-dir … failed (exit 2).
   fixed:
     files:
       pyproject.toml: |

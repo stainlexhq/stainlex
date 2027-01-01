@@ -243,7 +243,10 @@ describe('the Python cell', () => {
 
     expect(outcome.artefact).toBeNull();
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/ArtefactPackFailed']);
-    expect(outcome.diagnostics[0]?.message).toContain('hatchling');
+    const message = outcome.diagnostics[0]?.message;
+    expect(message).toContain('The python artefact could not be packed: build --out-dir ');
+    expect(message).toContain(' failed (exit 2).');
+    expect(message).toContain('hatchling');
   });
 });
 
