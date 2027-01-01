@@ -63,8 +63,8 @@ export class InstatusWorld {
       const isMaintenance = instatus.account.maintenances.some(
         ({ id }) => path === `/${id as string}`,
       );
-      if (path === instatusPublicListPath && this.answerPublicList !== null) {
-        return this.answerPublicList(path);
+      if (path === instatusPublicListPath) {
+        return (this.answerPublicList ?? createPublicPageRule(instatus.account))(path);
       }
       if (path === instatusSummaryPath) return this.answerSummary(path);
       return (isMaintenance ? this.answerMaintenancePage : this.answerIncidentPage)(path);

@@ -25,6 +25,9 @@ Ask your user for these. Do not look for a way around them.
   its headers. Before that nobody gets a status update by email.
 - **Moving from Atlassian Statuspage.** It needs a key that opens a whole account there, and it brings people's addresses over.
   Give your user [the steps](../cli/quickstarts/migrate-from-statuspage.md), and never ask for that key.
+- **Moving from Instatus.** The same holds: the key reads what the public page does not show, and people's addresses come over.
+  Give your user [the steps](../cli/quickstarts/migrate-from-instatus.md), and never ask for that key. Whether subscribers are kept
+  or asked first is for your user to decide, never for you.
 - **Going back to a backup.** `status restore` replaces the database, and an owner has to look at the page after it. Until
   then no key works: every call gets a 403 that says so. Wait for your user.
 
@@ -332,7 +335,7 @@ admin is down, use `docker compose run --rm status doctor --format json`.
 | `stainlex status preview --out <folder>` | writes the whole page to a folder, and publishes nothing |
 | `stainlex status backup` | makes a backup now; do it before you change something on the server |
 | `stainlex status export` | prints everything as JSON, with the names and addresses of the team and of the subscribers |
-| `stainlex status restore`, `stainlex status sign-in-link`, `stainlex status subscribers`, `stainlex status import statuspage` | for your user, not for you: the last two bring in, print and delete personal data |
+| `stainlex status restore`, `stainlex status sign-in-link`, `stainlex status subscribers`, `stainlex status import statuspage`, `stainlex status import instatus` | for your user, not for you: the last three bring in, print and delete personal data |
 
 The server publishes every change by itself, so you need no command for that. Never delete the volume `status-state`: the
 database is in it. Backups, upgrades and going back are in [Look after your status page](../cli/guides/status-page-care.md). Every flag is in the [CLI reference](../cli/commands/status.md).
@@ -373,7 +376,7 @@ switches off its own part and nothing else.
 | `Status/MailLimitLow` | One update goes to more people than `email.perDay`. Your user asks the provider for a higher limit. |
 | `Status/SenderNotVerified` | The domain of `email.from` has no SPF or DMARC record, or no test email has passed. Your user follows [status updates by email](../cli/guides/status-page-email.md). |
 | `Status/LinkedPageUnreadable` | A page on the status hub has given no state for 30 minutes. Look at its address, or remove it with `stainlex status hub remove`. |
-| `Status/ImportIncomplete` | In the report of an import: this stays at Statuspage. The text says what to do. |
+| `Status/ImportIncomplete` | In the report of an import: this stays at the old service, Statuspage or Instatus. The text says what to do. |
 | `Status/NotYetHonoured` | In the report of an import: this waits for a later release. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
 | `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |

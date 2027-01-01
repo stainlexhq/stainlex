@@ -71,7 +71,7 @@ agents:
 
 ## 13. Import from Statuspage
 
-The steps for a person are on [the move](../../04-migration/from-atlassian-statuspage-v1.md). How it works:
+The steps for a person are on [the move](../../04-migration/from-atlassian-statuspage-v1.md). [From Instatus](f50-status-page-instatus-import-v1.md) a second reader does the same. How it works:
 
 - **One job in the admin,** started from the screen or by the host command. The Statuspage key is used in memory and never stored.
 - **It reads first, into a staging table,** at one request a second, their limit. It can stop and continue. 25,000 subscribers take about four minutes, 50

@@ -27,10 +27,14 @@ This page is for the owner of a status page. It helps you to answer when a subsc
 | A sign-up that nobody confirmed | The same | 7 days |
 | An address that refuses email, with what its mail server said | The same | 90 days |
 | Phone numbers and webhook addresses that an import brought | The same. Nothing is sent there yet | Until you delete them |
-| What an import has read at Statuspage | The same | Until the import ends, 7 days at most |
-| Of somebody who left or was deleted: a code made from the address | The database, and the folder `leaves` in the store of your backups | For good. It keeps old lists and old backups from bringing them back |
+| What an import has read at Statuspage or Instatus | The same | Until the import ends, 7 days at most |
+| Of somebody who left, was deleted, or was taken out by an import: a code made from the address | The database, and the folder `leaves` in the store of your backups | For good. It keeps old lists and old backups from bringing them back |
 
 There is no name, no password, and no record of who opened an email or clicked in it. The emails load your logo from your page, so the log of your CDN can show that somebody opened one. The network address of somebody who signs up is not kept with them.
+
+**What an import keeps of somebody from Instatus:** the address or number, what they chose, and which page there they came from. Instatus does not say when or how they agreed, so the proof has only the day of the reading and, if so, that your team chose to keep them. The names and addresses of your team there are not kept.
+
+**A later import takes out whoever is missing at Instatus,** and keeps only the code. [When it does, and when a doubt keeps everybody](../quickstarts/migrate-from-instatus.md#who-is-taken-out-later).
 
 The code is a keyed hash. Nobody can read the address from it. Whoever has your database and an address can work out whether the two belong together, so treat the code as personal data too.
 
@@ -116,7 +120,7 @@ Put these into your own words. Leave out what is not so for you.
 - Who has it: your host, your store for the backups, and your email provider, each by name.
 - How long: until the person leaves, and in backups for up to 14 days more. After that only a code made from the address, so that they are not written to again.
 - How to leave, and how to see or delete the data: by the link in each email, or by writing to you.
-- If the list came from Atlassian Statuspage: that you moved it, and when.
+- If the list came from Atlassian Statuspage or Instatus: that you moved it, and when.
 
 Many laws ask for a contract with each company that handles the data for you. Your email provider and your host usually have one ready.
 
@@ -125,6 +129,8 @@ Many laws ask for a contract with each company that handles the data for you. Yo
 - **That a backup forgets somebody at once.** It takes up to 14 days.
 - **That nobody can get in.** No outside person has looked yet.
 - **That a list from before 29 February 2024 has only people who said yes,** if it came from Statuspage and your team added people there. The import [asks you about them](../quickstarts/migrate-from-statuspage.md#the-one-question).
+- **That everybody from Instatus said yes.** A team can add people there without asking them, and Instatus does not say who was. The import [asks you about all of them](../quickstarts/migrate-from-instatus.md#the-one-question).
+- **That nobody from Instatus had left before your first import.** Instatus does not say who has left. If somebody writes to you about it, delete them here.
 
 ## See also
 

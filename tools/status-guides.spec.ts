@@ -13,6 +13,7 @@ const pages = [
     .map((name) => `${guideFolder}/${name}`),
   'docs/cli/quickstarts/status-page.md',
   'docs/cli/quickstarts/migrate-from-statuspage.md',
+  'docs/cli/quickstarts/migrate-from-instatus.md',
   'docs/agents/status.md',
 ];
 

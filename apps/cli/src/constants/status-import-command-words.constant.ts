@@ -21,7 +21,7 @@ export const statusImportCommandWords: Readonly<
   instatus: {
     summary: 'Import your page from Instatus.',
     description:
-      'Import your page from Instatus: its settings, components, uptime, incidents, planned downtime, templates and confirmed subscribers. The API key comes from the variable INSTATUS_API_KEY, and needs the role Member to read the subscribers. Nobody is sent anything. Run it again to bring over what is new: what you changed here stays.',
+      'Import your page from Instatus: its settings, components, uptime, incidents, planned downtime, templates and confirmed subscribers. The API key comes from the variable INSTATUS_API_KEY, and needs more than the role Editor to read the subscribers. Nobody is sent anything. Run it again to bring over what is new: what you changed here stays.',
     oldSubscribers: 'what to do with the people of the old page, who may never have been asked',
     start:
       'Reading your page at Instatus, about one question in three seconds. You can stop this: the next run goes on from there.',

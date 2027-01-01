@@ -94,7 +94,7 @@ If you use [`teamAlerts`](status-page-hosting.md#hear-of-trouble-yourself) by em
 3. **Changes** what they get, sees what you keep about them, or downloads it. Each email has a link for that.
 4. **Leaves,** with one click in the mail program, or with the link in each email. That deletes the address at once. Only a code made from it stays, so that no old list brings the person back. They can sign up again themselves.
 
-You can also [bring a list](../commands/status-subscribers-import.md), [move from Statuspage](../quickstarts/migrate-from-statuspage.md), or add people [by the API](status-page-api.md), which asks each of them to confirm.
+You can also [bring a list](../commands/status-subscribers-import.md), move from [Statuspage](../quickstarts/migrate-from-statuspage.md) or [Instatus](../quickstarts/migrate-from-instatus.md), or add people [by the API](status-page-api.md), which asks each of them to confirm.
 
 ## 6. Who is told what
 

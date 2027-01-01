@@ -323,6 +323,16 @@ exports[`stainlex status import statuspage (F50, task 1808) > says word for word
       "unnamedCount": 0
     },
     {
+      "subject": "unusableIds",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 things with an id that cannot be used",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
       "subject": "subscribeAgain",
       "outcome": "left",
       "code": null,
@@ -783,6 +793,16 @@ exports[`stainlex status import statuspage (F50, task 1808) > says word for word
       "code": null,
       "count": 0,
       "title": "0 incidents without an update",
+      "text": "",
+      "names": [],
+      "unnamedCount": 0
+    },
+    {
+      "subject": "unusableIds",
+      "outcome": "left",
+      "code": null,
+      "count": 0,
+      "title": "0 things with an id that cannot be used",
       "text": "",
       "names": [],
       "unnamedCount": 0

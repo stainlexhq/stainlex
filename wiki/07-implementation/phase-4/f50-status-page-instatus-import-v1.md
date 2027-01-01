@@ -284,6 +284,9 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
   release, [part 3 §13][d3]; texts for the website.
 - **Failing tests first.** `it('runs every command of the guide')`, beside `test/e2e/f50-guides-statuspage.e2e.spec.ts`.
 
+- **Written 2026-12-31:** the guide [Move from Instatus](../../../docs/cli/quickstarts/migrate-from-instatus.md), the lines in the other guides, and [raw 22](../../99-method/raw/22-instatus-import-answers-3.md).
+  Not yet: `it('runs every command of the guide')`, and the texts for the website. `docs/cli/whats-new-next.md` gets the number of the release as its name once there is one.
+
 ### Task 1912: the real import (S, gate)
 - **Goal.** What only a real account proves (§7). **Depends on.** 1905, 1911, and a clear review of 1906 to 1910.
 - **Done when.** Every figure of uptime equals Instatus's own to its last digit or has a named reason (since 2026-12-31: the staged outages, counted by the rule of [raw 21 §7][r21], must give it exactly); a private incident stayed behind; a second run was right; nobody got an email. The key is revoked.

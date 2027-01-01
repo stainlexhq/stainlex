@@ -86,11 +86,17 @@ beforeEach(async () => {
   await use((database) => new SchemaStepService(database, clock).applyPendingSteps());
   instatus = await InstatusStandIn.start(readLocalAccount(), () => clock.now().getTime());
   const publicPage = new FakeGuardedFetch();
-  publicPage.rules.set(publicHost, createPublicPageRule(instatus.account));
-  vi.spyOn(NodeGuardedFetchService.prototype, 'fetch').mockImplementation((request) =>
-    publicPage.fetch(request),
-  );
-  // Waiting from one question to the next takes no time here.
+  const answerPublicPage = createPublicPageRule(instatus.account);
+  publicPage.rules.set(publicHost, (path) => {
+    const answer = answerPublicPage(path);
+    // A failure would be repeated after ten real seconds.
+    return typeof answer === 'object' && answer.status === 500 ? { status: 404 } : answer;
+  });
+  // Waiting from one question to the next takes no time here, whoever is asked.
+  vi.spyOn(NodeGuardedFetchService.prototype, 'fetch').mockImplementation((request) => {
+    clock.advance(3_100);
+    return publicPage.fetch(request);
+  });
   instatus.onRequest = (): void => clock.advance(3_100);
   vi.stubEnv('INSTATUS_API_KEY', instatusStandInKey);
   vi.stubGlobal('fetch', (address: string, options: RequestInit) => {
@@ -169,9 +175,9 @@ describe('stainlex status import instatus (F50, task 1910)', () => {
       ...(['instatus', '--old-subscribers', 'ask', '--format', 'json'] as const),
     );
     expect(JSON.parse(json)).not.toHaveProperty('subscribers');
-    expect(await read('SELECT id, state FROM subscriber')).toEqual([
-      { id: 'ada', state: 'unconfirmed' },
-    ]);
+    expect(
+      await read("SELECT replace(address, '@example.com', '') AS id, state FROM subscriber"),
+    ).toEqual([{ id: 'ada', state: 'unconfirmed' }]);
   }, 60_000);
 
   it('says what is wrong with the key, and never repeats it', async () => {

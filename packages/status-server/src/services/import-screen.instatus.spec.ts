@@ -100,7 +100,9 @@ describe('the screen of an import from Instatus (F50, task 1910)', () => {
     expect(preview).toContain('Keep them');
     expect(preview).toContain('Ask them first');
     const listPeople = (): Promise<object[]> =>
-      screens.query<object>('SELECT id, state FROM subscriber ORDER BY id');
+      screens.query<object>(
+        "SELECT replace(address, '@example.com', '') AS id, state FROM subscriber ORDER BY 1",
+      );
     expect(await listPeople()).toEqual([
       { id: 'ada', state: 'active' },
       { id: 'bob', state: 'active' },
