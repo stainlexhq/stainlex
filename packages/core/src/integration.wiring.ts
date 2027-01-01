@@ -4,6 +4,7 @@ import {
   ReleaseManifestService,
 } from '@stainlex/release';
 import {
+  ConfigBranchResolutionService,
   ConfigBranchService,
   ConflictResolutionService,
   ConflictReviewService,
@@ -87,11 +88,13 @@ export function createIntegrationService(wiring: IIntegrationWiring): Integratio
       new UserScaffoldService(gitRepositoryService),
       new ScaffoldReportService(),
     ),
-    createIntegrationChainService: (reviewHost?: IReviewRequestHost) =>
-      new IntegrationChainService(
-        createChainParts(reviewHost ?? localReviewHost),
-        conflictResolution,
-      ),
+    createIntegrationChainService: (reviewHost?: IReviewRequestHost): IntegrationChainService => {
+      const chainParts = createChainParts(reviewHost ?? localReviewHost);
+      return new IntegrationChainService(
+        chainParts,
+        new ConfigBranchResolutionService(chainParts, conflictResolution),
+      );
+    },
     configBranchService: new ConfigBranchService(
       createChainParts(localReviewHost),
       conflictResolution,

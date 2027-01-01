@@ -18,13 +18,21 @@ const fixtureDirectory = fileURLToPath(
   new URL('../../../../test/fixtures/acme/m0/', import.meta.url),
 );
 
+/** The ten spec variants: `04` adds fields to `Account`, `05` also rewords its `nickname` doc. */
+const variantsDirectory = fileURLToPath(
+  new URL('../../../../test/fixtures/repo/spec-variants/', import.meta.url),
+);
+
+/** The generated file that declares `Account`. */
+const accountsPath = 'src/resources/accounts.ts';
+
 /**
  * Core's `mergedConfigBranch` (F37 and F40, the config branch's merge into its parent, as the
  * action's `merge` mode passes `merge_branch`) through the real pipeline: the acme fixture, whose
  * TypeScript output path is a local clone of a local bare repository named `acme/acme-sdk.git`, as
  * in `build-integrate.acceptance.spec.ts`. Config branch `feature-x` is built through the CLI, given
  * a custom file, and merged into `next` by a pushing build, whose copy the production `tsc` vets.
- * Each test runs two integrating builds, so the limit is raised.
+ * Each test runs two integrating builds or more, so the limit is raised.
  */
 describe(
   'build --integrate with mergedConfigBranch: a config branch merged into next after the integration',
@@ -59,12 +67,12 @@ describe(
     }
 
     /**
-     * Builds config branch feature-x through the CLI, then commits a custom file on feature-x.
+     * Builds config branch feature-x through the CLI.
      *
-     * @param content - the custom file's content.
+     * @returns the exit code.
      */
-    async function buildFeatureWithCustomFile(content: string): Promise<void> {
-      const exitCode = await new CliProgramService(
+    function buildFeature(): Promise<ExitCode> {
+      return new CliProgramService(
         () =>
           createStainlexCore({
             clock: { now: () => new Date(0) },
@@ -85,7 +93,15 @@ describe(
         ],
         workspace,
       );
-      expect(exitCode).toBe(ExitCode.success);
+    }
+
+    /**
+     * Builds config branch feature-x through the CLI, then commits a custom file on feature-x.
+     *
+     * @param content - the custom file's content.
+     */
+    async function buildFeatureWithCustomFile(content: string): Promise<void> {
+      expect(await buildFeature()).toBe(ExitCode.success);
       git(clone, ['checkout', '--quiet', 'feature-x']);
       mkdirSync(join(clone, 'src', 'lib'), { recursive: true });
       writeFileSync(join(clone, 'src', 'lib', 'feature.ts'), content);
@@ -95,12 +111,39 @@ describe(
     }
 
     /**
-     * Runs `build --integrate --push` through core, merging feature-x, as the action's merge mode
-     * does.
+     * Edits the generated accounts file on a branch of the clone, then returns to `main`.
      *
+     * @param branch - the branch.
+     * @param before - what runs on the branch first, in order.
+     * @param edit - makes the new text from the old one.
+     * @param message - the commit message.
+     */
+    function editAccounts(
+      branch: string,
+      before: ReadonlyArray<readonly string[]>,
+      edit: (text: string) => string,
+      message: string,
+    ): void {
+      git(clone, ['checkout', '--quiet', branch]);
+      for (const gitArguments of before) {
+        git(clone, gitArguments);
+      }
+      const text = readFileSync(join(clone, accountsPath), 'utf8');
+      expect(edit(text)).not.toBe(text);
+      writeFileSync(join(clone, accountsPath), edit(text));
+      git(clone, ['add', accountsPath]);
+      git(clone, ['commit', '--quiet', '-m', message]);
+      git(clone, ['checkout', '--quiet', 'main']);
+    }
+
+    /**
+     * Runs `build --integrate --push` through core, as the action does.
+     *
+     * @param mergedConfigBranch - the config branch its `merge` mode merges: feature-x by default,
+     *   `null` for a build that merges none.
      * @returns the build's outcome.
      */
-    function buildMergingFeature(): Promise<IBuildOutcome> {
+    function buildMerging(mergedConfigBranch: string | null = 'feature-x'): Promise<IBuildOutcome> {
       return createStainlexCore({
         clock: { now: () => new Date(0) },
         random: { nextFloat: () => 0.5 },
@@ -115,7 +158,7 @@ describe(
         isIntegrating: true,
         isPushing: true,
         isResuming: false,
-        mergedConfigBranch: 'feature-x',
+        mergedConfigBranch: mergedConfigBranch ?? undefined,
       });
     }
 
@@ -158,7 +201,7 @@ describe(
     it("copies feature-x's custom code onto next once it passes the type check, and pushes next", async () => {
       await buildFeatureWithCustomFile('export const feature = 1;\n');
 
-      const outcome = await buildMergingFeature();
+      const outcome = await buildMerging();
 
       expect(outcome.error).toBeNull();
       expect(git(clone, ['show', 'next:src/lib/feature.ts'])).toBe('export const feature = 1;');
@@ -173,10 +216,41 @@ describe(
       expect(git(remote, ['rev-parse', 'next'])).toBe(git(clone, ['rev-parse', 'next']));
     });
 
+    it('f37-acceptance-4: a conflict resolved on feature-x opens no review in the build that merges feature-x', async () => {
+      const customDoc = 'The nickname, as the dashboard shows it.';
+      const useSpec = (variant: string): void => {
+        cpSync(join(variantsDirectory, `openapi-${variant}.yml`), join(workspace, 'openapi.yml'));
+      };
+      useSpec('04');
+      expect((await buildMerging(null)).error).toBeNull();
+      editAccounts('next', [], (text) => text.replace('The nickname.', customDoc), 'custom doc');
+      useSpec('05');
+      expect(await buildFeature()).toBe(ExitCode.failed);
+      const generatedCommit = git(clone, ['rev-parse', 'codegen/feature-x']);
+      editAccounts(
+        'integrated/feature-x',
+        [['cherry-pick', '--no-commit', '--strategy-option=theirs', generatedCommit]],
+        (text) => text.replace("The account's nickname.", customDoc),
+        `resolve\n\nStainlex-Generated-Commit: ${generatedCommit}`,
+      );
+      expect(await buildFeature()).toBe(ExitCode.success);
+
+      const outcome = await buildMerging();
+
+      expect(outcome.error).toBeNull();
+      const codes = outcome.diagnostics.map(({ code }) => code);
+      expect(codes).toContain('Repo/ResolutionReplayed');
+      expect(codes).not.toContain('Repo/ConflictPrOpened');
+      const accounts = git(clone, ['show', `next:${accountsPath}`]);
+      expect(accounts).toContain(customDoc);
+      expect(accounts).toContain('field_05');
+      expect(git(remote, ['rev-parse', 'next'])).toBe(git(clone, ['rev-parse', 'next']));
+    });
+
     it('refuses a copy that fails the type check with configBranchConflict: next keeps the integration only, and no review opens (ON-61)', async () => {
       await buildFeatureWithCustomFile("export const feature: number = 'one';\n");
 
-      const outcome = await buildMergingFeature();
+      const outcome = await buildMerging();
 
       expect(outcome.error?.code).toBe('configBranchConflict');
       expect(outcome.error?.message).toContain(

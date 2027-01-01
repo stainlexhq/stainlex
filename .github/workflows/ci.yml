@@ -216,8 +216,10 @@ jobs:
   #      which builds them too; they run offline from the seeded wheelhouse, Go module
   #      cache and reference cache and need uv, Python and Go on the runner (D97, D103).
   #   5. `go-checks`: the Go vet, build and gofmt gate and the Go 1.22.12 conformance matrix (M5b task 468),
-  #      and the CLI of three real specs, built, tested and regenerated (M10 tasks 825 and 835). It needs Go alone
-  #      and runs over 13 minutes beside the other Go files, so it has its own shard and `timeoutMinutes`.
+  #      and the CLI of three real specs, built, tested and regenerated (M10 tasks 825 and 835). It runs over 13
+  #      minutes beside the other Go files, so it has its own shard and `timeoutMinutes`. Custom code through
+  #      regenerations of the TypeScript, Python and Go SDKs (F37 acceptance 1 to 5) runs here too, for the same
+  #      reason: `python-go` is the longest shard. It needs the Python wheelhouse and pyright beside Go.
   #   6. `release-tarball`: the packed CLI installed offline with npm from the release-install seed and run
   #      from its install (release 0.1, R3, task 1122); `release.yml` runs no CI of its own, so this shard is the only run
   #      of the packed CLI before the tag exists, on the PRs into `main`. Its Python and Go
@@ -245,7 +247,7 @@ jobs:
           - name: conformance
             files: m2a-conformance
           - name: rest
-            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37 m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
+            files: m0-walking-skeleton m1a-pipeline m1b-real-apis m2-readme-scaffolding m6-f41-breaking.e2e m6-action-preview-ts-pack m6-f39-publishing m6-f37-config-branch m6-f37-merge-costs m6-f38-release m6-f40-action m7-wire-header m13-monitor f48-acceptance f49-postman monitor-agent-guide monitor-off-production-cloud cli-closed-reader m20-docs-site-spike mcp-skeleton m20-docs-runtime m20-docs-pages m20-docs-scaffold m20-docs-site.e2e m20-docs-user-content m20-openapi-target m11-stainlex-mcp mcp-options mcp-docs-search mcp-server mcp-package mcp-http mcp-endpoint-tools mcp-worker mcp-conformance mcp-build-check
           - name: mcp-docker
             files: mcp-docker
           - name: python-go
@@ -254,7 +256,7 @@ jobs:
           - name: cli-conformance
             files: cli-conformance
           - name: go-checks
-            files: m5-go-checks m10-cli m10-f30
+            files: m5-go-checks m10-cli m10-f30 m6-f37-custom-code
             timeoutMinutes: 90
           - name: release-tarball
             files: release-tarball
@@ -383,7 +385,7 @@ jobs:
         if: matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks' || matrix.shard.name == 'cli-conformance' || matrix.shard.name == 'release-tarball'
         uses: ./.github/actions/setup-toolchains
         with:
-          python-wheelhouse: ${{ matrix.shard.name == 'python-go' || matrix.shard.name == 'release-tarball' }}
+          python-wheelhouse: ${{ matrix.shard.name == 'python-go' || matrix.shard.name == 'go-checks' || matrix.shard.name == 'release-tarball' }}
       - name: Check the toolchains
         if: matrix.shard.name == 'python-go'
         run: pnpm check:toolchains

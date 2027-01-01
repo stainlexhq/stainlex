@@ -1,12 +1,48 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 
+import {
+  CheckCommandRunnerService,
+  ChildProcessService,
+  EnvService,
+  ToolchainService,
+} from '@stainlex/core';
+import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
 import type {
   IIntegratedTreeCheck,
   IIntegratedTreeCheckOutcome,
   IIntegratedTreeCheckRequest,
 } from '@stainlex/repo';
+import { ModelNamingService } from '@stainlex/sdk-model';
+import { TargetWriterRegistryService } from '@stainlex/writer-kit';
 import ts from 'typescript';
+
+import { buildAcmeSdkModel } from '../../packages/core/src/services/acme-model.spec-support.js';
+import { IntegratedTreeCheckService } from '../../packages/core/src/services/integrated-tree-check.service.js';
+import { createTargetModules } from '../../packages/core/src/target-build.wiring.js';
+
+/** How long pyright or `go vet` may take on one tree. */
+const checkTimeoutMs = 120_000;
+
+/**
+ * Makes the type check `build --integrate` vets merged picks with (`tsc --noEmit`, pyright, `go vet`),
+ * bound to the acme SDK model, on the toolchains the environment names, offline.
+ *
+ * @returns the check, for a clone of any F37 language.
+ */
+export async function createF37TreeCheck(): Promise<IIntegratedTreeCheck> {
+  const { writers } = createTargetModules(new ModelNamingService());
+  const toolchain = new ToolchainService(new EnvService());
+  const runner = new CheckCommandRunnerService(
+    new TargetWriterRegistryService(writers),
+    new ChildProcessService(new EnvService(), checkTimeoutMs),
+    toolchain,
+    checkTimeoutMs,
+  );
+  return new IntegratedTreeCheckService(writers, runner, toolchain, {
+    ensurePyright: () => Promise.resolve(toolchain.resolvePinnedPyright() ?? ''),
+  }).bindModel(await buildAcmeSdkModel(), true, new DiagnosticCollector(diagnosticCatalogue));
+}
 
 /** The compiler options every F37 tree is checked with: strict, no emit, no ambient type packages. */
 const compilerOptions: ts.CompilerOptions = {
@@ -17,8 +53,9 @@ const compilerOptions: ts.CompilerOptions = {
 };
 
 /**
- * The F37 scenarios' type check (M6b task 570-V): every `.ts` file under a tree's `src`, compiled in
- * process with the TypeScript compiler, offline and deterministic.
+ * The type check of the F37 scenarios on small TypeScript trees that are no acme SDK (M6b task 570-V):
+ * every `.ts` file under a tree's `src`, compiled in process with the TypeScript compiler, offline
+ * and deterministic.
  *
  * @remarks
  * It stands in for core's `IntegratedTreeCheckService`, which builds the TypeScript writer's

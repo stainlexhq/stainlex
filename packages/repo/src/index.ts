@@ -86,6 +86,7 @@ export type { IMergeGrammar } from './ports/merge-grammar.port.js';
 export type { IReleaseHost } from './ports/release-host.port.js';
 export type { IReviewRequestHost } from './ports/review-request-host.port.js';
 export { AstMergeService } from './services/ast-merge.service.js';
+export { ConfigBranchResolutionService } from './services/config-branch-resolution.service.js';
 export { ConfigBranchService } from './services/config-branch.service.js';
 export { ConflictResolutionService } from './services/conflict-resolution.service.js';
 export { ConflictReviewService } from './services/conflict-review.service.js';
