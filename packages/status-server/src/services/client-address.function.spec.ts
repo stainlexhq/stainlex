@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { resolveClientAddress } from './client-address.function.js';
+import { countForwardedAddresses, resolveClientAddress } from './client-address.function.js';
 
 describe('resolveClientAddress (F50, task 1745)', () => {
   it('believes X-Forwarded-For for the trusted number of proxies only', () => {
@@ -14,6 +14,11 @@ describe('resolveClientAddress (F50, task 1745)', () => {
 
   it('takes the first entry when there are fewer entries than proxies', () => {
     expect(resolveClientAddress('10.0.0.2', '192.0.2.10', 3)).toBe('192.0.2.10');
+  });
+
+  it('counts the addresses that arrive', () => {
+    const headers = [null, '192.0.2.10', '203.0.113.66, 192.0.2.10'];
+    expect(headers.map(countForwardedAddresses)).toEqual([0, 1, 2]);
   });
 
   it('writes one address in one way, without a port', () => {

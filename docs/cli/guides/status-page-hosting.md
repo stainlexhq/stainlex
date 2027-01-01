@@ -128,8 +128,35 @@ Any small Linux server with Docker Compose 2.23.1 or newer will do. The admin ne
 
 - Point the admin's name at the server before you start. The proxy gets its certificate by itself, and for that ports 80 and 443 must be open to the internet. If the admin is behind a VPN, give the proxy [a certificate of your own](https://caddyserver.com/docs/caddyfile/directives/tls) in `compose.yml`.
 - Browsers keep a session only over `https`. The one exception is `localhost`, where Safari does not do it either.
-- If you put a CDN, an identity proxy or another proxy in front of the admin, raise `trustedProxies` in `status.yml` by one. It counts the proxies in front, and `status init` writes `1` for its own.
+- If you put a CDN, an identity proxy or another proxy in front of the one in `compose.yml`, [two settings change](#behind-a-cdn-or-another-proxy).
 - The database is in the volume `status-state` on this server. `docker compose down --volumes` deletes it.
+
+### Behind a CDN or another proxy
+
+The server limits how often one address can try to sign in or sign up. Behind proxies it reads the address in the header `X-Forwarded-For`. The proxy in `compose.yml` is Caddy, and Caddy [ignores that header when it comes in](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy#defaults), because anybody can write it. So behind a CDN everybody seems to have the address of the CDN, until you do both of these:
+
+1. In `compose.yml`, tell Caddy the addresses of your CDN with [`trusted_proxies`](https://caddyserver.com/docs/caddyfile/options#trusted-proxies). The lines stand first in the `content` of `caddyfile`, before the sites, and hold for all of them. `status init` writes them there as a comment:
+
+   ```text
+   {
+     servers {
+       trusted_proxies static 192.0.2.0/24 2001:db8::/32
+     }
+   }
+   ```
+
+   Put the ranges that your CDN publishes in place of these two: [Cloudflare](https://www.cloudflare.com/ips/), [CloudFront](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/LocationsOfEdgeServers.html). For a proxy of your own, its address. Look at the list again now and then, because it changes.
+
+2. In `status.yml`, raise `trustedProxies` by one. It counts the proxies in front, and `status init` writes `1` for its own.
+
+Then start both again, and let [`status doctor`](../commands/status-doctor.md) look. It warns when fewer addresses arrive than `trustedProxies` counts:
+
+```sh
+$ docker compose up -d --force-recreate proxy status
+$ docker compose exec status stainlex status doctor
+```
+
+**Never trust every address,** such as `0.0.0.0/0`. Then anybody can make up an address for each try, and no limit holds.
 
 [`status init`](../commands/status-init.md) writes the files, as the [quickstart](../quickstarts/status-page.md#put-it-online) shows.
 
@@ -223,7 +250,7 @@ https://status-mail.example.net {
 - **Keep `subscriberUrl` and its proxy lines, even when you switch email off.** The links in old emails lead there, and people must always be able to leave.
 - With each subscriber you keep when, where and to which words they agreed. No IP address is kept with them.
 - Nobody can use the form to flood strangers. One address gets at most one such mail in 10 minutes and three in 24 hours, and one network can send ten forms an hour. After 500 sign-ups in an hour the form pauses until the hour is over, and your team is told by its [alert channels](#hear-of-trouble-yourself).
-- **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network.
+- **Set `trustedProxies` to the number of proxies in front of the server.** With 0 behind a proxy, all readers share the ten forms of one network, and so they do [behind a CDN](#behind-a-cdn-or-another-proxy) that your own proxy does not know.
 - When the server is down, the form says so and names the RSS and Atom feeds, which need no server.
 
 ### Switch the emails on
