@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,7 +28,6 @@ describe('trying a call of the API in the admin (F50, task 1783)', options, () =
   let api: ApiCalls;
   let server: IRunningHttpServer;
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let address: string;
   const requests: Request[] = [];
 
@@ -48,7 +47,7 @@ describe('trying a call of the API in the admin (F50, task 1783)', options, () =
       },
     }).listen(0, '127.0.0.1');
     address = `http://localhost:${String(server.port)}`;
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-api-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-api-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     const [name = '', value = ''] = (await access.signIn('viewer')).split('=');
     await browser.send('Network.setCookie', {
@@ -60,7 +59,6 @@ describe('trying a call of the API in the admin (F50, task 1783)', options, () =
     await browser.close();
     await server.close();
     await api.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   /** Opens the call, on a page that nobody has used yet. */

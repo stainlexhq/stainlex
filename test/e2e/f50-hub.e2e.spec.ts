@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,20 +27,18 @@ const [troubledHost = '', stoppedHost = ''] = hosts;
 
 describe('a status hub from the paste to the reader (F50, task 1859)', options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let hub: HubStage;
 
   beforeAll(async () => {
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-hub-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-hub-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
   });
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {

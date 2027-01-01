@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,7 +23,6 @@ const readingLimits = { timeout: 180_000, interval: 1_000 };
 
 describe('the import from Statuspage in a browser (F50, task 1808)', options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let stage: ImportStage;
 
   /** Waits until the open screen says something, without loading it again. */
@@ -41,7 +40,7 @@ describe('the import from Statuspage in a browser (F50, task 1808)', options, ()
 
   beforeAll(async () => {
     if (browserPath === null) throw new Error('no Chrome or Edge on this machine');
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-import-browser-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-import-browser-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     stage = await ImportStage.open();
     await stage.signIn(browser);
@@ -50,7 +49,6 @@ describe('the import from Statuspage in a browser (F50, task 1808)', options, ()
   afterAll(async () => {
     await browser.close();
     await stage.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   it('imports, keeps an edit made here, and imports again', async () => {

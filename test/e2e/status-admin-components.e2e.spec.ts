@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -34,20 +34,18 @@ const keys = {
 
 describe("the components' screens in a browser (F50, task 1750)", options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let stage: StatusAdminStage;
 
   beforeAll(async () => {
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-admin-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-admin-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
   });
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {

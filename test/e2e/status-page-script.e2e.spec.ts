@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -139,7 +139,6 @@ function testLinkedStates(
 
 describe("the status page's script (F50, task 1737)", options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let script: IPageScript;
   let assets: IPageAssets;
   let stage: StatusPageStage;
@@ -153,13 +152,12 @@ describe("the status page's script (F50, task 1737)", options, () => {
     }
     script = await new PageScriptService().createPageScript();
     assets = await createStatusPageServices().assets.createAssets(createGoodDayModel().page);
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-page-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-page-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
   });
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {
