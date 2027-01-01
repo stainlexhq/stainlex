@@ -190,6 +190,15 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
       { method: 'post', body: '_method=delete' },
     ],
     [
+      'another method in JSON',
+      '/pets',
+      {
+        method: 'post',
+        body: '{"_method":"DELETE"}',
+        headers: { 'content-type': 'application/json' },
+      },
+    ],
+    [
       'a form that cannot be read',
       '/pets',
       { method: 'post', body: 'a', headers: { 'content-type': 'multipart/form-data' } },
@@ -197,6 +206,14 @@ describe('guardClient (F31, D199, M9 task 771)', () => {
   ])('refuses %s, and sends nothing', async (_what, path, init) => {
     expect(await send(path, init)).toEqual(refused);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends JSON with that name deeper inside', async () => {
+    const headers = { 'content-type': 'application/json' };
+    const body = '{"pet":{"_method":"a"}}';
+
+    expect(await send('/pets', { method: 'post', headers, body })).toEqual([200, undefined]);
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(body);
   });
 
   it('refuses an argument that leads out of its place in the path, with no permission set', async () => {

@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -180,6 +181,21 @@ function describeHttpCallerClient(): void {
         /needs apiKey.*[Ss]ign in again(?!.*(?:header|x-petstore|whoever))/u,
       );
     });
+  });
+}
+
+/** The test of an answer that the gate cuts off, when the code has its start already. */
+function describeCutAnswer(): void {
+  it('says that an answer was cut off, also when the code catches the error', async () => {
+    petstore.answer = (response): void => {
+      response.writeHead(200, { 'content-type': 'application/json', 'content-encoding': 'gzip' });
+      response.end(gzipSync(Buffer.alloc(65 * 1024 * 1024, ' ')));
+    };
+    const result = await execute(
+      `async function run(client) { return client.pets.list().then(() => 'read', () => 'caught'); }`,
+    );
+
+    expect(readText(result)).toMatch(/caught[^]*larger than 64 MB[^]*filter/u);
   });
 }
 
@@ -606,6 +622,7 @@ describe('the code tool (F31, M9 task 747)', { timeout: 120_000 }, () => {
       expect(readText(result)).toMatch(/wrote too much/u);
     });
 
+    describeCutAnswer();
     describeMemoryLimit();
 
     it('stops everything that was started when the call is cancelled', async () => {

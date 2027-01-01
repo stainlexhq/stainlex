@@ -137,7 +137,7 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   times a second and stops it above 1 GB, which is not exact; where it cannot read it, it runs no code.
 - **Permissions are enforced on requests (D195),** which replaces "static analysis" above. A gate outside the sandbox judges
   every request by method and path, then adds the credential, so code is not given the key. The gate refuses the field
-  `_method` in the query and in forms, decodes a compressed answer before it hides the key in it, and ends a request after 30 s. A block wins over an allow. It
+  `_method` in the query, in forms and other multipart bodies and at the top level of JSON, decodes a compressed answer before it hides the key in it, and ends a request after 30 s. A block wins over an allow. It
   still is not a security boundary around the API: whoever holds the key can call the API without the server. The
   sandbox's security test is open.
 - **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.

@@ -16,7 +16,7 @@ import { sandboxLimits } from './code-limits';
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
 import { createDecoders } from './gate-answers';
-import { FormRefusal, GateForms } from './gate-forms';
+import { BodyRefusal, GateBodies } from './gate-bodies';
 import type { CallPolicy } from './methods-resolver';
 import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules';
 import type { SecretMask } from './secret-mask';
@@ -42,6 +42,8 @@ export interface CodeGate {
   port: number;
   /** The base URL the sandbox's client uses. It holds the secret of this call, so no other program can use the gate. */
   url: string;
+  /** Why answers were cut off after the code had their start, in words for the model. */
+  problems: ReadonlySet<string>;
   /** Ends the calls still running and stops listening. */
   close: () => Promise<void>;
 }
@@ -85,7 +87,8 @@ const refusedAnswerHeaders = new Set([
 export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   const secret = randomBytes(32).toString('hex');
   const running = new Set<ClientRequest>();
-  const forms = new GateForms();
+  const bodies = new GateBodies();
+  const problems = new Set<string>();
   let isClosed = false;
   let port = 0;
   const server = createServer((request, response) => {
@@ -105,7 +108,7 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
     const forward = async (): Promise<void> => {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
-      const form = await forms.read(response, target.httpMethod, readBodyHeaders(outgoing));
+      const body = await bodies.read(response, target.httpMethod, readBodyHeaders(outgoing));
       // The client may have fetched a token for that, and the run or the request may be over since. Nobody waits for the
       // answer then.
       if (isClosed || response.writableEnded || response.destroyed) {
@@ -113,7 +116,7 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
       }
       const { authorization } = outgoing.headers;
       const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
-      const call = send(outgoing, target, { request, form, response, mask: options.mask });
+      const call = send(outgoing, target, { request, body, response, mask: options.mask, problems });
       call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
@@ -130,6 +133,7 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   return {
     port,
     url: `http://127.0.0.1:${port}/${secret}`,
+    problems,
     close: () =>
       new Promise((resolve) => {
         isClosed = true;
@@ -317,17 +321,19 @@ function readSecurity(text: string): unknown {
 /** The two ends of a call at the gate. */
 interface GateExchange {
   request: IncomingMessage;
-  /** The body of the request, when it is a form and so read already. */
-  form: Buffer | undefined;
+  /** The body of the request, when it may hold fields and so was read already. */
+  body: Buffer | undefined;
   response: ServerResponse;
   mask: SecretMask;
+  /** Told why an answer was cut off. */
+  problems: Set<string>;
 }
 
-/** Sends a call to the API and its answer back, both as they arrive but for a form. */
+/** Sends a call to the API and its answer back, both as they arrive but for a body with fields. */
 function send(
   { path, headers }: OutgoingCall,
   target: GateTarget,
-  { request, form, response, mask }: GateExchange,
+  { request, body, response, mask, problems }: GateExchange,
 ): ClientRequest {
   const { baseUrl, httpMethod } = target;
   const start = baseUrl.protocol === 'https:' ? sendHttps : sendHttp;
@@ -343,7 +349,7 @@ function send(
   });
   call.once('response', (answer) => {
     const encoding = answer.headers['content-encoding'] ?? '';
-    const decoders = createDecoders(encoding);
+    const decoders = createDecoders(encoding, (reason) => problems.add(reason));
     try {
       if (decoders === undefined) {
         throw new GateRefusal(
@@ -364,8 +370,8 @@ function send(
   response.once('close', () => {
     call.destroy();
   });
-  if (form !== undefined) {
-    call.end(form);
+  if (body !== undefined) {
+    call.end(body);
   } else if (
     request.headers['content-length'] === undefined &&
     request.headers['transfer-encoding'] === undefined
@@ -421,7 +427,7 @@ function toRefusal(error: unknown, mask: SecretMask): GateRefusal {
   if (error instanceof GateRefusal) {
     return new GateRefusal(error.status, mask.maskText(error.message));
   }
-  if (error instanceof FormRefusal) {
+  if (error instanceof BodyRefusal) {
     return new GateRefusal(403, error.message);
   }
   return new GateRefusal(500, 'The MCP server could not send this call. Try again.');

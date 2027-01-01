@@ -170,6 +170,97 @@ function describeForms(): void {
   });
 }
 
+const jsonType = 'application/json';
+const relatedType = 'multipart/related; boundary=edge';
+
+/** Writes one part of a body in several parts, with a header of its own. */
+const toPart = (header: string): string => `--edge\r\n${header}\r\n\r\nDELETE\r\n--edge--\r\n`;
+
+/** The tests of JSON and of the other bodies in several parts, in which some APIs read fields too. */
+function describeFieldsOfOtherBodies(): void {
+  describe('a body with fields that is not a form', () => {
+    it.each<[string, OutgoingHttpHeaders, string, RegExp]>([
+      [
+        'JSON',
+        { 'Content-Type': jsonType },
+        '{"name":"Rex","_method":"DELETE"}',
+        /another HTTP method/u,
+      ],
+      [
+        'JSON that escapes the name',
+        { 'Content-Type': 'Application/JSON; charset=utf-8' },
+        String.raw`{"\u005fmethod":"DELETE"}`,
+        /another HTTP method/u,
+      ],
+      [
+        'JSON of another kind',
+        { 'Content-Type': 'application/vnd.api+json' },
+        '{"_method":null}',
+        /another HTTP method/u,
+      ],
+      ['JSON that is broken', { 'Content-Type': jsonType }, '{"name":', /cannot be read/u],
+      [
+        'JSON that is compressed',
+        { 'Content-Type': jsonType, 'Content-Encoding': 'gzip' },
+        '{}',
+        /cannot be read/u,
+      ],
+      [
+        'JSON that is too long',
+        { 'Content-Type': jsonType },
+        `"${'x'.repeat(8 * 1024 * 1024)}"`,
+        /larger than 8 MB/u,
+      ],
+      [
+        'a part with a name',
+        { 'Content-Type': relatedType },
+        toPart('Content-Disposition: inline; name="_method"'),
+        /another HTTP method/u,
+      ],
+      [
+        'a part with an identifier',
+        { 'Content-Type': 'multipart/mixed; boundary="edge"' },
+        toPart('Content-ID: <_method>'),
+        /another HTTP method/u,
+      ],
+      [
+        'a part whose name is encoded',
+        { 'Content-Type': relatedType },
+        toPart("Content-Disposition: inline; name*=utf-8''a"),
+        /cannot be read/u,
+      ],
+      ['no part', { 'Content-Type': relatedType }, 'name', /cannot be read/u],
+      ['parts without a boundary', { 'Content-Type': 'multipart/mixed' }, 'a', /cannot be read/u],
+    ])('is refused when it is %s', async (_what, headers, text, reason) => {
+      const { status, body } = await send('POST', '/pets', { headers, body: text });
+
+      expect(status).toBe(403);
+      expect(body).toMatch(reason);
+      expect(petstore.calls).toEqual([]);
+    });
+
+    it.each<[string, string, string]>([
+      ['spaces and escapes', jsonType, String.raw` { "name" : "Rex", "n": 1.0e2 } `],
+      ['the name deeper inside', jsonType, '{"pet":{"_method":"a"},"list":[{"_method":"a"}]}'],
+      ['the name as a value', jsonType, '{"name":"_method","list":["_method"]}'],
+      ['a list', jsonType, '[{"_method":"a"}]'],
+      ['a text', jsonType, '"_method"'],
+      ['nothing', jsonType, ''],
+      [
+        'parts',
+        relatedType,
+        '--edge\r\nContent-Type: application/json\r\n\r\n{"a":1}\r\n--edge\r\nContent-ID: <photo>\r\n' +
+          'Content-Disposition: attachment; filename="a.png"; name="photo"\r\n\r\n_method\r\n--edge--\r\n',
+      ],
+    ])('goes on unchanged with %s in it', async (_what, type, text) => {
+      const headers = { 'Content-Type': type };
+
+      expect((await send('POST', '/pets', { headers, body: text })).status).toBe(200);
+      expect(petstore.calls[0]?.body.toString()).toBe(text);
+    });
+  });
+}
+
 /** The tests of the time that one request may take. */
 function describeTimeLimit(): void {
   describe('the time of a request', () => {
@@ -279,6 +370,7 @@ function describeCompressedAnswers(): void {
       };
 
       await expect(send('GET', '/pets')).rejects.toThrow();
+      expect([...gate.problems]).toEqual([expect.stringMatching(/larger than 64 MB/u)]);
     });
   });
 }
@@ -420,6 +512,7 @@ describe('the gate of the code sandbox (F31, M9 task 778)', { timeout: 60_000 },
   });
 
   describeForms();
+  describeFieldsOfOtherBodies();
 
   it('refuses a gate route to an unmodelled host', async () => {
     const { status, body } = await send('GET', '/__host/evil.example/v1/pets');

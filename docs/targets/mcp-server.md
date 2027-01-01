@@ -125,7 +125,7 @@ such as `books.delete`:
 - A block always wins over an allow.
 - With any of these set, requests that match no SDK method are refused too.
 - A pattern that matches nothing gets a warning in the server's log at start, with the nearest name. Read it once: a block with a typing mistake blocks nothing.
-- The field `_method`, by which some APIs take another method, is refused in a query and in a form. The server reads each form for that, so a form may have 8 MB, and one that it cannot read is refused.
+- The field `_method`, by which some APIs take another method, is refused in a query, in a form or another `multipart` body, and at the top level of a JSON object. The server reads each such body for that, so one may have 8 MB, and one that it cannot read is refused.
 - "Only GET" means "only read" when your API keeps to that. A GET that changes something is still allowed.
 
 To set the limits for everyone who uses your server, put them in `stainlex.yml`. Use single quotes, or YAML reads the backslash:
@@ -162,7 +162,7 @@ methods, and keep your client's own question before each call switched on for me
 - **The API key goes into the environment of the server**, under `env` in the client's settings. Never write it into a prompt,
   `stainlex.yml` or your spec.
 - **The server adds the key to a request after it has checked the request.** The agent's code does not get it: it sees a
-  stand-in, `held-by-the-mcp-server`. If the key appears in a result as it was sent, the server hides it. It decodes a compressed answer for that, up to 64 MB, and refuses one that is not in gzip, deflate or Brotli.
+  stand-in, `held-by-the-mcp-server`. If the key appears in a result as it was sent, the server hides it. It decodes a compressed answer for that, cuts it off above 64 MB and says so, and refuses one that is not in gzip, deflate or Brotli.
 - **The server starts without a key.** `search_docs` works, and `execute` says which variable is missing.
 - **Who sees the data:** results go to the assistant, and so to whoever runs its model. The server sends nothing to stainlex or to Stainless.
 
@@ -170,7 +170,7 @@ methods, and keep your client's own question before each call switched on for me
 
 Each run is a separate Deno process that ends with the run. Deno lets it reach only the server itself, which passes allowed
 requests on to your API. It has no other network, starts no programs and writes no files. It may read only package files: the
-server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds with its whole answer, and a result 100,000 characters.
+server's own and those installed beside it. A run may take 5 minutes, a request 30 seconds with its whole answer, and a result 100,000 characters. A stream or a download that takes longer than 30 seconds is ended.
 
 The code may take 512 MB of memory for its objects, and its process 1 GB in all. The second limit is not exact: the server reads the memory about four times a second and stops the process above it, so quick code can have more for a moment. On macOS, memory that the system has compressed or moved to the disk is not counted. Where the server cannot read the memory, it runs no code; on Windows it needs PowerShell for that. If others use your server, set a limit from outside too, such as `docker run --memory=4g`, with a `--max-code-runs` that fits it.
 

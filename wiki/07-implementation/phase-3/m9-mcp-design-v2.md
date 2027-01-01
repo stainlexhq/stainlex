@@ -131,7 +131,7 @@ generic seam; reuse; the standard tool; least brain work). The maintainer may ov
   enter the sandbox. The pre-check and its message stay for parity. `execute` gets `readOnlyHint: true` only when the
   permitted set is GET-only, which the gate now makes true
   for an API whose GET requests change nothing. The gate judges the method that is sent. It refuses the names by which an
-  API may take another one in a header, the query or a form; an API with a way of its own to choose a method is not covered.
+  API may take another one in a header, the query, a form or the top level of JSON; an API with a way of its own to choose a method is not covered.
 - **Why.** The proxy trap was bypassable: the SDK exposes raw verbs (`packages/targets/typescript/runtime/src/client-base.ts:626-642`),
   and with the key in the sandbox, injected code could `fetch` the host directly or leak the key through API data.
   Cloudflare's Code Mode keeps keys with the supervisor. The gate also settles which hosts may be reached (M-4).

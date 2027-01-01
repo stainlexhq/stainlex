@@ -76,6 +76,7 @@ export interface IPetstoreClient {
 export interface ICodeGate {
   port: number;
   url: string;
+  problems: ReadonlySet<string>;
   close: () => Promise<void>;
 }
 

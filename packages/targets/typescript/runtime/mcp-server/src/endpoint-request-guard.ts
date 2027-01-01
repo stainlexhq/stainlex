@@ -3,7 +3,7 @@ import type { CallPolicy } from './methods-resolver.js';
 import {
   methodFieldPattern,
   overridingHeaderPattern,
-  readFormNames,
+  readFieldNames,
   redirectStatuses,
 } from './request-rules.js';
 import { readPath } from './request-templates.js';
@@ -241,11 +241,11 @@ async function judge(
     throw toPolicyRefusal(path);
   }
   const headers = new Headers(request.headers);
-  const formNames = await readFormNames(request.body, httpMethod, headers);
-  if (formNames === undefined) {
-    throw new RequestRefusal('The form of this request cannot be read, so it is not sent.');
+  const bodyNames = await readFieldNames(request.body, httpMethod, headers);
+  if (bodyNames === undefined) {
+    throw new RequestRefusal('The body of this request cannot be read, so it is not sent.');
   }
-  const fields = [...address.searchParams.keys(), ...formNames];
+  const fields = [...address.searchParams.keys(), ...bodyNames];
   const headerNames = [...headers.keys()].map((name) => name.replaceAll('_', '-'));
   if (
     fields.some((name) => methodFieldPattern.test(name)) ||
