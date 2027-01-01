@@ -367,11 +367,12 @@ describe('stainlex monitor', () => {
     const help = await runCli(['monitor', 'init', '--help']);
 
     expect(exitCode).toBe(ExitCode.usage);
-    expect(stderr).toBe("error: required option '--target <target>' not specified\n");
-    expect(help.stdout).toMatch(
-      /--target <target>\s+what to write the deploy files for \(required\)/,
+    expect(stderr).toBe(
+      "error: required option '--target <target>' (or '--ci <target>') not specified\n",
     );
-    expect(help.stdout).not.toContain('--ci');
+    expect(help.stdout).toMatch(
+      /--target <target>\s+what to write the deploy files for \(required, here or as\s+--ci/,
+    );
   });
 
   it('lists planned paths as would-write only under --dry-run', async () => {
