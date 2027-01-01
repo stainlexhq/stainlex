@@ -22,6 +22,11 @@ export const customHtmlRules = {
       'symbol text title tspan use'
     ).split(' '),
   ),
+  /**
+   * The names of a drawing, which hold words alone. Browsers read a tag in them as HTML, where `<g/>` stays open
+   * (https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point, retrieved 2027-01-01).
+   */
+  wordTags: new Set(['desc', 'title']),
   /** The attributes of every tag, besides `aria-*` and `data-*`. */
   attributes: new Set(['class', 'dir', 'hidden', 'id', 'lang', 'role', 'tabindex', 'title']),
   /** The attributes of one tag. */

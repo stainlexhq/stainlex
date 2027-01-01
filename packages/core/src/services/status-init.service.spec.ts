@@ -315,10 +315,14 @@ describe('StatusInitService (F50, task 1771)', () => {
     await createService().init(request);
 
     const compose: unknown = parse('compose.yml');
-    expect(compose).toHaveProperty(
-      'configs.caddyfile.content',
-      'https://status-admin.example.net {\n  reverse_proxy status:8080\n}\n',
-    );
+    const { configs } = compose as { configs: { caddyfile: { content: string } } };
+    const { content } = configs.caddyfile;
+    const site = 'https://status-admin.example.net {\n  reverse_proxy status:8080\n}\n';
+    expect(content.endsWith(`# }\n${site}`)).toBe(true);
+    // No proxy is trusted before somebody has named its addresses.
+    const comments = content.slice(0, -site.length).trimEnd().split('\n');
+    expect(comments.filter((line) => !line.startsWith('#'))).toEqual([]);
+    expect(comments).toContain('#     trusted_proxies static 192.0.2.0/24');
     expect(compose).toHaveProperty('services.proxy.ports', ['80:80', '443:443', '443:443/udp']);
     expect(compose).not.toHaveProperty('services.monitor.network_mode');
   });

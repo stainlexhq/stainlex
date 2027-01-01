@@ -7,6 +7,11 @@ const addressWithPortPattern = /^(?:\[([^\]]+)\](?::\d+)?|([\d.]+):\d+)$/;
 /** How a listener for both versions of IP writes an IPv4 address. */
 const mappedAddressPrefix = /^::ffff:(?=[\d.]+$)/i;
 
+/** @returns the entries of `X-Forwarded-For`; none without the header. */
+function listEntries(forwardedFor: string | null): string[] {
+  return forwardedFor === null ? [] : forwardedFor.split(',').map((entry) => entry.trim());
+}
+
 /** @returns the bare address in one entry; `null` when it is not one. */
 function readAddress(entry: string): string | null {
   const withPort = addressWithPortPattern.exec(entry);
@@ -31,10 +36,20 @@ export function resolveClientAddress(
   trustedProxies: number,
 ): string {
   const ownAddress = readAddress(connectionAddress) ?? connectionAddress;
-  if (forwardedFor === null || trustedProxies <= 0) {
+  const entries = listEntries(forwardedFor);
+  if (entries.length === 0 || trustedProxies <= 0) {
     return ownAddress;
   }
-  const entries = forwardedFor.split(',').map((entry) => entry.trim());
   const entry = entries.at(-Math.min(trustedProxies, entries.length)) ?? '';
   return readAddress(entry) ?? ownAddress;
+}
+
+/**
+ * Counts the addresses that the proxies in front of the server have passed on.
+ *
+ * @param forwardedFor - the header `X-Forwarded-For`; `null` when there is none.
+ * @returns how many entries it has.
+ */
+export function countForwardedAddresses(forwardedFor: string | null): number {
+  return listEntries(forwardedFor).length;
 }

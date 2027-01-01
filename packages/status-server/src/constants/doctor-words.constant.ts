@@ -86,6 +86,10 @@ export const doctorWords = {
       problem: `${isSeen ? 'Requests to the admin come through a proxy, with the header X-Forwarded-For' : 'The address of the admin is https, which a proxy in front of it answers'}, but trustedProxies in status.yml is 0. So everybody seems to have the one address of the proxy, and shares one limit for signing in.`,
       nextStep: `Set trustedProxies in status.yml to the number of proxies in front of the admin, 1 for the one in compose.yml, ${restartText}`,
     }),
+    fewer: (expected: number, arrived: number): IDoctorAdvice => ({
+      problem: `trustedProxies in status.yml is ${String(expected)}, but ${arrived === 0 ? 'no address arrives' : `only ${String(arrived)} ${arrived === 1 ? 'address arrives' : 'addresses arrive'}`} in the header X-Forwarded-For. So the server takes a proxy for the person behind it, and many people can share one limit for signing in.`,
+      nextStep: `If a CDN or another proxy is in front of the one in compose.yml, tell that one which addresses it may trust: the guide "Host your status page" has the lines, under "Behind a CDN or another proxy". If there are fewer proxies, lower trustedProxies, ${restartText}`,
+    }),
   },
   clock: {
     name: 'The clock of this machine',

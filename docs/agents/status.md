@@ -367,7 +367,7 @@ switches off its own part and nothing else.
 | `Status/AdminUnreachable` | The admin does not answer. Start it with `docker compose up -d`, and look at its log. If the server listens on another port than 8080, give `doctor` that port with `--admin-port`. |
 | `Status/BackupMissing` | There is no good backup of the last day, or no `backupTo`. Set it, or read why the last one failed. |
 | `Status/SharedProvider` | The page or the admin shares a provider or name server with your product. Your user decides whether to move it. |
-| `Status/ProxyNotTrusted` | There is a proxy in front of the admin, and `trustedProxies` is 0. Set it to the number of proxies. |
+| `Status/ProxyNotTrusted` | There is a proxy in front of the admin and `trustedProxies` is 0, or fewer addresses arrive than it counts. Set it to the number of proxies. With a CDN in front, the proxy in `compose.yml` [must be told whom to trust](../cli/guides/status-page-hosting.md#behind-a-cdn-or-another-proxy). |
 | `Status/AlwaysOnline` | Cloudflare serves the page. Its Always Online setting must be off. Your user can see it, and you cannot. |
 | `Status/MailPaused` | The email provider refuses the login or says that a limit is reached. Emails wait up to four hours and go out by themselves. Your user looks at the provider, or corrects `email.smtpUrl`. |
 | `Status/MailLimitLow` | One update goes to more people than `email.perDay`. Your user asks the provider for a higher limit. |

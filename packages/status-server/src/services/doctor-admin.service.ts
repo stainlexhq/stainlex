@@ -2,6 +2,7 @@ import { DiagnosticSeverity } from '@stainlex/diagnostics';
 import type { IMonitorHttpExchange } from '@stainlex/monitor';
 import { type ILiveDocument, thisMachineHosts } from '@stainlex/status';
 
+import { forwardedCountHeader } from '../constants/forwarded-count-header.constant.js';
 import { doctorWords } from '../constants/doctor-words.constant.js';
 import type { IDoctorCheck, IDoctorPart } from '../interfaces/i-doctor-check.js';
 import type { IDoctorFinding } from '../interfaces/i-doctor-finding.js';
@@ -54,7 +55,7 @@ export class DoctorAdminService implements IDoctorPart {
       {
         name: proxy.name,
         failure: { code: 'Status/CheckNotMade', severity: note, nextStep: proxy.nextStep },
-        run: () => Promise.resolve(this.checkProxies(adminUrl)),
+        run: () => this.checkProxies(adminUrl.replace(/\/$/, '')),
       },
     ];
   }
@@ -123,16 +124,25 @@ export class DoctorAdminService implements IDoctorPart {
   /**
    * The server itself speaks only http. So an https address says that a proxy is there, on a host that sees no request.
    */
-  private checkProxies(adminUrl: string): IDoctorFinding[] {
+  private async checkProxies(adminUrl: string): Promise<IDoctorFinding[]> {
     const { config, isProxySeen } = this.options;
+    const { trustedProxies } = config;
+    const { fewer, notTrusted } = doctorWords.proxy;
+    const finding = { code: 'Status/ProxyNotTrusted', severity: warning } as const;
+    if (trustedProxies > 0) {
+      const count = await this.countArrivingAddresses(adminUrl);
+      return count === null || count >= trustedProxies
+        ? []
+        : [{ ...finding, ...fewer(trustedProxies, count) }];
+    }
     const hasProxy = isProxySeen || adminUrl.startsWith('https://');
-    return config.trustedProxies > 0 || !hasProxy
-      ? []
-      : [
-          {
-            ...{ code: 'Status/ProxyNotTrusted', severity: warning },
-            ...doctorWords.proxy.notTrusted(isProxySeen),
-          },
-        ];
+    return hasProxy ? [{ ...finding, ...notTrusted(isProxySeen) }] : [];
+  }
+
+  /** @returns how many addresses come with a request that takes the way of a browser; `null` when our server does not say. */
+  private async countArrivingAddresses(adminUrl: string): Promise<number | null> {
+    const { headers } = await this.requests.open(`${adminUrl}/healthz`);
+    const count = headers[forwardedCountHeader.toLowerCase()];
+    return count === undefined ? null : Number(count);
   }
 }
