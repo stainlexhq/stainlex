@@ -179,6 +179,26 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
     });
   });
 
+  it.each([
+    [[], '2 are still to come, and somebody has to start them here.'],
+    [['Changing the lamp'], ': 1 starts by itself here, and somebody has to start the other one.'],
+    [
+      ['Changing the lamp', 'Oiling the winch'],
+      '2 are still to come, and start by themselves here.',
+    ],
+  ])('says which maintenances start by themselves: %j', async (selfStarting, said) => {
+    const account = readInstatusAccount();
+    const maintenances = account.maintenances.map((one) => ({
+      ...one,
+      autoStart: selfStarting.includes(one.name as string),
+    }));
+    const report = describeImportReport(await preview({ ...account, maintenances }));
+    for (const text of [report, describeImportResult(await world.importAll())]) {
+      expect(text).toContain(said);
+      expect(text).not.toContain('will run here');
+    }
+  });
+
   it('says what becomes of people who never confirmed, whom it does not read', async () => {
     const people = [{ ...instatusPerson('ada', { confirmed: false }) }];
     const report = await preview({ ...readInstatusAccount(), people });

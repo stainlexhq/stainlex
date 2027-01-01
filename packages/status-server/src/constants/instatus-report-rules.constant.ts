@@ -1,7 +1,10 @@
+import { formatCount } from '../browser/format-count.js';
 import { ImportOutcome } from '../enums/import-outcome.enum.js';
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
+import type { IImportEventFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
+import { describePlans } from './import-carried-rules.constant.js';
 import { importReportRules } from './import-report-rules.constant.js';
 import { countThings } from './import-report-words.constant.js';
 import { hasUsableColour, instatusLeftRules } from './instatus-left-rules.constant.js';
@@ -22,6 +25,20 @@ const unfitSubjects: ReadonlySet<ImportSubject> = new Set([
   ...[ImportSubject.hiddenUptime, ImportSubject.statusChanges],
 ]);
 
+/** @returns what follows "3 are still to come": which start by themselves, as they were set at Instatus. */
+function describeStarts({ plannedCount, selfStartingCount }: IImportEventFacts): string {
+  const [starts, them] =
+    plannedCount === 1 ? ['starts by itself', 'it'] : ['start by themselves', 'them'];
+  if (selfStartingCount === plannedCount) return `, and ${starts} here`;
+  if (selfStartingCount === 0) return `, and somebody has to start ${them} here`;
+  const otherCount = plannedCount - selfStartingCount;
+  const some =
+    selfStartingCount === 1
+      ? '1 starts by itself'
+      : `${formatCount(selfStartingCount)} start by themselves`;
+  return `: ${some} here, and somebody has to start the other ${otherCount === 1 ? 'one' : formatCount(otherCount)}`;
+}
+
 /** The lines that Instatus alone has, or has in other words. */
 const ownRules: readonly OutcomeRule[] = [
   [
@@ -34,6 +51,15 @@ const ownRules: readonly OutcomeRule[] = [
         `#${page.css_link_color} becomes the one colour of your page: links, buttons and emails follow it.`,
       doneText: ({ page }) =>
         `#${page.css_link_color} is now the one colour of your page: links, buttons and emails follow it.`,
+    },
+  ],
+  [
+    carried,
+    {
+      subject: ImportSubject.maintenances,
+      count: ({ events }) => events.maintenanceCount,
+      title: (count) => countThings(count, 'maintenance'),
+      text: (facts) => describePlans(facts, `still to come${describeStarts(facts.events)}`),
     },
   ],
   [

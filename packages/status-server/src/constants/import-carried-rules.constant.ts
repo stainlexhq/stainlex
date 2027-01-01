@@ -65,7 +65,7 @@ function describeHistory(facts: IImportFacts, open: string): string {
 }
 
 /** @returns how many maintenances go on or are to come, and who hears of those. */
-function describePlans({ events }: IImportFacts, planned: string): string {
+export function describePlans({ events }: IImportFacts, planned: string): string {
   const { plannedCount, runningCount } = events;
   const isTold =
     plannedCount === 0 ? '' : ' Status updates about them are off until you switch them on here.';

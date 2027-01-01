@@ -225,13 +225,15 @@ export class ImportFactsService {
       sql: `WITH event AS (
     SELECT documentJson ->> 'status' AS status, documentJson ->> 'scheduled_for' AS plannedAt,
       documentJson ->> 'created_at' AS createdAt, documentJson ->> 'postmortem_published_at' AS publishedAt,
-      COALESCE(documentJson ->> 'metadata', '{}') <> '{}' AS hasMetadata
+      COALESCE(documentJson ->> 'metadata', '{}') <> '{}' AS hasMetadata,
+      documentJson ->> 'scheduled_auto_in_progress' = 1 AS isSelfStarting
     FROM importItem WHERE importId = ?1 AND kind = ?2 AND ${hasUpdatesSql}
   )
   SELECT COUNT(*) - COUNT(plannedAt) AS incidentCount,
     COUNT(CASE WHEN plannedAt IS NULL AND status NOT IN ('resolved', 'postmortem') THEN 1 END) AS openIncidentCount,
     COUNT(plannedAt) AS maintenanceCount,
     COUNT(CASE WHEN plannedAt IS NOT NULL AND status = 'scheduled' THEN 1 END) AS plannedCount,
+    COUNT(CASE WHEN plannedAt IS NOT NULL AND status = 'scheduled' AND isSelfStarting THEN 1 END) AS selfStartingCount,
     COUNT(CASE WHEN plannedAt IS NOT NULL AND status IN (${runningMaintenanceStatesSql}) THEN 1 END) AS runningCount,
     COUNT(CASE WHEN plannedAt IS NULL THEN publishedAt END) AS postmortemCount, COUNT(CASE WHEN hasMetadata THEN 1 END) AS metadataCount,
     MIN(COALESCE(plannedAt, createdAt)) AS oldestAt
