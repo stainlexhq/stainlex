@@ -7,9 +7,6 @@ phase: 2
 depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: Acceptance 1 to 5 on Python and Go
-    owner: phase 4
-    reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance e2e runs TypeScript
   - criterion: Studio links in the preview comment
     owner: F43
     reason: the Studio is phase 3
@@ -203,6 +200,24 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 **Note, 2026-12-25 (D129, D168).** The Python and Go per-acceptance matrix (D117) and the config-branch push gap (D123) are owned by `phase 4`.
 
 **Note, 2026-12-25 (D129, D168).** The open entry "Studio links in the preview comment" says the Studio is phase 3 in its reason text. The Studio (F43) is phase 4 under D168, and the entry's owner now says so; the reason text is history and is not rewritten.
+
+**Note, 2027-01-01 (acceptance 1 to 5 on Python and Go, D117, and the generated workflows as a user gets them).** One description, `describeF40Acceptance` (`test/e2e/m6-f40-acceptance.ts`), runs on all three languages through the released action: `m6-f40-action.e2e.spec.ts` for TypeScript, `m6-f40-python-go.e2e.spec.ts` for Python and Go, `f40-acceptance-1` to `-5` each. Acceptance 1 and 5 run the files `stainlex-preview.yml`, `stainlex-preview-comment.yml` and `stainlex-push.yml` step by step (`m6-f40-workflow-runner.ts`) on fresh checkouts, with only the example values replaced that their headers ask for. Stood in for are the steps that install tools from the network and the probe script; that GitHub runs the files this way stays UNCONFIRMED. The Python and Go writers do not take streaming events without a declared model or (Go) file uploads yet, so their API repository leaves the fixture's `messages` and `files` resources out. The merge's negative control, a toolchain without its test tool, runs on TypeScript, whose tools the action installs itself.
+
+Faults found and fixed, each shown by a failing test first. The wording and the names are stainlex's own, UNCONFIRMED.
+- **No preview worked from `actions/checkout`, in any language.** `GITHUB_BASE_REF` is a branch name, and a pull request's checkout holds that branch as `origin/<name>` only, so `preview` stopped with `No commit 'main'`. It now reads `origin/<name>` when there is no local branch of that name. `base_revision` is taken as written.
+- **A Go preview failed without a clone of the SDK repository,** which `stainlex-preview.yml` never made, and the command it printed could not work: `go get <module>@<commit>` named a commit that exists in the run's own clone only. The CI artefact now holds the module's directory, `artefacts/go`, and the comment says `go mod edit -replace <module>=<directory>`, then `go get <module>`. No clone is needed, so no secret either, and a fork's preview works too. Where the output path is a clone, the commit on `codegen/preview/<ref>` is still made and named. The test installs each artefact as the comment says: npm, pip and go.
+- **`stainlex-push.yml` checked no SDK repository out,** so every push failed in every language. It now has that step, for one SDK, with the secret `STAINLEX_SDK_TOKEN`; its header says what to fill in, to repeat the step for each SDK, and which right the token needs.
+- **Neither workflow set up uv, Python or Go.** Both do now, with the release workflows' pinned steps. The header says to delete those of a language you do not build.
+
+**Open: the GitLab template.** It clones the action and the SDK repository now, but its `node:24` image has neither uv nor Go, so its header asks the user of a Python or Go SDK for another image. No test runs its jobs.
+
+**Note, 2027-01-01 (where the action is published; rulings of the controller).** This supersedes the 2026-11-22 Notes on `release-action.yml` and on "where you publish the action". Until now the action was never published, and every workflow said `uses: <owner>/<repository>/<mode>@<ref>`, so nobody could use it as written.
+- **Place and names.** The action stays in `stainlexhq/stainlex`: `dist/` is the root of the branch `action-dist`, and each release has the tag `action-v<version>`, with the version of the CLI. That tag never moves. `action-v<major>`, now `action-v0`, moves with each release. No name starts with `v`, whose tags start `release.yml`.
+- **Publishing** is the job `action` of `release.yml`. It needs `npm`, so it waits for the same approval by the owner. It alone has the right to write, and it installs and builds nothing: it takes the `dist/` of the job `build`. `tools/release/publish-action.sh` makes the commit and pushes the branch and both tags at once. `release-action.yml` is gone. Its upload would have left out every folder whose name starts with a dot, 50 of them in `dist/`; the new one keeps them. A dry run asks the repository whether it would take the push.
+- **Generated files** name `stainlexhq/stainlex/<mode>@action-v<version of the release they came with>` (`apps/action/tools/published-action.mjs`). `stainlex-spec-sync.yml` is shipped with the others now; before, it was in the source only. Their comments are for the user alone.
+- **Tested.** `tools/publish-action.spec.ts` (two releases, a second run, other files under a published version, a dry run, a refused ref), `tools/release-workflow.spec.ts` (the job), `generated-workflows.spec.ts` (no placeholder for the action, each value explained, no internal remark). The e2e publishes `dist/` with the same script to a local repository, clones the tag and runs the files of preview, comment, push, sync and release.
+- **A workflow file copied before.** Copy it again. By hand: name the action as above; in both files add the uv, Python and Go steps for the languages you build; in the push workflow add the checkout of each SDK repository.
+- **What only a run on GitHub can prove:** that the job's token may push the branch and the tags, that GitHub finds `<mode>/action.yml` under the tag, and the triggers, rights and artefacts of the generated files.
 
 **Note, 2027-01-01 (a config branch across two runners, D123).** This closes "a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand" of the 2026-12-06 note. By the controller's ruling the default stays as D123 has it. Stainlex's own, UNCONFIRMED against Stainless.
 - **The input `push_config_branch`** (stainlex only, `true` or `false`, off when unset) is read by `build` with a `branch` other than `main`. When it is `true`, each target's `codegen/<B>`, `integrated/<B>` and `<B>` are pushed to its SDK repository once the build is integrated and the custom code held. With `branch: main` it has no effect and raises `Action/InputNotUsed`. The CLI has no such flag and still refuses `--push` with `--config-branch`.

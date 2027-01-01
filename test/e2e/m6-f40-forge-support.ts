@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { GithubGitHost } from '@stainlex/repo';
@@ -58,6 +58,54 @@ export async function openPull(api: IScriptedGithubApi, headOwner: string): Prom
 }
 
 /**
+ * Checks out a pull request's branch and makes the variables its `pull_request` run gets.
+ *
+ * @param branch - the head branch.
+ * @param headOwner - the owner of the repository the pull request comes from: a fork, or the base's.
+ * @returns the runner's variables, with a fresh output directory for the preview.
+ */
+export function createPreviewVariables(
+  workspace: IF40Workspace,
+  api: IScriptedGithubApi,
+  branch: string,
+  headOwner: string,
+): Record<string, string> {
+  git(workspace.api, ['checkout', '--quiet', branch]);
+  const eventPath = writeEvent(workspace.root, 'pull-request', {
+    pull_request: {
+      head: { repo: { full_name: `${headOwner}/${repositoryName}` } },
+      base: { repo: { full_name: `${repositoryOwner}/${repositoryName}` } },
+    },
+  });
+  return {
+    GITHUB_WORKSPACE: workspace.api,
+    GITHUB_REPOSITORY: `${repositoryOwner}/${repositoryName}`,
+    GITHUB_API_URL: api.origin,
+    GITHUB_EVENT_PATH: eventPath,
+    GITHUB_BASE_REF: 'main',
+    GITHUB_HEAD_REF: branch,
+    INPUT_OUTPUT_DIR: mkdtempSync(join(workspace.root, 'preview-')),
+  };
+}
+
+/**
+ * Writes the event that starts the comment workflow once a preview run on `headOwner`'s endpoint
+ * branch has completed.
+ *
+ * @returns the event file's path.
+ */
+export function writeWorkflowRunEvent(workspace: IF40Workspace, headOwner: string): string {
+  return writeEvent(workspace.root, 'workflow-run', {
+    workflow_run: {
+      event: 'pull_request',
+      head_branch: addEndpointBranch,
+      head_sha: git(workspace.api, ['rev-parse', addEndpointBranch]),
+      head_repository: { full_name: `${headOwner}/${repositoryName}`, owner: { login: headOwner } },
+    },
+  });
+}
+
+/**
  * Runs the privileged comment job for a completed preview run on `headOwner`'s endpoint branch.
  *
  * @param documentDirectory - where the preview wrote its comment document.
@@ -69,14 +117,7 @@ export function runComment(
   headOwner: string,
   documentDirectory: string,
 ): Promise<IF40ActionRun> {
-  const eventPath = writeEvent(workspace.root, 'workflow-run', {
-    workflow_run: {
-      event: 'pull_request',
-      head_branch: addEndpointBranch,
-      head_sha: git(workspace.api, ['rev-parse', addEndpointBranch]),
-      head_repository: { full_name: `${headOwner}/${repositoryName}`, owner: { login: headOwner } },
-    },
-  });
+  const eventPath = writeWorkflowRunEvent(workspace, headOwner);
   return runReleasedMode(workspace, 'comment', {
     GITHUB_REPOSITORY: `${repositoryOwner}/${repositoryName}`,
     GITHUB_API_URL: api.origin,
