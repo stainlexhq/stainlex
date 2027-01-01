@@ -3,6 +3,7 @@ import { ParityCheckKind, ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import {
   anthropicTypescriptReownedReason,
+  firstMeasurementReason,
   phase3Owner,
   phase3Reason,
   wireReownedReason,
@@ -114,11 +115,14 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // 1374, measured 2026-12-23): that key is honoured (1a42f7cdb) and so is `organization.github_org`.
     // 3 → 2 (task 1375): `openapi.code_samples` is a Note, as it changes the published spec, not the SDK.
     // 2 → 1 (M9 task 740): `mcp_server` is honoured; left: `readme.example_requests.nested_params.response_property`.
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
+    // 1 → 0 (F46 T4, measured 2027-01-01): that key is honoured (F34), so the build writes the SDK. That run
+    // stopped at the refusal it expected, so the checks are NOT MEASURED: the empty lists fail the next
+    // run, which prints the statuses and counts to record here.
+    refusingCodes: [],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
-    ownerReason: phase3Reason,
+    ownerReason: firstMeasurementReason,
     ownersByCheck: [],
   },
   {
@@ -128,6 +132,9 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // Check 2: 73 → 61 (2026-12-24, M18 task 1325): the map `credentials` holds the named
     // `InstanceCreateParams.Credentials` as the pin does, so its 12 rows (the property's type and the
     // removed `Credentials`, `Inject`, `As` and `Source` with their fields) are gone.
+    // 2027-01-01 (F46 T3): its mock tests, switched on apart from these three checks, sent 81 requests
+    // with 8 differences, all one: the pin sends `Accept: */*` on a `DELETE` that returns nothing and
+    // stainlex sent `application/json`. The TypeScript writer sends `*/*` since.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
     differenceCounts: [0, 61, 1],
     owner: null,

@@ -1,11 +1,11 @@
 import { ParityCheckStatus } from '@stainlex/migrate';
 
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
-import { phase3Owner, phase3Reason } from './parity-run-support.js';
+import { firstMeasurementReason, phase3Owner } from './parity-run-support.js';
 
-/** Why a row that builds has check rows nobody owns yet: M18's gate (task 1373) triages them. */
-const m18GateReason =
-  "Builds since tasks 1374 and 1375 (2026-12-23); its check rows are recorded as measured and are not triaged yet: M18's gate (task 1373) owns them.";
+/** Why honcho's check 2 rows are open: whether any may be accepted is the owner's question. */
+const honchoSurfaceReason =
+  "Check 2's rows are open. Those that are optional arguments of a newer runtime are lumaai's kind (D109), but D109 accepts lumaai's alone; whether honcho's may be accepted too is an open question for the owner (F46, 2027-01-01).";
 
 /**
  * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
@@ -52,11 +52,14 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // and so is `organization.github_org` (F37); left: `openapi.code_samples` (F36) and
     // `readme.example_requests.nested_params.response_property` (F34). 2 → 1 (task 1375):
     // `openapi.code_samples` is a Note, as it changes the published spec, not the SDK (F36, F2).
-    refusingCodes: [{ code: 'Config/NotYetHonoured', count: 1 }],
+    // 1 → 0 (F46 T4, measured 2027-01-01): `response_property` is honoured (F34), so the build writes the SDK.
+    // That run stopped at the refusal it expected, so the checks are NOT MEASURED: the empty lists
+    // fail the next run, which prints the statuses and counts to record here.
+    refusingCodes: [],
     checkStatuses: [],
     differenceCounts: [],
     owner: phase3Owner,
-    ownerReason: phase3Reason,
+    ownerReason: firstMeasurementReason,
     ownersByCheck: [],
   },
   {
@@ -101,10 +104,14 @@ export const pythonParityExpectations: readonly IParityExpectation[] = [
     // writes no header validation): check 1 2 → 0 and passes; checks 2 and 3 are unchanged at 91 and 40.
     // 2026-12-30: check 3 40 → 30. The nullable date-time query parameter `expires_at` of `POST /v2/keys` is sent as
     // H sends it, `2019-12-27T18:11:19.117000+00:00`; it had a space for the `T`. Five requests, each two rows.
-    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 91, 30],
+    // 2027-01-01: check 3 30 → 0 and passes. An upload no longer sends its path parameter as a form field
+    // too (F15, F46 T1): fifteen requests, each two rows. Check 2 still fails; that run stopped at check 3's
+    // status, so its count is NOT MEASURED since the surface reader follows annotated resources (F41,
+    // F46 T5). 91 is the count before that, and is expected to fall: the next run prints it.
+    checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.passed],
+    differenceCounts: [0, 91, 0],
     owner: phase3Owner,
-    ownerReason: m18GateReason,
+    ownerReason: honchoSurfaceReason,
     ownersByCheck: [],
   },
   {

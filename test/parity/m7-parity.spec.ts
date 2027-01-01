@@ -71,21 +71,24 @@ function requireExpectation<T extends IParityExpectation>(
 
 /**
  * Holds a run's outcome to its recorded verdict: the refusing codes and counts, the check statuses,
- * the differences per check, and one parity code per difference.
+ * the differences per check, and one parity code per difference. The first three are compared as one
+ * value, so a run that moves a verdict prints all of it, and a fixture's first measurement (recorded with
+ * no status and no count) prints what to record.
  *
  * @param outcome - the run's outcome.
  * @param expectation - the recorded verdict.
  */
 function expectRecordedVerdict(outcome: IParityRunOutcome, expectation: IParityExpectation): void {
   const refusingCodes = outcome.refusal?.refusingCodes ?? [];
+  const { checkStatuses, differenceCounts } = expectation;
   expect(
-    refusingCodes.map(({ code, count }) => ({ code, count })),
+    {
+      refusingCodes: refusingCodes.map(({ code, count }) => ({ code, count })),
+      checkStatuses: outcome.result?.checks.map(({ status }) => status) ?? [],
+      differenceCounts: countDifferences(outcome),
+    },
     refusingCodes.flatMap(({ messages }) => messages).join(' | '),
-  ).toEqual(expectation.refusingCodes);
-  expect(outcome.result?.checks.map(({ status }) => status) ?? []).toEqual(
-    expectation.checkStatuses,
-  );
-  expect(countDifferences(outcome)).toEqual(expectation.differenceCounts);
+  ).toEqual({ refusingCodes: expectation.refusingCodes, checkStatuses, differenceCounts });
   expect(outcome.parityCodes.length).toBe(outcome.result?.differences.length ?? 0);
 }
 
