@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { WebSocket } from 'ws';
 
@@ -21,6 +23,9 @@ const waitLimitMs = 30_000;
 
 /** How long the browser may take to start on a loaded machine. */
 const startLimitMs = 60_000;
+
+/** How long it may take to end the browser and delete its profile, which is less than a hook may take (`vitest.config.ts`). */
+const endLimitMs = 45_000;
 
 /** One thing a page can ask about its reader's device, such as whether they want less motion. */
 export interface IMediaFeature {
@@ -78,10 +83,12 @@ export class HeadlessBrowser {
   /**
    * @param browser - Chrome.
    * @param socket - its DevTools connection.
+   * @param profilePath - the folder with its own files.
    */
   private constructor(
     private readonly browser: ChildProcess,
     private readonly socket: WebSocket,
+    private readonly profilePath: string,
   ) {
     socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString('utf8')) as IDevToolsMessage;
@@ -96,7 +103,7 @@ export class HeadlessBrowser {
    * Starts a browser with one empty tab.
    *
    * @param browserPath - Chrome or Edge, from `findBrowser`.
-   * @param profilePath - a folder for the browser's own files, which it creates; the caller deletes it.
+   * @param profilePath - a folder for the browser's own files, which `close` deletes.
    * @returns the tab.
    */
   static async open(browserPath: string, profilePath: string): Promise<HeadlessBrowser> {
@@ -120,7 +127,7 @@ export class HeadlessBrowser {
         socket.once('open', resolve);
         socket.once('error', reject);
       });
-      const page = new HeadlessBrowser(browser, socket);
+      const page = new HeadlessBrowser(browser, socket, profilePath);
       const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });
       const attached = await page.send('Target.attachToTarget', { targetId, flatten: true });
       page.sessionId = attached.sessionId;
@@ -187,11 +194,21 @@ export class HeadlessBrowser {
     throw new Error(`the page never came to: ${expression}`);
   }
 
-  /** Ends the browser. */
+  /**
+   * Ends the browser and deletes its profile.
+   *
+   * @remarks
+   * Chrome's crash handler outlives the browser and keeps files of the profile open, on a busy Windows for half a minute. It
+   * holds the browser's `stderr` too, so `close` comes when the last process is gone, and `exit` too early. A profile that
+   * cannot be deleted in time stays in the temporary folder: that is no fault of what was tested.
+   */
   async close(): Promise<void> {
-    const exited = new Promise<void>((resolve) => this.browser.once('exit', () => resolve()));
-    await this.send('Browser.close', {}).catch(() => this.browser.kill());
-    await exited;
+    const ended = new Promise<void>((resolve) => this.browser.once('close', () => resolve()));
+    void this.send('Browser.close', {}).catch(() => this.browser.kill());
+    const options = { recursive: true, force: true, maxRetries: 10, retryDelay: 200 };
+    const deleted = ended.then(() => rm(this.profilePath, options)).catch(() => undefined);
+    await Promise.race([deleted, delay(endLimitMs, undefined, { ref: false })]);
+    this.browser.kill();
     this.socket.terminate();
   }
 

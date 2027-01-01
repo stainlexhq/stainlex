@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,7 +38,6 @@ const listenToNews = `(() => {
 
 describe('everyone can fill in the forms of the admin (F50, task 1776)', options, () => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let check: AccessCheck;
   let stage: StatusAdminStage;
   let visitor: AdminVisitor;
@@ -47,7 +46,7 @@ describe('everyone can fill in the forms of the admin (F50, task 1776)', options
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-forms-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-forms-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     check = new AccessCheck(browser);
     await browser.send('Emulation.setTimezoneOverride', { timezoneId: 'Europe/London' });
@@ -57,7 +56,6 @@ describe('everyone can fill in the forms of the admin (F50, task 1776)', options
   afterAll(async () => {
     await browser.close();
     await stage.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {

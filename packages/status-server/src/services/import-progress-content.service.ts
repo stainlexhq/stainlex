@@ -111,7 +111,7 @@ export class ImportProgressContentService {
       hiddenFields: new Map([['action', 'goOn']]),
       ...{ consequence: goOnConsequence, buttonLabel: goOn },
     });
-    const afresh = safeHtml`<p class="small"><a href="${importAgainPath}">${renderSourceName(source, importSourceWords[source].stopped.readAfresh)}</a></p>`;
+    const afresh = safeHtml`<p class="small"><a class="panel-link" href="${importAgainPath}">${renderSourceName(source, importSourceWords[source].stopped.readAfresh)}</a></p>`;
     return safeHtml`<div class="columns"><div class="stack">${renderParts(listWrittenParts(step, true), states)}</div>
 <div class="stack">${form}${afresh}</div></div>`;
   }

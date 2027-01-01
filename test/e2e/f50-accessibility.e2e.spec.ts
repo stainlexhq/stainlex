@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -45,14 +45,13 @@ const listMotion = `[...document.querySelectorAll('*')].filter((element) => {
 
 describe.each(tours)('everyone can use %s (F50, task 1776)', options, (_name, visit) => {
   let browser: HeadlessBrowser;
-  let profilePath: string;
   let check: AccessCheck;
 
   beforeAll(async () => {
     if (browserPath === null) {
       throw new Error('no Chrome or Edge on this machine');
     }
-    profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-access-'));
+    const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-access-'));
     browser = await HeadlessBrowser.open(browserPath, profilePath);
     check = new AccessCheck(browser);
     // The typed times of the forms are in the zone of the browser.
@@ -61,7 +60,6 @@ describe.each(tours)('everyone can use %s (F50, task 1776)', options, (_name, vi
 
   afterAll(async () => {
     await browser.close();
-    rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   });
 
   beforeEach(async () => {

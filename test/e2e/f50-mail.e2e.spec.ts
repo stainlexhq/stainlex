@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -94,7 +94,6 @@ describe(
     let stage: MailStage;
     let browser: HeadlessBrowser;
     let admin: AdminVisitor;
-    let profilePath: string;
     /** The incident of the story. */
     let outageId: string;
     /** The backup from before anybody left. */
@@ -155,7 +154,7 @@ describe(
 
     beforeAll(async () => {
       if (browserPath === null) throw new Error('no Chrome or Edge on this machine');
-      profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-mail-'));
+      const profilePath = mkdtempSync(join(tmpdir(), 'stainlex-status-mail-'));
       browser = await HeadlessBrowser.open(browserPath, profilePath);
       stage = await MailStage.open(address);
       admin = new AdminVisitor(browser, stage.adminUrl);
@@ -166,7 +165,6 @@ describe(
     afterAll(async () => {
       await browser.close();
       await stage.close();
-      rmSync(profilePath, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     });
 
     it('offers no sign-up until the signature of a test email covers both headers to leave', async () => {
