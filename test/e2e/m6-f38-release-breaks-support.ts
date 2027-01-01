@@ -11,6 +11,7 @@ import { createSourcePositionsModule } from '@stainlex/source-positions';
 
 import type { IDiffJsonReport } from '../../packages/core/src/index.js';
 import type { IBreakingChangeAcknowledgement } from '../../packages/release/src/interfaces/i-breaking-change-acknowledgement.js';
+import { replaceOnce } from '../support/replace-once.mjs';
 import { renameModel } from '../support/spec-edits.mjs';
 import type { IF38DiffRun } from './interfaces/i-f38-diff-run.js';
 import { copyFixture, repositoryRoot, runCli, runJson } from './e2e-support.js';
@@ -64,25 +65,40 @@ export const renameAcknowledged = (text: string): string =>
   `${renameModel(text)}${acknowledgeRename}`;
 
 /**
- * Builds the acme fixture with the CLI after an edit to its config.
+ * Builds the acme fixture's SDK in one language with the CLI, after an edit to its config.
  *
  * @param directory - a scratch directory for the workspace; anything there is removed first.
+ * @param target - the one target the workspace builds.
  * @param editConfig - the edit to `stainlex.yml`.
- * @returns the workspace and the directory the TypeScript SDK was written to.
+ * @returns the directory the SDK was written to.
  * @throws Error when the build does not exit 0.
  */
-export async function buildAcmeTypescript(
+export async function buildAcmeSdk(
   directory: string,
+  target: string,
   editConfig: (text: string) => string,
 ): Promise<string> {
   copyFixture(acmeFixtureDirectory, directory);
   const configPath = join(directory, 'stainlex.yml');
-  writeFileSync(configPath, editConfig(readFileSync(configPath, 'utf8')));
+  const config = replaceOnce(
+    readFileSync(configPath, 'utf8'),
+    'typescript: { package_name: acme }',
+    `${target}: { package_name: acme, production_repo: acme/acme-sdk }`,
+  );
+  writeFileSync(configPath, editConfig(config));
+  writeFileSync(
+    join(directory, '.stainlex', 'workspace.json'),
+    JSON.stringify({
+      openapi_spec: '../openapi.yml',
+      stainless_config: '../stainlex.yml',
+      targets: { [target]: { output_path: `../out/${target}` } },
+    }),
+  );
   const { outcome } = await runJson(directory, ['build', '--skip-tests']);
   if (outcome.exitCode !== 0) {
     throw new Error(`build of ${directory} exited ${String(outcome.exitCode)}:\n${outcome.stdout}`);
   }
-  return join(directory, 'out/typescript');
+  return join(directory, 'out', target);
 }
 
 /**

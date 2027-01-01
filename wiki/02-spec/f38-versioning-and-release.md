@@ -6,10 +6,6 @@ area: workflow
 phase: 2
 depends_on: [F4, F37, F41, F42]
 stainless_keys: [codeflow, codeflow.reviewers, "targets.*.publish.release.branch", "targets.*.publish.release.prerelease"]
-open_in_later_phase:
-  - criterion: Acceptance 1 to 5 on Python and Go histories
-    owner: phase 4
-    reason: D117 (the user, 2026-12-06) accepts success criterion 7 (one spec-change history each on Python and Go), the lumaai release from 1.18.2 and the Python preview pack as the evidence; the per-acceptance e2e runs TypeScript histories
 ---
 
 # F38 — Versioning, changelog and release PRs
@@ -269,3 +265,13 @@ Task 644's review (finding 3) found that the action's `build` mode committed eve
 - **Setup.** [Release a CLI](../../docs/cli/guides/release-a-cli.md) lists the steps, and the CLI's release doctor checks them. The action's `workflows/stainlex-release-go-cli.yml` checks the CLI out and passes `cli_path`. Its token needs to write to both repositories. Without `cli_path`, or with `go_sdk_version` set, `Release/CliNotBumped` says that the CLI stays as it is.
 - **`/vN`.** The release PR moves a CLI to the module path of its version, in `go.mod`, its imports and its README. `build --integrate` reads the CLI's version from its release manifest and the Go SDK's from its `go.mod` and `go.sum`, so both write the same path and versions.
 - **Installable.** A CLI that replaces a module, or requires a Go SDK that is not released, gets no release PR (`Release/CliNotInstallable`).
+
+## Update, 2027-01-01: acceptance 1 to 5 on Python and Go histories
+
+This closes the page's open entry (D117). `test/e2e/m6-f38-release.e2e.spec.ts` runs `f38-acceptance-1` to `-5` with one description on a TypeScript, a Python and a Go history (`test/e2e/m6-f38-languages.ts`).
+
+- Each history holds the SDK that `stainlex build` writes for the acme fixture in that language, released at the version the line names.
+- For acceptance 1 to 3 the test also reads the released version from the language's own files on the release PR's branch or merge commit: `package.json`; `pyproject.toml` and `src/acme/_version.py`; `internal/version.go`.
+- For acceptance 5 the breaks come from F41's reader of that language, between the release tag and `next`.
+- F41's own two lines in that file stay on TypeScript.
+- **Found, not fixed here (owner: F21).** A TypeScript SDK's `src/version.ts` has no `x-release-please-version` marker, so a release does not change its `VERSION`, which the SDK sends as `X-Stainless-Package-Version` and in `User-Agent`. An `extra-files` entry for it raises `Release/ExtraFileNotUpdated`. Python's and Go's version files carry the marker.
