@@ -146,22 +146,46 @@ export class ImportChangeService {
   }
 
   /**
-   * Lists what an import has brought until now that was not here before.
+   * Keeps of some rows those that are on the page here and in no import of another page.
    *
-   * @param importId - the import, whose rows are still there.
-   * @param note - when it began, and what was there before.
-   * @param wantedIds - only what has one of these ids is listed.
+   * @param rows - each as `<kind>/<id>`.
+   * @param sourcePageId - the page at its service that they are from.
+   * @returns the rows, in the same form.
+   */
+  async listRemaining(rows: readonly string[], sourcePageId: string): Promise<readonly string[]> {
+    const remaining = await this.readRemaining(rows, sourcePageId);
+    return remaining.map(({ externalId, kind }) => `${kind}/${externalId}`);
+  }
+
+  /**
+   * Says what {@link listRemaining} finds, by the names it has here.
+   *
+   * @param rows - as there.
+   * @param sourcePageId - as there.
    * @returns a line for each kind of thing, with the names of the first.
    */
-  async listNew(
-    importId: string,
-    { beganAtMs, knownRows }: Pick<IImportWritingNote, 'beganAtMs' | 'knownRows'>,
-    wantedIds: ReadonlySet<string>,
+  async describeRemaining(
+    rows: readonly string[],
+    sourcePageId: string,
   ): Promise<readonly IImportReportLine[]> {
-    const rows = await this.readWritten(importId, beganAtMs);
-    const wanted = rows.filter(({ externalId }) => wantedIds.has(externalId));
-    const things = toThings(wanted, new Set(knownRows)).filter(({ isNew }) => isNew);
+    const things = toThings(await this.readRemaining(rows, sourcePageId), new Set());
     return toLines(things, importRules.namedAtMost);
+  }
+
+  private readRemaining(rows: readonly string[], sourcePageId: string): Promise<IWrittenRow[]> {
+    const { component, componentGroup, incident, template } = ImportedRowKind;
+    return this.reader.readAll<IWrittenRow>({
+      sql: `SELECT importedRow.kind, importedRow.externalId, here.name, here.isMaintenance FROM importedRow JOIN (
+    SELECT '${component}' AS kind, id, name, 0 AS isMaintenance FROM component WHERE archivedAt IS NULL
+    UNION ALL SELECT '${componentGroup}', id, name, 0 FROM componentGroup
+    UNION ALL SELECT '${incident}', id, name, kind = 'maintenance' FROM incident
+    UNION ALL SELECT '${template}', id, name, 0 FROM template) AS here ON here.kind = importedRow.kind AND here.id = importedRow.externalId
+  WHERE importedRow.kind || '/' || importedRow.externalId IN (SELECT value FROM json_each(?1))
+    AND importedRow.externalId NOT IN (SELECT externalId FROM importItem WHERE importId NOT IN
+      (SELECT importId FROM importItem WHERE kind = '${ImportItemKind.import}' AND externalId = ?2))
+  ORDER BY importedRow.rowid`,
+      values: [JSON.stringify(rows), sourcePageId],
+    });
   }
 
   private readWritten(importId: string, beganAtMs: number): Promise<IWrittenRow[]> {

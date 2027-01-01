@@ -13,7 +13,10 @@ import {
   readInstatusAccount,
 } from '../test-support/instatus-stand-in.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
-import { standInKey } from '../test-support/statuspage-stand-in.spec-support.js';
+import {
+  readRecordedAccount,
+  standInKey,
+} from '../test-support/statuspage-stand-in.spec-support.js';
 import { isPublishingHeld } from './import-hold.function.js';
 import type * as pauseFile from './pause.function.js';
 
@@ -59,6 +62,30 @@ async function stopStatuspage(path = statuspageStartPath): Promise<void> {
 async function stopInstatus(): Promise<void> {
   await screens.readAccount(instatusStandInKey, otherInstatusPath);
   await stopWriting({ oldSubscribers: 'keep' });
+}
+
+/** Writes the import that is read, and stops it when it has ended the others. */
+async function stopAfterIncidents(values: Readonly<Record<string, string>> = {}): Promise<void> {
+  await run(
+    "CREATE TRIGGER broken BEFORE INSERT ON template BEGIN SELECT RAISE(ABORT, 'broken'); END",
+  );
+  await screens.apply(values);
+  expect((await screens.readStanding()).result).toBeNull();
+  await run('DROP TRIGGER broken');
+}
+
+/** Makes Statuspage answer with another page, which has one component and one template. */
+function showOtherPage(name: string, componentId: string): void {
+  const { account } = screens.statuspage;
+  const { components, templates } = readRecordedAccount();
+  account.page = createOtherPage(name);
+  Object.assign(account, {
+    ...{ groups: [], incidents: [] },
+    components: components
+      .slice(0, 1)
+      .map((one) => ({ ...one, id: componentId, name: `Desk of ${name}`, group_id: null })),
+    templates: templates.slice(0, 1).map((one) => ({ ...one, id: `t${componentId.slice(1)}` })),
+  });
 }
 
 /** @returns the headings about stopped imports on the screen of the one that is done, each with the service. */
@@ -191,6 +218,80 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
     const done = await screens.readText();
     expect(done).toMatch(/from Statuspage left here 1 group \(Payments\) and 7 components \(/u);
     expect(done).toMatch(/from Instatus left here 1 group \(Moorings\) and 7 components \(/u);
+  }, 60_000);
+
+  it('says what each has left of a chain of imports that ended one another and never finished', async () => {
+    await stopStatuspage();
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await stopAfterIncidents({ oldSubscribers: 'keep' });
+    showOtherPage('Second Shop', 'second000001');
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await stopAfterIncidents();
+
+    // Since then somebody has hidden one thing of the first and deleted one of the second; the last import has another of the first.
+    const listFirst = (): Promise<Array<{ id: string; name: string }>> =>
+      screens.query(
+        "SELECT id, name FROM component WHERE id NOT LIKE 'cm0%' AND id <> 'second000001' ORDER BY id",
+      );
+    const [hidden, taken] = await listFirst();
+    await run(`UPDATE component SET archivedAt = 1 WHERE id = '${hidden?.id ?? ''}'`);
+    await run("DELETE FROM incident WHERE id = 'cm0checkoutslow0000000000'");
+    const incidents = await screens.query('SELECT 1 FROM incident');
+    showOtherPage('Third Shop', taken?.id ?? '');
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await screens.apply();
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Statuspage left here',
+      'What the stopped import of Larkmoor from Instatus left here',
+      'What the stopped import of Second Shop from Statuspage left here',
+    ]);
+    const { result } = await screens.readStanding();
+    const [first = '', second = '', third = ''] = (result?.problems ?? [])
+      .filter(({ name }) => name.startsWith('What the stopped import'))
+      .map(({ text }) => text);
+    expect(first).toMatch(/^1 group \(Payments\) and 5 components \(/u);
+    expect(first).toContain('15 of its incidents and maintenances did not come over.');
+    for (const gone of [hidden, taken]) expect(first).not.toContain(gone?.name);
+    expect(second).toMatch(/^1 group \(Moorings\), 7 components \(/u);
+    expect(second).not.toContain('Checkout is slow');
+    const counts = [...second.matchAll(/(\d+) (?:incident|maintenance)s? /gu)];
+    expect(counts.reduce((sum, [, count]) => sum + Number(count), 0)).toBe(incidents.length);
+    expect(third).toMatch(/^1 component \(Desk of Second Shop\)\./u);
+  }, 60_000);
+
+  it('says once what a page has left that was stopped, ended and stopped again', async () => {
+    await stopStatuspage();
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await stopAfterIncidents({ oldSubscribers: 'keep' });
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await stopAfterIncidents();
+    showOtherPage('Third Shop', 'third0000001');
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await screens.apply();
+
+    expect(await listLeftoverTitles()).toEqual([
+      'What the stopped import of Larkmoor from Statuspage left here',
+      'What the stopped import of Larkmoor from Instatus left here',
+    ]);
+    const { result } = await screens.readStanding();
+    const texts = (result?.problems ?? []).map(({ text }) => text);
+    expect(texts.find((text) => text.includes('(Payments)'))).toContain(' 7 components (');
+  }, 60_000);
+
+  it('counts what an import has left for its own page only, when the import that ended it began first', async () => {
+    await stopInstatus();
+    await stopStatuspage(otherStatuspagePath);
+    await screens.readAccount(instatusStandInKey, otherInstatusPath);
+    await stopAfterIncidents({ oldSubscribers: 'keep' });
+    showOtherPage('Third Shop', 'third0000001');
+    await screens.readAccount(standInKey, otherStatuspagePath);
+    await screens.apply();
+
+    const done = await screens.readText();
+    expect(await listLeftoverTitles()).toHaveLength(2);
+    expect(done).toMatch(/from Statuspage left here 1 group \(Payments\) and 7 components \(/u);
+    expect(done).toMatch(/from Instatus left here 1 group \(Moorings\), 7 components \(/u);
   }, 60_000);
 
   it.each([

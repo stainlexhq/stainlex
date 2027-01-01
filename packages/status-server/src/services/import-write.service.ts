@@ -197,14 +197,10 @@ export class ImportWriteService {
     return true;
   }
 
-  /**
-   * Adds what the imports have left that are about to end. Only now is it known: one may have stopped after this one began. What the
-   * note has already is of imports that are gone, since both are written at once.
-   */
+  /** Notes what the imports have left that are about to end. Only now is it known: one may have stopped after this one began. */
   private async addLeftovers(run: IWritingRun): Promise<void> {
-    const found = await this.parts.leftovers.describe(run.importId, run.sourcePageId);
-    if (found.length === 0) return;
-    run.note = { ...run.note, leftBehind: [...(run.note.leftBehind ?? []), ...found] };
+    const leftBehind = await this.parts.leftovers.find(run.sourcePageId, run.note.leftBehind ?? []);
+    if (leftBehind.length > 0) run.note = { ...run.note, leftBehind };
   }
 
   /** @throws {ImportUnderWayException} when somebody else has the lease by now. */
@@ -216,12 +212,13 @@ export class ImportWriteService {
     { importId, note, sourcePageId }: IWritingRun,
     problems: readonly IImportProblem[],
   ): Promise<IImportResult> {
-    const { changes, staging } = this.parts;
+    const { changes, leftovers, staging } = this.parts;
+    const left = await leftovers.describe(sourcePageId, note.leftBehind ?? []);
     const others = await staging.list(importId, ImportItemKind.otherPage, '', 1_000);
     const result = {
       ...toImportSourceNote(readImportSource(note.report)),
       ...{ pageName: note.report.pageName },
-      problems: [...(note.leftBehind ?? []), ...problems],
+      problems: [...left, ...problems],
       ...(await changes.describe(importId, note.report, note)),
       otherPages: others.map(({ document }) => document),
     };

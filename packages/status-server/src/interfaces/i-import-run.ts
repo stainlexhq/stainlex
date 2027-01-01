@@ -39,6 +39,19 @@ export interface IAccountReadingRequest extends Pick<ISourceApiClientParts, 'api
   finishedKeptMs: number;
 }
 
+/** What a stopped import of another page has left here, as it was when a later import ended it. */
+export interface IImportLeftover {
+  /** The id of the page at its service. */
+  sourcePageId: string;
+  /** What the page is called there. */
+  pageName: string;
+  source: ImportSource;
+  /** How many of its incidents and maintenances did not come over. */
+  missingCount: number;
+  /** What it had brought, each as `<kind>/<id>`. Some of it may be gone since. */
+  rows: readonly string[];
+}
+
 /** What is noted while an import is written: enough to go on after a stop. */
 export interface IImportWritingNote {
   /** What the preview said before the first row was written. Afterwards it would count what is here already. */
@@ -53,8 +66,11 @@ export interface IImportWritingNote {
   stoppedAtMs: number | null;
   /** The rows that an earlier import had written, each as `<kind>/<id>`. */
   knownRows: readonly string[];
-  /** What stopped imports of other pages had left here when it ended them; left out when there is nothing. */
-  leftBehind?: readonly IImportProblem[];
+  /**
+   * What stopped imports had left here when it ended them, with what those had noted of earlier ones: one for each page. Left out when
+   * there is nothing.
+   */
+  leftBehind?: readonly IImportLeftover[];
 }
 
 /** What an import did. */

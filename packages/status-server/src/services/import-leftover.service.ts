@@ -5,15 +5,14 @@ import { joinWords } from '../constants/import-report-words.constant.js';
 import { importLeftoverWords as words } from '../constants/import-problem-words.constant.js';
 import { hasUpdatesSql } from '../constants/statuspage-open-states.constant.js';
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
-import type { IImportWritingNote } from '../interfaces/i-import-run.js';
+import type { IImportLeftover, IImportWritingNote } from '../interfaces/i-import-run.js';
 import type { IImportProblem } from '../interfaces/i-import-writing.js';
 import type { ImportChangeService } from './import-change.service.js';
 import { describeNames } from './import-lines.function.js';
 import { readImportSource } from './import-source.function.js';
 
-/** An import of another page that was stopped while it was written. */
+/** An import that was stopped while it was written. */
 interface IStoppedRow {
-  importId: string;
   /** The id of the page at its service. */
   sourcePageId: string;
   noteJson: string;
@@ -21,59 +20,106 @@ interface IStoppedRow {
   missingCount: number;
 }
 
-/** Finds out what stopped imports of other pages have left here, before another import ends them (F50, task 1910). */
+/**
+ * Finds out what stopped imports of other pages have left here (F50, task 1910).
+ *
+ * @remarks
+ * An import notes it when it ends the others, since their rows go then, and tells it when it is done. When it is stopped in between, the
+ * one that ends it takes over what it has noted.
+ */
 export class ImportLeftoverService {
   /**
-   * @param reader - reads the staging table and the page.
-   * @param changes - knows what an import has written.
+   * @param reader - reads the staging table.
+   * @param changes - knows what imports have written, and what of it is here.
    */
   constructor(
     private readonly reader: IStatusReader,
-    private readonly changes: Pick<ImportChangeService, 'listNew'>,
+    private readonly changes: Pick<
+      ImportChangeService,
+      'describeRemaining' | 'listKnownRows' | 'listRemaining'
+    >,
   ) {}
 
   /**
-   * Says what each of them has left. Of several of one page the newest speaks for all: it goes by the note of the first.
+   * Finds what the imports have left that are about to end, and what those had noted of earlier ones.
    *
-   * @param importId - the import whose incidents are here now. What it has itself is no remainder.
-   * @param sourcePageId - its page: an earlier import of that one is the same again.
-   * @returns what somebody has to look at; nothing for an import that had written nothing.
+   * @param sourcePageId - the page of the import that ends them: an earlier import of that one is the same again.
+   * @param noted - what this import has noted already.
+   * @returns all of it, one for each page. It can name the page of this import too, for one that ends this one.
    */
-  async describe(importId: string, sourcePageId: string): Promise<readonly IImportProblem[]> {
+  async find(
+    sourcePageId: string,
+    noted: readonly IImportLeftover[],
+  ): Promise<readonly IImportLeftover[]> {
     const stopped = await this.reader.readAll<IStoppedRow>({
-      sql: `SELECT importId, externalId AS sourcePageId, documentJson AS noteJson, (SELECT COUNT(*) FROM importItem
+      sql: `SELECT externalId AS sourcePageId, documentJson AS noteJson, (SELECT COUNT(*) FROM importItem
     WHERE importId = note.importId AND kind = '${ImportItemKind.incident}' AND ${hasUpdatesSql}
       AND externalId NOT IN (SELECT id FROM incident)) AS missingCount
-  FROM importItem AS note WHERE kind = '${ImportItemKind.writing}' AND importId <> ?1 AND externalId <> ?2 ORDER BY readAt`,
-      values: [importId, sourcePageId],
+  FROM importItem AS note WHERE kind = '${ImportItemKind.writing}' AND externalId <> ?1 ORDER BY readAt`,
+      values: [sourcePageId],
     });
-    const newest = new Map(stopped.map((row) => [row.sourcePageId, row]));
+    if (stopped.length === 0) return noted;
+    const knownNow = await this.changes.listKnownRows();
+    const all = [...noted];
+    // Of several of one page the newest speaks for all: it goes by the note of the first.
+    for (const row of new Map(stopped.map((one) => [one.sourcePageId, one])).values()) {
+      const note = JSON.parse(row.noteJson) as IImportWritingNote;
+      all.push(...(note.leftBehind ?? []), await this.toLeftover(row, note, knownNow));
+    }
+    return joinByPage(all);
+  }
+
+  /**
+   * Says what of it is still here.
+   *
+   * @param sourcePageId - the page of the import that is done. What came from it before is no remainder.
+   * @param leftovers - what the import has noted.
+   * @returns what somebody has to look at; nothing for a page of which nothing is left.
+   */
+  async describe(
+    sourcePageId: string,
+    leftovers: readonly IImportLeftover[],
+  ): Promise<readonly IImportProblem[]> {
     const problems: IImportProblem[] = [];
-    for (const [pageId, { importId: stoppedId, missingCount, noteJson }] of newest) {
-      const note = JSON.parse(noteJson) as IImportWritingNote;
-      const lines = await this.changes.listNew(stoppedId, note, await this.findRemaining(pageId));
+    for (const leftover of leftovers.filter((one) => one.sourcePageId !== sourcePageId)) {
+      const { missingCount, pageName, rows } = leftover;
+      const lines = await this.changes.describeRemaining(rows, leftover.sourcePageId);
       if (lines.length === 0) continue;
-      const source = importSourceNames[readImportSource(note.report)];
+      const source = importSourceNames[leftover.source];
       const things = lines.map((line) =>
         line.names.length === 0 ? line.title : `${line.title} (${describeNames(line)})`,
       );
       problems.push({
-        name: words.title(note.report.pageName, source),
+        name: words.title(pageName, source),
         text: words.text(joinWords(things), missingCount, source),
       });
     }
     return problems;
   }
 
-  /** @returns the ids of what is on the page here and in no import of another page than this one. */
-  private async findRemaining(sourcePageId: string): Promise<ReadonlySet<string>> {
-    const rows = await this.reader.readAll<{ id: string }>({
-      sql: `SELECT id FROM component WHERE archivedAt IS NULL UNION SELECT id FROM componentGroup
-  UNION SELECT id FROM incident UNION SELECT id FROM template
-  EXCEPT SELECT externalId FROM importItem WHERE importId NOT IN
-    (SELECT importId FROM importItem WHERE kind = '${ImportItemKind.import}' AND externalId = ?1)`,
-      values: [sourcePageId],
-    });
-    return new Set(rows.map(({ id }) => id));
+  /** @returns what one import has left, by what was here before it and what is here now. */
+  private async toLeftover(
+    { missingCount, sourcePageId }: IStoppedRow,
+    { knownRows, leftBehind = [], report }: IImportWritingNote,
+    knownNow: readonly string[],
+  ): Promise<IImportLeftover> {
+    // One that it ended can have written after it began.
+    const ofOthers = new Set([...knownRows, ...leftBehind.flatMap(({ rows }) => rows)]);
+    const brought = knownNow.filter((row) => !ofOthers.has(row));
+    return {
+      ...{ sourcePageId, missingCount, pageName: report.pageName },
+      source: readImportSource(report),
+      rows: await this.changes.listRemaining(brought, sourcePageId),
+    };
   }
+}
+
+/** @returns one for each page: with the rows of all, and else what the last one says. */
+function joinByPage(leftovers: readonly IImportLeftover[]): readonly IImportLeftover[] {
+  const byPage = new Map<string, IImportLeftover>();
+  for (const leftover of leftovers) {
+    const rows = [...(byPage.get(leftover.sourcePageId)?.rows ?? []), ...leftover.rows];
+    byPage.set(leftover.sourcePageId, { ...leftover, rows: [...new Set(rows)] });
+  }
+  return [...byPage.values()];
 }
