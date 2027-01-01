@@ -75,6 +75,14 @@ The kernel ended nothing. The peak comes while the server draws the whole page f
 seen: all files of a pass are 14 MB, and the server holds them until the pass ends, whatever is on its way. Some 63 MB are the program file of Node.js
 and its libraries.
 
+**What the test holds the image to** (since 2027-01-01). The figures above count pages of files, which the kernel takes back when memory is short. On
+GitHub they came to 259 MB in a container of 256 MB (268 MB in the units here), which worked well. So the test asks for what is promised: in the container of 256 MB the
+kernel ends nothing, every answer and every update comes in its time, and **what the kernel cannot take back stays under 225 MB**. That is
+`anon`, `shmem`, `kernel` and `sock` of the container without `slab_reclaimable`, looked at ten times a second from the start, so also while the first page is drawn. It was
+179 MB at most here, in two runs. On GitHub it is not measured yet; 259 MB without the 63 MB of files makes some 198. Above 225 MB too little stays for the files
+that the server works with: with 80 MB more, held on purpose, it ended before its first publishing was done, and the test failed. So it did in a container of 128 MB,
+where the kernel ended the server.
+
 **On Windows 11** with Node.js 24, 16 processors and the pace of CI: the page after 2.9 s, at worst 3.3 s; `/healthz` at worst 1.2 s. The process has 294 MB
 there. Windows counts what processes share too, and the budget is for the image, so the test holds only a server in the image to it.
 
@@ -103,7 +111,8 @@ there. Windows counts what processes share too, and the budget is for the image,
 
 **The test held another program to the budget** (2026-12-31). CI measured 328 MB, over the 256 MB. It ran what `pnpm build` leaves, thousands of files that
 Node.js loads one by one, and the image has one bundle, of which a command loads what it needs. That is the 106 MB between 218 and 324
-in the table of §3, with the same code, the same Node.js and the same settings. Now CI builds the image, and the test runs its server in a container of 256 MB.
+in the table of §3, with the same code, the same Node.js and the same settings. Now CI builds the image, and the test runs its server in a container of 256 MB. Its first
+limit there, 256 MB with the pages of files, was wrong too: §3 has the one that holds now.
 
 **The first publishing to a slow store took four minutes, with a false alarm** (2026-12-31). Now 32 files are written at a time, and the next
 one begins as soon as one is done: 70 s from the start of the server until all is public, with the same 0.4 s for each call, instead of 249 s. And the server calls a pass
