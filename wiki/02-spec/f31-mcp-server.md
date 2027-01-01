@@ -133,9 +133,11 @@ note is right. The user guide is [Generate an MCP server](../../docs/targets/mcp
   `--code-execution-mode` and `--docs-search-mode`, and the other flags of older servers, are accepted, and a line says that
   they have no effect (D193).
 - **The code tool (D192).** One Deno process for each call, over stdin and stdout, with no write, subprocess or environment
-  access beyond the names it needs. It reaches no host but the server's own gate.
+  access beyond the names it needs. It reaches no host but the server's own gate. The server reads the memory of the process four
+  times a second and stops it above 1 GB, which is not exact; where it cannot read it, it runs no code.
 - **Permissions are enforced on requests (D195),** which replaces "static analysis" above. A gate outside the sandbox judges
-  every request by method and path, then adds the credential, so code never holds the key. A block wins over an allow. It
+  every request by method and path, then adds the credential, so code is not given the key. The gate refuses the field
+  `_method` in the query, in forms and other multipart bodies and at the top level of JSON, decodes a compressed answer before it hides the key in it, and ends a request after 30 s. A block wins over an allow. It
   still is not a security boundary around the API: whoever holds the key can call the API without the server. The
   sandbox's security test is open.
 - **Docs search (D194)** uses a JSON index in the package, built from SDKJSON.

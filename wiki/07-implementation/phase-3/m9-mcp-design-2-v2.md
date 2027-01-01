@@ -50,7 +50,7 @@ From the [comparison matrix](../../03-competitor-reference/mcp-comparison.md):
 | Defaults that depend on a vendor | Stainless's sandbox, docs API and instructions (now 522); Fern and Scalar hosted URLs | Nothing leaves the machine but calls to the API (P8) |
 | Deno | Stainless: the end user installs it | Deno 2.9.8 shipped as an optional dependency; runs on native Windows, which no Stainless pin does (D192) |
 | Context size | Stainless: code mode only; Speakeasy and Fern: one tool per operation with trimming | Code mode by default, Stainless's 2025 `--tools=all` endpoint tools at run time (D199), as Cloudflare does |
-| Sandbox | Stainless: all env readable, no time limit | No secret in the sandbox, 300 s limit, 512 MB heap, output cap (D192, D195) |
+| Sandbox | Stainless: all env readable, no time limit | No secret in the sandbox, 300 s limit, 512 MB heap, 1 GB for the process (watched, not exact), output cap (D192, D195) |
 | Permissions | Stainless: substring check | The same check plus a host-side gate that enforces the permitted set on every request (D195) |
 | Output licence | Speakeasy: AGPL or a commercial token | No obligation, stated in the README (D199) |
 | Registry | Speakeasy writes `server.json` | Written when the repository is known (D199) |
@@ -118,7 +118,7 @@ methods beyond the permitted set, and the API credentials. The boundary is Deno'
 | Read a host file | `--allow-read` = package dir, `node_modules`, the SDK's real path | `it('refuses a read outside the package')` |
 | Read a credential | credentials stay in the Node process and are injected by the gate; child env holds no secret | `it('finds no credential in the sandbox environment')`; `it('refuses an env read beyond the allowed names')` |
 | FFI, system info | no `--allow-ffi`, `--allow-sys` | `it('refuses ffi and sys calls')` |
-| Hang or flood | 300 s kill; 512 MB heap; 100 000-character cap | `it('kills a run at the wall-clock limit')`, `it('stops a run at the heap limit')`, `it('truncates output at the cap')` |
+| Hang or flood | 300 s kill; 30 s for a request, ended by the gate; 512 MB heap; 1 GB for the process, read four times a second, so not exact; 100 000-character cap | `it('kills a run at the wall-clock limit')`, `it('stops a run at the heap limit')`, `it('stops code whose buffers fill the memory, which are not in its heap')`, `it('truncates output at the cap')` |
 | Blocked method | pre-check, then the gate | `it('rejects a blocked method before starting deno')` (zero spawns); `it('refuses a blocked call made through an alias')`; `it('refuses a raw client.delete to a blocked path')` |
 | Caller widens permissions | the permissions header is narrow-only; `--no-client-header-overrides` drops it | `it('never widens the operator set from a header')`; `it('ignores override headers when disabled')` |
 | Token leak | memory only; pino redaction of auth, cookie, key, token and client-envs headers (E-28b) | `it('never logs an auth header')` |
