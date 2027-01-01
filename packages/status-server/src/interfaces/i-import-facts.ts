@@ -120,5 +120,7 @@ export interface IImportFacts {
   peopleGap: PeopleGap | null;
   /** The lists that Statuspage did not give to this key or this plan. */
   refusedLists: readonly ImportItemKind[];
+  /** Those among them that were left out because they had no end. */
+  endlessLists: readonly ImportItemKind[];
   left: IImportLeftFacts;
 }

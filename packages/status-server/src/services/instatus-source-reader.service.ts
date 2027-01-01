@@ -31,6 +31,8 @@ import {
   toInstatusListPath,
 } from './instatus-answer.function.js';
 import { toInstatusPage } from './instatus-page.function.js';
+import { isEndlessList } from './list-page.function.js';
+import { toLastIds } from './source-answer.function.js';
 import { takeInstatusRows } from './instatus-thing.function.js';
 import type { InstatusMaintenanceService } from './instatus-maintenance.service.js';
 import type { InstatusPeopleReader } from './instatus-people-reader.service.js';
@@ -65,7 +67,7 @@ const nothingTaken: IInstatusTaking = { items: [], hiddenCount: 0, unknownNames:
 function toProgress(
   before: IImportListProgress | undefined,
   { hiddenCount, unknownNames }: IInstatusTaking,
-  fields: Pick<IImportListProgress, 'isRefused' | 'nextPage' | 'readAtMs'>,
+  fields: Pick<IImportListProgress, 'isRefused' | 'lastIds' | 'nextPage' | 'readAtMs'>,
 ): IImportListProgress {
   const known = before?.unknownThings ?? { count: 0, names: [] };
   return {
@@ -83,9 +85,11 @@ function toProgress(
  *
  * @remarks
  * - **What the public page does not show never comes into the staging table,** in no field: Instatus lists private incidents and their
- *   outages among the others. They are counted, and nobody's name is kept.
+ *   outages among the others. They are counted, and nobody's name is kept; of the last page that came the ids wait until the next one
+ *   is here.
  * - **A component that the public page does not show stays behind,** and its name is kept for the team.
  * - Each thing is turned into the shape that the rest of the import knows (`instatus-thing.function.ts`), field by field.
+ * - **A list that the page can do without stays behind when it has no end,** as one that the key may not read. The report names both.
  * - **Whether the key may read who is subscribed is asked first,** before the reading that takes long. The people come last, so that the
  *   list is as new as it can be, and everything else is there without them.
  */
@@ -117,7 +121,7 @@ export class InstatusSourceReader implements IImportSourceReader {
   async readAccount(run: IImportRun): Promise<void> {
     await this.parts.people.askAccess(run);
     await this.readSettings(run);
-    for (const list of instatusLists) await this.readList(run, list);
+    for (const list of instatusLists) await this.readOrLeaveOut(run, list);
     await this.parts.uptimes.workOut(run.importId);
     await this.parts.people.read(run);
   }
@@ -141,6 +145,16 @@ export class InstatusSourceReader implements IImportSourceReader {
     throw new SourceUnreadableException(source, SourceProblem.pageMissing, instatusPagesPath, 200);
   }
 
+  /** Reads one list. One without an end stays behind when the page can do without it, and the rest of the import goes on. */
+  private async readOrLeaveOut(run: IImportRun, list: IInstatusList): Promise<void> {
+    try {
+      await this.readList(run, list);
+    } catch (error) {
+      if (!list.isOptional || !isEndlessList(error)) throw error;
+      await this.leaveOut(run.importId, list.kind);
+    }
+  }
+
   /** Reads one list from where it stands to its end. */
   private async readList(run: IImportRun, list: IInstatusList): Promise<void> {
     let components: PublicComponents | null = null;
@@ -155,6 +169,13 @@ export class InstatusSourceReader implements IImportSourceReader {
     }
   }
 
+  /** Forgets what was read of a list without an end, and notes that it stays behind. */
+  private async leaveOut(importId: string, kind: ImportItemKind): Promise<void> {
+    await this.staging.forgetLists(importId, [kind]);
+    const document = { ...this.toStep(1, true), isEndless: true };
+    await this.staging.save(importId, toListItems(kind, true, document));
+  }
+
   /** Reads one page of a list, and writes its rows together with how far the list is now. */
   private async readPage(
     run: IImportRun,
@@ -164,7 +185,7 @@ export class InstatusSourceReader implements IImportSourceReader {
     const { client, importId, pageId } = run;
     const page = before?.nextPage ?? 1;
     const path = toInstatusListPath(`/${version}/${encodeURIComponent(pageId)}/${name}`, page);
-    const answer = await client.read(path);
+    const answer = await client.read(path, before?.lastIds);
     const isRefused = isOptional && isRoleRefused(answer);
     const rows = isRefused ? [] : requireInstatusRows(path, answer);
     const { publicComponents, uptimes } = this.parts;
@@ -173,7 +194,7 @@ export class InstatusSourceReader implements IImportSourceReader {
     const firstPosition = (page - 1) * instatusApi.pageSize + 1;
     const taking = takeInstatusRows(kind, rows, firstPosition, shown);
     const aligned = await publicComponents.alignNamed(importId, taking.items);
-    const step = this.toStep(page + 1, isRefused);
+    const step = { ...this.toStep(page + 1, isRefused), ...toLastIds(answer) };
     // Only an empty page is surely the last one.
     const isLast = rows.length === 0;
     const latest = await this.compareComponents(run, kind, isLast ? components : null);

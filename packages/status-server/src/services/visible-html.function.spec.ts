@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { readThreadTimeMs } from '../../../monitor/src/test-support/thread-time.spec-support.js';
 import { drawMarkdown } from '../../../status/src/services/draw-markdown.function.js';
 import { HtmlToMarkdownService } from './html-to-markdown.service.js';
 import { keepMarkdownSigns } from './instatus-text.function.js';
@@ -77,5 +78,15 @@ describe('keepVisibleHtml (F50, task 1908)', () => {
     expect(draw('<p><u>One</u> <strong>two</p><p>three</strong> &lt;b&gt;</p>')).toBe(
       '<p>One <strong>two</strong></p>\n<p>three &lt;b&gt;</p>',
     );
+  });
+
+  it('takes no longer for a hostile text than for any other', () => {
+    const open = '<b>'.repeat(40_000);
+    const startedAt = readThreadTimeMs();
+    for (const piece of ['</i>', '</b>', '</div><div>', '</i><i>', '<a href="', '</a <b', '<!--']) {
+      keepVisibleHtml(open + piece.repeat(40_000));
+    }
+    // Any step that goes by the square of the length takes a minute here.
+    expect(readThreadTimeMs() - startedAt).toBeLessThan(5_000);
   });
 });

@@ -31,4 +31,6 @@ export interface ISourceAnswer {
   status: number;
   /** The body. */
   document: JsonValue;
+  /** Of a page of a list with rows: what the next reading has to know of it to see that the list goes on. */
+  lastIds?: string;
 }

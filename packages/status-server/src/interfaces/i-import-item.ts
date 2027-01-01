@@ -43,6 +43,10 @@ export interface IImportListProgress {
   unknownThings?: INamedThings;
   /** Of the days that are worked out here: in which time zone. */
   zoneId?: string;
+  /** The sorted ids of the last page that came, as JSON. An import that an earlier release began has none. */
+  lastIds?: string;
+  /** Whether the list is left out, as a refused one is, because it had no end. */
+  isEndless?: boolean;
 }
 
 /** The downtime of a component over whole days of the page's zone. */

@@ -22,4 +22,6 @@ export const sourceProblemWords: Readonly<Record<SourceProblem, (name: string) =
     `${name} gave something in a form that this release does not know, and none of that came over. Update stainlex, and start the import again.`,
   [SourceProblem.answerUnknown]: (name) =>
     `${name} gave an answer that this release cannot read. ${goesOn}`,
+  [SourceProblem.listEndless]: (name) =>
+    `${name} gives one of its lists without an end. What was read is kept. Start the import again in an hour: then the list is read from its beginning. If it stops here again, ask the support of ${name}.`,
 };

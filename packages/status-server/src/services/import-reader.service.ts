@@ -17,7 +17,8 @@ import { requireSourceReader } from './source-reader.function.js';
  * @remarks
  * It changes nothing that anybody sees. At most a hundred rows are in memory at a time. A stop at any moment, a crash included,
  * costs at most the request that was under way: the next reading of the same page goes on from there. A list that was read more than an
- * hour before is read again, since what it had may have changed. A lease keeps two readings apart.
+ * hour before is read again, since what it had may have changed. A lease keeps two readings apart. Every list is read until an empty page:
+ * one that gives the same rows twice in a row, in any order, or more pages than any account has, stops the reading.
  */
 export class ImportReaderService {
   /**

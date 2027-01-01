@@ -18,7 +18,7 @@ import { splitByIds } from './import-id.function.js';
 import type { ImportStagingService } from './import-staging.service.js';
 import { resolveImportZone } from './import-time-zone.function.js';
 import type { ImportUptimeReaderService } from './import-uptime-reader.service.js';
-import { assertAnswered, requireRows } from './source-answer.function.js';
+import { assertAnswered, requireRows, toLastIds } from './source-answer.function.js';
 import type { StatuspageAccountService } from './statuspage-account.service.js';
 
 /** The states of a maintenance that is over. The list says `postmortem` once there is one. */
@@ -59,14 +59,18 @@ export class StatuspageSourceReader implements IImportSourceReader {
     for (;;) {
       const progress = await this.staging.find(run.importId, ImportItemKind.list, list.kind);
       if (progress?.state === ImportItemState.read) return;
-      await this.readPage(run, list, progress?.document.nextPage ?? list.paging?.firstPage ?? 0);
+      await this.readPage(run, list, progress?.document ?? toBeginning(list));
     }
   }
 
   /** Reads one page of a list, and writes its rows together with how far the list is now. */
-  private async readPage(run: IImportRun, list: IStatuspageList, page: number): Promise<void> {
+  private async readPage(
+    run: IImportRun,
+    list: IStatuspageList,
+    { lastIds: idsBefore, nextPage: page }: IImportListProgress,
+  ): Promise<void> {
     const path = `/pages/${encodeURIComponent(run.pageId)}${toPagePath(list, page)}`;
-    const answer = await run.client.read(path);
+    const answer = await run.client.read(path, idsBefore);
     if (list.kind === ImportItemKind.page) assertPageIsThere(path, answer.status);
     const isRefused = answer.status === 403;
     if (!isRefused) assertAnswered(statuspageApi.source, path, answer);
@@ -78,7 +82,7 @@ export class StatuspageSourceReader implements IImportSourceReader {
       ...items,
       ...unusable,
       ...(await this.planQuestions(run, list.kind, items)),
-      toProgressItem(list.kind, { nextPage: page + 1, isRefused }, isLast),
+      toProgressItem(list.kind, { ...toLastIds(answer), nextPage: page + 1, isRefused }, isLast),
     ]);
   }
 
@@ -165,6 +169,11 @@ function toItems(
     state: ImportItemState.read,
     document: document as unknown as IImportItem['document'],
   }));
+}
+
+/** @returns how far a list is of which nothing is read. */
+function toBeginning({ paging }: IStatuspageList): IImportListProgress {
+  return { nextPage: paging?.firstPage ?? 0, isRefused: false };
 }
 
 /** @returns how far a list is, as a row. */

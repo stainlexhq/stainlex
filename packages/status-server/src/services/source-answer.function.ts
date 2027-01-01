@@ -1,6 +1,7 @@
 import type { ImportSource } from '../enums/import-source.enum.js';
 import { SourceProblem } from '../enums/source-problem.enum.js';
 import { SourceUnreadableException } from '../exceptions/source-unreadable.exception.js';
+import type { IImportListProgress } from '../interfaces/i-import-item.js';
 import type { IJsonObject, JsonValue } from '../interfaces/i-json-value.js';
 import type { ISourceAnswer } from '../interfaces/i-source-api-client-parts.js';
 
@@ -49,4 +50,14 @@ export function requireRows(
     throw new SourceUnreadableException(source, SourceProblem.answerUnknown, path, status);
   }
   return document;
+}
+
+/**
+ * Says what a list has to keep of a page, so that a reading that goes on after a stop sees whether the next one is the same.
+ *
+ * @param answer - the page.
+ * @returns the field; nothing for an empty page.
+ */
+export function toLastIds({ lastIds }: ISourceAnswer): Pick<IImportListProgress, 'lastIds'> {
+  return lastIds === undefined ? {} : { lastIds };
 }

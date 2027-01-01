@@ -82,6 +82,9 @@ function drawPicture(address: string | null): string {
 class VisibleTagWriter {
   private readonly open: IOpenTag[] = [];
 
+  /** How many elements of a name are open, so that an end without a beginning costs no look at all that is open. */
+  private readonly openCounts = new Map<string, number>();
+
   /** @returns what stands for the beginning of an element. */
   begin(name: string, values: ReadonlyMap<string, string>): string {
     if (name === 'a') return this.beginLink(toAddress(values.get('href')));
@@ -90,14 +93,14 @@ class VisibleTagWriter {
     if (single !== undefined) return single;
     const written = blockTags.has(name) ? 'p' : name;
     if (!plainTags.has(written)) return '';
-    this.open.push({ name, isWritten: true });
+    this.push({ name, isWritten: true });
     return `<${written}>`;
   }
 
   /** @returns the ends of an element and of those that are open in it; nothing for one that is not open. */
   end(name: string): string {
-    const place = this.open.findLastIndex((one) => one.name === name);
-    return place === -1 ? '' : this.endFrom(place);
+    if ((this.openCounts.get(name) ?? 0) === 0) return '';
+    return this.endFrom(this.open.findLastIndex((one) => one.name === name));
   }
 
   /** @returns the ends of all that is open. */
@@ -106,13 +109,21 @@ class VisibleTagWriter {
   }
 
   private beginLink(address: string | null): string {
-    this.open.push({ name: 'a', isWritten: address !== null });
+    this.push({ name: 'a', isWritten: address !== null });
     return address === null ? '' : `<a href="${address}">`;
   }
 
+  private push(tag: IOpenTag): void {
+    this.open.push(tag);
+    this.openCounts.set(tag.name, (this.openCounts.get(tag.name) ?? 0) + 1);
+  }
+
   private endFrom(place: number): string {
-    return this.open
-      .splice(place)
+    const ended = this.open.splice(place);
+    for (const { name } of ended) {
+      this.openCounts.set(name, (this.openCounts.get(name) ?? 0) - 1);
+    }
+    return ended
       .toReversed()
       .filter(({ isWritten }) => isWritten)
       .map(({ name }) => `</${blockTags.has(name) ? 'p' : name}>`)

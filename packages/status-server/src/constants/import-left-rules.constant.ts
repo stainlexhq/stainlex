@@ -1,5 +1,6 @@
 import { ImportSubject } from '../enums/import-subject.enum.js';
 import { SubscriberArrival } from '../enums/subscriber-arrival.enum.js';
+import type { IImportFacts } from '../interfaces/i-import-facts.js';
 import type { IImportReportRule } from '../interfaces/i-import-report.js';
 import type { IStagedPage } from '../interfaces/i-staged-documents.js';
 import { countLostPeople } from '../services/import-facts.function.js';
@@ -20,13 +21,25 @@ function listOtherImages({ hero_cover, twitter_logo }: IStagedPage): string[] {
   ];
 }
 
+/** @returns why lists stayed behind. */
+function describeRefusedLists({ endlessLists, refusedLists }: IImportFacts): string {
+  if (endlessLists.length === 0) return 'Your key or your plan there does not allow it.';
+  const names = endlessLists.map((kind) => importListNames.get(kind) ?? kind).join(', ');
+  const others =
+    endlessLists.length === refusedLists.length
+      ? ''
+      : ' Your key or your plan there does not allow the others.';
+  return `The same rows came again and again, without an end, so nothing of it was taken: ${names}.${others}`;
+}
+
 /** What does not come over, first what this account has, then what no account can bring (F50, the move from Statuspage). */
 export const importLeftRules: readonly IImportReportRule[] = [
   {
     subject: ImportSubject.refusedLists,
     count: ({ refusedLists }) => refusedLists.length,
-    title: (_count, { source }) => `What ${importSourceNames[source]} refused to give`,
-    text: () => 'Your key or your plan there does not allow it.',
+    title: (_count, { endlessLists, source }) =>
+      `What ${importSourceNames[source]} ${endlessLists.length === 0 ? 'refused to give' : 'did not give'}`,
+    text: describeRefusedLists,
     names: ({ refusedLists }) => refusedLists.map((kind) => importListNames.get(kind) ?? kind),
   },
   {
