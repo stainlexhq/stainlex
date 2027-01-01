@@ -149,6 +149,9 @@ The user's decision (2026-12-08).
 - The **no-push rule stays**. The fresh-runner merge goes to **phase 3**, on
   [F37](../02-spec/f37-custom-code-preservation.md) and [F40](../02-spec/f40-preview-builds-and-ci.md). Until then the
   branches are pushed by hand.
+- *(2027-01-01, ruling of the controller for the work that finishes F40.)* The no-push rule stays the default. The action's
+  `push_config_branch` input, off when unset, lets a user ask for the push, so `merge` works on a fresh runner:
+  [F40](../02-spec/f40-preview-builds-and-ci.md), note of 2027-01-01.
 
 ### D124 — hypeman-ts's 73 check 2 rows go to phase 3
 

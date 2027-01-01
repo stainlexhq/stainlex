@@ -68,8 +68,14 @@ export const honouredActionInputs: readonly IActionInputDefinition[] = [
   {
     name: 'branch',
     description:
-      'Branch the build runs for: main integrates onto the SDK integrated branch; any other name is built as that config branch, which build mode does not push.',
+      'Branch the build runs for: main integrates onto the SDK integrated branch; any other name is built as that config branch, which build mode does not push unless push_config_branch is true.',
     defaultValue: 'main',
+  },
+  {
+    name: 'push_config_branch',
+    description:
+      'true to push the config branch that build mode built, so that a later merge run on another runner finds it: the branches codegen/<branch>, integrated/<branch> and <branch> of each SDK repository, fast-forward only. Off when unset. Needs git credentials in each SDK checkout that may write its contents, and no other right. A branch that no build pushed, the release branch and the default branch are refused; a protected branch is refused by the forge. Stainlex-only: the upload action has no such input.',
+    defaultValue: null,
   },
   {
     name: 'merge_branch',

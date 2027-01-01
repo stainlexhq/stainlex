@@ -116,6 +116,7 @@ function inputsOf(values: Record<string, string>): IActionInputs {
     guessConfig: false,
     multipleCommitMessages: null,
     makeComment: true,
+    pushConfigBranch: false,
     ignoredInputs: [],
   };
 }

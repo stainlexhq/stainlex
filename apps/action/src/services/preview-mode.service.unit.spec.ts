@@ -87,7 +87,7 @@ describe('PreviewModeService', () => {
       .map(({ name }) => name)
       .filter((name) => !used.includes(name) && !flags.includes(name));
     const values = Object.fromEntries(
-      unused.map((name) => [name, name === 'make_comment' ? 'true' : 'set']),
+      unused.map((name) => [name, name === 'push_config_branch' ? 'true' : 'set']),
     );
 
     const outcome = await service.run(createInputs(values), pullRequestEnvironment());

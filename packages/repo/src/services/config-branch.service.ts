@@ -25,6 +25,7 @@ import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
 import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import { ConfigBranchCopyService } from './config-branch-copy.service.js';
+import { ConfigBranchPublicationService } from './config-branch-publication.service.js';
 import type { ConflictResolutionService } from './conflict-resolution.service.js';
 
 /**
@@ -55,6 +56,9 @@ export class ConfigBranchService {
   /** Copies `<B>`'s own custom code onto the parent and checks the copy. */
   private readonly copying: ConfigBranchCopyService;
 
+  /** Carries the three branches to and from `origin`, for a run on another runner. */
+  readonly publication: ConfigBranchPublicationService;
+
   /**
    * @param parts - git, the branches, the merge chain, the invariant and the conflict review.
    * @param conflictResolution - the AST merge that settles a pick's unmerged files.
@@ -64,6 +68,7 @@ export class ConfigBranchService {
     private readonly conflictResolution: ConflictResolutionService,
   ) {
     this.copying = new ConfigBranchCopyService(parts);
+    this.publication = new ConfigBranchPublicationService(parts);
   }
 
   /**
@@ -84,6 +89,12 @@ export class ConfigBranchService {
     const isAbsentEverywhere = async (branch: string): Promise<boolean> =>
       !(await generatedBranchService.ensureLocalBranch(repositoryPath, branch, productionRemote));
     if (await isAbsentEverywhere(names.codegenBranch)) {
+      // A fresh clone, as on a CI runner, has `generated` on `origin` only.
+      await generatedBranchService.ensureLocalBranch(
+        repositoryPath,
+        generatedBranch,
+        productionRemote,
+      );
       const carried = await mergeChain.findQueueBase(repositoryPath, parentBranch, generatedBranch);
       updates.push({ branch: names.codegenBranch, expectedTip: null, target: carried });
     }

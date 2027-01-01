@@ -16,6 +16,8 @@ export interface IIntegrationRun {
   readonly isPushing: boolean;
   /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
   readonly isResuming: boolean;
+  /** Whether the config branch's three branches are pushed to `origin` once integrated (F40). */
+  readonly isPushingConfigBranch?: boolean;
   /** The config branch merged into each integrated branch after its integration, if any. */
   readonly mergedConfigBranch?: string;
   /** The merge chain of this run, whose conflict review is on the run's forge or the local host. */

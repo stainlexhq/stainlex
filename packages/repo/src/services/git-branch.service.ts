@@ -497,6 +497,25 @@ export class GitBranchService {
   }
 
   /**
+   * Reads which branch a remote's `HEAD` names, with `ls-remote`: a clone's `origin/HEAD` may be
+   * missing or stale.
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param remote - the remote's name.
+   * @returns the default branch's name, or `null` when the remote names none, as an empty one does.
+   * @throws GitCommandFailedException when git cannot run or the remote cannot be read.
+   */
+  async readRemoteDefaultBranch(repositoryPath: string, remote: string): Promise<string | null> {
+    const listed = await this.commands.readSucceeding(repositoryPath, [
+      'ls-remote',
+      '--symref',
+      remote,
+      'HEAD',
+    ]);
+    return /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(listed)?.[1] ?? null;
+  }
+
+  /**
    * Drops the remote-tracking ref of a branch the remote no longer has.
    *
    * @param repositoryPath - the repository's working directory.

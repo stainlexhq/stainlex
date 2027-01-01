@@ -45,7 +45,7 @@ export const mainProjectBranch = 'main';
  * (task 586-F); the push itself uses the checkout's own git credentials.
  * `multiple_commit_messages` says whether a computed message is the target's own or the one every
  * SDK shares, as it does for `merge`. `branch` names the config branch to build when it is not
- * `mainProjectBranch`.
+ * `mainProjectBranch`. `push_config_branch` is used with such a branch only.
  */
 export const buildModeInputs: readonly string[] = [
   'config_path',
@@ -54,6 +54,10 @@ export const buildModeInputs: readonly string[] = [
   'multiple_commit_messages',
   'branch',
 ];
+
+/** Why build mode does not use `push_config_branch` on `mainProjectBranch`, for the generic Note's wording. */
+export const pushConfigBranchUnusedReason =
+  '`push_config_branch` is set but `branch` names no config branch, so it had no effect: a build of main pushes its branches anyway.';
 
 /**
  * The inputs build mode uses under GitLab CI: `github_token` is not one, because the merge request

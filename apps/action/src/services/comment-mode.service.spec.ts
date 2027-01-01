@@ -334,7 +334,9 @@ describe('CommentModeService', () => {
     const values = Object.fromEntries(
       unused.map((name) => [
         name,
-        ['multiple_commit_messages', 'make_comment'].includes(name) ? 'true' : 'set',
+        ['multiple_commit_messages', 'make_comment', 'push_config_branch'].includes(name)
+          ? 'true'
+          : 'set',
       ]),
     );
     await openPull('o');

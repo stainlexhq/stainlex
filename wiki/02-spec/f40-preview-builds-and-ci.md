@@ -7,9 +7,6 @@ phase: 2
 depends_on: [F4, F37, F38, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: A config branch built by the action's `build` mode reaches a later `merge` run
-    owner: phase 4
-    reason: a config-branch build pushes nothing (569-W refusal kept), so merge on a fresh runner needs the branches pushed by hand; D123, the user's decision of 2026-12-08
   - criterion: Acceptance 1 to 5 on Python and Go
     owner: phase 4
     reason: D117 (the user, 2026-12-06) accepts success criterion 7, the lumaai release and the Python preview pack as the Python and Go evidence; the per-acceptance e2e runs TypeScript
@@ -206,3 +203,13 @@ GitHub's activity types, `push.branches`, `concurrency`, step outputs and `actio
 **Note, 2026-12-25 (D129, D168).** The Python and Go per-acceptance matrix (D117) and the config-branch push gap (D123) are owned by `phase 4`.
 
 **Note, 2026-12-25 (D129, D168).** The open entry "Studio links in the preview comment" says the Studio is phase 3 in its reason text. The Studio (F43) is phase 4 under D168, and the entry's owner now says so; the reason text is history and is not rewritten.
+
+**Note, 2027-01-01 (a config branch across two runners, D123).** This closes "a config-branch build in CI pushes nothing, so `merge` on another runner needs `<B>` and `integrated/<B>` pushed by hand" of the 2026-12-06 note. By the controller's ruling the default stays as D123 has it. Stainlex's own, UNCONFIRMED against Stainless.
+- **The input `push_config_branch`** (stainlex only, `true` or `false`, off when unset) is read by `build` with a `branch` other than `main`. When it is `true`, each target's `codegen/<B>`, `integrated/<B>` and `<B>` are pushed to its SDK repository once the build is integrated and the custom code held. With `branch: main` it has no effect and raises `Action/InputNotUsed`. The CLI has no such flag and still refuses `--push` with `--config-branch`.
+- **What it pushes, and how.** One atomic push per SDK repository, fast-forward only, never forced. `merge` reads `<B>` and `integrated/<B>`. `codegen/<B>` goes along because the next build on a fresh runner would otherwise start that branch again and conflict with its own earlier commits. `<B>` belongs to people, so it is pushed only where the build itself created or moved it. Nothing else is pushed: `generated`, `next` and the release branch stay as they are.
+- **What it refuses, before anything is built** (`configBranchRefused`): a `<B>` that is the release branch, one that is the default branch of `origin`, and one that `origin` has without an `integrated/<B>`, which no build pushed. Git cannot tell whether a branch is protected. The forge rejects a push to a protected branch, and since the push is atomic, none of the three lands (`pushRejected`).
+- **Rights.** The push uses the git credentials of each SDK checkout, which need to write that repository's contents and nothing else. Do not give them the right to bypass branch protection.
+- **`merge` on a fresh runner** takes `<B>` and `integrated/<B>` from `origin` where the clone has no local branch. Before, it looked at local branches only and refused even branches pushed by hand.
+- **Fault found and fixed.** A config-branch build in a fresh clone stopped with `No commit 'refs/heads/generated'`, because it expected a local `generated`. It now takes `origin`'s.
+- **Limits.** A build that stops with a conflict pushes nothing. The pushed branches stay after the merge: delete them by hand.
+- **Tested.** `config-branch-runners.acceptance.spec.ts` runs `build` and `merge` on two clones, each deleted after its run, with a local bare SDK repository between them, with the input and without it. `config-branch-publication.service.spec.ts` covers a second build from another clone, a push that loses a race, a protected branch and each refusal. `build-mode.service.spec.ts` and `action-input.service.spec.ts` cover the input.
