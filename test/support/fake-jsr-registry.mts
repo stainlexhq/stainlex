@@ -40,6 +40,59 @@ function readTarFiles(archive: Buffer): Map<string, string> {
 }
 
 /**
+ * Takes the upload of a version.
+ *
+ * @param versions - the versions held; the accepted one is appended.
+ * @param name - the package, `@scope/name`.
+ * @param version - the version.
+ * @param body - the gzipped tar.
+ * @returns the publishing task; `409` for a version already held, and nothing changes.
+ */
+function accept(
+  versions: IFakeJsrVersion[],
+  name: string,
+  version: string,
+  body: Buffer,
+): IRegistryReply {
+  if (versions.some((held) => held.name === name && held.version === version)) {
+    return toJsonReply(409, { code: 'duplicateVersionPublish', message: 'Already published.' });
+  }
+  versions.push({ name, version, files: readTarFiles(gunzipSync(body)) });
+  return toJsonReply(200, { id: '1', status: 'pending', error: null });
+}
+
+/**
+ * Answers a request for a package or one of its versions.
+ *
+ * @param versions - the versions held.
+ * @param method - the HTTP method.
+ * @param path - the request path, without its query.
+ * @param body - the request's body.
+ * @returns the reply.
+ */
+function answerPackage(
+  versions: IFakeJsrVersion[],
+  method: string,
+  path: string,
+  body: Buffer,
+): IRegistryReply {
+  const groups = packagePattern.exec(path)?.groups;
+  if (groups === undefined) {
+    return notFound;
+  }
+  const { scope, package: packageName, version } = groups;
+  const name = `@${String(scope)}/${String(packageName)}`;
+  if (version === undefined) {
+    return toJsonReply(200, { name });
+  }
+  if (method === 'POST') {
+    return accept(versions, name, version, body);
+  }
+  const isHeld = versions.some((held) => held.name === name && held.version === version);
+  return isHeld ? toJsonReply(200, { version }) : notFound;
+}
+
+/**
  * Starts the fake JSR registry: the routes `deno publish` asks with a token.
  *
  * @returns the started fake. `JSR_URL=<origin>/` points Deno at it.
@@ -60,23 +113,7 @@ export async function startFakeJsrRegistry(): Promise<IFakeJsrRegistry> {
     if (path.startsWith('/api/publish_status/')) {
       return toJsonReply(200, { id: '1', status: 'success', error: null });
     }
-    const { scope, package: packageName, version } = packagePattern.exec(path)?.groups ?? {};
-    if (scope === undefined || packageName === undefined) {
-      return notFound;
-    }
-    const name = `@${scope}/${packageName}`;
-    if (version === undefined) {
-      return toJsonReply(200, { scope, name: packageName });
-    }
-    const isHeld = versions.some((held) => held.name === name && held.version === version);
-    if (method !== 'POST') {
-      return isHeld ? toJsonReply(200, { version }) : notFound;
-    }
-    if (isHeld) {
-      return toJsonReply(409, { code: 'duplicateVersionPublish', message: 'Already published.' });
-    }
-    versions.push({ name, version, files: readTarFiles(gunzipSync(body)) });
-    return toJsonReply(200, { id: '1', status: 'pending', error: null });
+    return answerPackage(versions, method, path, body);
   });
   return { ...registry, versions };
 }

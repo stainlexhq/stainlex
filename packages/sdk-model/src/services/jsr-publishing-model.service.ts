@@ -1,3 +1,4 @@
+import type { IJsrPublishConfig, ITypeScriptTargetConfig } from '@stainlex/config';
 import { DiagnosticSeverity } from '@stainlex/diagnostics';
 
 import { jsrRegistry } from '../constants/package-registries.constant.js';
@@ -35,46 +36,61 @@ export class JsrPublishingModelService {
    * A name JSR refuses, such as an npm name without a scope, raises `Publish/JsrPackageNameInvalid` (Error)
    * and gives no entry, so no workflow is written that could only fail.
    */
-  readPublishing({
-    config,
-    configDocument,
-    collector,
-  }: Pick<
-    IModelDeclarationContext,
-    'config' | 'configDocument' | 'collector'
-  >): IRegistryPublishingModel[] {
-    const typescript = config.targets?.typescript;
-    const setting = typescript?.publish?.jsr ?? false;
-    if (setting === false) {
+  readPublishing(
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
+  ): IRegistryPublishingModel[] {
+    const { codeflow, targets } = context.config;
+    const settings = this.readSettings(targets?.typescript);
+    if (settings === null) {
       return [];
     }
-    const settings = setting === true ? {} : setting;
-    const packageName = settings.package_name ?? typescript?.package_name ?? '';
+    const { package_name: packageName = '' } = settings;
     if (!jsrPackageNamePattern.test(packageName)) {
-      const { positions } = configDocument;
-      collector.add({
-        code: 'Publish/JsrPackageNameInvalid',
-        severity: DiagnosticSeverity.error,
-        message: `JSR takes no package named "${packageName}", so the SDK is not published there. A name on JSR is @scope/name, in small letters, digits and hyphens.`,
-        location: {
-          spec: null,
-          config: positions.positionOf(jsrPublishKey) ?? positions.positionOf(nodeJsrPublishKey),
-          surface: null,
-        },
-        target: 'typescript',
-        fix: `Set ${jsrPublishKey}.package_name to the package you made on jsr.io, such as @acme/sdk.`,
-      });
+      this.reportName(packageName, context);
       return [];
     }
-    return [
-      {
-        registry: jsrRegistry,
-        packageName,
-        authMethod:
-          settings.use_access_token === true ? RegistryAuthMethod.token : RegistryAuthMethod.oidc,
-        releaseEnvironment:
-          settings.release_environment ?? config.codeflow?.release_environment ?? null,
+    return [this.toPublishing(packageName, settings, codeflow?.release_environment)];
+  }
+
+  /** Reads the setting in its object form, with the npm name where it names no package; `null` when it is off. */
+  private readSettings(target: ITypeScriptTargetConfig | undefined): IJsrPublishConfig | null {
+    const setting = target?.publish?.jsr ?? false;
+    return setting === false
+      ? null
+      : { package_name: target?.package_name, ...(setting === true ? {} : setting) };
+  }
+
+  /** Maps the setting to its registry entry: OIDC unless it asks for a token. */
+  private toPublishing(
+    packageName: string,
+    { release_environment: environment, use_access_token: isToken }: IJsrPublishConfig,
+    codeflowEnvironment: string | undefined,
+  ): IRegistryPublishingModel {
+    return {
+      registry: jsrRegistry,
+      packageName,
+      authMethod: isToken === true ? RegistryAuthMethod.token : RegistryAuthMethod.oidc,
+      releaseEnvironment: environment ?? codeflowEnvironment ?? null,
+    };
+  }
+
+  /** Raises `Publish/JsrPackageNameInvalid` at the setting. */
+  private reportName(
+    packageName: string,
+    { configDocument, collector }: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
+  ): void {
+    const { positions } = configDocument;
+    collector.add({
+      code: 'Publish/JsrPackageNameInvalid',
+      severity: DiagnosticSeverity.error,
+      message: `JSR takes no package named "${packageName}", so the SDK is not published there. A name on JSR is @scope/name, in small letters, digits and hyphens.`,
+      location: {
+        spec: null,
+        config: positions.positionOf(jsrPublishKey) ?? positions.positionOf(nodeJsrPublishKey),
+        surface: null,
       },
-    ];
+      target: 'typescript',
+      fix: `Set ${jsrPublishKey}.package_name to the package you made on jsr.io, such as @acme/sdk.`,
+    });
   }
 }

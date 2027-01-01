@@ -1,5 +1,6 @@
 import { cliHonouredKeys } from './cli-honoured-keys.constant.js';
 import { mcpHonouredKeys } from './mcp-honoured-keys.constant.js';
+import { registryHonouredKeys } from './registry-honoured-keys.constant.js';
 import { pythonHonouredKeys } from './python-honoured-keys.constant.js';
 import { typescriptOptionHonouredKeys } from './typescript-option-honoured-keys.constant.js';
 import { stainlexHonouredKeys } from './stainlex-honoured-keys.constant.js';
@@ -522,19 +523,7 @@ const stainlessHonouredKeys: readonly string[] = [
   'targets.go.options.client_name',
   'targets.typescript.options.enable_treeshaking',
   'targets.node.options.enable_treeshaking',
-  'targets.typescript.publish.npm',
-  'targets.typescript.publish.npm.auth_method',
-  'targets.typescript.publish.npm.release_environment',
-  'targets.node.publish.npm',
-  'targets.typescript.publish.jsr',
-  'targets.typescript.publish.jsr.package_name',
-  'targets.typescript.publish.jsr.use_access_token',
-  'targets.typescript.publish.jsr.release_environment',
-  'targets.node.publish.jsr',
-  'targets.python.publish.pypi',
-  'targets.python.publish.pypi.auth_method',
-  'targets.python.publish.pypi.package_name',
-  'targets.python.publish.pypi.release_environment',
+  ...registryHonouredKeys,
   'diagnostics',
   'diagnostics.ignored',
   'diagnostics.ignored.*',
