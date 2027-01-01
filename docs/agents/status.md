@@ -376,7 +376,7 @@ switches off its own part and nothing else.
 | `Status/ImportIncomplete` | In the report of an import: this stays at Statuspage. The text says what to do. |
 | `Status/NotYetHonoured` | In the report of an import: this waits for a later release. |
 | `Status/DrillDue` | Nobody has rehearsed writing without the admin for 90 days. Give your user the command that `doctor` prints. |
-| `Status/DatabaseBehind` | The page has changes that this database lacks: it is an old copy. Your user runs `status restore` on it. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
+| `Status/DatabaseBehind` | The page has changes that this database lacks. If it is an old copy, your user runs `status restore` on it. If nobody replaced the database, somebody else may have the key of the `publishTo` store: your user makes a new key, then puts an earlier `publish.json` back. If `status publish --to` says it, it could not read the page of today; `--allow-older` is for your user to decide. |
 | `Status/EmergencyFieldRefused` | A command with `--without-admin` got something that it does not take. The message names it. Nothing was written. |
 | `Status/EmergencyTakenIn` | A note, nothing to do: changes made without the admin are in the database now. |
 | `Status/EmergencyConflict` | A change made without the admin did not fit. A person decides about it in the admin, under `/log`. |
