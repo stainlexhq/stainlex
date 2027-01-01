@@ -173,8 +173,9 @@ export class InstatusPeopleReader {
 /** @returns why there are no people when a failure is about them alone; `null` for any other. */
 function findGap(error: unknown): PeopleGap | null {
   if (!(error instanceof SourceUnreadableException)) return null;
-  if (error.problem === SourceProblem.answerUnknown) return PeopleGap.unexpected;
-  return error.problem === SourceProblem.noAnswer && error.status >= 500 ? PeopleGap.failing : null;
+  const { answerUnknown, listEndless, noAnswer } = SourceProblem;
+  if ([answerUnknown, listEndless].includes(error.problem)) return PeopleGap.unexpected;
+  return error.problem === noAnswer && error.status >= 500 ? PeopleGap.failing : null;
 }
 
 /** @returns how many stood in the list again until now. */
