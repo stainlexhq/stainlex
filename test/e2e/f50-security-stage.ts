@@ -7,6 +7,7 @@ import { fullDatabasePageId } from '../../packages/status/src/test-support/full-
 import { emergencyValidators } from '../../packages/status/src/test-support/emergency-page.spec-support.js';
 import { makeRowsHostile } from '../../packages/status/src/test-support/hostile-rows.spec-support.js';
 import type { InMemoryPublishTarget } from '../../packages/status/src/test-support/in-memory-publish-target.spec-support.js';
+import { instatusLogo } from '../../packages/status-server/src/constants/instatus-logo.constant.js';
 import { FullAdmin } from '../../packages/status-server/src/test-support/full-admin.spec-support.js';
 import type { HeadlessBrowser } from './headless-browser.ts';
 import { type IServedAdmin, serveAdmin, signInWithLink } from './status-admin-stage.ts';
@@ -43,11 +44,14 @@ export interface IPageReport {
   readonly forms: readonly IFoundForm[];
 }
 
+/** The one picture that the admin holds inside a page: the mark of Instatus, letter by letter. Any other is foreign. */
+const ownPicture = /href="([^"]+)"/.exec(instatusLogo.toString())?.[1] ?? '';
+
 /** JavaScript that lists what must not be in a document: what only hostile text could have put there. */
 export const findHostileMarkup = `((page) => [...page.querySelectorAll('*')].flatMap((element) => [
   ...(element.localName === 'script' && element.textContent.trim() !== '' ? ['script: ' + element.textContent] : []),
   ...[...element.attributes].filter(({ name, value }) =>
-    name.startsWith('on') || name === 'style' || (['href', 'src', 'action', 'formaction', 'data', 'xlink:href'].includes(name) && /^\\s*(javascript:|data:|vbscript:|x$)/i.test(value)),
+    name.startsWith('on') || name === 'style' || (['href', 'src', 'action', 'formaction', 'data', 'xlink:href'].includes(name) && /^\\s*(javascript:|data:|vbscript:|x$)/i.test(value) && value !== ${JSON.stringify(ownPicture)}),
   ).map(({ name, value }) => element.localName + ' ' + name + '=' + value),
 ]))`;
 
