@@ -7,15 +7,9 @@ phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
 open_in_later_phase:
-  - criterion: Acceptance 1, the Deno row `f14-websocket-browser-reconnect`
-    owner: phase 3
-    reason: D115 (the user, 2026-12-06) accepts task 499's local run as the Node 20 and Deno matrix run; Deno runs 119 of 120 and this row's cause is a fault in Deno (denoland/deno issue 37147; the note of 2027-01-01), so how the row is judged is the user's call; Node 20's two browser WebSocket rows are the D96 floor (no global WebSocket before Node 22)
   - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
     owner: phase 4
     reason: re-check on new evidence (D108, 2026-12-06; task 633 found no adopted tier A TypeScript fixture)
-  - criterion: `resource-namespace-omits-model` (2): observed with no rule
-    owner: phase 4
-    reason: re-check on new evidence (the M4 task 308 note, 2026-11-10)
 ---
 
 # F21 — TypeScript target
@@ -212,6 +206,7 @@ does (observed H-M7 1).
   `BetaIterationsUsage`, in one SDK whose real config is not public. It doesn't say what the two share that the models
   kept in the namespace lack. **The one observation that decides:** an SDK built from a config we have, whose resource file exports a
   declared model that its namespace leaves out. That model's entry in the config, beside a kept one's, shows the trigger.
-  Until then stainlex lists every model the file exports: a name more than the reference, never one fewer.
+  Until then stainlex lists every model the file exports: a name more than the reference, never one fewer. Accepted as a
+  difference, and closed, by [D272](../06-decisions/decision-log-phase-3-v2.md).
 
-**Note, 2027-01-01 (acceptance 1, the Deno row): the cause is found, and it is Deno's.** The proof is in the [status notes](f21-typescript-status.md).
+**Note, 2027-01-01 (acceptance 1, the Deno row): the cause is Deno's, and the SDK now copes with it.** The full Deno row passes (142 passed, 0 failed, 16 excepted), so the open entry is removed. The proof is in the [status notes](f21-typescript-status.md).
