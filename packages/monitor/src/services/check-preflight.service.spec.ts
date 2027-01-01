@@ -107,6 +107,38 @@ describe('CheckPreflightService (F48, task 936)', () => {
     ]);
   });
 
+  it.each([
+    ['a path', '  - request: { method: GET, path: /cards }'],
+    ['{{baseUrl}} in a url', '  - request: { method: GET, url: "{{baseUrl}}/cards" }'],
+  ])('refuses a template in the baseUrl of the environment a check reads by %s', (_by, step) => {
+    const check = loadCheck(['name: flow', 'environment: local', 'steps:', step]);
+    const { diagnostics } = preflights.preflight(check, {
+      ...scopeOf({ API_BASE_URL: 'http://127.0.0.1:9' }, null),
+      environmentsFile: { environments: { local: { baseUrl: '{{env.API_BASE_URL}}/v1' } } },
+    });
+    expect(diagnostics.map(({ code, message }) => ({ code, message }))).toEqual([
+      {
+        code: 'Monitor/CheckFileInvalid',
+        message:
+          'Check "flow" uses the environment "local", and environments.local.baseUrl in environments.yml holds {{env.API_BASE_URL}}: a baseUrl takes no template. Write the URL out there, with one environment for each URL, or give each request step its own url, such as url: "{{env.NAME}}/path"; the check is skipped.',
+      },
+    ]);
+  });
+
+  it('lets a check run that never reads the templated baseUrl of its environment', () => {
+    const check = loadCheck([
+      'name: flow',
+      'environment: local',
+      'steps:',
+      '  - request: { method: GET, url: "http://127.0.0.1:9/x" }',
+    ]);
+    const { diagnostics } = preflights.preflight(check, {
+      ...scopeOf({}, null),
+      environmentsFile: { environments: { local: { baseUrl: '{{env.API_BASE_URL}}' } } },
+    });
+    expect(diagnostics).toEqual([]);
+  });
+
   it('never requires the SDK model for a request with an absolute URL', () => {
     const check = loadCheck([
       'name: flow',

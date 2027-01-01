@@ -120,8 +120,8 @@ design weighs it against, **not a quote**: prices differ by region and change.
   never writes a value (design §7). Give each its value yourself, in the provider's secret store, under the same name.
 - **One environment per deploy.** `STAINLEX_MONITOR_ENVIRONMENT` is optional. When set, every check in that deploy runs in the
   one named environment, the same as `--environment` on the command line. Each deploy file lists it, commented out.
-- **Base URLs.** An environment's `baseUrl` in `monitors/environments.yml` cannot use `{{env.X}}` today: the run takes
-  it as written (`packages/monitor/src/services/check-preflight.service.ts`, `resolveBaseUrl`). Write the URL out, or
+- **Base URLs.** An environment's `baseUrl` in `monitors/environments.yml` cannot use `{{env.X}}`: a check that reads
+  such a `baseUrl` is skipped with `Monitor/CheckFileInvalid`. Write the URL out, or
   keep one environment per deploy and select it with `STAINLEX_MONITOR_ENVIRONMENT`.
 - **What the bundle refuses.** `monitor bundle` stops, and writes nothing, when a check file holds a literal secret
   (`Monitor/LiteralSecret`), when a check needs the SDK model in its own environment (a `call:` step, `matchesSchema`,

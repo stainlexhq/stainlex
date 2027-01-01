@@ -5,6 +5,7 @@ import {
   buildEnvironmentVariableMissingMessage,
   environmentVariableMissingCode,
 } from '../constants/environment-variable-missing.constant.js';
+import { checkFileInvalidCode } from '../constants/slack-message.constant.js';
 import { TemplateTokenKind } from '../enums/template-token-kind.enum.js';
 import type { ICheckPreflight } from '../interfaces/i-check-preflight.js';
 import type { ILoadedCheck } from '../interfaces/i-loaded-check.js';
@@ -73,6 +74,7 @@ export class CheckPreflightService {
         ),
       ),
       ...this.raiseScopeErrors(check, scope),
+      ...this.raiseTemplatedBaseUrl(check, scope),
     ];
     const baseUrl = this.resolveBaseUrl(check, scope);
     return {
@@ -160,6 +162,33 @@ export class CheckPreflightService {
         check,
         'Monitor/EnvironmentUnknown',
         `Check "${check.file.name}" names the environment "${name ?? ''}", which is neither in the environments file nor in the SDK model; the check is skipped.`,
+      ),
+    ];
+  }
+
+  /**
+   * `Monitor/CheckFileInvalid` when the check sends to its environment's `baseUrl` and that one holds a template, which
+   * is never resolved there: the request would fail as `Invalid URL`, which names neither the field nor the cause.
+   */
+  private raiseTemplatedBaseUrl(check: ILoadedCheck, scope: IPreflightScope): IDiagnostic[] {
+    const baseUrl = this.resolveEnvironmentConfig(check, scope)?.baseUrl ?? '';
+    const reads = this.templates
+      .parse(baseUrl)
+      .filter(({ kind }) => kind !== TemplateTokenKind.literal)
+      .map(({ kind, text }) =>
+        kind === TemplateTokenKind.environment ? `{{env.${text}}}` : `{{${text}}}`,
+      );
+    const isRead =
+      this.readsBaseUrl(check) || check.steps.some(({ config }) => config.call !== undefined);
+    if (reads.length === 0 || !isRead) {
+      return [];
+    }
+    const name = this.resolveEnvironmentName(check, scope) ?? '';
+    return [
+      this.raise(
+        check,
+        checkFileInvalidCode,
+        `Check "${check.file.name}" uses the environment "${name}", and environments.${name}.baseUrl in environments.yml holds ${reads.join(', ')}: a baseUrl takes no template. Write the URL out there, with one environment for each URL, or give each request step its own url, such as url: "{{env.NAME}}/path"; the check is skipped.`,
       ),
     ];
   }
