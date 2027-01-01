@@ -284,5 +284,16 @@ class too. Go was right already (ON-34). Removing a resource or a sub-resource s
 
 ---
 
+**Note, 2027-01-01 (F46 plan, T2 and T5): two differences of writing that are none of the API.**
+- **Go:** the reader writes the empty interface as `any` wherever it writes a type. `interface{}` is the same type by its older
+  name, so the change is no longer reported (D120's 7 rows). Any other interface, and a value such as the text `"interface{}"`,
+  stays as written. `knock-go-1.5.0.surface.sha256` changed for its 105 `interface{}` and nothing else (the old canonical JSON with
+  that one replacement is the new one, byte for byte); hypeman-go's hash did not move.
+- **Python:** the reader follows a resource that the client declares as an annotated attribute (`orders: orders.OrdersResource`),
+  as it follows a property. Before, each of that SDK's methods counted as added. Only a class with `SyncAPIResource` or
+  `AsyncAPIResource` among its bases is followed, so a model's field is none. Both pinned hashes hold.
+
+Specs: `go.surface-reader.spec.ts`, `python.surface-reader.spec.ts`.
+
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)
 **Applies:** [P2, P6, P8, P10](../01-principles/principles.md) · **Catalogue:** [all features](index.md)

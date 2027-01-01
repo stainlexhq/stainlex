@@ -172,6 +172,29 @@ describe('GoSurfaceReader on the fixture SDKs', { timeout: goColdBuildTimeoutMs 
     expect(symbolAt(surface, 'Map')?.typeText).toBe('[T, U any] func([]T, func(T) U) []U');
   });
 
+  it('reads `interface{}` as `any`, which is the same type, and leaves any other interface and a value as written (F46, T2)', async () => {
+    const surface = await readFixture('shapes');
+    const describeMember = (path: string): Array<string | string[] | null | undefined> => {
+      const symbol = symbolAt(surface, path);
+      return [
+        symbol?.typeText,
+        symbol?.returnTypeText,
+        symbol?.parameters.map(({ typeText }) => typeText),
+      ];
+    };
+
+    expect(describeMember('Spelled#Send')).toEqual([
+      '(*) func(any, ...any) (any, error)',
+      '(any, error)',
+      ['any', 'any'],
+    ]);
+    for (const member of ['Send', 'Data', 'Meta']) {
+      expect(describeMember(`Spelled#${member}`)).toEqual(describeMember(`Named#${member}`));
+    }
+    expect(symbolAt(surface, 'Spelled#Body')?.typeText).toBe('interface{ Close() }');
+    expect(symbolAt(surface, 'Label')?.typeText).toBe('= "interface{}"');
+  });
+
   it('gives a callable its return text, a member its owner, and no symbol type-only or protected', async () => {
     const surface = await readFixture('shapes');
 

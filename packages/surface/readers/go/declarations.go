@@ -132,9 +132,9 @@ func (r *reader) readType(spec *ast.TypeSpec) {
 		sym.TypeText = text + r.interfaceText(body)
 		r.readMethods(spec.Name.Name, body)
 	default:
-		sym.TypeText = text + exprText(r.fset, spec.Type)
+		sym.TypeText = text + typeText(r.fset, spec.Type)
 		if spec.Assign.IsValid() {
-			sym.TypeText = text + "= " + exprText(r.fset, spec.Type)
+			sym.TypeText = text + "= " + typeText(r.fset, spec.Type)
 		}
 		if signature, isFunc := spec.Type.(*ast.FuncType); isFunc && !spec.Assign.IsValid() {
 			sym.TypeText = text + signatureText(r.fset, signature)
@@ -244,7 +244,7 @@ func (r *reader) readFields(ownerName string, body *ast.StructType) {
 				Kind:       "property",
 				Owner:      r.ownedBy(ownerName),
 				Path:       r.qualify(ownerName) + "#" + name,
-				TypeText:   exprText(r.fset, field.Type),
+				TypeText:   typeText(r.fset, field.Type),
 			})
 		}
 	}
@@ -290,7 +290,7 @@ func (r *reader) interfaceText(body *ast.InterfaceType) string {
 	var elements []string
 	for _, element := range body.Methods.List {
 		if len(element.Names) == 0 {
-			elements = append(elements, exprText(r.fset, element.Type))
+			elements = append(elements, typeText(r.fset, element.Type))
 		}
 	}
 	sort.Strings(elements)
@@ -342,7 +342,7 @@ func (r *reader) valueSymbol(kind string, name string, source valueSource, posit
 	sym := symbol{Kind: kind, Path: r.qualify(name)}
 	var parts []string
 	if source.typeExpr != nil {
-		parts = append(parts, exprText(r.fset, source.typeExpr))
+		parts = append(parts, typeText(r.fset, source.typeExpr))
 		sym.IsNullable = kind == "variable" && isNilable(source.typeExpr, r.named, 0)
 	}
 	if position < len(source.values) {
