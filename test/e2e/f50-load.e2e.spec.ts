@@ -13,7 +13,7 @@ import { environment } from './docs-site-e2e-support.ts';
  * for the emails. `pnpm benchmark:status` posts one each minute, sends more than twice as fast as the design says, and waits until the
  * last of 25,000 people has the newest one.
  *
- * The budget of the memory is a promise of the image, so only a server in a container of the image is held to it. CI builds the image
+ * That 256 MB are enough is a promise of the image, so only a server in a container of the image is held to it. CI builds the image
  * and gives the container 256 MB. The command line on this machine is another program: `pnpm build` leaves thousands of files that Node.js
  * loads one by one, where the image has a bundle, and it runs on the Node.js of this machine.
  */
@@ -37,6 +37,9 @@ const container = image === '' ? undefined : { image, size: { cpus, memory } };
 
 /** What `HEALTHCHECK` of the image allows for an answer. */
 const healthLimitMs = 5_000;
+
+/** Of the 268 MB of the container, 179 were held at most here and some 198 on GitHub, so 27 are to spare, and 43 stay for files. */
+const heldLimit = 225 * megabyte;
 
 /** Part 3 §18 has 60 to 70 seconds from the click to the reader, of which the CDN and the browser take 60. */
 const publishLimitMs = 10_000;
@@ -154,12 +157,17 @@ describe('a page at full load (F50, task 1810)', () => {
       await reportFigure('The largest', largest.slice(0, 12));
       const { peak } = await stage.readFigures();
       await reportFigure('Memory at most', peak);
-      await reportFigure('The container', stage.describeContainer());
+      const containerMemory = stage.readContainerMemory();
+      await reportFigure('The container', containerMemory);
 
       const front = files.get('index.html');
       expect(front?.compressed).toBeLessThan(100 * kilobyte);
       expect(front?.raw).toBeLessThan(megabyte);
-      if (container !== undefined) expect(peak).toBeLessThan(256 * megabyte);
+      if (containerMemory !== null) {
+        expect(containerMemory.oomKills).toBe(0);
+        expect(containerMemory.heldAtMost).toBeGreaterThan(0);
+        expect(containerMemory.heldAtMost).toBeLessThan(heldLimit);
+      }
       await stage.mail.expectNoAddress();
     },
     testTimeoutMs,
