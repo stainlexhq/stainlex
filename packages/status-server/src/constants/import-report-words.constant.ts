@@ -43,8 +43,11 @@ export const importQuestionWords = {
 
 /** The same for Instatus, where it is about everybody: nothing there says who was asked. */
 export const instatusQuestionWords = {
-  title: (count: number): string =>
-    `${countThings(count, 'person is', 'people are')} confirmed at Instatus`,
+  /** @param isLater - whether others of that list are here already, who are not meant. */
+  title: (count: number, isLater: boolean): string =>
+    isLater
+      ? `${countThings(count, 'new person is', 'new people are')} confirmed at Instatus`
+      : `${countThings(count, 'person is', 'people are')} confirmed at Instatus`,
   text: 'A team can also add people there without asking them, and Instatus does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.',
 };
 

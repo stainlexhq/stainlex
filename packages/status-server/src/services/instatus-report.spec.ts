@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { ImportSubject } from '../enums/import-subject.enum.js';
+import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
 import { PeopleGap } from '../enums/people-gap.enum.js';
 import type { IImportReport, IImportReportLine } from '../interfaces/i-import-report.js';
 import type { IJsonObject } from '../interfaces/i-json-value.js';
@@ -11,7 +12,7 @@ import {
   type IInstatusAccount,
   readInstatusAccount,
 } from '../test-support/instatus-stand-in.spec-support.js';
-import { instatusPerson } from '../test-support/instatus-people-world.spec-support.js';
+import { instatusPerson, listPeople } from '../test-support/instatus-people-world.spec-support.js';
 import { InstatusWorld } from '../test-support/instatus-world.spec-support.js';
 import { describeImportReport, describeImportResult } from './describe-import.function.js';
 
@@ -173,6 +174,38 @@ describe('the report of an import from Instatus (F50, task 1910)', () => {
     expect(findLine(report, ImportSubject.unknownLeavers)).toMatchObject({
       ...{ count: 1, title: 'Who left before your first import' },
     });
+  });
+
+  it('says that only the new ones are meant when others are here already', async () => {
+    const people = ['ada', 'bob', 'cyd'].map((name) => ({ ...instatusPerson(name) }));
+    await world.close();
+    world = await InstatusWorld.open({ ...readInstatusAccount(), people });
+    await world.importAll(OldSubscriberChoice.keep);
+    people.push({ ...instatusPerson('dan') });
+    world.access.clock.advance(3_700_000);
+    const { importId } = await world.read();
+    const report = await world.importer.previews.createReport(importId);
+    expect(report?.question).toMatchObject({
+      ...{ count: 1, title: '1 new person is confirmed at Instatus' },
+    });
+  });
+
+  it('has no preview while only a part of the people is read after another key', async () => {
+    const { importId } = await world.read();
+    expect(await world.importer.previews.createReport(importId)).not.toBeNull();
+    world.instatus.account.people = listPeople(250).map((person) => ({ ...person }));
+    const stop = new AbortController();
+    world.onRequest = (path): void => {
+      if (path.includes('/subscribers') && path.includes('page=2')) stop.abort();
+    };
+
+    expect(await world.read(stop.signal)).toEqual({ importId, isComplete: false });
+    expect(await world.importer.previews.createReport(importId)).toBeNull();
+
+    world.onRequest = (): void => undefined;
+    expect(await world.read()).toEqual({ importId, isComplete: true });
+    const report = await world.importer.previews.createReport(importId);
+    expect(report?.question?.count).toBe(250);
   });
 
   it('says why the people stay, and has no other line about them', async () => {

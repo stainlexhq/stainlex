@@ -3,7 +3,7 @@ import type { IImportSourceWords } from '../interfaces/i-import-source-words.js'
 import { importSourceNames } from './import-source-names.constant.js';
 
 /** What each service has its own words for; the other words differ by its name only. */
-type OwnWords = Pick<IImportSourceWords, 'history' | 'questionOpen' | 'service'> & {
+type OwnWords = Pick<IImportSourceWords, 'history' | 'keyAdvice' | 'questionOpen' | 'service'> & {
   start: Pick<IImportSourceWords['start'], 'facts' | 'help' | 'helpUrl' | 'keySteps' | 'note'>;
   slow: string;
   team: string;
@@ -24,6 +24,7 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
       helpUrl: 'https://support.atlassian.com/statuspage/docs/create-and-manage-api-keys/',
       facts: [],
     },
+    keyAdvice: 'An owner of your Statuspage account makes a key there.',
     history: 'With all updates, at the same addresses.',
     team: 'Statuspage does not say who they are.',
     slow: 'Statuspage takes about one question each second. Many components or subscribers take a while.',
@@ -52,6 +53,7 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
         'Before anything comes over you are asked one thing: keep everybody who is confirmed there, or ask them first. A team can also add people there without asking them, and Instatus does not say who was.',
       ],
     },
+    keyAdvice: 'Make one at Instatus under Developer, New key, with the role Member.',
     history: 'With all updates. On a domain of your own their old addresses still lead to them.',
     team: 'The import does not read who they are.',
     slow: 'Instatus takes about one question in three seconds. Many incidents or subscribers take a while.',
@@ -63,9 +65,9 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
 /** @returns every word about a service. */
 function createSourceWords(source: ImportSource): IImportSourceWords {
   const name = importSourceNames[source];
-  const { history, questionOpen, service, slow, start, team } = ownWords[source];
+  const { history, keyAdvice, questionOpen, service, slow, start, team } = ownWords[source];
   return {
-    ...{ history, questionOpen, service },
+    ...{ history, keyAdvice, questionOpen, service },
     start: { ...start, title: `Import from ${name}`, key: `API key of ${name}` },
     reading: { title: `Reading your page at ${name}`, slow },
     severalPages: `Your ${name} account has several. Choose the one that becomes this status page. You can list the others on it later.`,

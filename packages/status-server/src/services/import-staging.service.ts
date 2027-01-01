@@ -116,6 +116,21 @@ export class ImportStagingService {
   }
 
   /**
+   * Notes that something of a finished import is to be read after all. Until {@link finish} there is no preview of it, and nothing of it
+   * can be written.
+   *
+   * @param importId - the import.
+   */
+  async reopen(importId: string): Promise<void> {
+    await this.store.outsideWrites.write([
+      {
+        sql: 'UPDATE importItem SET state = ?3 WHERE importId = ?1 AND kind = ?2',
+        values: [importId, ImportItemKind.import, ImportItemState.waiting],
+      },
+    ]);
+  }
+
+  /**
    * Deletes everything of an import, at its end or to read afresh.
    *
    * @param importId - the import.

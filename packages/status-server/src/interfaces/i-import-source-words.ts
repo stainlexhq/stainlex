@@ -35,6 +35,8 @@ export interface IImportSourceWords {
   done: { remaining: string; team: string; again: string; key: string };
   /** What could not be brought over after all. */
   problems: { imageNotGiven: string; notAColour: string; postmortemOfDowntime: string };
+  /** Where a key is made, for a command that has none. */
+  keyAdvice: string;
   /** How the incidents of the past come over. */
   history: string;
   /** What is said when nobody has answered the one question. */

@@ -70,7 +70,8 @@ function toQuestion(facts: IImportFacts): IImportQuestion | null {
   const count = facts.arrivals.oldCount;
   const { text, title } =
     facts.source === ImportSource.instatus ? instatusQuestionWords : importQuestionWords;
-  return count === 0 ? null : { count, title: title(count), text };
+  const { known, refreshed } = facts.arrivals.counts;
+  return count === 0 ? null : { count, title: title(count, known + refreshed > 0), text };
 }
 
 /** @returns why the account cannot be imported: what only some people may read would be there for everybody. */

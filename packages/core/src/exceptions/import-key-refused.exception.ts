@@ -1,5 +1,10 @@
 import { DomainException } from '@stainlex/diagnostics';
-import { ImportKeyFault, type ImportSource, importSourceNames } from '@stainlex/status-server';
+import {
+  ImportKeyFault,
+  type ImportSource,
+  importSourceNames,
+  importSourceWords,
+} from '@stainlex/status-server';
 
 import { importKeyVariables } from '../constants/import-key-variables.constant.js';
 
@@ -32,7 +37,7 @@ export class ImportKeyRefusedException extends DomainException {
    */
   constructor(source: ImportSource, fault: ImportKeyFault) {
     super(
-      `${importKeyVariables[source]} ${describeFault(source, fault)}. An owner of your ${importSourceNames[source]} account makes a key there. Give it to the command in that variable, and never as an argument.`,
+      `${importKeyVariables[source]} ${describeFault(source, fault)}. ${importSourceWords[source].keyAdvice} Give it to the command in that variable, and never as an argument.`,
     );
     this.code = `${source}KeyRefused`;
   }

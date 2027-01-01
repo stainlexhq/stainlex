@@ -185,6 +185,7 @@ describe('stainlex status import instatus (F50, task 1910)', () => {
     const [unset, { stderr }] = await runImport('instatus');
     expect(unset).toBe(ExitCode.usage);
     expect(stderr).toContain('INSTATUS_API_KEY is not set');
+    expect(stderr).toContain('under Developer, New key, with the role Member');
     expect(stderr).not.toContain('Statuspage');
 
     vi.stubEnv('INSTATUS_API_KEY', 'inst_sk_mistyped');

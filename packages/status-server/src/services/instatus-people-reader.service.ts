@@ -48,7 +48,7 @@ export class InstatusPeopleReader {
   constructor(
     private readonly staging: Pick<
       ImportStagingService,
-      'countKnown' | 'find' | 'forgetLists' | 'save'
+      'countKnown' | 'find' | 'forgetLists' | 'reopen' | 'save'
     >,
     private readonly missing: Pick<ImportMissingService, 'isAnybodyMissing'>,
     private readonly clock: IClock,
@@ -95,7 +95,10 @@ export class InstatusPeopleReader {
     const answer = await client.read(path);
     if (isRoleRefused(answer)) return void (await this.noteGap(importId, PeopleGap.refused));
     this.requirePage(path, answer);
-    if (isRefused) await this.staging.forgetLists(importId, [activeSubscriber]);
+    if (!isRefused) return;
+    // The reading may have been finished without them. A stop from here on must not pass a part of them off as all.
+    await this.staging.reopen(importId);
+    await this.staging.forgetLists(importId, [activeSubscriber]);
   }
 
   private async readTwice(run: IImportRun): Promise<void> {

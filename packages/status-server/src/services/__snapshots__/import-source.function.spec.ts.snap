@@ -92,7 +92,7 @@ exports[`an import knows its service (F50, task 1906) > says word for word what 
 </ul></details></div>
 <div class="stack"><form class="panel" method="post" action="/import" autocomplete="off">
 <div class="panel-header"><h2 class="panel-title">Import</h2></div>
-<input type="hidden" name="formToken" value="…"><input type="hidden" name="action" value="apply">
+<input type="hidden" name="formToken" value="…"><input type="hidden" name="action" value="apply"><input type="hidden" name="importId" value="68f46k7olso2">
 <div class="form-section"><div class="small"><p><b>2 people were added before 29 February 2024</b></p><p class="muted">Until that day a team could add people without asking them, and Statuspage does not say who was. Keep them if they signed up on your page themselves. If your team added them, ask first: each gets one email, and nothing else before they say yes.</p></div><fieldset><legend class="label">What should happen to them?</legend><div class="segments"><label><input type="radio" name="oldSubscribers" value="keep"><span>Keep them</span></label><label><input type="radio" name="oldSubscribers" value="ask"><span>Ask them first</span></label></div></fieldset></div>
 <div class="form-send"><p>What comes over goes on your status page, for everybody to see. No status updates are sent.</p><button class="button">Import</button></div>
 </form></div></div>

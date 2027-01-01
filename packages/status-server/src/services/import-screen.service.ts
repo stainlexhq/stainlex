@@ -171,10 +171,9 @@ export class ImportScreenService {
     body: IImportScreenBody,
     standing: IImportStanding,
   ): IImportScreenBody {
-    const { failure: text, source } = this.parts.runs.state;
-    const wantedText = new URL(request.url).searchParams.get(importSourceField);
-    const isOther = wantedText !== null && findNamedSource(wantedText) !== source;
-    if (isOther && source !== null) return body;
+    const { runs, starts } = this.parts;
+    const { failure: text, source } = runs.state;
+    if (starts.isFormOfOther(request, standing, source)) return body;
     const title = this.describeSetback(standing);
     return text === null ? body : { ...body, message: renderMessage({ tone: 'bad', title, text }) };
   }
@@ -220,14 +219,14 @@ export class ImportScreenService {
     const { importId, stage } = standing;
     const { importer, progresses, runs } = this.parts;
     const { isReading, source: readSource } = runs.state;
-    if (stage === ImportStage.writing || (stage === ImportStage.read && !isReading)) {
+    if (!isReading && [ImportStage.writing, ImportStage.read].includes(stage)) {
       const content = progresses.renderWriting(toStep(standing));
       return { title: words.writing.title, content };
     }
-    const progress =
-      stage === ImportStage.reading ? await importer.standings.readProgress(importId) : null;
     // Before the page is found, the newest import is still another one.
     const source = (isReading ? readSource : null) ?? standing.source;
+    const isOfNewest = stage === ImportStage.reading && source === standing.source;
+    const progress = isOfNewest ? await importer.standings.readProgress(importId) : null;
     const { title } = importSourceWords[source].reading;
     const content = progresses.renderReading(progress, source);
     return { title, heading: renderSourceName(source, title), content };
@@ -264,14 +263,13 @@ export class ImportScreenService {
   ): Promise<IImportScreenBody> {
     const { clock, progresses, reader } = this.parts;
     const { stopped, stoppedText: text, stoppedTitle: title } = words.writing;
-    const { source } = standing;
-    const { lacking } = importSourceWords[source].stopped;
+    const { lacking } = importSourceWords[standing.source].stopped;
     const isLacking = (await findLackingImport(reader, clock.now().getTime())) !== null;
     return {
       title,
-      ...(isLacking ? { note: renderSourceName(source, lacking) } : {}),
+      ...(isLacking ? { note: renderSourceName(standing.source, lacking) } : {}),
       message: renderMessage({ tone: 'ask', title: stopped, text }),
-      content: progresses.renderStopped(toStep(standing), member, source),
+      content: progresses.renderStopped(toStep(standing), member, standing.source),
     };
   }
 

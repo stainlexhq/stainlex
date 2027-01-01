@@ -39,6 +39,24 @@ export class ImportStartScreenService {
   }
 
   /**
+   * Says whether an address shows the form of another service than the one that was read last: what went wrong there is not told here.
+   *
+   * @param request - what was asked for.
+   * @param standing - how far the newest import is.
+   * @param lastRead - as in {@link findSource}.
+   * @returns whether it does.
+   */
+  isFormOfOther(
+    request: Request,
+    standing: IImportStanding,
+    lastRead: ImportSource | null,
+  ): boolean {
+    const { searchParams } = new URL(request.url);
+    const isForm = searchParams.has('again') || searchParams.has(importSourceField);
+    return isForm && lastRead !== null && this.findSource(request, standing, lastRead) !== lastRead;
+  }
+
+  /**
    * Shows the form for the key.
    *
    * @param member - who looks: an owner.
