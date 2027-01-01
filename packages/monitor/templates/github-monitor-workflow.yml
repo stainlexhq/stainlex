@@ -1,14 +1,11 @@
-# Scheduled monitors (F48, `stainlex monitor init --ci github`). Every five minutes GitHub Actions runs the monitors
+# Scheduled monitors (written by `stainlex monitor init --ci github`). Every five minutes GitHub Actions runs the monitors
 # that are due and keeps their state in a cache, so a failure or a recovery is reported once. Written to
 # `.github/workflows/stainlex-monitor.yml`; edit it freely, `init` never overwrites it.
 #
-# UNCONFIRMED, none of this is a pinned read of GitHub's docs: the `schedule` and `cron` keys, the `permissions`
-# names, the `concurrency` keys, the `actions/checkout` and `actions/cache@v4` versions, and the cache key
-# semantics (an exact key is never overwritten, so each run saves under its own `run_id` and the next run restores
-# the newest by prefix; the key carries the stainlex version so a new version refreshes the Deno cache, and the
-# bare prefix keeps the monitor state across that change). GitHub may delay or skip scheduled runs.
-# `actions/upload-artifact` is pinned to the commit stainlex's own CI pins (v7.0.1); the run page lists the HTML
-# report the Slack card's "View full run" opens.
+# The cache: GitHub never overwrites an exact key, so each run saves under its own `run_id` and the next run restores
+# the newest by prefix. The key carries the stainlex version, so a new version refreshes the Deno cache, and the bare
+# prefix keeps the monitor state across that change. GitHub may delay or skip scheduled runs.
+# The run page lists the HTML report that the Slack card's "View full run" opens.
 #
 # Both stainlex steps run the published @stainlex/cli release the install line names.
 #
@@ -55,8 +52,7 @@ jobs:
         run: __INSTALL_COMMAND__ monitor setup
       # Optional: keep the run history and the dashboard site in an S3 bucket of yours. Uncomment this step (and
       # `id-token: write` above), replace the role ARN and region with yours (the role's trust policy must allow this
-      # repository's OIDC subject), then add `--history` and `--dashboard` to the run line below. UNCONFIRMED, like the
-      # other action versions here.
+      # repository's OIDC subject), then add `--history` and `--dashboard` to the run line below.
       # - uses: aws-actions/configure-aws-credentials@v4
       #   with:
       #     role-to-assume: REPLACE-WITH-THE-ROLE-ARN

@@ -69,11 +69,11 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from scripted-bucket/tests.
 
 ## Converted with changes
 
-- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
+- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}. — `/environments/0/initial_variables`
 
 ## Needs attention
 
-- `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/0/stop_on_failure`: stop_on_failure is false; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/steps/0/scripts/before` (`dates-and-hashes` step 0): A secret-shaped value moved to {{env.RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_DATES_AND_HASHES_STEP_0_SCRIPTS_BEFORE where the check runs.
 - `/steps/0/scripts/before` (`signed-request` step 0): A secret-shaped value moved to {{env.RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE}}. Set the environment variable RUNSCOPE_SIGNED_REQUEST_STEP_0_SCRIPTS_BEFORE where the check runs.
 

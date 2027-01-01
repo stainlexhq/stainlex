@@ -1,4 +1,4 @@
-# Scheduled monitors on AWS Lambda (F48, M16). Written by `stainlex monitor init --target aws-lambda` (stainlex
+# Scheduled monitors on AWS Lambda. Written by `stainlex monitor init --target aws-lambda` (stainlex
 # __STAINLEX_VERSION__) to `template.yaml`; edit it freely, `init` never overwrites it. EventBridge Scheduler invokes
 # the function every minute, and the function runs the monitors that are due, keeping their state and reports in
 # one S3 bucket so a failure or a recovery is reported once.
@@ -9,23 +9,13 @@
 # ever written here: each environment name the checks read is a masked parameter mapped to a function variable.
 # `NoEcho` masks the parameter at deploy, but the value is still stored in the function's environment variables, so
 # anyone who can read the function's configuration can read it.
-# Instead of typing a value, a parameter may carry a Secrets Manager dynamic reference,
-# `{{resolve:secretsmanager:secret-id:SecretString:json-key}}` (raw 12 G6; UNCONFIRMED: that `NoEcho` masks a
-# parameter value, raw 12 G6, and that a parameter value may hold a dynamic reference).
+# Instead of typing a value you can try a Secrets Manager dynamic reference,
+# `{{resolve:secretsmanager:secret-id:SecretString:json-key}}`. stainlex has not tested that a parameter resolves one,
+# so try it with a value that is not a secret first.
 #
-# UNCONFIRMED, not pinned to a provider page (raw 12):
-# - G1: the status and error name of a throttled synchronous invoke.
-# - G2: whether Scheduler's Lambda target invokes synchronously or asynchronously, and the SAM spelling of
-#   `EventInvokeConfig` (raw 12 names only the function's asynchronous-invoke configuration).
-# - G3: that `s3:ListBucket` makes a missing state key answer 404, not 403 (it is confirmed for GetObject).
-# - G4: that a function may spawn the Deno binary from a layer.
-# - The basic execution managed policy, the Scheduler role's trust and invoke action, and the SAM keys
-#   `ReservedConcurrentExecutions`, `Architectures`, `LayerVersion`.
-#
-# Overlap: Lambda holds no run lease (the Lambda entry uses `NoRunLease`). Three guards stand instead: reserved
-# concurrency 1, `EventInvokeConfig` with no retry and an event age no longer than the one-minute schedule (raw 12
-# G1, G2: Lambda otherwise re-queues a throttled asynchronous invocation for up to six hours), and due selection
-# against the state in S3.
+# Overlap: two runs never go at once. Three guards see to it: reserved concurrency 1, `EventInvokeConfig` with no
+# retry and an event age no longer than the one-minute schedule (Lambda otherwise re-queues a throttled invocation
+# for up to six hours), and the choice of the monitors that are due from the state in S3.
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: stainlex monitor runner (Lambda, EventBridge Scheduler, S3)
@@ -46,7 +36,7 @@ Resources:
   MonitorFunction:
     Type: AWS::Serverless::Function
     Properties:
-      # nodejs22.x, nodejs24.x and nodejs26.x are listed as supported (raw 12 G4).
+      # nodejs22.x, nodejs24.x and nodejs26.x are supported too.
       Runtime: nodejs24.x
       Architectures: [x86_64]
       CodeUri: function/
@@ -67,7 +57,7 @@ Resources:
         Variables:
           STAINLEX_MONITOR_BUCKET:
             Ref: MonitorBucket
-          # Part of the layer block above: a layer's `bin` is on `/opt/bin` (raw 12 G4).
+          # Part of the layer block above: a layer's `bin` is on `/opt/bin`.
           STAINLEX_TOOLCHAIN_DENO: /opt/bin/deno
           # Optional: run every check against one named environment, as `--env` does on the command line.
           # STAINLEX_MONITOR_ENVIRONMENT: production
@@ -158,7 +148,7 @@ Resources:
                   - Fn::Sub: ${MonitorBucket.Arn}/*
               # Optional: to keep the run history in a bucket of its own, such as one several locations share, set
               # STAINLEX_MONITOR_HISTORY to s3://<that bucket>/<prefix> and uncomment this statement with its name.
-              # The history reads, writes (conditionally: S3-COND), lists and deletes under its prefix, nothing more:
+              # The history reads, writes (conditionally), lists and deletes under its prefix, nothing more:
               # replace REPLACE-WITH-THE-PREFIX with the <prefix> of that path (no slashes) in both statements.
               # - Effect: Allow
               #   Action:

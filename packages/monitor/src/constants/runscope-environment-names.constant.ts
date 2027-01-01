@@ -18,7 +18,7 @@ export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = n
   [
     'oauth2',
     {
-      reason: 'OAuth 2.0 is reported in phase 1.',
+      reason: 'OAuth 2.0 is not supported.',
       action:
         'Fetch the token in an earlier request step, extract it, and send it as an Authorization header.',
     },
@@ -33,7 +33,7 @@ export const runscopeManualAuthTypes: ReadonlyMap<string, IManualConversion> = n
   [
     'client_certificate',
     {
-      reason: 'Client certificates are not supported in phase 1.',
+      reason: 'Client certificates are not supported.',
       action: 'Keep the test in Runscope until stainlex supports client certificates.',
     },
   ],
@@ -74,17 +74,17 @@ export const runscopePagerDutyIntegrationType = 'pagerduty';
  * (`integration.type:*`), each with the row's wording.
  */
 export const runscopeReportedIntegrations: ReadonlyMap<string, string> = new Map([
-  ['victorops', 'VictorOps is a later phase.'],
-  ['opsgenie', 'OpsGenie is a later phase.'],
-  ['servicenow', 'ServiceNow is a later phase.'],
-  ['msteams', 'Microsoft Teams (Preview) is a later phase.'],
+  ['victorops', 'VictorOps is not supported yet.'],
+  ['opsgenie', 'OpsGenie is not supported yet.'],
+  ['servicenow', 'ServiceNow is not supported yet.'],
+  ['msteams', 'Microsoft Teams (Preview) is not supported yet.'],
   ['grove', 'Grove is not converted.'],
   ['zapier', 'Zapier is not converted.'],
   ['datadog', 'Datadog is a historical integration and is not converted.'],
   ['splunk-on-call', 'Splunk On-Call is a historical integration and is not converted.'],
-  ['hipchat', 'Whether HipChat still exists is UNCONFIRMED; it is not converted.'],
-  ['newrelic', 'Whether New Relic still exists is UNCONFIRMED; it is not converted.'],
-  ['jira', 'Whether Jira still exists is UNCONFIRMED; it is not converted.'],
+  ['hipchat', 'HipChat is not converted.'],
+  ['newrelic', 'New Relic is not converted.'],
+  ['jira', 'Jira is not converted.'],
 ]);
 
 /**

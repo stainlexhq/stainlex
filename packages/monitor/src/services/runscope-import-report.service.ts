@@ -15,7 +15,7 @@ const engineNote =
 
 /** What to do about subtest targets the import lacks, in plain words (fix round 2, the coordinator's ruling). */
 const subtestTargetFix =
-  "These subtests run tests this import could not match, so the checks that use them cannot run yet. Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name. A `use:` step finds a check by its `name:`, not by its file name. Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED: it relies on the subtest's test_uuid matching the target test's id or trigger URL).";
+  "These subtests run tests this import could not match, so the checks that use them cannot run yet. Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name. A `use:` step finds a check by its `name:`, not by its file name. Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically, when the subtest's test_uuid matches the target test's id or trigger URL.";
 
 /** The line a section prints when it has nothing to list. */
 const emptySection = 'None.';

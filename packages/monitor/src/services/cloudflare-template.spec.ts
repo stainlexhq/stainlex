@@ -135,14 +135,6 @@ describe('the Cloudflare Workers files', () => {
     );
   });
 
-  it('marks every unconfirmed field with its G row', () => {
-    const { wrangler, schema } = writeFiles();
-    expect(wrangler).toMatch(/G13: the `compatibility_date`.*\n.*spellings/u);
-    expect(wrangler).toMatch(/G8: that the D1 schema's upsert/u);
-    expect(wrangler).toMatch(/UNCONFIRMED: the command spellings, raw 12 G13/u);
-    expect(schema).toMatch(/UNCONFIRMED \(raw 12 G8\)/u);
-  });
-
   it('comments the database id placeholder where it stands', () => {
     const { wrangler } = writeFiles();
     expect(wrangler).toMatch(/^database_id = "REPLACE-[^"]*" # replace /mu);

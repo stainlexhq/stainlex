@@ -133,7 +133,7 @@ export class RunscopeConditionMapperService {
         items: [this.itemBuilder.exact(at, `"${name}" is ${mapping.target}.`)],
       };
     }
-    const reason = `"${name}" is UNCONFIRMED (assertion.comparison:${name}); matched to ${mapping.target} by the documented name.`;
+    const reason = `"${name}" is the documented name, not yet seen in a real Runscope export; matched to ${mapping.target}.`;
     return {
       value: mapping.target,
       items: [this.itemBuilder.withChanges(at, reason, runscopeConfirmNameAction)],

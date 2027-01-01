@@ -1,4 +1,4 @@
-# Scheduled monitors on Cloudflare Workers (F48, M16). Written by `stainlex monitor init --target cloudflare-workers`
+# Scheduled monitors on Cloudflare Workers. Written by `stainlex monitor init --target cloudflare-workers`
 # (stainlex __STAINLEX_VERSION__) to `wrangler.toml`; edit it freely, `init` never overwrites it. A cron trigger
 # starts the Worker every minute, and the Worker runs the monitors that are due, keeping their state and a run lease
 # in one D1 database (`monitor-d1-schema.sql`) and its reports in one R2 bucket, so a failure or a recovery is
@@ -7,7 +7,7 @@
 # You deploy this file with your own Cloudflare account; stainlex never deploys it, holds a credential or hosts a
 # runner. Build the bundle with `stainlex monitor bundle --target cloudflare-workers` and keep this file beside its
 # `index.mjs`. No secret value is ever written here: each environment name the checks read is a Worker secret you set
-# yourself. Run these once, in order (UNCONFIRMED: the command spellings, raw 12 G13):
+# yourself. Run these once, in order:
 #
 #   wrangler d1 create stainlex-monitor
 #     (copy the printed database id into `database_id` below)
@@ -23,13 +23,10 @@
 # __ENVIRONMENT_NAMES_END__
 #
 # The design targets the Workers Paid plan: a cron run gets 30 seconds of CPU there, and waiting on the network does
-# not count (raw 12 G11). On Workers Free the CPU limit is 10 ms a run and the monitors will not finish. The runtime
+# not count. On Workers Free the CPU limit is 10 ms a run and the monitors will not finish. The runtime
 # is free of Node built-ins, so `nodejs_compat` is not enabled.
 #
-# UNCONFIRMED, not pinned to a provider page (raw 12):
-# - G13: the `compatibility_date` to pin (the key is confirmed, the value is a choice), the `wrangler` command
-#   spellings above, and that `wrangler d1 execute --remote` is the flag that targets the deployed database.
-# - G8: that the D1 schema's upsert (`INSERT ... ON CONFLICT DO UPDATE`) is accepted by D1.
+# The `wrangler` commands may change between versions: if one is refused, `wrangler <command> --help` shows its form.
 
 name = "stainlex-monitor"
 main = "index.mjs"

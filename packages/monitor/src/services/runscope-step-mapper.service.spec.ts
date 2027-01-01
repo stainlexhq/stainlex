@@ -53,7 +53,7 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
 
   it('maps ghost-inspector as a Ghost Inspector step', () => {
     const mapped = map({ step_type: 'ghost-inspector' });
-    expect(mapped.items[0]?.reason).toBe('A ghost-inspector step has no equivalent in phase 1.');
+    expect(mapped.items[0]?.reason).toBe('A ghost-inspector step has no equivalent in stainlex.');
   });
 
   it('reports a subtest with no target test as manual and writes nothing', () => {
@@ -66,12 +66,14 @@ describe('RunscopeStepMapperService, step types (mapping page section 1)', () =>
   });
 
   it.each(['mcp', 'websocket', 'curl', 'incoming'])(
-    'reports the newer step type %s as manual with the assumption',
+    'reports the newer step type %s as manual',
     (stepType) => {
       const mapped = map({ step_type: stepType });
       expect(mapped.value).toBeNull();
       expect(mapped.items[0]?.conversion).toBe(ImportConversion.manual);
-      expect(mapped.items[0]?.reason).toContain(`step_type:${stepType}`);
+      expect(mapped.items[0]?.reason).toContain(
+        `The step type "${stepType}" is a newer Runscope type`,
+      );
     },
   );
 
@@ -295,12 +297,14 @@ describe('RunscopeStepMapperService, condition steps (M17 design 2 section 8.4)'
     expect(mapped.items.map((item) => item.sourcePath)).toContain('/steps/0/steps/1/duration');
   });
 
-  it('marks the comparison name UNCONFIRMED when it is not confirmed', () => {
+  it('says when the comparison name was not yet seen in an export', () => {
     const mapped = map({ ...condition, comparison: 'is_greater_than', right_value: '3' });
     expect(mapped.value?.if).toEqual({ left: '{{userId}}', is: 'greaterThan', right: '3' });
     const item = mapped.items.find((entry) => entry.sourcePath === '/steps/0/comparison');
     expect(item?.conversion).toBe(ImportConversion.withChanges);
-    expect(item?.reason).toContain('UNCONFIRMED (assertion.comparison:is_greater_than)');
+    expect(item?.reason).toContain(
+      '"is_greater_than" is the documented name, not yet seen in a real Runscope export',
+    );
     expect(item?.action).toBe(runscopeConfirmNameAction);
   });
 

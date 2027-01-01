@@ -95,7 +95,7 @@ export class RunscopeSubtestMapperService {
     return this.itemBuilder.manual(
       at,
       `${reason} Runscope test ${target.uuid} (bucket ${target.bucketKey}) is not matched to a test of this import, so ${target.checkName} is a stub and the check cannot run until that test is in place.`,
-      `Import Runscope test ${target.uuid} (bucket ${target.bucketKey}), then point this use: at the imported check's name, or replace the stub file with the imported check and set its name: to ${target.checkName}. Importing it in the same run or exporting the whole bucket may link it automatically (UNCONFIRMED).`,
+      `Import Runscope test ${target.uuid} (bucket ${target.bucketKey}), then point this use: at the imported check's name, or replace the stub file with the imported check and set its name: to ${target.checkName}. Importing it in the same run or exporting the whole bucket may link it automatically.`,
     );
   }
 
@@ -125,7 +125,7 @@ export class RunscopeSubtestMapperService {
   private reportIgnoredEnvironment(environment: string, site: IImportSite): IImportItem {
     return this.itemBuilder.exact(
       this.itemBuilder.child(site, 'environment_uuid'),
-      `The subtest names environment ${environment} with use_parent_environment: true; it is read as not used, so the use step runs in this check's environment. That reading is UNCONFIRMED.`,
+      `The subtest names environment ${environment} with use_parent_environment: true; it is read as not used, so the use step runs in this check's environment. stainlex could not check that reading against Runscope.`,
       "Check in Runscope that this subtest runs in the calling test's environment.",
     );
   }
@@ -202,7 +202,7 @@ export class RunscopeSubtestMapperService {
       items.push(
         this.itemBuilder.manual(
           this.itemBuilder.child(site, 'skipped'),
-          'The meaning of skipped is UNCONFIRMED (shape:step.skipped); the use step is written and will run.',
+          'stainlex could not check what skipped means in Runscope; the use step is written and will run.',
           'Delete the step if Runscope did not run it.',
         ),
       );

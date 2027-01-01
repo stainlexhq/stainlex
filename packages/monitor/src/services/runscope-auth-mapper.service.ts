@@ -55,12 +55,12 @@ export class RunscopeAuthMapperService {
     }
     const conversion = runscopeManualAuthTypes.get(authType);
     if (conversion === undefined) {
-      const reason = `The auth type "${authType}" is not on the mapping page (shape:step.auth is UNCONFIRMED). Credentials are never copied.`;
+      const reason = `The auth type "${authType}" is not on the mapping page. Credentials are never copied.`;
       const action =
         'Send an Authorization header built from {{env.NAME}} values, or fetch a token in an earlier request step and extract it.';
       return { value: null, items: [this.itemBuilder.manual(site, reason, action)] };
     }
-    const reason = `${conversion.reason} The auth type "${authType}" is UNCONFIRMED (auth.type:${authType}). Credentials are never copied.`;
+    const reason = `${conversion.reason} Credentials are never copied.`;
     return { value: null, items: [this.itemBuilder.manual(site, reason, conversion.action)] };
   }
 

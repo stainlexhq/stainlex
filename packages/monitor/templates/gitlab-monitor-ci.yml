@@ -1,9 +1,8 @@
-# Scheduled monitors (F48, `stainlex monitor init --ci gitlab`). Paste the `stainlex-monitor` job into
+# Scheduled monitors (written by `stainlex monitor init --ci gitlab`). Paste the `stainlex-monitor` job into
 # `.gitlab-ci.yml`. The job runs the monitors that are due and keeps their state in the cache, so a failure or a
 # recovery is reported once.
 #
-# Create the schedule in the project's CI/CD schedules settings (UNCONFIRMED, like every fact about GitLab CI used
-# here: the `rules` condition, the `cache` and `artifacts` keys, the schedule settings). The job keeps the HTML run
+# Create the schedule in the project's CI/CD schedules settings. The job keeps the HTML run
 # report for 7 days; the Slack card's "View full run" opens the job's artifacts. Set STAINLEX_MONITOR_RUNNER_INTERVAL below to the
 # interval of that schedule; a monitor that runs more often than the schedule fires cannot be honoured.
 #
@@ -18,7 +17,7 @@ stainlex-monitor:
     # Where `monitor setup` puts Deno and its library cache, and where the monitors look for them; the cache below
     # keeps this path, so only the first run downloads anything.
     STAINLEX_CACHE_DIR: .stainlex/cache
-    # OIDC to AWS for the history and the dashboard (UNCONFIRMED, like every fact about GitLab CI used here):
+    # OIDC to AWS for the history and the dashboard:
     # AWS_ROLE_ARN: REPLACE-WITH-THE-ROLE-ARN
     # AWS_WEB_IDENTITY_TOKEN_FILE: /tmp/aws-web-identity-token
   cache:

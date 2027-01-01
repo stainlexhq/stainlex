@@ -259,7 +259,7 @@ describe('RunscopeImportPlannerService (final review B-I1 to B-I3)', () => {
       "Import the target test, then point each `use:` at the imported check's name, or replace the stub file with the imported check and set its `name:` to the stub's name.",
     );
     expect(report).toContain(
-      'Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically (UNCONFIRMED',
+      'Importing the target in the same run or exporting the whole bucket (Export Now on the bucket dashboard) may link it automatically, when',
     );
     expect(report).toContain(`a replacement keeps \`name: ${stub}\``);
   });
@@ -355,7 +355,7 @@ describe('RunscopeImportPlannerService, markers (M17 task 1243)', () => {
         from: 'runscope',
         stepType: 'ghost-inspector',
         sourcePath: '/steps/1/step_type',
-        reason: 'A ghost-inspector step has no equivalent in phase 1.',
+        reason: 'A ghost-inspector step has no equivalent in stainlex.',
         action: 'Rebuild the step by hand, or run it in Runscope until it has an equivalent.',
       },
     });

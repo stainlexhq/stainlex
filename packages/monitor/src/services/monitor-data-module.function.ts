@@ -2,7 +2,7 @@ import type { IMonitorDataModuleContent } from '../interfaces/i-monitor-data-mod
 
 /** The first lines of every data module: what wrote it, and that it is regenerated, never edited. */
 const dataModuleHeader = [
-  '// Written by `stainlex monitor bundle` (F48): the check files, the SDK-model snapshot and the pre-compiled',
+  '// Written by `stainlex monitor bundle`: the check files, the SDK-model snapshot and the pre-compiled',
   '// validators this bundle runs. It holds no secret value, only {{env.NAME}} references. Do not edit it: bundle again.',
 ];
 

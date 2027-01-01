@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the scheduled monitors to Google Cloud Run (F48, M16). Written by `stainlex monitor init --target
+# Deploys the scheduled monitors to Google Cloud Run. Written by `stainlex monitor init --target
 # gcp-cloud-run` (stainlex __STAINLEX_VERSION__) to `deploy-cloud-run.sh`; edit it freely, `init` never overwrites it.
 #
 # Run it from the directory that holds `monitors/`, `service.yaml` and `Dockerfile.cloud-run`, signed in with
@@ -13,12 +13,7 @@
 # it is piped to Secret Manager and never printed. Leave it unset to keep the stored version. The service refuses to
 # start while a secret has no version.
 #
-# UNCONFIRMED, not pinned to a provider page (raw 12):
-# - G17: that `roles/storage.objectUser` carries every permission the state, report and history stores use (read,
-#   write, delete, list objects), and the `gcloud storage buckets create` and `add-iam-policy-binding` flags.
-# - G19: `--attempt-deadline` (named by raw 12 G19; its `300s` spelling and Cloud Scheduler's HTTP maximum are not
-#   pinned), `gcloud scheduler jobs update http` taking the flags of `create http`, `--time-zone`, the Secret Manager
-#   `secrets create` and `versions add` flags, and `gcloud run services replace`.
+# The `gcloud` flags may change between versions: if one is refused, `gcloud <command> --help` shows its form.
 set -eu
 
 # Set these before the first run.
@@ -118,7 +113,7 @@ STAINLEX_MONITOR_DEPLOY_SERVICE_URL="$(gcloud run services describe "${STAINLEX_
 # `--attempt-deadline` must be at least the service's `timeoutSeconds` in service.yaml (300), or Scheduler counts a
 # long run as failed while the service finishes it; Scheduler's HTTP default is shorter.
 # The job calls the service every minute, UTC, with an OIDC token for the service URL. Keep --max-retry-attempts at
-# 0 (the default; raw 12 G19): `monitor serve` answers 500 when a run fails, and a retry would run the failed
+# 0 (the default): `monitor serve` answers 500 when a run fails, and a retry would run the failed
 # monitors a second time at once and report them twice. Raising it is a mistake.
 if gcloud scheduler jobs describe "${STAINLEX_MONITOR_DEPLOY_SCHEDULER_JOB}" --project="${STAINLEX_MONITOR_DEPLOY_PROJECT_ID}" --location="${STAINLEX_MONITOR_DEPLOY_REGION}" >/dev/null 2>&1; then
   STAINLEX_MONITOR_DEPLOY_SCHEDULER_VERB=update

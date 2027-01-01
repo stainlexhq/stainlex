@@ -76,12 +76,12 @@ describe('RunscopeSubtestMapperService (F48, 2026-12-12)', () => {
     );
   });
 
-  it('lists a non-empty environment_uuid under use_parent_environment: true, exact, as UNCONFIRMED (fix round 5)', () => {
+  it('lists a non-empty environment_uuid under use_parent_environment: true, exact, as not checked (fix round 5)', () => {
     const mapped = map(subtest({ use_parent_environment: true, environment_uuid: 'env-9' }));
     const listed = mapped.items.find((item) => item.sourcePath === '/steps/0/environment_uuid');
     expect(listed?.conversion).toBe(ImportConversion.exact);
     expect(listed?.reason).toContain('env-9');
-    expect(listed?.reason).toContain('UNCONFIRMED');
+    expect(listed?.reason).toContain('stainlex could not check that reading');
     expect(listed?.action).not.toBeNull();
     expect(mapped.items.some((item) => item.conversion === ImportConversion.manual)).toBe(false);
     expect(

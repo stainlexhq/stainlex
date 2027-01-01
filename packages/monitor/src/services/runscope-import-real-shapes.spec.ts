@@ -223,7 +223,7 @@ describe('the Runscope import gate on real export shapes (F48, 2026-12-12)', () 
     expect(load.checks.map((check) => check.file.name)).toContain('create-widget');
   });
 
-  it('converts every step when the target is in the import, by the assumed trigger-uuid match (UNCONFIRMED)', async () => {
+  it('converts every step when the target is in the import, by the assumed trigger-uuid match', async () => {
     const { outcome, outputDirectory } = await importTests([targetTest, ...tests], 'whole');
 
     expect(outcome.diagnostics).toEqual([]);

@@ -219,11 +219,9 @@ describe('the Cloud Run deploy files', () => {
     expect(names).not.toContain('STAINLEX_MONITOR_DASHBOARD');
   });
 
-  it('never hard-codes a port, and marks unconfirmed fields', () => {
+  it('never hard-codes a port', () => {
     const { service, script, dockerfile } = writeFiles();
     expect(service + script + dockerfile).not.toMatch(/\b(containerPort|--port|EXPOSE|PORT=)/u);
-    expect(service).toContain('UNCONFIRMED');
-    expect(script).toContain('UNCONFIRMED');
   });
 
   it('keeps an env name that is also a script variable its own secret and its own lines', () => {

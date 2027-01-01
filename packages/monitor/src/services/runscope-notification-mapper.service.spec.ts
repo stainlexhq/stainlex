@@ -82,7 +82,7 @@ describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
     const mapped = mapEmails({ notify_on: 'all', notify_all: true });
     expect(mapped.value).toBe(MonitorNotifyMode.everyRun);
     expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.withChanges);
-    expect(triggerItem(mapped.items)?.reason).toContain('emails.notify_on:all');
+    expect(triggerItem(mapped.items)?.reason).toContain('"all" becomes notify: every-run');
   });
 
   it('maps the email trigger "all failures" to notify: failures, with changes', () => {
@@ -95,7 +95,7 @@ describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
     const mapped = mapEmails({ notify_on: 'threshold', notify_threshold: 3 });
     expect(mapped.value).toBeNull();
     expect(triggerItem(mapped.items)?.conversion).toBe(ImportConversion.manual);
-    expect(triggerItem(mapped.items)?.reason).toContain('later phase');
+    expect(triggerItem(mapped.items)?.reason).toContain('stainlex has no failure threshold yet');
   });
 
   it('maps the email trigger "back to passing" to the recovered Slack line, with changes', () => {
@@ -149,7 +149,7 @@ describe('RunscopeNotificationMapperService (mapping page section 9)', () => {
       types.map(() => ImportConversion.manual),
     );
     types.forEach((type, index) => {
-      expect(mapped.items[index]?.reason).toContain(`integration.type:${type}`);
+      expect(mapped.items[index]?.reason).toContain(`The ${type} integration is not converted`);
     });
     expect(JSON.stringify(mapped)).not.toContain('hooks.monitor.invalid');
   });

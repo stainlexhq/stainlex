@@ -215,10 +215,10 @@ describe('the AWS SAM template', () => {
     expect(JSON.stringify(parseTemplate(text))).not.toContain('DASHBOARD');
   });
 
-  it('tells the user to delete the layer block, and says Lambda holds no lease', () => {
+  it('tells the user to delete the layer block, and says what keeps two runs apart', () => {
     const text = writeTemplate();
     expect(text).toMatch(/delete.*layer/i);
-    expect(text).toContain('NoRunLease');
+    expect(text).toContain('two runs never go at once');
   });
 
   it('writes the same bytes on two runs', () => {

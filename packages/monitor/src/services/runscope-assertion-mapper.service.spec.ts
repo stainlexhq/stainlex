@@ -77,14 +77,18 @@ describe('RunscopeAssertionMapperService, sources (mapping page section 2)', () 
   });
 
   it.each([
-    ['response_headers', AssertionSource.header, 'assertion.source:response_headers'],
-    ['response_size', AssertionSource.responseSize, 'assertion.source:response_size'],
+    ['response_headers', AssertionSource.header],
+    ['response_size', AssertionSource.responseSize],
   ])(
-    'maps the UNCONFIRMED source %s by its documented name and records the assumption',
-    (name, target, assumption) => {
+    'maps the source %s by its documented name and says it was not yet seen in an export',
+    (name, target) => {
       const mapped = map({ source: name, comparison: 'equal', property: 'x-id', value: '1' });
       expect(mapped.value?.source).toBe(target);
-      const flagged = mapped.items.find((item) => item.reason.includes(assumption));
+      const flagged = mapped.items.find((item) =>
+        item.reason.startsWith(
+          `"${name}" is the documented name, not yet seen in a real Runscope export`,
+        ),
+      );
       expect(flagged?.action).not.toBeNull();
       expect(flagged?.sourcePath).toBe('/steps/0/source');
     },
@@ -94,7 +98,9 @@ describe('RunscopeAssertionMapperService, sources (mapping page section 2)', () 
     const mapped = map({ source: 'response_text', comparison: 'contains', value: 'ok' });
     expect(mapped.value?.source).toBe(AssertionSource.text);
     expect(mapped.items.every((item) => item.action === null)).toBe(true);
-    expect(mapped.items.map((item) => item.reason).join(' ')).not.toContain('UNCONFIRMED');
+    expect(mapped.items.map((item) => item.reason).join(' ')).not.toContain(
+      'not yet seen in a real Runscope export',
+    );
   });
 
   it('reports an XML body source as manual', () => {
@@ -222,7 +228,9 @@ describe('RunscopeAssertionMapperService, comparisons (mapping page section 3)',
     expect(comparisonItem?.conversion).toBe(ImportConversion.exact);
     expect(comparisonItem?.action === null).toBe(confirmed);
     if (!confirmed) {
-      expect(comparisonItem?.reason).toContain(`assertion.comparison:${name}`);
+      expect(comparisonItem?.reason).toContain(
+        `"${name}" is the documented name, not yet seen in a real Runscope export`,
+      );
     }
   });
 
@@ -292,7 +300,7 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     });
   });
 
-  it('maps a header extraction by its documented name and records the assumption', () => {
+  it('maps a header extraction by its documented name and says it was not yet seen in an export', () => {
     const mapped = extract('response_headers', 'x-request-id');
     expect(mapped.value).toEqual({
       from: ExtractionSource.header,
@@ -300,7 +308,11 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
       as: 'myVar',
     });
     expect(
-      mapped.items.some((item) => item.reason.includes('extraction.source:response_headers')),
+      mapped.items.some((item) =>
+        item.reason.includes(
+          '"response_headers" is the documented name, not yet seen in a real Runscope export',
+        ),
+      ),
     ).toBe(true);
   });
 
@@ -314,7 +326,11 @@ describe('RunscopeExtractionMapperService (mapping page section 4)', () => {
     const mapped = extract('response_status', '');
     expect(mapped.value).toEqual({ from: ExtractionSource.status, as: 'myVar' });
     expect(
-      mapped.items.some((item) => item.reason.includes('extraction.source:response_status')),
+      mapped.items.some((item) =>
+        item.reason.includes(
+          '"response_status" is the documented name, not yet seen in a real Runscope export',
+        ),
+      ),
     ).toBe(true);
   });
 

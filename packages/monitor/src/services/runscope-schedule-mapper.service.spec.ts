@@ -34,7 +34,7 @@ describe('RunscopeScheduleMapperService (mapping page section 8)', () => {
     const mapped = map({ interval });
     expect(mapped.value?.schedule).toEqual({ every });
     expect(mapped.items[0]?.conversion).toBe(ImportConversion.exact);
-    expect(mapped.items[0]?.reason).toContain('shape:schedule.interval');
+    expect(mapped.items[0]?.reason).toBe(`The interval "${interval}" is every: ${every}.`);
   });
 
   it('maps weekly and monthly schedules to cron, with changes', () => {

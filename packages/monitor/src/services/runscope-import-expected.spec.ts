@@ -70,6 +70,12 @@ describe.each(buckets)('the Runscope import of %s', (bucket) => {
     }
   });
 
+  it('writes no word of our own wiki', () => {
+    const internalWords = /UNCONFIRMED|\bphase \d|later phase|shape:|\braw \d+|\bG\d+\b/u;
+    const lines = run.plannedFiles.flatMap((file) => file.text.split('\n'));
+    expect(lines.filter((line) => internalWords.test(line))).toEqual([]);
+  });
+
   it('writes only check files that pass the check-file schema', () => {
     const checks = run.plannedFiles.flatMap((file) => (file.check === null ? [] : [file.check]));
     expect(checks.length).toBeGreaterThan(0);

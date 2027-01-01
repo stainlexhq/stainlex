@@ -123,14 +123,14 @@ Imported 2026-12-11 by stainlex __STAINLEX_VERSION__ from auth-chain-bucket/test
 
 ## Converted with changes
 
-- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/0/initial_variables`
+- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}. — `/environments/0/initial_variables`
 - import settings: The shared environment "Shared" is merged under this one; this one's values win. — `/environments/0/parent_environment_id`
-- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}} (shape:environment.initial_variables is UNCONFIRMED). — `/environments/1/initial_variables`
+- import settings: 1 variable(s) are written to environments.yml; a secret-shaped value moves to {{env.NAME}}. — `/environments/1/initial_variables`
 
 ## Needs attention
 
-- `/environments/0/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
-- `/environments/1/stop_on_failure`: stop_on_failure is false; its Runscope behaviour is UNCONFIRMED. stainlex always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/0/stop_on_failure`: stop_on_failure is false; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
+- `/environments/1/stop_on_failure`: stop_on_failure is false; stainlex could not check what Runscope does with it, and always ends an attempt at the first failed step. Check the step order still makes sense when the first failed step ends the run.
 - `/environments/Production/variables/clientSecret`: A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET}}. Set the environment variable RUNSCOPE_CLIENT_SECRET where the check runs.
 - `/steps/0/auth` (`basic-auth-admin` step 0): Basic auth becomes an Authorization header reading {{env.RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH}}; the username and password are never copied. Set RUNSCOPE_BASIC_AUTH_ADMIN_STEP_0_BASIC_AUTH to the base64 of the Runscope username and password joined by a colon.
 - `/steps/0/request/json/client_secret` (`header-secrets` step 0): A secret-shaped value moved to {{env.RUNSCOPE_CLIENT_SECRET_4}}. Set the environment variable RUNSCOPE_CLIENT_SECRET_4 where the check runs.
