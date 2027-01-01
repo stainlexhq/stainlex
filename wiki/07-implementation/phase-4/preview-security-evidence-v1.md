@@ -1,7 +1,7 @@
 ---
 title: F50 security evidence for Preview (v1) — what the status page protects, and the test for each promise
 version: 1
-status: draft 2026-12-30, not reviewed by a person
+status: draft 2026-12-30, corrected 2027-01-01 for what 0.6 has; not reviewed by a person
 milestone: M24
 ---
 
@@ -11,6 +11,9 @@ milestone: M24
 reviews it (gate G3, [D260][dl]). Since 2026-12-30 that review follows the release and does not hold it back ([D270][dl]).
 The guides tell users that it is still open. You need to know nothing of the product. A test shows that one attack fails in one
 way. It does not show that no other way exists. That is your part.
+
+The page was written for 0.5. Version 0.6 added subscribers, email and the import from Statuspage. Their borders and tests are here now,
+but §7 does not yet show that those tests can fail (§8).
 
 ## 1. What it is
 
@@ -23,7 +26,11 @@ generator with an API monitor. It has two halves:
 | **The public page** | Finished files in an object store (S3 and others, or a folder), behind a CDN: HTML, feeds, JSON. No code runs when somebody reads it | Everybody |
 | **The admin** | A small server with a SQLite file. Screens to report a problem, an API for scripts, and a job each minute that writes the public files | The team, but its address is on the internet, so everybody can knock |
 
-The admin writes to the store. Nothing goes the other way: a reader of the page never talks to the admin.
+With `subscriberUrl` set, the same server also answers on a **second port for subscribers**, at a host of its own: sign up, confirm, change,
+leave. It must be public. No route of the admin is on it.
+
+The admin writes to the store, and takes back only the files in `emergency/` and what a restore needs. Whoever reads the page never talks
+to the server. Whoever signs up for emails does, at the second port.
 
 ## 2. What it protects, and against whom
 
@@ -32,11 +39,12 @@ The admin writes to the store. Nothing goes the other way: a reader of the page 
 | Who may write on the page | A false "we were hacked" on the real page does harm at once |
 | What is not public yet | Drafts, private notes, who is on the team, which checks and hosts the monitor watches |
 | Sessions, sign-in links, API keys, the keys of the stores | Each opens one of the two above |
+| The addresses of subscribers, and that nobody is flooded with our mail | They are other people's data, and the team answers for them |
 | The page staying readable | It matters most while everything else is down |
 
 | Against | They have |
 |---|---|
-| A stranger | The two addresses, and any number of requests |
+| A stranger | The addresses of the page, the admin and the second port, and any number of requests |
 | Another website | A visitor who is signed in to the admin |
 | Somebody who writes text that we show | A name at a sign-in provider, the monitor's data, an API key |
 | A member | A role, and the wish for a higher one |
@@ -49,9 +57,11 @@ that lies about its own people; a CDN that changes the files.
 
 ```text
 reader ── CDN ── public store ◄── writes ── admin server ── SQLite file
+subscriber ── HTTPS proxy ──► second port of the same server
                                               ▲   ▲   │
 team's browser ── HTTPS proxy ────────────────┘   │   ├──► sign-in providers, SMTP, Slack, heartbeat (status.yml)
-script with an API key ───────────────────────────┘   └──► the monitor's history (read only)
+script with an API key ───────────────────────────┘   ├──► the monitor's history (read only)
+                                                      └──► Statuspage, images of its pages, and listed status pages (an owner names them)
 person on the host: `status sign-in-link`, `status restore` ──► SQLite file
 admin, once an hour ──► private store: backups of the SQLite file
 any laptop with the store's key: `--without-admin` ──► public store, first as a file in `emergency/`
@@ -69,6 +79,8 @@ Where to look, in the order in which a request passes. `V` is `packages/status-s
 | From text to HTML: one function, which escapes | `S/safe-html.function.ts`; two more files may pass it by: Markdown and the team's own HTML |
 | Writing without the admin: a list of the fields that a public file may have | `packages/status/src/schemas/emergency-file.schema.ts`, `S/emergency-publish.service.ts` |
 | From the database to public files: lists of what may go out | `S/site-rows.service.ts`, `S/site-model-mapper.service.ts` |
+| The second port: its routes, and who may post to them | `packages/status-server/src/subscriber-port.module.ts`, `V/subscriber-routes.service.ts`, `V/subscriber-guard.service.ts`, `V/sign-up-limit.service.ts` |
+| Calls to an address that somebody typed or an import brought | `N/node-guarded-fetch.service.ts` |
 | Ways to sign in | `V/openid-connect.sign-in-method.ts`, `V/github.sign-in-method.ts`, `V/email-link.service.ts`, `V/sign-in-link.service.ts`; whose account it is: `V/member-match.service.ts` |
 
 ## 4. Start it in five minutes
@@ -130,17 +142,20 @@ the test fail (§7).
 | **A forged request from another site** | `V/route-walk.spec.ts`: `calls every route as every role, with no session and from another origin`, `changes nothing with a GET, and opens every screen with a policy that runs no script of a page`, `goes by adminUrl, and not by the host that a request names`. `V/request-forgery-guard.service.spec.ts`: `refuses a post from another origin`, `refuses a post that the browser says comes from elsewhere, and takes one from an older browser`, `refuses a post without the form token`, `refuses to start a session for another site`. The page `/api` is the only one whose script may call the server, and only its own host, without the session: `V/api-screen.service.spec.ts`: `allows calls to our own host on this page alone`, `sends nothing but reading calls from the document, without the session` | yes |
 | **A stolen session** | `V/session.service.spec.ts`: `stores only the hash of a session`, `gives the browser a cookie that no script and no other host can read`, `changes the session at sign-in`, `ends a session after seven days, however much it is used`, `ends a session at once when an owner says so`, `takes no session that a stranger made up beforehand` | yes, for the first four |
 | **Private text in an emergency file** | `S/emergency-publish.service.spec.ts`: `refuses a private field by name with EmergencyFieldRefused`, `writes nothing public in a drill`. The file is a public object from the moment it is written, and its schema is a list of what may be in it | yes |
-| **Script in incident text, names or imported data** | `test/e2e/f50-security.e2e.spec.ts`: `shows hostile text as text on the page, in the admin and in feeds`, `gives hostile text back as text from every form of the admin`, `shows the text of a file that a stranger planted in emergency/ as text`, `serves no script the policy does not allow`. `S/incident-markdown.service.spec.ts`: `draws raw HTML in Markdown as text`, `keeps only https, http and mailto links`. `S/front-page.service.spec.ts`: `escapes hostile names everywhere`, `draws only links that open a page or an email`. `S/feed-document.service.spec.ts`: `shows hostile text as text in a reader`. The import comes with Core | yes |
+| **Script in incident text, names or imported data** | `test/e2e/f50-security.e2e.spec.ts`: `shows hostile text as text on the page, in the admin and in feeds`, `gives hostile text back as text from every form of the admin`, `shows the text of a file that a stranger planted in emergency/ as text`, `serves no script the policy does not allow`. `S/incident-markdown.service.spec.ts`: `draws raw HTML in Markdown as text`, `keeps only https, http and mailto links`. `S/front-page.service.spec.ts`: `escapes hostile names everywhere`, `draws only links that open a page or an email`. `S/feed-document.service.spec.ts`: `shows hostile text as text in a reader`. Of an import: `V/import-incident.service.spec.ts`: `keeps paragraphs and links, and writes a script as text`; `V/import-preview-content.service.spec.ts`: `draws the names from Statuspage as text` | yes, but for the import |
 | **The team's own HTML** (scripts come later, R4) | `S/custom-html.service.spec.ts`: `refuses a script, an event attribute and a javascript address, and names the place`, `refuses a frame and a form`. `test/e2e/status-custom-html.e2e.spec.ts`: `runs no script even when a refused text is written to the database`. `V/settings-custom-text.spec.ts`: `never draws the own HTML inside the admin`, `lets only an owner change it`. `V/settings-screen.spec.ts`: `shows the preview in a frame that cannot reach the admin`. `S/status-config.service.spec.ts`: `refuses a page and an admin on one host with HostsNotSeparate` | yes, for the first, the preview and the hosts |
 | **Guessing and flooding** | `V/route-walk.spec.ts`: `counts every route, and answers 429 over its limit`. `V/rate-limit.service.spec.ts`: `answers 429 with Retry-After over the limit`, `holds over a restart and over two servers`, `limits the tries for an account without locking its owner out`. `V/request-handler.service.spec.ts`: `refuses a body over 256 KB before reading it all`, `ends a request that takes too long`. `V/settings-screen.spec.ts`: `takes a body with images only from somebody who is signed in, and never more than three of them`. `V/email-link.sign-in-method.spec.ts`: `stops a flood of one mailbox from many places, and tells the host once`, `answers the same for a known and an unknown address` | yes, for the limits and the size |
-| **A made-up client address** | `V/client-address.function.spec.ts`: `believes X-Forwarded-For for the trusted number of proxies only`, `does not believe an entry that is no address`. `packages/core/src/services/status-init.service.spec.ts`: `writes one trusted proxy`. `V/doctor.service.spec.ts`: `warns when a proxy is not trusted` | yes, for the first |
-| **Reaching inside the network** | `test/e2e/f50-security.e2e.spec.ts`: `calls no address because a text names it`. No screen edits `status.yml`: the routes of appendix §D have none for it. `V/doctor.service.spec.ts`: `calls nobody but the page, the admin and the stores`. The import's two exceptions: Core | yes, for the first |
+| **A made-up client address** | `V/client-address.function.spec.ts`: `believes X-Forwarded-For for the trusted number of proxies only`, `does not believe an entry that is no address`. `packages/core/src/services/status-init.service.spec.ts`: `writes one trusted proxy`. `V/doctor.service.spec.ts`: `warns when a proxy is not trusted`, `warns when fewer addresses arrive than trustedProxies counts` | yes, for the first |
+| **Reaching inside the network** | `test/e2e/f50-security.e2e.spec.ts`: `calls no address because a text names it`. No screen edits `status.yml`: the routes of appendix §D have none for it. `V/doctor.service.spec.ts`: `calls nobody but the page, the admin and the stores`. The import calls Statuspage and fetches images: `V/statuspage-client.service.spec.ts`: `calls no host but the one of the Statuspage API`; `V/import-image.service.spec.ts`: `fetches no image from a private address, nor after a redirect to one`. Images and listed pages go through `N/node-guarded-fetch.service.spec.ts`: `connects to the address it checked when the DNS answers differently the second time`, `checks each redirect again and stops at the fourth` | yes, for the first |
 | **The monitor's feed is read by strangers** | `S/status-config.service.spec.ts`: `refuses a monitor history inside the public store`. `V/feed-part.service.spec.ts`: `only ever reads the store`. `test/e2e/f50-security.e2e.spec.ts`: `finds no private string in any published file or log line`. `V/doctor.service.spec.ts`: `finds a monitor feed that can be read without a key` | yes, but for the second |
 | **A forgotten check** | `V/route-table.service.spec.ts`: `fails the build for a route with no role`, `fails the build for a route with no limit or scope`. `V/route-walk.spec.ts`: `has every route of the design with its role, limit and scope, and no other`, `answers no other method at any address`, `asks for a new sign-in before everything only an owner may change, but for the first set-up` | yes, for the walk; the first two compile a wrong route themselves |
 | **A second account through another provider** | `V/member-match.service.spec.ts`: `makes no second person for a known email from a second provider`, `links nobody who got a method, or was disabled, in between`. `V/openid-connect.sign-in-method.spec.ts`: `believes no address of a Microsoft tenant here either`, `refuses a token with a wrong signature or none, or that is not for this sign-in`, `builds the return address from adminUrl, not from Host`. `V/own-account-screen.service.spec.ts`: `adds a second method only while signed in` | yes, for the first and for the token and the address |
 | **A leaked store key** | `packages/status/src/test-support/publish-pass-cleaning.spec-support.ts`: `puts a foreign change back and reports ForeignFile`. That the key shows nothing private: `finds no private string in any published file or log line` | yes |
 | **Files planted in `emergency/`** | `test/e2e/f50-security.e2e.spec.ts`: `shows the text of a file that a stranger planted in emergency/ as text`. `S/emergency-publish.service.spec.ts`: `leaves a file it cannot read, names it, and shows the others`. Taking them into the admin (task 1742): `packages/status-runners/src/services/node-sqlite.emergency-intake.spec.ts`: `takes nothing in that is about another page`, `does not read a file that is too large, and leaves the largest valid one enough room`, `lets a file that is dated far ahead stop nobody`, `never emails for a file taken in`. Showing them to the team and deciding on `/log`: `V/route-walk.spec.ts`: `shows the text of a file planted in emergency/ on the change log as text, and lets no reader decide`; `V/conflict-screen.service.spec.ts`: `shows a conflict until a person adds or discards it`, `lets a reader look and not decide` | yes, for the first |
 | **Somebody with the disk or a backup** | §7.1. `V/where-parts-meet.spec.ts`: `gives whoever steals a backup no session, no link and no key that opens something`, `opens nothing for a session or a sign-in link from before a restore`. `S/status-config.service.spec.ts`: `refuses a backup inside the public store`. `N/backup-store.spec.ts`: `lets nobody else read a backup in a folder` (not on Windows). `V/api-key.service.spec.ts`: `shows a key once and stores its hash`. `V/sign-in-link.service.spec.ts`: `keeps the token and the address out of the database and the log`. `apps/cli/src/services/cli-program.status-export.spec.ts`: `exports every table but holds no secret or hash` | yes, but for the folder, the link and the export |
+| **Somebody signs a stranger up, or asks who is on the list** | `V/sign-up-limit.service.spec.ts`: `sends one confirmation in ten minutes and three a day`, `stops an IP address after ten in an hour`, `pauses sign-up after 500 confirmations an hour and tells the team`. `V/confirm-page.service.spec.ts`: `confirms by the button, never by a GET`. `V/subscriber-routes.service.spec.ts`: `says check your mail for a known and an unknown address`, `serves no sign-in and no admin route on this port`, `takes a sign-up only from the page itself` | no |
+| **A subscriber's address gets out** | `V/subscriber-screen.service.spec.ts`: `shows an editor and a viewer counts only`, `asks for a fresh sign-in before an export`, `logs the id and never the address`. `V/subscriber-routes.service.spec.ts`: `puts no address in a log line, a page or an address`. `V/manage-page.service.spec.ts`: `gives access to one subscription only, and sends the unconfirmed to their button`. `V/leave.service.spec.ts`: `deletes the row and keeps only a keyed hash` | no |
+| **The key of Statuspage** | `V/import-screen.service.spec.ts`: `keeps the key nowhere: not in the database, the log, an address or a screen`, `opens for nobody but an owner` | no |
 | **Dependencies** | `test/e2e/f50-security.e2e.spec.ts`: `takes one exact version of each package it brings, at least seven days old` | no |
 
 More on signing in, which has no row of its own in the design:
@@ -196,6 +211,7 @@ and the [guide](../../../docs/cli/guides/status-page-care.md) says to switch it 
 | Names and email addresses of the team, and who did what | A session, a sign-in link or an API key that works: only SHA-256 hashes of random secrets of 256 bits |
 | Drafts, private notes, the change log | The keys of the stores, SMTP, Slack and the providers: they are in `.env`, never in the database |
 | The monitor's last news: checks and host names | A way to change the page |
+| The addresses of the subscribers, what they chose, and the links by which each can see, change or end their own emails | |
 
 Two more copies hold the same and stay on the server's disk until you delete them: `*.before-restore-*`, the database that
 a restore replaced, and `*.schema-*`, from before an upgrade.
@@ -204,12 +220,16 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 
 | What | Task | What it means for you |
 |---|---|---|
-| Subscribers, email to them, the import and its two outside addresses | Core | They get their own review |
+| A person's review of subscribers, email to them, the import and the calls to listed status pages. All are in 0.6 | 1813 | Their tests are in §6 and in the [proof of Core](core-proof-v1.md). §7 has none of their protections |
 
 ## 9. Known and accepted
 
-- **A leaked store key can change the page** until the next full look, within an hour. It gives no access to the admin.
-  Then the admin writes its files again and tells the team.
+- **A leaked store key can change the page,** and we promise no time by which that ends. It gives no access to the admin. The admin
+  compares the store with its own files at each pass, once a minute, and writes back what differs. That holds only while it can publish, and
+  whoever has the key can hinder that; Home then says that publishing fails. **The team is not told that a file was put back.** So after a
+  leak give the store a new key first, and then look at the page.
+- **A valid file in `emergency/` is taken in without a question,** whoever wrote it with the key. Its text then stays in the database, also after
+  the key was replaced. The change log shows it, and the team must take it back by hand. Only what does not fit waits for a decision.
 - **An owner who was removed after the backup is an owner again** in a restored page, and can sign in and confirm it. Whoever
   restores should sign in first, with the link of the host, and look at the list of people on Home before pressing.
 - **Files in `emergency/` are public until the admin takes them in** (task 1742), also when the incident was corrected or
@@ -223,8 +243,9 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 - **What the store says about you:** `publish.json` and `drill.json` name the version of stainlex, and `drill.json` when
   somebody last rehearsed. Files in `emergency/` name ids and the text for readers, and no person and no computer.
 - **An API key may go over plain `http`** to an address on your own network. The command warns once on stderr.
-- **Sessions last 7 days.** A leaver keeps access that long unless an owner ends it. Dangerous changes ask for a sign-in
-  of the last hour. Deleting an incident or a component asks for it too, but inside the screen, not in the route table.
+- **Nobody's access ends by itself when they leave the company.** A session lasts up to 7 days, and whoever can still sign in gets a new one.
+  An API key works until the day chosen for it, at most 365 days after it was made. Both end when an owner switches the person off; for
+  the keys see below. Dangerous changes ask for a sign-in of the last hour. Deleting an incident or a component asks for it too, but inside the screen, not in the route table.
 - **Two changes of an owner ask for no recent sign-in:** the first set-up, when there is no page yet, and "I have looked"
   after a restore, which signed everybody out.
 - **A key outlives its maker's access** when an owner switches the person off and unticks "end their keys". It then does
@@ -232,12 +253,18 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 - **An owner's own CSS and HTML can make the page lie or unreadable.** It cannot run a script: the text is refused when it
   is saved, and the page's policy stops it if the check fails. The change is in the log.
 - **The policy of the public page is in a tag,** because an object store sends no such header. A tag cannot forbid other
-  sites to show the page in a frame. The page has no form and no session.
+  sites to show the page in a frame. The page has no session. Once sign-up is on it has one form, for status updates by email. It posts to the
+  second port, and nobody is on the list before they press the button that the email leads to.
 - **Titles in the feeds are plain text,** as RSS and Atom say. A feed reader that draws them as HTML would draw what an
   editor typed.
 - **The link of the host needs only the host.** Whoever can run the command can become an owner. All owners are told.
 - **The form token, and the verifier and nonce of a sign-in under way, are in the database as they are.** With the file
   alone they open nothing, since the session's own secret is there as a hash only.
+- **Behind a CDN the limits for an address need two settings:** `trustedProxies`, and in the proxy the addresses of the CDN. Without the second,
+  everybody behind the CDN counts as one. `status doctor` warns, and the [guide](../../../docs/cli/guides/status-page-hosting.md) has the lines.
+- **`GET /healthz` tells everybody how many addresses came in `X-Forwarded-For`,** and not which. `status doctor` needs it.
+- **Who has left can still get a mail that asks whether they want to come back,** three in 24 hours at most, because anybody can type their
+  address into the form.
 - **Limits count by window,** so up to twice the number can pass where two windows meet.
 - **`GET /sign-in/<method>/return` starts a session.** It is a GET that changes something, as OAuth asks. It takes a
   one-time state that belongs to the browser that began.
@@ -255,6 +282,7 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
   extension, `parse5` and `@csstools/css-tokenizer` (the last two read an owner's HTML and CSS; the design's table names
   only the first three). Versions are exact and at least seven days old when they
   are taken; only `ajv` has a range, which the lockfile and the shrinkwrap of a release fix.
+- Real mail providers, and a real account at Statuspage, for an attack. The tests use a recorded account.
 - The container image.
 - Forms that stand on a screen only after a press, such as the question before a deletion, with hostile text. The browser
   test sends the forms that a screen shows when it opens.
