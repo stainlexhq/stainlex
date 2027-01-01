@@ -107,6 +107,78 @@ export class GitPathHistoryService {
   }
 
   /**
+   * Tells whether any commit after a base, on any parent, changed one of the paths, even when a
+   * later commit changed it back (F37 acceptance 4).
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param base - the commit whose history is left out.
+   * @param tip - the newest end of the history.
+   * @param paths - POSIX paths from the repository root, each taken literally.
+   * @returns whether there is such a commit.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async isChangedSince(
+    repositoryPath: string,
+    base: string,
+    tip: string,
+    paths: readonly string[],
+  ): Promise<boolean> {
+    const changing = await this.commands.readSucceeding(repositoryPath, [
+      'rev-list',
+      '--full-history',
+      '--max-count=1',
+      tip,
+      `^${base}`,
+      '--',
+      ...paths.map((path) => `:(literal)${path}`),
+    ]);
+    return changing !== '';
+  }
+
+  /**
+   * Lists every line any first-parent commit after a base removed, in any file, a line it only
+   * moved or changed included (F37 acceptance 4).
+   *
+   * @param repositoryPath - the repository's working directory.
+   * @param base - the commit whose history is left out.
+   * @param tip - the newest end of the history.
+   * @returns the lines, trimmed; `null` when the changes are longer than the kept output, so a
+   *   caller never reads a cut list as a whole one.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async listRemovedLines(
+    repositoryPath: string,
+    base: string,
+    tip: string,
+  ): Promise<ReadonlySet<string> | null> {
+    const gitArguments = [
+      'log',
+      '--first-parent',
+      '-m',
+      '--format=',
+      '--patch',
+      '--unified=0',
+      '--text',
+      '--no-renames',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-color',
+      tip,
+      `^${base}`,
+    ];
+    const outcome = await this.commands.runGitList(repositoryPath, gitArguments, {});
+    this.commands.assertSucceeded(repositoryPath, gitArguments, outcome);
+    return outcome.isOutputCut
+      ? null
+      : new Set(
+          outcome.stdout
+            .split('\n')
+            .filter((line) => line.startsWith('-'))
+            .map((line) => line.slice(1).trim()),
+        );
+  }
+
+  /**
    * Finds where a file was renamed from (M19 design §4.6, `adopt` rung 2 after `init`): a staged
    * rename against `HEAD` first (a `git mv` not yet committed), else the newest commit that renamed
    * it (`git log --follow --diff-filter=R`), whose parent holds the old bytes.

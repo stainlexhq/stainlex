@@ -17,6 +17,11 @@ export interface IIntegrationChainRequest {
   /** `--resume`: a conflict review that is still open fails the run instead of pausing it. */
   readonly isResuming: boolean;
   /**
+   * The config branch this run merges into the integrated branch afterwards, if any: a conflict a
+   * human resolved on it is not reopened here (F37 acceptance 4).
+   */
+  readonly mergedConfigBranch?: string;
+  /**
    * The target's type check, which every pick passes before it lands (F37 post-merge vetting);
    * core binds it to the run's SDK model.
    */

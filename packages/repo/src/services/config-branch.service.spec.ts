@@ -314,9 +314,6 @@ describe('ConfigBranchService', () => {
     expect(listCodes()).toEqual([]);
   });
 
-  it.skip('a conflict resolved on feature-x is not reopened on next (Repo/ResolutionReplayed): phase 3, ON-59', () =>
-    undefined);
-
   it('Q: a second merge of feature-x is refused, leaving next alone (ON-64)', async () => {
     await buildFeature([apiFile('v0', 'feature')]);
     commitOn('feature-x', [featureFile], 'feature custom code');

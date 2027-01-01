@@ -46,8 +46,9 @@ import type { ConflictResolutionService } from './conflict-resolution.service.js
  *   a git merge would bring `codegen/<B>`'s generated output with it, and copying again what was
  *   copied could undo the parent's later changes to it. The copy is checked hunk by hunk with the
  *   invariant's counted comparison, and reset on a mismatch.
- * - Phase 2 replays no recorded resolution (ON-59) and opens no conflict review for a config branch
- *   (ON-61): the conflicting commit does not land, and the refusal says what moved before it.
+ * - A conflict here opens no conflict review (ON-61): the conflicting commit does not land, and the
+ *   refusal says what moved before it. What a human then resolves on `integrated/<B>` is not asked for
+ *   again when `<B>` is merged (`ConfigBranchResolutionService`, F37 acceptance 4).
  *
  * Stainlex-own, UNCONFIRMED against Stainless: the fork points, the copy and its trailer.
  */

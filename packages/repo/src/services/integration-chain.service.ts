@@ -16,7 +16,7 @@ import type { IIntegrationConflict } from '../interfaces/i-integration-conflict.
 import type { IProductionCloneRequest } from '../interfaces/i-production-clone-request.js';
 import type { IQueuePickOutcome } from '../interfaces/i-queue-pick-outcome.js';
 import type { IQueuePickVetting } from '../interfaces/i-queue-pick-vetting.js';
-import type { ConflictResolutionService } from './conflict-resolution.service.js';
+import type { ConfigBranchResolutionService } from './config-branch-resolution.service.js';
 
 /**
  * Carries a clone's queued generated commits onto its integrated branch after `build --integrate`
@@ -47,7 +47,7 @@ export class IntegrationChainService {
    */
   constructor(
     private readonly parts: IIntegrationChainParts,
-    private readonly conflictResolution: ConflictResolutionService,
+    private readonly conflictResolution: ConfigBranchResolutionService,
   ) {}
 
   /**
@@ -343,7 +343,7 @@ export class IntegrationChainService {
     const picking = mergeChain.pickQueue(repositoryPath, integratedBranch, generatedBranch, {
       onPicked: before.isClosingReview ? recordPick : null,
       resolution: {
-        resolver: this.conflictResolution.createResolver(request.target, collector),
+        resolver: this.conflictResolution.createResolver(request, collector),
         collector,
       },
       vetting,

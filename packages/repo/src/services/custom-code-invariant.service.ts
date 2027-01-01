@@ -6,6 +6,7 @@ import {
 } from '../constants/conflict-review.constant.js';
 import { releaseManagedPaths } from '../constants/custom-code-invariant.constant.js';
 import { productionRemote } from '../constants/generated-commit.constant.js';
+import type { ICustomCodeComparison } from '../interfaces/i-custom-code-comparison.js';
 import type { ICustomCodeInvariantOutcome } from '../interfaces/i-custom-code-invariant-outcome.js';
 import type { ICustomCodeInvariantRequest } from '../interfaces/i-custom-code-invariant-request.js';
 import type { ICustomCodeVerdict } from '../interfaces/i-custom-code-verdict.js';
@@ -58,22 +59,14 @@ export class CustomCodeInvariantService {
     request: ICustomCodeInvariantRequest,
     collector: DiagnosticCollector,
   ): Promise<ICustomCodeInvariantOutcome> {
-    const { repositoryPath, generatedBranch, integratedBranch, newGenerated } = request;
+    const { repositoryPath, generatedBranch, integratedBranch } = request;
     const [generatedTip, newIntegrated] = await Promise.all([
       this.git.resolveRevision(repositoryPath, `refs/heads/${generatedBranch}`),
       this.git.resolveRevision(repositoryPath, `refs/heads/${integratedBranch}`),
     ]);
-    const excluded = [...new Set([...releaseManagedPaths, ...request.releaseManagedPaths])];
-    const diff = (from: string, to: string): Promise<readonly IHunkFingerprint[]> =>
-      this.git.fingerprintHunks(repositoryPath, from, to, excluded);
-    const [before, after, generated] = await Promise.all([
-      diff(request.previousGenerated, request.previousIntegrated),
-      diff(newGenerated, newIntegrated),
-      diff(request.previousGenerated, newGenerated),
-    ]);
     const { violations, exemptHunks, absorbedHunks } = await this.acceptCustomOnlyHunks(
       request,
-      this.classify(before, after, generated, new Set(request.resolvedPaths)),
+      await this.compare({ ...request, newIntegrated }),
     );
     const changedPaths = [...new Set(violations.map((hunk) => hunk.path))].sort((left, right) =>
       left < right ? -1 : 1,
@@ -94,6 +87,27 @@ export class CustomCodeInvariantService {
       ]);
     }
     return { isHeld: changedPaths.length === 0, changedPaths, exemptHunks, absorbedHunks };
+  }
+
+  /**
+   * Compares the custom code of two states of an integrated branch. It only reads.
+   *
+   * @param comparison - the two states, each with the generated commit it carries, and the
+   *   resolved paths.
+   * @returns what became of each custom hunk that differs; with no violation, the custom code held.
+   * @throws GitCommandFailedException when git cannot run.
+   */
+  async compare(comparison: ICustomCodeComparison): Promise<ICustomCodeVerdict> {
+    const { repositoryPath, previousGenerated, newGenerated } = comparison;
+    const excluded = [...new Set([...releaseManagedPaths, ...comparison.releaseManagedPaths])];
+    const diff = (from: string, to: string): Promise<readonly IHunkFingerprint[]> =>
+      this.git.fingerprintHunks(repositoryPath, from, to, excluded);
+    const [before, after, generated] = await Promise.all([
+      diff(previousGenerated, comparison.previousIntegrated),
+      diff(newGenerated, comparison.newIntegrated),
+      diff(previousGenerated, newGenerated),
+    ]);
+    return this.classify(before, after, generated, new Set(comparison.resolvedPaths));
   }
 
   /**

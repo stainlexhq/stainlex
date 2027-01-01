@@ -13,6 +13,7 @@ import type { IIntegrationChainRequest } from '../interfaces/i-integration-chain
 import type { IIntegratedTreeCheck } from '../ports/integrated-tree-check.port.js';
 import { gitIdentityEnvironment } from '../constants/git-identity.constant.js';
 import { mergeGrammarSources } from '../constants/merge-grammar-sources.constant.js';
+import { ConfigBranchResolutionService } from './config-branch-resolution.service.js';
 import { ConflictResolutionService } from './conflict-resolution.service.js';
 import { ConflictReviewService } from './conflict-review.service.js';
 import { CustomCodeInvariantService } from './custom-code-invariant.service.js';
@@ -128,21 +129,24 @@ export function createService(
 ): IntegrationChainService {
   const repositoryService = new GitRepositoryService(runner, gitExecutable);
   const branches = new GitBranchService(runner, gitExecutable);
-  return new IntegrationChainService(
-    {
-      git: repositoryService,
+  const parts = {
+    git: repositoryService,
+    branches,
+    generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
+    mergeChain: new MergeChainService(repositoryService),
+    invariant: invariant?.(repositoryService) ?? new CustomCodeInvariantService(repositoryService),
+    conflictReview: new ConflictReviewService(
+      repositoryService,
       branches,
-      generatedBranchService: new GeneratedBranchService(runner, gitExecutable),
-      mergeChain: new MergeChainService(repositoryService),
-      invariant:
-        invariant?.(repositoryService) ?? new CustomCodeInvariantService(repositoryService),
-      conflictReview: new ConflictReviewService(
-        repositoryService,
-        branches,
-        new LocalGitHost((line) => printed.push(line)),
-      ),
-    },
-    new ConflictResolutionService(mergeGrammarSources, new UnreachableGo(), new UnreachableGo()),
+      new LocalGitHost((line) => printed.push(line)),
+    ),
+  };
+  return new IntegrationChainService(
+    parts,
+    new ConfigBranchResolutionService(
+      parts,
+      new ConflictResolutionService(mergeGrammarSources, new UnreachableGo(), new UnreachableGo()),
+    ),
   );
 }
 

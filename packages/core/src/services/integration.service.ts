@@ -396,6 +396,7 @@ export class IntegrationService {
         committedGenerated,
         isPushing: run.isPushing,
         isResuming: run.isResuming,
+        mergedConfigBranch: run.mergedConfigBranch,
         treeCheck,
       },
       run.collector,

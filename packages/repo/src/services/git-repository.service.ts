@@ -255,7 +255,7 @@ export class GitRepositoryService {
    * @remarks
    * Made in a scratch worktree with the user's hooks suppressed, as `commitTree` is. Rerere is off,
    * as on every command, so no recorded resolution replays and the user's `.git/rr-cache` is never
-   * read or written (ON-59; replay is phase 3). The commit reuses the picked commit's message and
+   * read or written (ON-59). The commit reuses the picked commit's message and
    * author (`-C`), so the generated commit's trailers carry over. A pick that changes nothing still
    * commits, empty, so the trailer records that the generated commit was integrated (a stainlex
    * choice). A settled file is staged with the mode all three versions share.
