@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { instatusLogo } from '../constants/instatus-logo.constant.js';
 import { statuspageLogo } from '../constants/statuspage-logo.constant.js';
 import {
   importForms,
@@ -96,10 +97,12 @@ describe('the service that a page is imported from (F50, task 1910)', () => {
     expect(text).not.toMatch(/emails about|\b(?:safe|secure|sandboxed)\b/iu);
   });
 
-  it('shows the mark of Statuspage beside its name, and only the name of Instatus', async () => {
+  it('shows the mark of each service beside its name, and never that of the other', async () => {
     const [first, start] = [await screens.readHtml(), await screens.readHtml(instatusStartPath)];
-    expect(first.split(statuspageLogo.toString())).toHaveLength(2);
+    for (const mark of [statuspageLogo, instatusLogo]) {
+      expect(first.split(mark.toString())).toHaveLength(2);
+    }
+    expect(start).toContain(`${instatusLogo.toString()}Instatus</span></h1>`);
     expect(start).not.toContain(statuspageLogo.toString());
-    expect(start).not.toContain('class="statuspage-name"');
   });
 });

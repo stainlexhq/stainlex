@@ -3,7 +3,8 @@
  * files. No script and no style in a page itself runs.
  *
  * @remarks
- * `data:` pictures are the two small marks inside the stylesheet: the tick of a checkbox and the arrow of a list.
+ * `data:` pictures are the two small marks inside the stylesheet, the tick of a checkbox and the arrow of a list, and the mark of
+ * Instatus on the screens of the import.
  */
 const contentSecurityPolicy = [
   "default-src 'none'",

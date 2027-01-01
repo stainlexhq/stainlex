@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { importRules } from '../constants/import-rules.constant.js';
+import { instatusLogo } from '../constants/instatus-logo.constant.js';
 import { statuspageLogo } from '../constants/statuspage-logo.constant.js';
 import {
   createOtherPage,
   importForms,
   ImportScreens,
+  instatusStartPath,
   statuspageStartPath,
 } from '../test-support/import-screens.spec-support.js';
+import { instatusStandInKey } from '../test-support/instatus-stand-in.spec-support.js';
 import { readWords } from '../test-support/sent-page.spec-support.js';
 import {
   readRecordedAccount,
@@ -29,8 +32,8 @@ let screens: ImportScreens;
 afterEach(() => screens.close());
 
 /** @returns the words after each mark on a screen, with the few before it. */
-function listMarked(html: string): string[] {
-  const words = readWords(html.replaceAll(statuspageLogo.toString(), '[mark]'));
+function listMarked(html: string, logo = statuspageLogo): string[] {
+  const words = readWords(html.replaceAll(logo.toString(), '[mark]'));
   return [...words.matchAll(/(?:\S+ ){0,2}\[mark\]\s*\S+/gu)].map(([marked]) =>
     marked.replace(/\]\s*/u, ']'),
   );
@@ -86,4 +89,34 @@ describe('the mark of Statuspage (F50, task 1808)', () => {
       expect(listMarked(await screens.readHtml(path)), path).toEqual([]);
     }
   }, 60_000);
+});
+
+describe('the mark of Instatus (F50, task 1910)', () => {
+  it('stands beside its name on the same screens, and that of Statuspage on none of its own', async () => {
+    screens = await ImportScreens.startInstatus();
+    expect(listMarked(await screens.readHtml('/set-up'), instatusLogo)).toEqual([
+      'it from [mark]Instatus',
+    ]);
+    const readings: Array<Promise<string>> = [];
+    screens.onRequest = (path): void => {
+      if (path.includes('/incidents')) readings.push(screens.readHtml());
+    };
+    const start = await screens.readHtml(instatusStartPath);
+    await screens.readAccount(instatusStandInKey, instatusStartPath);
+    const preview = await screens.readHtml();
+    await screens.apply();
+    const done = await screens.readHtml();
+    const shown = [start, (await readings[0]) ?? '', preview, done];
+    expect(shown.map((html) => listMarked(html, instatusLogo))).toEqual([
+      ['Import from [mark]Instatus'],
+      ['page at [mark]Instatus'],
+      ['Larkmoor from [mark]Instatus'],
+      ['Import from [mark]Instatus'],
+    ]);
+    for (const html of shown) expect(listMarked(html)).toEqual([]);
+  }, 60_000);
+
+  it('can stand on a page twice, since nothing in it has an id', () => {
+    expect(instatusLogo.toString()).not.toMatch(/ id=|url\(|<use/u);
+  });
 });
