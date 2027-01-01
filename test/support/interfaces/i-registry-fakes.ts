@@ -141,6 +141,22 @@ export interface IFakePypiIndex extends IFakeRegistry {
   readonly files: readonly IFakePypiFile[];
 }
 
+/** One version published to the fake JSR registry. */
+export interface IFakeJsrVersion {
+  /** The package, `@scope/name`. */
+  readonly name: string;
+  /** The version the address named. */
+  readonly version: string;
+  /** The text of each file of the upload, by its path in the package. */
+  readonly files: ReadonlyMap<string, string>;
+}
+
+/** The fake JSR registry. */
+export interface IFakeJsrRegistry extends IFakeRegistry {
+  /** Every version accepted, in upload order. */
+  readonly versions: readonly IFakeJsrVersion[];
+}
+
 /** One module version to put into the fake Go proxy from a git tag. */
 export interface IGoProxyFromTagRequest {
   /** A git repository whose root holds `go.mod`, with `tag` in it. */

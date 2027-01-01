@@ -40,6 +40,7 @@ import { ResourceTreeReportService } from './services/resource-tree-report.servi
 import { ResourceTreeService } from './services/resource-tree.service.js';
 import { SecurityRequirementService } from './services/security-requirement.service.js';
 import { CliTargetModelService } from './services/cli-target-model.service.js';
+import { JsrPublishingModelService } from './services/jsr-publishing-model.service.js';
 import { OpenApiPublicationModelService } from './services/openapi-publication-model.service.js';
 import { McpExposureService } from './services/mcp-exposure.service.js';
 import { TargetOptionModelService } from './services/target-option-model.service.js';
@@ -124,6 +125,7 @@ export function createSdkModelModule(
     targetOptionModelService: new TargetOptionModelService(
       new TypeScriptTargetModelService(),
       new CliTargetModelService(),
+      new JsrPublishingModelService(),
     ),
     openApiPublicationModelService: new OpenApiPublicationModelService(),
     documentedSchemaParts: createDocumentedSchemaParts(shared, openapiModule),

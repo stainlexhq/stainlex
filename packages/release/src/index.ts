@@ -66,6 +66,7 @@ export { GoModuleUpgradeService } from './services/go-module-upgrade.service.js'
 export { GoreleaserRegistryPublisher } from './services/goreleaser.registry-publisher.js';
 export { DockerRegistryPublisher } from './services/docker.registry-publisher.js';
 export { NpmRegistryPublisher } from './services/npm.registry-publisher.js';
+export { JsrRegistryPublisher } from './services/jsr.registry-publisher.js';
 export { PypiRegistryPublisher } from './services/pypi.registry-publisher.js';
 export { ReleaseBreakDetectionService } from './services/release-break-detection.service.js';
 export { ReleaseConfigService } from './services/release-config.service.js';

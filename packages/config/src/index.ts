@@ -147,6 +147,7 @@ export type { ITargetsConfig } from './interfaces/i-targets-config.js';
 export type { ITypeScriptTargetConfig } from './interfaces/i-typescript-target-config.js';
 export type { ITypeScriptOptions } from './interfaces/i-typescript-options.js';
 export type { ITypeScriptPublishConfig } from './interfaces/i-typescript-publish-config.js';
+export type { IJsrPublishConfig } from './interfaces/i-jsr-publish-config.js';
 export type { INpmPublishConfig } from './interfaces/i-npm-publish-config.js';
 export type { IPypiPublishConfig } from './interfaces/i-pypi-publish-config.js';
 export type { IPythonPublishConfig } from './interfaces/i-python-publish-config.js';

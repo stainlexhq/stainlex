@@ -11,6 +11,7 @@ import {
   resolveRepositorySlug,
 } from '@stainlex/config';
 
+import { npmRegistry } from '../constants/package-registries.constant.js';
 import { mcpServerPackageDirectory } from '../constants/target-package-directory.constant.js';
 import type { IMcpCodePermissionsModel } from '../interfaces/i-mcp-code-permissions-model.js';
 import type { IMcpDockerPublishingModel } from '../interfaces/i-mcp-docker-publishing-model.js';
@@ -118,7 +119,7 @@ export class TypeScriptTargetModelService {
         target: typescriptPackage.target,
         packageName: mcpServer.packageName,
         directory: mcpServerPackageDirectory,
-        registries: typescriptPackage.registries,
+        registries: typescriptPackage.registries.filter(({ registry }) => registry === npmRegistry),
         releaseAssetPattern: mcpBundlePattern,
       },
     ];

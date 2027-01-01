@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { denoPins } from '@stainlex/monitor';
 import { expect, it } from 'vitest';
 
+import { jsrPublishDenoVersion } from '../../packages/release/src/constants/jsr-publish.constant.js';
 import { mcpDenoVersions } from '../../packages/targets/typescript/src/constants/mcp-deno-version.constant.js';
 
 /**
@@ -15,6 +16,10 @@ it('runs the MCP code sandbox on the minor version of Deno that is pinned and se
 
   expect(mcpDenoVersions.minimum).toBe(toMinor(denoPins.version));
   expect(toMinor(mcpDenoVersions.installed)).toBe(mcpDenoVersions.minimum);
+});
+
+it('publishes to JSR with the Deno a generated MCP server installs (F39)', () => {
+  expect(jsrPublishDenoVersion).toBe(mcpDenoVersions.installed);
 });
 
 /** `setup-deno` without a version installs the newest Deno 2, so the matrix would test another one after each release. */

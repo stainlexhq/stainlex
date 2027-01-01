@@ -194,6 +194,7 @@ export { extensionCatalogue } from './constants/extension-catalogue.constant.js'
 export { honouredExtensions } from './constants/honoured-extensions.constant.js';
 export {
   goreleaserRegistry,
+  jsrRegistry,
   npmRegistry,
   pypiRegistry,
 } from './constants/package-registries.constant.js';

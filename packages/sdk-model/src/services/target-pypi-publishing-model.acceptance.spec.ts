@@ -163,4 +163,24 @@ describe('the PyPI publishing of the Python package (F39, task 580)', () => {
       expect(listPublishingFindings(build)).toEqual([]);
     },
   );
+
+  it.each([
+    ['the deprecated key alone', [], 'acme-cards'],
+    ['project_name beside it', ['    project_name: acme-sdk'], 'acme-sdk'],
+  ])(
+    'reads publish.pypi.package_name, the deprecated project_name, with a Warning: %s',
+    async (_case, nameLines, expectedName) => {
+      const build = await buildWithPython([
+        ...nameLines,
+        '    publish: { pypi: { package_name: acme-cards } }',
+      ]);
+
+      expect(build.model.pythonTarget?.projectName).toBe(expectedName);
+      expect(
+        build.diagnostics
+          .filter(({ code }) => code === 'Python/PyPiPackageNameDeprecated')
+          .map(({ severity, location }) => [severity, location.config?.keyPath]),
+      ).toEqual([[DiagnosticSeverity.warning, 'targets.python.publish.pypi.package_name']]);
+    },
+  );
 });

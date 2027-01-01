@@ -59,6 +59,13 @@ The first publish with `bin/publish-npm` and an `NPM_TOKEN` creates a public pac
 
 A package in a folder of a monorepo needs its own `repository.directory` in `package.json`; the script fills in only a missing `repository`, without a directory.
 
+## How do I publish my SDK to JSR?
+
+1. On [jsr.io](https://jsr.io/new), make the scope and the package. In the package's settings, link the SDK's GitHub repository.
+2. Set `publish: { jsr: { package_name: "@acme/sdk" } }` in `targets.typescript`, and build. The SDK gets `jsr.json`, `bin/publish-jsr` and `.github/workflows/publish-jsr.yml`, which runs when a release is published.
+
+It needs no secret. To publish with a token instead, add `use_access_token: true` and set the secret `JSR_TOKEN`. JSR takes no name without a scope: a name it refuses is the error `Publish/JsrPackageNameInvalid`.
+
 ## How do I report a bug?
 
 Open an issue at <https://github.com/stainlexhq/stainlex/issues>. Say which command you ran, the output, and the output of `--version`. For exit 3, add the stack trace from `--debug`.

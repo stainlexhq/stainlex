@@ -2,6 +2,7 @@ import {
   type IGoOptionsConfig,
   type INpmPublishConfig,
   type IPypiPublishConfig,
+  type IPythonTargetConfig,
   type ISkippableTargetConfig,
   type IStainlessConfig,
   type ITargetsConfig,
@@ -26,6 +27,7 @@ import type { ITargetEditionDefaults } from '../interfaces/i-target-edition-defa
 import type { ITargetPackageModel } from '../interfaces/i-target-package-model.js';
 
 import type { CliTargetModelService } from './cli-target-model.service.js';
+import type { JsrPublishingModelService } from './jsr-publishing-model.service.js';
 import type { TypeScriptTargetModelService } from './typescript-target-model.service.js';
 
 /** The targets whose `package_name` the SDK model lists in `targetPackages`. */
@@ -45,6 +47,9 @@ const nodeNpmPublishKey = 'targets.node.publish.npm';
 /** The config key of the PyPI publish setting, where its findings are located. */
 const pypiPublishKey = 'targets.python.publish.pypi';
 
+/** The deprecated key of the name on PyPI. */
+const pypiPackageNameKey = `${pypiPublishKey}.package_name`;
+
 /**
  * Reads the TypeScript, Python and Go targets' package and options from the config (F22, F23, task
  * 320; F31, M8 task 706).
@@ -61,10 +66,12 @@ export class TargetOptionModelService {
    * @param typescriptTargetModelService - builds the TypeScript target model, its MCP server and the
    *   MCP package entry (F31).
    * @param cliTargetModelService - builds the CLI target model, which reads the Go model (F30).
+   * @param jsrPublishingModelService - reads how the TypeScript package is published to JSR (F39).
    */
   constructor(
     private readonly typescriptTargetModelService: TypeScriptTargetModelService,
     private readonly cliTargetModelService: CliTargetModelService,
+    private readonly jsrPublishingModelService: JsrPublishingModelService,
   ) {}
 
   /**
@@ -90,8 +97,8 @@ export class TargetOptionModelService {
   > {
     const { config } = context;
     const typescriptTarget = this.typescriptTargetModelService.buildTypeScriptTarget(config);
-    const targetPackages = this.listTargetPackages(config, typescriptTarget?.mcpServer ?? null);
-    const pythonTarget = this.buildPythonTarget(config, editionDefaults.isPythonUvDefault);
+    const targetPackages = this.listTargetPackages(context, typescriptTarget?.mcpServer ?? null);
+    const pythonTarget = this.buildPythonTarget(context, editionDefaults.isPythonUvDefault);
     this.reportTokenPublishing(targetPackages, context);
     this.reportPypiPublishing(targetPackages, pythonTarget, context);
     const goTarget = this.buildGoTarget(config, editionDefaults.isNullableMapItemsDefault);
@@ -111,14 +118,15 @@ export class TargetOptionModelService {
   /**
    * Reads each target's `package_name`, in config order: TypeScript's (honoured since M1a) and the
    * Python and Go packages (task 320), so a target's artefacts find its package as TypeScript's do
-   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579), Python's
+   * (`requirePackageName`). TypeScript's registries come from `publish.npm` (task 579) and `publish.jsr`, Python's
    * from `publish.pypi` (task 580). Each is the target's root package (`.`); the TypeScript
    * package is followed by its MCP server package when there is one (F31, M8 task 709).
    */
   private listTargetPackages(
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     mcpServer: IMcpServerModel | null,
   ): ITargetPackageModel[] {
+    const { config } = context;
     return Object.keys(config.targets ?? {}).flatMap((name) => {
       const target = packagedTargets.find((candidate) => candidate === name);
       const packageName = target === undefined ? undefined : config.targets?.[target]?.package_name;
@@ -129,7 +137,7 @@ export class TargetOptionModelService {
         target,
         packageName,
         directory: rootPackageDirectory,
-        registries: this.readRegistries(target, config),
+        registries: this.readRegistries(target, context),
         releaseAssetPattern: null,
       };
       const mcpServerPackages = this.typescriptTargetModelService.listMcpServerPackages(
@@ -141,14 +149,15 @@ export class TargetOptionModelService {
   }
 
   /**
-   * Reads the registries a target's package is published to: npm for TypeScript, PyPI for Python.
+   * Reads the registries a target's package is published to: npm and JSR for TypeScript, PyPI for Python.
    * A skipped target is not generated, and `codeflow.publish_packages: false` turns registry
    * publishing off (F39, task 582), so either is published nowhere and raises no publishing finding.
    */
   private readRegistries(
     target: PackagedTarget,
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
   ): IRegistryPublishingModel[] {
+    const { config } = context;
     const targetConfig = config.targets?.[target];
     if (
       targetConfig === undefined ||
@@ -158,7 +167,10 @@ export class TargetOptionModelService {
       return [];
     }
     if (target === 'typescript') {
-      return this.readNpmPublishing(config);
+      return [
+        ...this.readNpmPublishing(config),
+        ...this.jsrPublishingModelService.readPublishing(context),
+      ];
     }
     return target === 'python' ? this.readPypiPublishing(config) : [];
   }
@@ -243,7 +255,10 @@ export class TargetOptionModelService {
     context: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
   ): void {
     const isTokenPublished = targetPackages.some(({ registries }) =>
-      registries.some(({ authMethod }) => authMethod === RegistryAuthMethod.token),
+      registries.some(
+        ({ authMethod, registry }) =>
+          registry === npmRegistry && authMethod === RegistryAuthMethod.token,
+      ),
     );
     if (!isTokenPublished) {
       return;
@@ -313,15 +328,16 @@ export class TargetOptionModelService {
   /**
    * Builds the Python target model.
    *
-   * @param config - the validated config.
+   * @param context - the validated config, its document and the collector.
    * @param isUvDefault - whether the Python edition uses uv by default (`python.2025-11-20`).
    * @returns the model from `targets.python`, `client_settings.python` and
    *   `settings.python`, or `null` when `targets.python` is absent or skipped.
    */
   private buildPythonTarget(
-    config: IStainlessConfig,
+    context: Pick<IModelDeclarationContext, 'config' | 'configDocument' | 'collector'>,
     isUvDefault: boolean,
   ): IPythonTargetModel | null {
+    const { config } = context;
     const python = config.targets?.python;
     if (python === undefined || this.isSkipped(python)) {
       return null;
@@ -334,7 +350,7 @@ export class TargetOptionModelService {
     return {
       target: 'python',
       packageName: python.package_name,
-      projectName: python.project_name,
+      projectName: this.readProjectName(python, context),
       productionRepo,
       repositorySlug: resolveRepositorySlug(productionRepo),
       useUv: this.resolveUseUv(options.use_uv, isUvDefault),
@@ -345,6 +361,35 @@ export class TargetOptionModelService {
       licenseClassifier: config.settings?.python?.license_classifier,
       defaultHttpLimits: this.readHttpLimits(config),
     };
+  }
+
+  /**
+   * Reads the name on PyPI: `project_name`, else its deprecated spelling `publish.pypi.package_name`, which raises
+   * Stainless's own `Python/PyPiPackageNameDeprecated` (Warning) wherever it is written (F39).
+   *
+   * @returns the name, or `undefined` when the config gives neither.
+   */
+  private readProjectName(
+    { project_name: projectName, publish }: IPythonTargetConfig,
+    { configDocument, collector }: Pick<IModelDeclarationContext, 'configDocument' | 'collector'>,
+  ): string | undefined {
+    const deprecatedName =
+      typeof publish?.pypi === 'object' ? publish.pypi.package_name : undefined;
+    if (deprecatedName !== undefined) {
+      collector.add({
+        code: 'Python/PyPiPackageNameDeprecated',
+        severity: DiagnosticSeverity.warning,
+        message: `${pypiPackageNameKey} is deprecated${projectName === undefined ? '' : ', and targets.python.project_name is read instead'}.`,
+        location: {
+          spec: null,
+          config: configDocument.positions.positionOf(pypiPackageNameKey),
+          surface: null,
+        },
+        target: 'python',
+        fix: 'Move the name to targets.python.project_name.',
+      });
+    }
+    return projectName ?? deprecatedName;
   }
 
   /** Resolves `use_uv`: the config's value, else `true` where the edition defaults to uv. */
