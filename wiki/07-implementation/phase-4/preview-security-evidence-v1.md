@@ -224,12 +224,12 @@ a restore replaced, and `*.schema-*`, from before an upgrade.
 
 ## 9. Known and accepted
 
-- **A leaked store key can change the page,** and we promise no time by which that ends. It gives no access to the admin. The admin
-  compares the store with its own files at each pass, once a minute, and writes back what differs. That holds only while it can publish, and
-  whoever has the key can hinder that; Home then says that publishing fails. **The team is not told that a file was put back.** So after a
-  leak give the store a new key first, and then look at the page.
-- **A valid file in `emergency/` is taken in without a question,** whoever wrote it with the key. Its text then stays in the database, also after
-  the key was replaced. The change log shows it, and the team must take it back by hand. Only what does not fit waits for a decision.
+- **A leaked store key can change the page,** and we promise no time by which that ends. It gives no access to the admin. Once a
+  minute the admin compares the store with the list in `publish.json`, and puts back what differs. That list is in the same store, so
+  this does not find every change, and whoever has the key can hinder publishing. **When files were put back, the log and the team's
+  alerts say so,** at most once an hour while it goes on. After a leak give the store a new key first, and then look at the page.
+- **A valid file in `emergency/` is taken in without a question,** whoever wrote it with the key. The log and the team's alerts say so
+  each time. Its text stays in the database, also after the key was replaced, until the team takes it back by hand.
 - **An owner who was removed after the backup is an owner again** in a restored page, and can sign in and confirm it. Whoever
   restores should sign in first, with the link of the host, and look at the list of people on Home before pressing.
 - **Files in `emergency/` are public until the admin takes them in** (task 1742), also when the incident was corrected or
