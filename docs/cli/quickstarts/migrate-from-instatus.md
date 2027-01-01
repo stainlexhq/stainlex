@@ -15,7 +15,7 @@ You set up a new page beside the old one, import into it, compare the two, and p
 
 **Read this first:** AI agents wrote the status page, automated tests check it, and no outside person has reviewed its security yet. The import puts the addresses of your subscribers on your server. [What to do until then](../guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet), and [what is kept of whom](../guides/status-page-privacy.md).
 
-**What was tried.** The import runs in tests, against a copy of the answers that a trial page of Instatus gave on 2026-12-31. Our key could not read subscribers there, so what we know of their list comes from the documentation of Instatus. Nobody has moved a page with real subscribers with it yet. What is marked UNCONFIRMED below was not seen.
+**What was tried.** On 2027-01-01 we imported a real trial page of Instatus, on the screen and with the command, and then once more over the first import. Nobody was sent anything. Its list of subscribers had one person, who never confirmed, so nobody came over. How a confirmed subscriber comes over is tested only against a copy of Instatus's answers. Nobody has moved a page with real subscribers with it yet. What is marked UNCONFIRMED below was not seen.
 
 ## Can you move now?
 
@@ -61,7 +61,7 @@ You set up a new page beside the old one, import into it, compare the two, and p
 
 In Instatus, open **Developer**, then **New key**. [Instatus has the details](https://instatus.com/help/api). Choose:
 
-1. **The role Member.** A key with the role Editor may not read subscribers: that was seen. That Member is enough is UNCONFIRMED.
+1. **The role Member.** It may read your subscribers, also when it can only view. A key with the role Editor may not.
 2. **Can only view.** The import changes nothing at Instatus.
 3. **Only this one page.**
 4. **An end** about two weeks after the switch. On the plan Starter a key lasts 90 days at most.
@@ -104,13 +104,13 @@ You get one report with three parts, on the screen and in the terminal: what com
 
 ### How long the reading takes
 
-For most of what the import reads, Instatus takes 100 requests in 5 minutes. So the import asks about once in three seconds. One request gives up to 100 incidents, outages or subscribers. But each past maintenance and each incident with a postmortem takes a request of its own, to your public page.
+For most of what the import reads, Instatus takes 100 requests in 5 minutes. So the import asks about once in three seconds. For subscribers it takes only 45: that is what we saw on a trial page. Then the import waits until it may ask again. One request gives up to 100 incidents, outages or subscribers. But each past maintenance and each incident with a postmortem takes a request of its own, to your public page.
 
 | An example | Requests | Time |
 |---|---|---|
 | 300 past maintenances | 303 | about 17 minutes |
 | 10 postmortems | 10 | half a minute |
-| 25,000 subscribers | 251 | about 13 minutes |
+| 25,000 subscribers | 251 | about 27 minutes |
 
 **Once your domain leads to the new page,** maintenances and postmortems take twice as long: the import asks at your domain first, and then at `<your name>.instatus.com`. When somebody of an earlier import is missing in the list of subscribers, that list is read twice.
 
@@ -151,7 +151,7 @@ What becomes of your subscribers:
 | At Instatus | Here |
 |---|---|
 | Confirmed | By your answer: they get status updates for what they chose, or are asked first |
-| Not confirmed, or not approved | Not read |
+| Not confirmed, or not approved | Not read, and the report says so. They get nothing, and can sign up on your new page |
 | Left | Not known on the first import. For later ones see [below](#who-is-taken-out-later) |
 | By text message or webhook | Kept, and nothing is sent until that is there |
 

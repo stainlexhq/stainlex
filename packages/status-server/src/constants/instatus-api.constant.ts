@@ -12,7 +12,8 @@ export const instatusApi: ISourceApi = {
   toAuthorization: (apiKey) => `Bearer ${apiKey}`,
   /**
    * From one request to the next. Each address takes 100 requests in five minutes, which is one in three seconds; the rest is for
-   * what the network makes of it. All addresses go by this one pace, so none can come to its limit through us.
+   * what the network makes of it. All addresses go by this one pace. The subscribers take only 45 (raw 23 §2): there the import waits once
+   * the answer says that none is left.
    */
   intervalMs: 3_100,
   /** How long an answer may take. It is shorter than a lease. */

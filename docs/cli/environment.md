@@ -57,7 +57,7 @@ The CLI does not read these.
 | `STAINLEX_STATUS_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `publishTo`, or in `--to`. | `status init`, `status serve`, `status publish`, `status preview` |
 | `STAINLEX_STATUS_BACKUP_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `backupTo`. | `status serve`, `status backup` |
 | `STAINLEX_MONITOR_S3_ENDPOINT`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_REGION` | See below. | The store in `monitorHistory`. The monitor reads the same four for its own `s3://` history. | `status serve`, `monitor run`, `monitor daemon`, `monitor serve`, the runner for Lambda |
-| `INSTATUS_API_KEY` | None: without it the command exits 2. | An API key of Instatus for the page that you import. To read the subscribers too it needs more than the role Editor. It is held in memory while the page is read, and is never stored. | `status import instatus` |
+| `INSTATUS_API_KEY` | None: without it the command exits 2. | An API key of Instatus for the page that you import. To read the subscribers too it needs the role Member. It is held in memory while the page is read, and is never stored. | `status import instatus` |
 | `STATUSPAGE_API_KEY` | None: without it the command exits 2. | An API key of Atlassian Statuspage. It opens the whole account there. It is held in memory while the page is read, and is never stored. | `status import statuspage` |
 | `{{env.NAME}}` | n/a | A secret that `status.yml` names, such as the client secret of a sign-in provider. If it is not set, only its part is switched off. | `status serve` |
 

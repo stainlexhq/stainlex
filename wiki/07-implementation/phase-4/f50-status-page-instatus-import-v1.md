@@ -175,6 +175,7 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 
 - Key of Instatus: "Developer, New key. Choose *Can only view*, only this page, and an end." Unlike at Statuspage, it need not open everything.
   **Correction of 2026-12-31:** it must also name the role. A key with the role Editor may not read subscribers or metrics ([raw 20 §1][r20]). "Choose the role *Member*" is the likely text; it is not seen yet.
+  **Settled 2027-01-01** ([raw 23 §1][r23]): *Member* with *Can only view* is enough for all that is read.
 - **A key that begins with `inst_sk_` is never sent to Statuspage:** the form says that it belongs to Instatus. The other way round it cannot be told, since older keys have no
   such beginning.
 - Lines read as for Statuspage, with the other name. Lines of one service only: §2, short links, the eleven colours, folders.
@@ -291,6 +292,8 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
 ### Task 1912: the real import (S, gate)
 - **Goal.** What only a real account proves (§7). **Depends on.** 1905, 1911, and a clear review of 1906 to 1910.
 - **Done when.** Every figure of uptime equals Instatus's own to its last digit or has a named reason (since 2026-12-31: the staged outages, counted by the rule of [raw 21 §7][r21], must give it exactly); a private incident stayed behind; a second run was right; nobody got an email. The key is revoked.
+- **Done on 2027-01-01, but for people** ([raw 23 §4][r23]): by the screen and by the command, each twice. All days of uptime were those of the published outages to the second, and that list gives Instatus's own figures by the rule of [raw 21 §7][r21]. Two private incidents stayed behind, the
+  second run changed nothing, and nobody got an email. Two faults were found and repaired: the public pages were read as empty, and the report said nothing of whoever never confirmed. Open: a confirmed subscriber, and one who leaves between two imports. The key is not revoked yet.
 
 ### What 1906 to 1909 must know (added 2026-12-31, from [raw 20][r20])
 
@@ -304,13 +307,17 @@ logo. The key follows, and beside it where to get it, for the chosen service. Th
   - It is asked for **first**, one row, before anything else is read, so that the preview says it before anything happens.
   - The preview, the report, the screen and the command say one sentence, and **never "0 subscribers":** "Your subscribers stay at Instatus: this key may not read them. Make a key with the role *Member* there and import again; what is already here stays."
     That the role Member is enough is not seen yet.
+    **Seen on 2027-01-01:** it is ([raw 23 §1][r23]).
   - Everything else may be imported without them. On a second run nobody is taken for missing (§5.2). The JSON has `"subscribers": "refused"`, not a number.
   - Tests: `it('says that a key may not read subscribers, and what to do')`; `it('never says 0 subscribers for a refused list')`.
   - What a subscriber looks like, and what is said of somebody who left, is **still not seen**. 1909 can be built on the documentation, but is not done before a key could read them.
+    **Seen on 2027-01-01,** for one person who never confirmed ([raw 23 §3][r23]). Whoever left is most likely not listed.
 
 ### Task 1909 as built (2026-12-31)
 
 Built on the documentation: **no real list of subscribers was seen yet**, so all of it that Instatus answers is UNCONFIRMED.
+**On 2027-01-01 one was** ([raw 23 §3][r23]): the shape below holds for somebody told by email. It also has `createdAt`, which the import does not use: the proof still has the day of the reading. The list takes 45 requests in 5 minutes, so 25,000 people
+take about 27 minutes. A confirmed person and somebody who leaves between two imports are still UNCONFIRMED.
 
 - **For the reader of the account (1908).** Its `readAccount` calls `InstatusPeopleReader.askAccess(run)` before anything else and `.read(run)` after everything else. Paths begin with `/v2`, so the base address of its
   `ISourceApi` is `https://api.instatus.com` without a version. `ImportMissingService`, which the people reader needs, takes the store, the staging and the clock.
@@ -374,3 +381,4 @@ IN-1 to IN-4 are for the owner. The others stand as recommended unless he object
 [r19]: ../../99-method/raw/19-instatus-import.md
 [r20]: ../../99-method/raw/20-instatus-import-answers.md
 [r21]: ../../99-method/raw/21-instatus-import-answers-2.md
+[r23]: ../../99-method/raw/23-instatus-import-answers-4.md

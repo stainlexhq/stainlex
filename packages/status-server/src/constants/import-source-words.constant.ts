@@ -34,11 +34,11 @@ const ownWords: Readonly<Record<ImportSource, OwnWords>> = {
   [ImportSource.instatus]: {
     service: {
       name: 'Instatus',
-      need: 'You need an API key. To read the subscribers it needs more than the role Editor.',
+      need: 'You need an API key. To read the subscribers it needs the role Member.',
     },
     start: {
       note: 'Your page comes over from Instatus: components, uptime, incidents, maintenances, templates and confirmed subscribers.',
-      // UNCONFIRMED: that the role Member is enough. Seen is only that Editor is not (raw 20 §1).
+      // Seen: Member with "Can only view" is enough (raw 23 §1), and Editor is not (raw 20 §1).
       keySteps: [
         'Make it at Instatus under Developer, New key. Instatus shows it once.',
         'Choose the role Member. With the role Editor it may not read your subscribers, and they stay there.',

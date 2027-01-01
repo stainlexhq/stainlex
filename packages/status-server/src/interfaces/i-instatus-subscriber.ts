@@ -2,7 +2,7 @@
  * Somebody in the list `/v2/:page_id/subscribers` of Instatus, as its reference has it (raw 19 §9).
  *
  * @remarks
- * UNCONFIRMED: no key could read a real list yet (raw 20 §1). `readInstatusSubscriber` is the one place that knows this shape.
+ * A real row had all of these, for somebody who is told by email (raw 23 §3). `readInstatusSubscriber` is the one place that knows this shape.
  */
 export interface IInstatusSubscriber {
   id: string;

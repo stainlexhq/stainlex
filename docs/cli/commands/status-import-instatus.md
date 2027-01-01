@@ -8,7 +8,7 @@ group: Status
 # stainlex status import instatus
 
 <!-- generated:start -->
-Import your page from Instatus: its settings, components, uptime, incidents, planned downtime, templates and confirmed subscribers. The API key comes from the variable INSTATUS_API_KEY, and needs more than the role Editor to read the subscribers. Nobody is sent anything. Run it again to bring over what is new: what you changed here stays.
+Import your page from Instatus: its settings, components, uptime, incidents, planned downtime, templates and confirmed subscribers. The API key comes from the variable INSTATUS_API_KEY, and needs the role Member to read the subscribers. Nobody is sent anything. Run it again to bring over what is new: what you changed here stays.
 
 **Usage**
 
@@ -47,7 +47,7 @@ It does what the screen **Import** of your admin does, and prints the same repor
 
 ## Before you run it
 
-- **Make an API key at Instatus,** under Developer, New key; [Instatus says how](https://instatus.com/help/api). Choose the role Member: a key with the role Editor may not read your subscribers. That Member is enough is UNCONFIRMED. If a key may not read them, the report says "Your subscribers stay at Instatus", and the rest can come over without them. Choose "Can only view", this one page, and an end. You need the key again on the day you switch; delete it once you have moved.
+- **Make an API key at Instatus,** under Developer, New key; [Instatus says how](https://instatus.com/help/api). Choose the role Member: a key with the role Editor may not read your subscribers. If a key may not read them, the report says "Your subscribers stay at Instatus", and the rest can come over without them. Choose "Can only view", this one page, and an end. You need the key again on the day you switch; delete it once you have moved.
 - **Give the key in the variable `INSTATUS_API_KEY`,** never as an argument. It is held in memory while the page is read, and is in no file, log or output.
 - **Run it on the host of your status page,** beside the running server. It needs the `status.yml` there, whose store keeps your logo.
 
@@ -62,7 +62,7 @@ It does what the screen **Import** of your admin does, and prints the same repor
 - **A page that only some people may read is not imported.** Here everybody could read it.
 - **When the key opens several pages** it lists them, and you name one with `--page`.
 
-You can stop it at any time, and the next run goes on from there. Instatus takes 100 requests in 5 minutes for most of what is read, so the command asks about once in three seconds. Each past maintenance takes a request of its own: 300 of them take about 17 minutes, and twice that once your domain leads to the new page.
+You can stop it at any time, and the next run goes on from there. Instatus takes 100 requests in 5 minutes for most of what is read, so the command asks about once in three seconds. Each past maintenance takes a request of its own: 300 of them take about 17 minutes, and twice that once your domain leads to the new page. For subscribers Instatus takes only 45 requests in 5 minutes, each for up to 100 people.
 
 ## Examples
 

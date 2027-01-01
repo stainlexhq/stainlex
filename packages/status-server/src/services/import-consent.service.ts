@@ -38,7 +38,7 @@ export class ImportConsentService {
   /**
    * Makes the proof of somebody who is confirmed at Instatus. It names the page there, by which whoever is missing later is told.
    *
-   * @param readAt - when the list was read, in milliseconds since 1970: Instatus does not say when they came.
+   * @param readAt - when the list was read, in milliseconds since 1970: Instatus does not say when they agreed.
    * @param isKept - whether they may have been added without being asked, and the team keeps them.
    * @param importPageId - the id of the page there.
    * @returns the proof.

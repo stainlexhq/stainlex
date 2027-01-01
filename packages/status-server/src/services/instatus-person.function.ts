@@ -65,7 +65,7 @@ function listPlaces({ email, id, phone, webhook }: IInstatusSubscriber): readonl
  * Makes what the staging table keeps of somebody at Instatus.
  *
  * @param person - the person.
- * @param readAt - when the list is read, as ISO 8601 writes it: Instatus does not say when somebody came.
+ * @param readAt - when the list is read, as ISO 8601 writes it: that is the day of the proof.
  * @returns one for each way in which they are told; none for whoever is not told there.
  */
 export function toStagedInstatusPeople(

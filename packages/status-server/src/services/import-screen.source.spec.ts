@@ -33,8 +33,7 @@ describe('the service that a page is imported from (F50, task 1910)', () => {
   it('asks which service, and says where its key is made', async () => {
     const first = await screens.readHtml();
     expect(readWords(first)).toContain('Import your status page');
-    // Nobody has seen that the role Member is enough, only that Editor is not.
-    expect(readWords(first)).toContain('it needs more than the role Editor');
+    expect(readWords(first)).toContain('To read the subscribers it needs the role Member');
     expect(first).not.toContain('name="apiKey"');
     const services = listServices(first);
     expect(services.map(([, name]) => name)).toEqual(['Atlassian Statuspage', 'Instatus']);
