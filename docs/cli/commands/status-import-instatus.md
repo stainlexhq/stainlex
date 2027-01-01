@@ -62,7 +62,7 @@ It does what the screen **Import** of your admin does, and prints the same repor
 - **A page that only some people may read is not imported.** Here everybody could read it.
 - **When the key opens several pages** it lists them, and you name one with `--page`.
 
-You can stop it at any time, and the next run goes on from there. Instatus takes 100 requests in 5 minutes for most of what is read, so the command asks about once in three seconds. Each past maintenance takes a request of its own: 300 of them take about 15 minutes.
+You can stop it at any time, and the next run goes on from there. Instatus takes 100 requests in 5 minutes for most of what is read, so the command asks about once in three seconds. Each past maintenance takes a request of its own: 300 of them take about 17 minutes, and twice that once your domain leads to the new page.
 
 ## Examples
 
@@ -85,7 +85,7 @@ $ docker compose exec -e INSTATUS_API_KEY status stainlex status import instatus
 
 ## JSON output
 
-`--format json` prints the document of [`status import statuspage`](status-import-statuspage.md#json-output) with `source`, which is `instatus`. When the subscribers could not be read it also has `subscribers`: `refused` when the key may not read them, `unexpected` when this release does not know the form of their list, `failing` when Instatus failed again and again when it was asked for them.
+`--format json` prints the document of [`status import statuspage`](status-import-statuspage.md#json-output) with `source`, which is `instatus`. When the subscribers could not be read it also has `subscribers`: `refused` when the key may not read them, `unexpected` when their list has no end or a form that this release does not know, `failing` when Instatus failed again and again when it was asked for them.
 
 ## See also
 
