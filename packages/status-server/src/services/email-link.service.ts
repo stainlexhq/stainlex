@@ -9,13 +9,12 @@ import type { IEmailLinkParts } from '../interfaces/i-email-link-parts.js';
 import type { IInvitedMemberRow } from '../interfaces/i-invited-member-row.js';
 import type { ILinkHolder } from '../interfaces/i-link-holder.js';
 import type { ISignInAttempt } from '../interfaces/i-sign-in-attempt.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 import { describeError } from './describe-failure.function.js';
 import { hashText } from './hash-text.function.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
-const cookiePattern = new RegExp(
-  String.raw`(?:^|;\s*)${emailLinkRules.cookieName}=([\w-]{43})(?:;|$)`,
-);
+const cookiePattern = toCookiePattern(emailLinkRules.cookieName, String.raw`[\w-]{43}`);
 
 /** `Lax` and not `Strict`: the link is opened from a mail program, and that visit must bring the cookie. */
 const cookieRules = `Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${String(emailLinkRules.lifetimeMs / 1000)}`;

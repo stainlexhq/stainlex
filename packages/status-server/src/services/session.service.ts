@@ -8,12 +8,11 @@ import { RequestRefusedException } from '../exceptions/request-refused.exception
 import type { ISession } from '../interfaces/i-session.js';
 import type { ISessionRow } from '../interfaces/i-session-row.js';
 import type { ISecretSource } from '../ports/secret-source.port.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 import { hashText } from './hash-text.function.js';
 
 /** Our cookie in the header `Cookie`. Anything that cannot be a secret of ours is not even looked up. */
-const cookiePattern = new RegExp(
-  String.raw`(?:^|;\s*)${sessionRules.cookieName}=([\w-]{43})(?:;|$)`,
-);
+const cookiePattern = toCookiePattern(sessionRules.cookieName, String.raw`[\w-]{43}`);
 
 /** Who may come in: while a restored page waits for an owner, only owners (F50, design part 3 §16.2). */
 const mayComeInSql = `disabledAt IS NULL AND (role = 'owner' OR NOT ${isPageRestoredSql})`;

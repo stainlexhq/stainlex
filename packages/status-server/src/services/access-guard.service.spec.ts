@@ -55,6 +55,7 @@ describe('AccessGuardService (F50, task 1746)', () => {
     expect(await statusOf({ cookie })).toBe(200);
     expect(await statusOf({ cookie: `session=${token}` })).toBe(401);
     expect(await statusOf({ cookie: `x__Host-session=${token}` })).toBe(401);
+    expect(await statusOf({ cookie: `a=b; \u00A0__Host-session=${token}` })).toBe(401);
     expect(await statusOf({ headers: { Authorization: `Bearer ${token}` } })).toBe(401);
   });
 

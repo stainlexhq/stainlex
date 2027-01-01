@@ -1,4 +1,5 @@
 import { returnPathRules } from '../constants/return-path-rules.constant.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 
 /**
  * The characters a path of ours is made of. Everything else is refused, not repaired: a browser drops a tab or a line
@@ -10,7 +11,7 @@ const pathPattern = /^\/[\w\-.~%!$&'()*+=:@/?]*$/;
 const signInPattern = /^\/sign-(?:in|out)(?:[/?]|$)/;
 
 /** Our cookie in the header `Cookie`. */
-const cookiePattern = new RegExp(String.raw`(?:^|;\s*)${returnPathRules.cookieName}=([^;]*)`);
+const cookiePattern = toCookiePattern(returnPathRules.cookieName, '[^;]*');
 
 /** @returns whether a text is a path of this host and nothing else. */
 function isOwnPath(text: string): boolean {
