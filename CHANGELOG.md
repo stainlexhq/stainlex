@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.6.0](https://github.com/stainlexhq/stainlex/compare/v0.5.1...v0.6.0) (2027-01-01)
+
+
+### Features
+
+* **status:** a browser the person has signed in with keeps sign-in emails of its own ([d20f0a2](https://github.com/stainlexhq/stainlex/commit/d20f0a2aee550d5f481806e7841739280c9c9bd5))
+* **status:** a team moves from Statuspage in one screen or with one command (F50, task 1808) ([0f96211](https://github.com/stainlexhq/stainlex/commit/0f96211a7a9545ece966a347b0af0cfcde6c2515))
+* **status:** the emails of a day keep room for the news of an incident ([51ed563](https://github.com/stainlexhq/stainlex/commit/51ed563083aaaa15f6fe04caa55f9e226a1f2130))
+* **status:** the import from Statuspage shows Statuspage's own mark beside its name (F50, task 1808) ([4f8f2e6](https://github.com/stainlexhq/stainlex/commit/4f8f2e6bce02a5d664734fd49d99ee4f95f4d24b))
+* **status:** the log and the team hear what publishing finds, such as files that somebody else changed (F50) ([62eed82](https://github.com/stainlexhq/stainlex/commit/62eed8278ffe562016d0fd051dcaab287f8893c7))
+* **status:** the team is told what to do about a change without the admin that nobody of it made (F50) ([b2f0c99](https://github.com/stainlexhq/stainlex/commit/b2f0c99f2f08e4a99c593fcdea2a3cd7c8e56e88))
+
+
+### Bug Fixes
+
+* Go strings and skip reasons are read in linear time, and the tests CodeQL named read HTML without a pattern (F50) ([1a0e19a](https://github.com/stainlexhq/stainlex/commit/1a0e19a3fb4b1321c8c47bca416f63da50c20480))
+* **status:** a chosen group never becomes all of it when something chosen beside it is gone (F50, task 1806) ([9d85a81](https://github.com/stainlexhq/stainlex/commit/9d85a819c2d671ed7aee057e4fc6c9b9c083ce1e))
+* **status:** a note hidden by any style stays out of public, and what readers see comes over (F50, task 1907) ([26fb0ce](https://github.com/stainlexhq/stainlex/commit/26fb0ce6c24a995744ddcc7abb605182c723baba))
+* **status:** a page that the database does not know names a store key in other hands as a possible cause (F50) ([e76c084](https://github.com/stainlexhq/stainlex/commit/e76c08448e2b65159b79aa23372b000c0960c411))
+* **status:** a page that was edited takes its earlier public file away at once (F50) ([c39d40b](https://github.com/stainlexhq/stainlex/commit/c39d40b2e704408dd91e0b0a2eebdb6e58fc9791))
+* **status:** a restore checks the changes made without the admin like every other way in (F50) ([50d8cbc](https://github.com/stainlexhq/stainlex/commit/50d8cbca923adac398eb9bea7c3c8524721612f4))
+* **status:** a restore moves the steps of a downtime with its window, and a second import leaves no old outage behind (F50, task 1805) ([ee0d432](https://github.com/stainlexhq/stainlex/commit/ee0d432a4ede06cd7e81df1b90fd01af23a7fcc3))
+* **status:** a restore takes back the outages that readers saw since the backup, and names what it cannot (F50, §16.2) ([2c2400b](https://github.com/stainlexhq/stainlex/commit/2c2400b48c1a385224352112b170c859f0a49275))
+* **status:** an import brings over nothing of a text that no reader saw there (F50, task 1907) ([660361d](https://github.com/stainlexhq/stainlex/commit/660361d4e2d66d21031e6a1e96dc378bb83e81de))
+* **status:** an import brings over only the page whose preview was open (F50, task 1808) ([526f4d3](https://github.com/stainlexhq/stainlex/commit/526f4d3104c266e58c476794e709352a3a5d400e))
+* **status:** an import checks the id of the page and of updates too (F50, task 1907) ([7f28da7](https://github.com/stainlexhq/stainlex/commit/7f28da702e2c869b0cf409c46651ca7eff1390a0))
+* **status:** an import leaves out all that a browser takes for a comment, and fields that are hidden (F50, task 1907) ([9f5a73f](https://github.com/stainlexhq/stainlex/commit/9f5a73f7dc919009f5e7f3a6625edbde19e5b081))
+* **status:** an import never takes a text or an outage recorded here for its own (F50, task 1807) ([285364f](https://github.com/stainlexhq/stainlex/commit/285364f8f6b95730e79af3b86c332240bf346749))
+* **status:** an import stops at a list without an end, and keeps what it has read (F50, task 1801) ([8e5ad85](https://github.com/stainlexhq/stainlex/commit/8e5ad8513554bc90ee79d3db77876d2724637c25))
+* **status:** behind a CDN each visitor has an address of their own, and status doctor says when addresses are missing (F50, task 1745) ([97f7c83](https://github.com/stainlexhq/stainlex/commit/97f7c83175c21503fc2e2a8a98770e6b86a44185))
+* **status:** Home says that a part works again as soon as it does, whatever the team has heard (F50, task 1799) ([fbcb972](https://github.com/stainlexhq/stainlex/commit/fbcb9723bcd2189e82066e4c4c33cd83f2caa798))
+* **status:** importing again never widens what somebody chose, and follows whoever came back under a new id (F50, task 1807) ([46a130b](https://github.com/stainlexhq/stainlex/commit/46a130bf3d3608655f49d7c32aa6c814f2f97ad4))
+* **status:** longer ids keep their pages, and an import leaves unusable ids behind and names them (F50, task 1907) ([eb2ef96](https://github.com/stainlexhq/stainlex/commit/eb2ef96f66d1270590b1a768f6534f8ec11d545c))
+* **status:** nobody gets the same email twice after a restore (F50, task 1799) ([35048b0](https://github.com/stainlexhq/stainlex/commit/35048b0f2f93360ebe6023c727981ee1a5a515c9))
+* **status:** only a plain space may stand before the name of a cookie of ours ([fe834c8](https://github.com/stainlexhq/stainlex/commit/fe834c87a57e98a7ee152757d8d95d2e9c119e80))
+* **status:** the first publishing writes 32 files at a time, and only a pass that stands still has failed (F50, task 1810) ([8174482](https://github.com/stainlexhq/stainlex/commit/8174482739bbb29f1a4ffc17a5021fd43bfbfc8a))
+* **status:** the forms of incidents say again that Ctrl and Enter send them (F50, task 1796) ([544981b](https://github.com/stainlexhq/stainlex/commit/544981bf5423bb5be1b18daeef1e3a756044d11a))
+* **status:** the import from Statuspage says which planned maintenances start by themselves here, and which somebody has to start (F50, task 1802) ([d2b82dc](https://github.com/stainlexhq/stainlex/commit/d2b82dc059095051f4a4270dd58a2010146f35ec))
+* **status:** the import holds the page back from its first stop only, drops a waiting key, minds its lease and says what it changed (F50, task 1808) ([873fcff](https://github.com/stainlexhq/stainlex/commit/873fcff7fa1fd4a5f53b806327350346d4edae12))
+* **status:** the link to read everything afresh is as high as the other links of the import (F50, task 1808) ([b632f9d](https://github.com/stainlexhq/stainlex/commit/b632f9dfd802b97dbdb0c5db7bb5a3dbb6fcfa77))
+* **status:** the page also waits for an import that is tried again, read afresh or begun during a pass (F50, task 1808) ([bf30496](https://github.com/stainlexhq/stainlex/commit/bf304961aca1154e1d39305501a9f36777a644b8))
+* **status:** the page says that sign-up is open again tomorrow while it is paused for the day ([8e68bba](https://github.com/stainlexhq/stainlex/commit/8e68bba6417708332b19688caeaf9acbaab7e67e))
+* **status:** the screen of the subscribers never says that mail goes out while the provider refuses it (F50, task 1794) ([d41f0cd](https://github.com/stainlexhq/stainlex/commit/d41f0cd0b7a64d167b63b5957d295d96b645bc44))
+* **status:** the title and the description of a drawing in the team's own HTML hold words alone (F50, task 1782) ([6c15ef5](https://github.com/stainlexhq/stainlex/commit/6c15ef5d1eea073b68f6879816eabe666ed70888))
+* **status:** while a component is down, the page is written every quarter of an hour and not every minute (F50, task 1810) ([0f5c10f](https://github.com/stainlexhq/stainlex/commit/0f5c10fc42705da8c5dcb52f3d26f19b50545657))
+* **target-typescript:** the gate of the MCP server's execute tool decodes a compressed answer before it hides the key in it (F31) ([fe22414](https://github.com/stainlexhq/stainlex/commit/fe22414e0037eb97826bc56d31664b8a109f0225))
+* **target-typescript:** the gate of the MCP server's execute tool ends a request after 30 seconds, its answer included (F31) ([f04ed19](https://github.com/stainlexhq/stainlex/commit/f04ed1984fe89d075ca11d8218b3e0a34445e658))
+* **target-typescript:** the gate of the MCP server's execute tool reads a form before it sends it, and refuses a field that chooses another method (F31) ([db8bc47](https://github.com/stainlexhq/stainlex/commit/db8bc473f504a72ff3484689c8a379df92be47ef))
+* **target-typescript:** the MCP server refuses a field that chooses another method in JSON and in every multipart body too, and says when it cuts an answer off (F31) ([9d16716](https://github.com/stainlexhq/stainlex/commit/9d167161da134181956a7265d56139f966549ee0))
+* **target-typescript:** the MCP server sends JSON Lines on, and says when it ends an answer after 30 seconds (F31) ([6d6b3e8](https://github.com/stainlexhq/stainlex/commit/6d6b3e8fc24067a10497aeea5e1f2c065c7c4401))
+* **target-typescript:** the MCP server watches the memory of the whole process that runs code, and stops it above 1 GB (F31) ([168bfa1](https://github.com/stainlexhq/stainlex/commit/168bfa1fedb2999cc1bccc00e3154b993b810336))
+
 ## [0.5.1](https://github.com/stainlexhq/stainlex/compare/v0.5.0...v0.5.1) (2026-12-31)
 
 Fixes for the self-hosted status page. If you run one, please upgrade: 0.5.0 left deleted text readable in the database file and its backups.
