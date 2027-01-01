@@ -131,6 +131,22 @@ class DeadlineTimer implements ITimer {
   }
 }
 
+/** A fake timer whose waits for the next fire end `latenessMs` late, as on a real machine, where a pass takes time too. */
+class LateTimer implements ITimer {
+  constructor(
+    private readonly inner: ITimer,
+    private readonly clock: FakeClock,
+    private readonly latenessMs: number,
+  ) {}
+
+  async wait(durationMs: number, signal: AbortSignal): Promise<void> {
+    await this.inner.wait(durationMs, signal);
+    if (durationMs !== partialWriteIntervalMs) {
+      this.clock.advance(this.latenessMs);
+    }
+  }
+}
+
 /** A fake timer that reads the health file when the daemon first waits, then aborts it. */
 class HealthReadingTimer implements ITimer {
   healthText: string | null = null;
@@ -381,6 +397,37 @@ describe('MonitorDaemonService (F48, task 944)', () => {
 
     expect(requester.startedAtMs).toEqual([0, minuteMs, 2 * minuteMs, 3 * minuteMs]);
     expect(harness.reports.map((report) => report.checks[0]?.overlapSkipped)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('keeps a 1-minute check on its minute for a day when every run starts 300 ms late', async () => {
+    const harness = buildHarness();
+    const timer = new LateTimer(
+      new DeadlineTimer(new FakeTimer(harness.clock), harness.clock, dayMs, harness.controller),
+      harness.clock,
+      300,
+    );
+    await runDaemon(harness, new ScriptedRequester(harness.clock), timer, null);
+
+    const startOffsetsMs = harness.reports.map(
+      ({ startedAt }) => Date.parse(startedAt) - startInstant.getTime(),
+    );
+    expect(startOffsetsMs).toHaveLength(1440);
+    expect(startOffsetsMs.at(-1)).toBe(1439 * minuteMs + 300);
+    const checks = harness.reports.flatMap((report) => report.checks);
+    expect(
+      checks.every(({ missedRuns, overlapSkipped }) => missedRuns === 0 && overlapSkipped === 0),
+    ).toBe(true);
+  }, 180_000);
+
+  it('counts no overlap for the fires that passed before a late run started', async () => {
+    const harness = buildHarness();
+    const timer = new LateTimer(new FakeTimer(harness.clock), harness.clock, 90_000);
+    const requester = new ScriptedRequester(harness.clock, 40_000);
+    await runDaemon(harness, requester, timer, 3);
+
+    // The run due at 60 s starts at 150 s, past the fire of 120 s, and ends at 190 s, so only 180 s fell while it ran.
+    expect(requester.startedAtMs).toEqual([0, 150_000, 330_000]);
+    expect(harness.reports.map((report) => report.checks[0]?.overlapSkipped)).toEqual([0, 0, 1]);
   });
 
   it('goes on at the next fire after a pass whose state write failed', async () => {
