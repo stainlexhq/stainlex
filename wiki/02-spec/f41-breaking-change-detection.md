@@ -282,6 +282,18 @@ property with methods below it (`Library#reviews` with `Library.reviews.list`), 
 class too. Go was right already (ON-34). Removing a resource or a sub-resource stays `breaking` in all three. The
 `resource-` cases of `m18-breaking-parity` hold this.
 
+**Note, 2027-01-01: every line examined.** Each line this page owns has a test, in the
+[proof of F39 and F41](../07-implementation/phase-2/f39-f41-proof-v1.md), which also lists what is not decided.
+- **Acceptance 1 to 5 run on Python and Go** (`test/e2e/m6-f41-breaking-python-go.e2e.spec.ts`), and a proxy there shows that
+  `diff --breaking` asks nothing of the network. The compile check of a broken Python SDK had never run end to end before.
+- **Faults mended.** A Go SDK got no `detect-breaking-changes` workflow, though the task 545 note says it does. A Python SDK on Rye got one
+  that could only fail, because it looked for pyright with uv: it uses Rye now. A Go type under a new name was reported as removed and added;
+  a type that names itself in its own members now pairs as a rename in every language.
+- **A changed timeout or retry default** is printed by `stainlex diff` as `changed default <subject>.<field>: <old> to <new>`. It gets no
+  verdict, as the [M6 design](../07-implementation/phase-2/m6-design-v1.md) §3.1 has it.
+- **Corrections to the text above.** Python's check is pyright alone: mypy leaves the tests out. The generated workflow is a GitHub one; its
+  script needs only git, a commit and the SDK's tools, so another forge can call it. The `cli` target is not compared.
+
 ---
 
 **Depends on:** [F20](f20-target-contract.md), [F35](f35-tests-and-mock-server.md)

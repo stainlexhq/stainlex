@@ -8,8 +8,8 @@ depends_on: [F21, F22, F23, F34, F38]
 stainless_keys: [targets.typescript.publish.npm, targets.typescript.publish.npm.auth_method, targets.typescript.publish.npm.release_environment, targets.typescript.publish.jsr, targets.typescript.publish.jsr.package_name, targets.typescript.publish.jsr.use_access_token, targets.typescript.publish.jsr.release_environment, targets.python.publish.pypi, targets.python.publish.pypi.auth_method, targets.python.publish.pypi.package_name, targets.python.publish.pypi.release_environment, targets.java.publish.maven, targets.java.publish.maven.group_id, targets.java.publish.maven.artifact_id, targets.java.publish.maven.sonatype_platform, targets.java.publish.maven.sonatype_host, targets.kotlin.publish.maven, targets.kotlin.publish.maven.group_id, targets.kotlin.publish.maven.artifact_id, targets.kotlin.publish.maven.sonatype_platform, targets.kotlin.publish.maven.sonatype_host, targets.ruby.publish.rubygems, targets.php.publish.packagist, targets.csharp.publish.nuget, targets.terraform.publish.hashicorp_registry, targets.cli.publish.homebrew, targets.cli.publish.homebrew.tap_repo, targets.cli.publish.homebrew.homepage, targets.cli.publish.homebrew.description, targets.cli.publish.macos, targets.cli.publish.release_environment, targets.sql.publish.pgxn, targets.typescript.options.mcp_server.publish.docker, "targets.*.publish.github.release_assets", codeflow.publish_packages, codeflow.release_environment, "targets.*.publish.github.release_assets[].name", "targets.*.publish.github.release_assets[].path", targets.node.publish.npm, targets.typescript.options.mcp_server.publish.docker.image_name, targets.typescript.options.mcp_server.publish.docker.registry, targets.typescript.options.mcp_server.publish.docker.release_environment]
 open_in_later_phase:
   - criterion: Publishing to a registry with no writer yet
-    owner: F24, F25, F26, F27, F28, F29, F30, F31, F33
-    reason: jsr, maven, rubygems, packagist, nuget, the HashiCorp registry, homebrew, macos, pgxn and the MCP docker image raise `Config/NotYetHonoured` until their targets exist
+    owner: F24, F25, F26, F27, F28, F29, F33
+    reason: maven, rubygems, packagist, nuget, the HashiCorp registry and pgxn raise `Config/NotYetHonoured` until their targets exist
 ---
 
 # F39 — Publishing to registries
@@ -243,3 +243,21 @@ hypeman-go-0.21.0 is now an adoption fixture ([F46](f46-stainless-migration.md) 
 3. Run `STAINLEX_MCP_DOCKER=1 pnpm test:e2e mcp-docker`, which CI's `mcp-docker` shard runs too.
 
 **Stainlex's own (UNCONFIRMED).** The scripts' names, the Docker tags and the visibility rule.
+
+## Update, 2027-01-01: every line examined, and JSR written
+
+Each line this page owns has a test now, in the [proof of F39 and F41](../07-implementation/phase-2/f39-f41-proof-v1.md), which also says what is
+not proved: no real registry was asked. The notes above are left as written; this one corrects them.
+
+- **JSR was ours.** The notes of 2026-11-16 and the open list put it with the languages that have no writer, but it belongs to the TypeScript
+  target. `targets.typescript.publish.jsr`, its three keys and `targets.node.publish.jsr` are honoured: `jsr.json`, `bin/publish-jsr` and
+  `publish-jsr.yml`, OIDC by default, `JSR_TOKEN` with `use_access_token`. A name that JSR does not take is `Publish/JsrPackageNameInvalid`.
+  The MCP server goes to npm alone. The shape of the files is stainlex's own, UNCONFIRMED: no pinned SDK publishes to JSR.
+- **The open list** no longer names Homebrew, macOS and the MCP Docker image, which ship since 2026-12-26.
+- **`publish.pypi.package_name`** is read where `project_name` is absent, and raises Stainless's `Python/PyPiPackageNameDeprecated` (Warning).
+- **The CLI's `publish-release.yml`** can be started by hand as well, on a version's tag alone.
+- **"The generated README walks the owner through it"** (Out of scope) is not so: no generated file does. The guides are
+  [release a CLI](../../docs/cli/guides/release-a-cli.md), [the MCP server](../../docs/targets/mcp-server.md) and the
+  [FAQ](../../docs/cli/faq.md).
+- **Tests:** `m6-publishing-every-target` (every registry on one config: the triggers, `f39-acceptance-4` and `-5`, a second publish to
+  PyPI), `m6-f39-publishing-jsr` (the real Deno against a local JSR), and a second npm publish in `m6-f39-publishing`.
