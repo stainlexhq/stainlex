@@ -56,7 +56,7 @@ export class SpeakeasyImportChecklistService {
         return {
           location: `${workflowsDirectory}/${name}${index === -1 ? '' : `:${String(index + 1)}`}`,
           action:
-            'Replace the Speakeasy action with the stainlex action; keep the file and job names, so branch protection and trusted publishers still match.',
+            'Replace the Speakeasy action with the stainlex action, `stainlexhq/stainlex/push@action-v0`; keep the file and job names, so branch protection and trusted publishers still match.',
         };
       });
   }

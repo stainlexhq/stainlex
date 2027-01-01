@@ -371,7 +371,7 @@ main</code></pre></div>
         <li><strong>Release PRs.</strong> Commits follow Conventional Commits, and one <code>release: X.Y.Z</code> pull request collects them, with a changelog. Edit the PR title to override the version. It’s compatible with release-please, so an adopted repository carries on from its current version.</li>
         <li><strong>Publishing.</strong> Generated workflows publish to npm (OIDC, no token), PyPI (trusted publishing) and the Go module proxy (a tag). <code>bin/check-release-environment</code> tells you which secret is missing.</li>
         <li><strong>Breaking changes.</strong> <code>stainlex diff &lt;base&gt; [head]</code> and <code>stainlex preview</code> compare the SDKs’ public surface between two revisions and flag what breaks your users.</li>
-        <li><strong>GitHub Action.</strong> <code>apps/action</code> has <code>build</code>, <code>preview</code> and <code>merge</code> modes. It builds preview SDKs for a pull request that changes the spec or config, posts one comment with the diff (updated in place), and merges into your SDK repositories. It runs in your CI, with your tokens, and needs no hosted service.</li>
+        <li><strong>GitHub Action.</strong> <code>stainlexhq/stainlex/preview@action-v0</code>, and <code>build</code>, <code>merge</code>, <code>push</code>, <code>sync</code> and <code>release</code> in the same way. It builds preview SDKs for a pull request that changes the spec or config, posts one comment with the diff (updated in place), and merges into your SDK repositories. It runs in your CI, with your tokens, and needs no hosted service.</li>
         <li><code>stainlex release</code> shows the release state of a repository.</li>
       </ul>
     </section>

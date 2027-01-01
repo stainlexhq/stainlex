@@ -96,9 +96,9 @@ export async function buildBaseline(
  * package's own services: the files the `release-type` bumps with no `extra-files` entry
  * (`ImplicitVersionFilesService`: `package.json` for `node`, `pyproject.toml` and every `version.py`
  * for `python`, nothing for `go`), then each `extra-files` entry G0 holds (`ExtraFilesUpdaterService`:
- * a string entry's marked lines, so hypeman-go's `internal/version.go` `PackageVersion` and its
- * README's marked block). An entry with no marked line keeps stainlex's first version, as T1's does
- * (`Release/ExtraFileNotUpdated`; TypeScript's `src/version.ts` carries no marker). The pinned configs
+ * a string entry's marked lines, so hypeman-ts's `src/version.ts` `VERSION`, hypeman-go's
+ * `internal/version.go` `PackageVersion` and its README's marked block). An entry with no marked line
+ * keeps stainlex's first version, as T1's does (`Release/ExtraFileNotUpdated`). The pinned configs
  * hold no `version-file`, which the release package does not read.
  *
  * @param g0Tree - G0's tree.

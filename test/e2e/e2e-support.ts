@@ -65,7 +65,7 @@ const childProcessService = new ChildProcessService(envService, childProcessKill
  * With it, the seeded offline check environment (task 1350): every `build` of a Python or Go SDK runs its
  * real checks on the seeded uv wheelhouse, pyright and Go module cache, never the network (P8).
  */
-const cacheEnvironment: Readonly<Record<string, string>> = {
+export const cacheEnvironment: Readonly<Record<string, string>> = {
   STAINLEX_CACHE_DIR: join(scratchRoot, 'cache'),
   ...resolveSeededCheckEnvironment(repositoryRoot),
 };

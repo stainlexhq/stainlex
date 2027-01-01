@@ -316,7 +316,8 @@ export class FernConfigImporter implements IConfigImporter {
     return [
       ...workflows.map((name) => ({
         location: `.github/workflows/${name}`,
-        action: 'Delete it once you stop using Fern; the stainlex action workflow replaces it.',
+        action:
+          'Delete it once you stop using Fern; the stainlex action, `stainlexhq/stainlex/push@action-v0`, replaces it.',
       })),
       {
         location: `${fernTokenSecretName} repository secret`,

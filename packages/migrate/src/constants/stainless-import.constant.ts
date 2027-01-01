@@ -22,8 +22,7 @@ export const stainlessUploadActionCoordinate = 'stainless-api/upload-openapi-spe
 export const workflowDirectoryPrefix = '.github/workflows/';
 
 /** What to do with a workflow line that uses the Stainless upload action (C9). */
-export const uploadActionChecklistAction =
-  'Replace the Stainless upload action with the stainlex action, which takes the same inputs. Keep the workflow file name: branch protection names its job.';
+export const uploadActionChecklistAction = `Replace \`${stainlessUploadActionCoordinate}\` with the stainlex action, \`stainlexhq/stainlex\`, which has the same folders and inputs: \`stainlexhq/stainlex/preview@action-v0\`, for example. Keep the workflow file name: branch protection names its job.`;
 
 /** What to do with a tracked file that still names a renamed Stainless config (appendix §5.2). */
 export const renamedConfigChecklistAction =

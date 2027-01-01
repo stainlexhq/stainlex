@@ -119,6 +119,14 @@ export interface IBuildRequest {
    */
   configBranch?: string;
   /**
+   * With `configBranch`, whether `codegen/<B>`, `integrated/<B>` and `<B>` are pushed to `origin` once
+   * integrated, so a run on another runner can merge `<B>` (F37, F40): the action's
+   * `push_config_branch` input. Refused with `configBranchRefused` before anything is built when
+   * `<B>` could be somebody else's branch (`ConfigBranchPublicationService`). Absent is `false`: a
+   * config branch build pushes nothing (D123). No CLI flag sets it.
+   */
+  isPushingConfigBranch?: boolean;
+  /**
    * Under `--integrate`, a config branch `<B>` to merge into each target's integrated branch once
    * the build has been integrated onto it: the action's `merge` mode passes its `merge_branch` input
    * (F37 and F40, the config branch's merge into its parent). `<B>`'s own custom code is copied with

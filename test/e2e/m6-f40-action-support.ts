@@ -25,10 +25,12 @@ import type { IPullRequestEvent } from '../../apps/action/src/interfaces/i-pull-
 import type { IPushEvent } from '../../apps/action/src/interfaces/i-push-event.js';
 import type { IWorkflowRunEvent } from '../../apps/action/src/interfaces/i-workflow-run-event.js';
 import { checkToolchainPackages } from '../../apps/action/tools/check-toolchain.mjs';
+import { actionTag } from '../../apps/action/tools/published-action.mjs';
 import { replaceOnce } from '../support/replace-once.mjs';
 import { buildTreeManifest } from '../support/tree-manifest.mts';
 import { offlineInstallEnvironment, repositoryRoot } from './e2e-support.js';
 import type { IF40ActionRun } from './interfaces/i-f40-action-run.js';
+import type { IF40Language } from './interfaces/i-f40-language.js';
 import type { IF40Repositories } from './interfaces/i-f40-repositories.js';
 import type { IF40Workspace } from './interfaces/i-f40-workspace.js';
 
@@ -103,21 +105,39 @@ export function listFileHashes(root: string): string[] {
 }
 
 /**
- * Publishes the built `apps/action/dist` as a release would (carry 2): its contents committed as the
- * root of a ref, so `uses: <owner>/<repository>/<mode>@<ref>` finds `<mode>/action.yml`, then
- * cloned at depth 1 as a runner checks an action out.
+ * Publishes the built `apps/action/dist` with the script of `release.yml`'s `action` job, to a local
+ * bare repository in place of GitHub's, then clones its release tag at depth 1, as a runner fetches an
+ * action.
  *
- * @returns the clone.
+ * @returns the repository and the clone.
  */
-function publishReleasedAction(root: string): string {
-  const release = join(root, 'release-source');
-  cpSync(join(repositoryRoot, 'apps/action/dist'), release, { recursive: true });
-  git(release, ['init', '--quiet', '--initial-branch=release']);
-  git(release, ['add', '--all']);
-  git(release, ['commit', '--quiet', '-m', 'release']);
+function publishReleasedAction(root: string): Pick<IF40Workspace, 'action' | 'actionRemote'> {
+  const actionRemote = join(root, 'stainlexhq', 'stainlex.git');
+  mkdirSync(actionRemote, { recursive: true });
+  git(actionRemote, ['init', '--quiet', '--bare', '--initial-branch=main']);
+  const source = join(root, 'release-source');
+  git(root, ['clone', '--quiet', pathToFileURL(actionRemote).href, source]);
+  git(source, ['commit', '--quiet', '--allow-empty', '-m', 'release']);
+  const outcome = spawnSync(
+    new ToolchainService(new EnvService()).resolve(ToolchainKind.bash),
+    [
+      join(repositoryRoot, 'tools/release/publish-action.sh').replaceAll('\\', '/'),
+      join(repositoryRoot, 'apps/action/dist').replaceAll('\\', '/'),
+      actionTag.replace('action-v', ''),
+    ],
+    {
+      cwd: source,
+      encoding: 'utf8',
+      env: new EnvService().resolveChildEnvironment(fixtureGitEnvironment),
+    },
+  );
+  if (outcome.status !== 0) {
+    throw new Error(`publish-action.sh failed:\n${outcome.stdout}${outcome.stderr}`);
+  }
   const action = join(root, 'action');
-  git(root, ['clone', '--quiet', '--depth', '1', pathToFileURL(release).href, action]);
-  return action;
+  const url = pathToFileURL(actionRemote).href;
+  git(root, ['clone', '--quiet', '--depth', '1', '--branch', actionTag, url, action]);
+  return { action, actionRemote };
 }
 
 /**
@@ -162,17 +182,33 @@ function commitBranch(api: string, branch: string, edit: () => void): void {
   git(api, ['checkout', '--quiet', 'main']);
 }
 
+/** Makes the language's target the workspace's one, released from the SDK repository. */
+function writeTarget(api: string, language: IF40Language): void {
+  const { target, options, isStreamingAndUploadWritten } = language;
+  const configPath = join(api, 'stainlex.yml');
+  const config = readFileSync(configPath, 'utf8');
+  const block = `targets:\n  ${target}:\n    package_name: acme\n    production_repo: acme/acme-sdk#main\n`;
+  const kept = isStreamingAndUploadWritten
+    ? config.slice(0, config.indexOf('targets:\n'))
+    : config.slice(0, config.indexOf('  messages:\n')) +
+      config.slice(config.indexOf('\nsettings:\n') + 1, config.indexOf('targets:\n'));
+  writeFileSync(configPath, `${kept}${block}${options}`);
+  writeFileSync(
+    join(api, '.stainlex', 'workspace.json'),
+    JSON.stringify({
+      openapi_spec: '../openapi.yml',
+      stainless_config: '../stainlex.yml',
+      targets: { [target]: { output_path: `../out/${target}` } },
+    }),
+  );
+}
+
 /** Creates the API repository: the base on `main`, and one branch per pull request. */
-function createApiRepository(root: string): string {
+function createApiRepository(root: string, language: IF40Language): string {
   mkdirSync(root, { recursive: true });
   const api = join(root, 'api');
   copyReadmeFixture(api);
-  editOnce(
-    api,
-    'stainlex.yml',
-    '    package_name: acme\n',
-    '    package_name: acme\n    production_repo: acme/acme-sdk#main\n',
-  );
+  writeTarget(api, language);
   writeFileSync(join(api, '.gitignore'), 'out/\n');
   git(api, ['init', '--quiet', '--initial-branch=main']);
   git(api, ['add', '--all']);
@@ -199,23 +235,24 @@ function createApiRepository(root: string): string {
 }
 
 /**
- * Creates the bare SDK repository and its clone at the TypeScript output path, with custom code on
+ * Creates the bare SDK repository and its clone at the target's output path, with custom code on
  * `next` that the merge must keep, as the merge mode acceptance spec does.
  *
  * @returns the bare repository.
  */
-function createSdkRepository(root: string, api: string): string {
+function createSdkRepository(root: string, api: string, language: IF40Language): string {
   const remote = join(root, 'remotes', 'acme', 'acme-sdk.git');
   mkdirSync(remote, { recursive: true });
   git(remote, ['init', '--quiet', '--bare', '--initial-branch=main']);
-  const clone = join(api, 'out', 'typescript');
+  const clone = join(api, 'out', language.target);
   mkdirSync(clone, { recursive: true });
   git(clone, ['init', '--quiet', '--initial-branch=main']);
   writeFileSync(join(clone, 'README.md'), '# acme\n');
   git(clone, ['add', '--all']);
   git(clone, ['commit', '--quiet', '-m', 'first']);
   git(clone, ['branch', 'generated']);
-  writeFileSync(join(clone, 'custom.ts'), 'export const custom = 1;\n');
+  const [customPath, customContent] = language.customFile;
+  writeFileSync(join(clone, customPath), customContent);
   git(clone, ['add', '--all']);
   git(clone, ['commit', '--quiet', '-m', 'custom code']);
   git(clone, ['branch', 'next']);
@@ -228,34 +265,37 @@ function createSdkRepository(root: string, api: string): string {
  * Creates an API repository and its SDK repository under a directory.
  *
  * @param root - the directory, created when absent.
+ * @param language - the SDK's language.
  * @returns the two repositories.
  */
-export function createRepositories(root: string): IF40Repositories {
-  const api = createApiRepository(root);
-  return { api, sdkRemote: createSdkRepository(root, api) };
+export function createRepositories(root: string, language: IF40Language): IF40Repositories {
+  const api = createApiRepository(root, language);
+  return { api, sdkRemote: createSdkRepository(root, api, language) };
 }
 
 /**
  * Builds everything the acceptance runs against, under a fresh temporary root.
  *
+ * @param language - the SDK's language.
  * @returns the workspace.
  */
-export function prepareF40Workspace(): IF40Workspace {
+export function prepareF40Workspace(language: IF40Language): IF40Workspace {
   const root = mkdtempSync(join(tmpdir(), 'stainlex-f40-'));
-  const action = publishReleasedAction(root);
+  const published = publishReleasedAction(root);
   const runnerTemp = join(root, 'runner-temp');
   const toolchain = join(runnerTemp, checkToolchainDirectoryName);
   linkToolchain(join(toolchain, 'node_modules'));
   // The released project's lockfile beside them, as a finished `npm ci` of it leaves the directory.
   copyFileSync(
-    join(action, checkToolchainProjectDirectoryName, checkToolchainLockfileName),
+    join(published.action, checkToolchainProjectDirectoryName, checkToolchainLockfileName),
     join(toolchain, checkToolchainLockfileName),
   );
   return {
     root,
-    action,
+    ...published,
     runnerTemp,
-    ...createRepositories(root),
+    language,
+    ...createRepositories(root, language),
   };
 }
 
@@ -310,7 +350,11 @@ export function runReleasedMode(
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [join(workspace.action, mode, 'index.mjs')], {
       cwd,
-      env: resolveRunEnvironment({ RUNNER_TEMP: workspace.runnerTemp, ...variables }),
+      env: resolveRunEnvironment({
+        RUNNER_TEMP: workspace.runnerTemp,
+        ...workspace.language.environment,
+        ...variables,
+      }),
       timeout: runTimeoutMs,
     });
     let stdout = '';

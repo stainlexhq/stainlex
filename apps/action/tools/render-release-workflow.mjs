@@ -25,24 +25,24 @@ import {
   surfaceReaderUvVersion,
 } from '../../../packages/writer-kit/src/constants/github-action-references.constant.ts';
 import { goGoldenToolchainVersion } from '../../../packages/writer-kit/src/constants/go-toolchain.constant.ts';
+import { fillActionTag, renderActionReference } from './published-action.mjs';
 
-/** The committed template: the release workflow of an SDK whose target needs no toolchain. */
-export const releaseWorkflowTemplate = readFileSync(
-  new URL('../templates/release-workflow.yml', import.meta.url),
-  'utf8',
+/** The committed template with the action's tag: the release workflow of an SDK whose target needs no toolchain. */
+export const releaseWorkflowTemplate = fillActionTag(
+  readFileSync(new URL('../templates/release-workflow.yml', import.meta.url), 'utf8'),
 );
 
 /** The step the toolchain steps go before: the release mode itself. */
-const releaseStepLine = '      - uses: <owner>/<repository>/release@<ref>\n';
+const releaseStepLine = `      - uses: ${renderActionReference('release')}\n`;
 
 /** Python, for the Python surface reader. */
 const pythonSteps = [
-  '      - name: Install uv for the Python surface reader',
+  '      - name: Install uv for Python SDKs',
   `        uses: ${pinnedSurfaceReaderSetupUvActionReference}`,
   '        with:',
   '          enable-cache: false',
   `          version: '${surfaceReaderUvVersion}'`,
-  `      - name: Install Python ${pythonGoldenInterpreterVersion} for the Python surface reader`,
+  `      - name: Install Python ${pythonGoldenInterpreterVersion} for Python SDKs`,
   '        run: |',
   `          uv python install ${pythonGoldenInterpreterVersion}`,
   `          echo "${externalToolchains.python.environmentVariable}=$(uv python find ${pythonGoldenInterpreterVersion})" >> "$GITHUB_ENV"`,
@@ -50,22 +50,25 @@ const pythonSteps = [
 
 /** Go, for the Go surface reader; `go1.27.3` is written `1.27.3` for `go-version`. */
 const goSteps = [
-  `      - name: Install Go ${goGoldenToolchainVersion.replace(/^go/, '')} for the Go surface reader`,
+  `      - name: Install Go ${goGoldenToolchainVersion.replace(/^go/, '')} for Go SDKs`,
   `        uses: ${pinnedSurfaceReaderSetupGoActionReference}`,
   '        with:',
   `          go-version: '${goGoldenToolchainVersion.replace(/^go/, '')}'`,
   '          cache: false',
 ];
 
+/** Python's and Go's setup steps, for the workflows that build every language (`render-workflows.mjs`). */
+export const languageToolchainSteps = [...pythonSteps, ...goSteps];
+
 /** The checkout of the CLI built on a Go SDK, which the SDK's release raises to its version (M10 task 833). */
 const cliCheckoutSteps = [
-  '      # The CLI built on this SDK. The token needs `contents: write` on its repository too. When this step fails, the',
+  '      # The CLI built on this SDK: put its repository here. The token needs `contents: write` on it too. When this step fails, the',
   '      # SDK is still released, and the release step says what to do for the CLI. A private SDK also needs GOPRIVATE and a',
   '      # git login in this job. See docs/cli/guides/release-a-cli.md in the stainlex repository.',
   '      - uses: actions/checkout@v4',
   '        continue-on-error: true',
   '        with:',
-  '          repository: <owner>/<cli-repository>',
+  '          repository: your-org/your-cli',
   '          path: .stainlex-cli',
   '          fetch-depth: 0',
   '          token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}',

@@ -63,10 +63,10 @@ export class ActionInputService {
    *
    * @param environment - the process environment.
    * @returns the honoured inputs that were set, `fail_on`, `guess_config`,
-   *   `multiple_commit_messages` and `make_comment` parsed, and the hosted-service inputs that were
-   *   set.
+   *   `multiple_commit_messages`, `make_comment` and `push_config_branch` parsed, and the
+   *   hosted-service inputs that were set.
    * @throws ActionInputInvalidException when `fail_on`, `guess_config`,
-   *   `multiple_commit_messages` or `make_comment` has a value outside its set.
+   *   `multiple_commit_messages`, `make_comment` or `push_config_branch` has a value outside its set.
    * @remarks
    * Under GitLab CI an input is also read from its prefixed upper-case variable (`STAINLEX_OAS_PATH`),
    * which is how the GitLab template passes inputs; `INPUT_*` wins when both are set.
@@ -89,6 +89,7 @@ export class ActionInputService {
       makeComment: values.has('make_comment')
         ? this.readBoolean('make_comment', values.get('make_comment'))
         : true,
+      pushConfigBranch: this.readBoolean('push_config_branch', values.get('push_config_branch')),
       ignoredInputs: hostedServiceActionInputs.filter(
         (name) => this.readValue(environment, name) !== null,
       ),

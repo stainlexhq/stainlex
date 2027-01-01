@@ -27,6 +27,7 @@ import { hostedServiceActionInputs } from '../../../packages/repo/src/constants/
 import { actionOutputs, honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { commentOutputDirectoryDescription } from '../src/constants/comment-mode.constant.ts';
 import { readCheckToolchainSpecifiers } from './check-toolchain.mjs';
+import { shippedFileHeader } from './published-action.mjs';
 import { renderGitlabTemplate } from './render-gitlab-template.mjs';
 import { renderReleaseWorkflows } from './render-release-workflow.mjs';
 import { renderWorkflows } from './render-workflows.mjs';
@@ -112,8 +113,8 @@ function renderFiles() {
     files.set(`${mode}/index.mjs`, "import '../main.mjs';\n");
   }
   for (const [path, text] of [
-    ...renderWorkflows(header, toolchainSpecifiers),
-    ...renderReleaseWorkflows(header),
+    ...renderWorkflows(shippedFileHeader, toolchainSpecifiers),
+    ...renderReleaseWorkflows(shippedFileHeader),
   ]) {
     files.set(path, text);
   }

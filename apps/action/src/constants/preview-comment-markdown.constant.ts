@@ -2,12 +2,14 @@ import { PreviewArtefactKind } from '../enums/preview-artefact-kind.enum.js';
 
 /**
  * How to install each kind of preview artefact, once downloaded from the workflow run's artefacts.
- * The wording is stainlex's own (UNCONFIRMED); the commands are the package managers' own.
+ * The wording is stainlex's own (UNCONFIRMED); the commands are the package managers' own. A Go module is
+ * installed from its directory: the preview pushes nothing, so no proxy or forge knows its commit.
  */
 export const installHints: Readonly<Record<PreviewArtefactKind, string>> = {
   [PreviewArtefactKind.npmTarball]: 'install with `npm install <file>`',
   [PreviewArtefactKind.pythonDistribution]: 'install the wheel with `pip install <file>`',
-  [PreviewArtefactKind.goModuleCommit]: 'fetch with `go get <module>@<commit>`',
+  [PreviewArtefactKind.goModuleCommit]:
+    'install with `go mod edit -replace <module>=<directory>`, then `go get <module>`',
 };
 
 /**

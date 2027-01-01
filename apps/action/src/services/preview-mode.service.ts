@@ -96,7 +96,7 @@ export class PreviewModeService implements IActionModeRunner {
     );
     let diagnostics: readonly IDiagnostic[] = notes;
     try {
-      const result = await this.preview(this.resolveContext(inputs, environment, isGitlab));
+      const result = await this.preview(await this.resolveContext(inputs, environment, isGitlab));
       diagnostics = [...notes, ...result.diagnostics];
       if (isGitlab) {
         if (inputs.makeComment) {
@@ -225,13 +225,13 @@ export class PreviewModeService implements IActionModeRunner {
    * @param isGitlab - whether the run is a GitLab CI job, which always writes the comment document.
    * @throws PreviewRefMissingException when there is no base revision or no head branch.
    */
-  private resolveContext(
+  private async resolveContext(
     inputs: IActionInputs,
     environment: NodeJS.ProcessEnv,
     isGitlab: boolean,
-  ): IPreviewContext {
+  ): Promise<IPreviewContext> {
     const startDirectory = this.readFirstVariable(environment, workspaceVariables) ?? process.cwd();
-    const base = this.resolveBase(inputs, environment);
+    const base = await this.resolveBase(inputs, environment, startDirectory);
     const headRef = this.readFirstVariable(environment, headVariables);
     if (headRef === undefined) {
       throw new PreviewRefMissingException('the head branch', headVariables);
@@ -271,19 +271,32 @@ export class PreviewModeService implements IActionModeRunner {
   }
 
   /**
-   * Picks the base revision: `base_revision`, else `base_branch`, else the base variables.
+   * Picks the base revision: `base_revision` as written, else the branch that `base_branch` or the base
+   * variables name.
    *
+   * @remarks
+   * `actions/checkout` leaves a pull request on a detached commit with its other branches under `origin`
+   * only, so a branch the checkout has no local copy of is read there. UNCONFIRMED, not a pinned read.
    * @throws PreviewRefMissingException when none is set.
    */
-  private resolveBase(inputs: IActionInputs, environment: NodeJS.ProcessEnv): string {
-    const base =
-      inputs.values.get('base_revision') ??
-      inputs.values.get('base_branch') ??
-      this.readFirstVariable(environment, baseVariables);
-    if (base === undefined) {
+  private async resolveBase(
+    inputs: IActionInputs,
+    environment: NodeJS.ProcessEnv,
+    startDirectory: string,
+  ): Promise<string> {
+    const revision = inputs.values.get('base_revision');
+    if (revision !== undefined) {
+      return revision;
+    }
+    const branch =
+      inputs.values.get('base_branch') ?? this.readFirstVariable(environment, baseVariables);
+    if (branch === undefined) {
       throw new PreviewRefMissingException('a base revision', baseRevisionSources);
     }
-    return base;
+    const isOn = async (prefix: string): Promise<boolean> =>
+      (await this.parts.gitBranchService.findTip(startDirectory, `${prefix}/${branch}`)) !== null;
+    const isOriginOnly = !(await isOn('refs/heads')) && (await isOn('refs/remotes/origin'));
+    return isOriginOnly ? `origin/${branch}` : branch;
   }
 
   /**

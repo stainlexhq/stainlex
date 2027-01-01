@@ -141,9 +141,13 @@ describe(
      *
      * @param mergedConfigBranch - the config branch its `merge` mode merges: feature-x by default,
      *   `null` for a build that merges none.
+     * @param onBuilt - runs once the targets are built, before anything is committed or integrated.
      * @returns the build's outcome.
      */
-    function buildMerging(mergedConfigBranch: string | null = 'feature-x'): Promise<IBuildOutcome> {
+    function buildMerging(
+      mergedConfigBranch: string | null = 'feature-x',
+      onBuilt?: () => void,
+    ): Promise<IBuildOutcome> {
       return createStainlexCore({
         clock: { now: () => new Date(0) },
         random: { nextFloat: () => 0.5 },
@@ -159,6 +163,12 @@ describe(
         isPushing: true,
         isResuming: false,
         mergedConfigBranch: mergedConfigBranch ?? undefined,
+        commitMessageSource: {
+          resolveMessages: () => {
+            onBuilt?.();
+            return Promise.resolve(new Map());
+          },
+        },
       });
     }
 
@@ -245,6 +255,27 @@ describe(
       expect(accounts).toContain(customDoc);
       expect(accounts).toContain('field_05');
       expect(git(remote, ['rev-parse', 'next'])).toBe(git(clone, ['rev-parse', 'next']));
+    });
+
+    // On a fresh CI runner the two branches are on origin only. The integration itself looks at them when it
+    // meets a conflict that was solved on the config branch, so they have to be there before it starts.
+    it("has feature-x and integrated/feature-x as local branches before the integration starts, from origin's", async () => {
+      await buildFeatureWithCustomFile('export const feature = 1;\n');
+      const branches = ['feature-x', 'integrated/feature-x'];
+      git(clone, ['push', '--quiet', 'origin', ...branches]);
+      const pushed = git(clone, ['rev-parse', ...branches]);
+      git(clone, ['branch', '--quiet', '--delete', '--force', ...branches]);
+      const nextBefore = git(clone, ['rev-parse', 'next']);
+      let found = '';
+
+      const outcome = await buildMerging('feature-x', () => {
+        expect(git(clone, ['rev-parse', 'next'])).toBe(nextBefore);
+        found = git(clone, ['rev-parse', ...branches.map((branch) => `refs/heads/${branch}`)]);
+      });
+
+      expect(outcome.error).toBeNull();
+      expect(found).toBe(pushed);
+      expect(git(remote, ['show', 'next:src/lib/feature.ts'])).toBe('export const feature = 1;');
     });
 
     it('refuses a copy that fails the type check with configBranchConflict: next keeps the integration only, and no review opens (ON-61)', async () => {

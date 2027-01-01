@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
+import { actionTag, renderActionReference } from '../../tools/published-action.mjs';
 import { commentModeInputs, previewCommentAuthor } from '../constants/comment-mode.constant.js';
 import { sdkRepoConcurrencyGroupPrefix } from '../constants/build-mode.constant.js';
 import {
@@ -17,6 +18,7 @@ import {
   previewWorkflowName,
   previewWorkflowPath,
 } from '../constants/preview-workflow.constant.js';
+import { ActionMode } from '../enums/action-mode.enum.js';
 import { pushWorkflowName, pushWorkflowPath } from '../constants/push-workflow.constant.js';
 import type { IWorkflowFile, IWorkflowStep } from '../interfaces/i-workflow-file.js';
 
@@ -132,7 +134,7 @@ describe('the generated comment workflow', () => {
     expect(steps.map(({ uses }) => uses)).toEqual([
       'actions/github-script@v7',
       'actions/download-artifact@v4',
-      '<owner>/<repository>/comment@<ref>',
+      renderActionReference('comment'),
     ]);
   });
 
@@ -187,20 +189,34 @@ describe('the generated push workflow', () => {
 
   it('queues every run for one SDK repository and branch (queue: max), never cancelling one in progress', () => {
     expect(push.concurrency).toEqual({
-      group: `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/${toExpression('github.ref_name')}`,
+      group: `${sdkRepoConcurrencyGroupPrefix}/your-org/your-sdk/${toExpression('github.ref_name')}`,
       'cancel-in-progress': false,
       queue: 'max',
     });
   });
 
+  it('checks out the SDK repository at the output path with every branch, with the token of the user', () => {
+    const checkouts = listSteps(push).filter(({ uses }) => uses === 'actions/checkout@v4');
+
+    expect(checkouts).toHaveLength(2);
+    expect(checkouts[1]?.with).toEqual({
+      repository: 'your-org/your-sdk',
+      path: 'out/typescript',
+      'fetch-depth': '0',
+      token: toExpression('secrets.STAINLEX_SDK_TOKEN'),
+    });
+  });
+
   it('checks out the pushed commit with its first parent, installs the check toolchain, then runs the push action', () => {
-    const [checkout, install, run] = listSteps(push);
+    const steps = listSteps(push);
+    const [checkout] = steps;
+    const [install, run] = steps.slice(-2);
 
     expect(checkout?.uses).toBe('actions/checkout@v4');
     expect(checkout?.with?.ref).toBeUndefined();
     expect(Number(checkout?.with?.['fetch-depth'])).toBeGreaterThanOrEqual(2);
     expect(install?.run).toContain('npm install');
-    expect(run?.uses).toBe('<owner>/<repository>/push@<ref>');
+    expect(run?.uses).toBe(renderActionReference('push'));
     expect(run?.with).toEqual({
       github_token: toExpression('secrets.GITHUB_TOKEN'),
       preview_comment_author: previewCommentAuthor,
@@ -209,13 +225,70 @@ describe('the generated push workflow', () => {
 });
 
 describe('the generated workflows together', () => {
+  /** Every file for a user's repository: the GitHub workflows and the GitLab template. */
+  const listShippedFiles = (): Array<[string, string]> =>
+    ['workflows', 'gitlab'].flatMap((folder) =>
+      readdirSync(join(distDirectory, folder)).map((name): [string, string] => [
+        name,
+        readFileSync(join(distDirectory, folder, name), 'utf8'),
+      ]),
+    );
+
+  it('name the published action at the tag of this release, and leave no placeholder for it', () => {
+    const files = listShippedFiles();
+
+    expect(files.length).toBeGreaterThanOrEqual(9);
+    for (const [name, text] of files) {
+      // `<owner>` or `{{tag}}`. STAINLEX_<NAME> and `v<version>` explain a form, in a comment.
+      const values = text.replaceAll(/^\s*#.*$/gmu, '');
+      expect(values, name).not.toMatch(/<[a-z][a-z-]*>|(?<!\$)\{\{/iu);
+      expect(text, name).toContain(actionTag);
+      const references = [...values.matchAll(/stainlexhq\/stainlex\/[^\s"]*/gu)].map(
+        ([use]) => use,
+      );
+      references.forEach((use) => {
+        expect(use, name).toMatch(
+          new RegExp(`/(?:${Object.values(ActionMode).join('|')})@${actionTag}$`, 'u'),
+        );
+      });
+    }
+  });
+
+  it('explain in their header each value the user has to put in', () => {
+    for (const [name, text] of listShippedFiles()) {
+      const comments = [...text.matchAll(/^\s*#.*$/gmu)].join('\n');
+      const examples = new Set(
+        text.replaceAll(/^\s*#.*$/gmu, '').match(/your-(?:org|group)\/[\w-]+/gu),
+      );
+      const secrets = new Set(text.match(/STAINLEX_[A-Z]+_TOKEN/gu));
+      examples.forEach((example) => {
+        const isExplained =
+          comments.includes(example) || /SDK_URL|put its repository here/u.test(comments);
+        expect(isExplained, `${name}: ${example}`).toBe(true);
+      });
+      secrets.forEach((secret) => {
+        expect(comments, name).toContain(secret);
+      });
+    }
+  });
+
+  it('hold no remark that is for the people who write stainlex', () => {
+    for (const [name, text] of listShippedFiles()) {
+      expect(text, name).not.toMatch(
+        /UNCONFIRMED|\b[FDM]\d{2,3}\b|\b[Tt]ask \d|\bON-\d|pinned read|coordinator|apps\/action/u,
+      );
+    }
+  });
+
   // M6 task 596, carry 1: a runner has no node_modules beside the action, so each job whose mode runs
   // the TypeScript lint or test step installs the toolchain, at the lockfile's versions, and names it.
   it('install the pinned check toolchain right before the preview and push actions, and the comment job installs nothing', () => {
     const lockfile = readFileSync(new URL('../../../../pnpm-lock.yaml', import.meta.url), 'utf8');
     for (const workflow of [preview, push]) {
       const steps = listSteps(workflow);
-      const actionIndex = steps.findIndex(({ uses }) => uses?.startsWith('<owner>/') === true);
+      const actionIndex = steps.findIndex(
+        ({ uses }) => uses?.startsWith('stainlexhq/stainlex/') === true,
+      );
       const install = steps[actionIndex - 1]?.run ?? '';
 
       expect(install).toMatch(
@@ -237,9 +310,21 @@ describe('the generated workflows together', () => {
     expect(listSteps(comment).some(({ run }) => run !== undefined)).toBe(false);
   });
 
+  it('set up uv, Python and Go for the preview and the push, as the release workflows do, and not for the comment', () => {
+    for (const workflow of [preview, push]) {
+      const steps = listSteps(workflow);
+      const used = steps.map(({ uses }) => uses?.replace(/@.*$/u, ''));
+
+      expect(used).toContain('astral-sh/setup-uv');
+      expect(used).toContain('actions/setup-go');
+      expect(steps.some(({ run }) => run?.includes('uv python install') === true)).toBe(true);
+    }
+    expect(listSteps(comment).some(({ uses }) => uses?.includes('setup-') === true)).toBe(false);
+  });
+
   it('name the same preview_comment_author in the comment workflow that writes the comment and the push workflow that trusts it', () => {
     const [, , post] = listSteps(comment);
-    const [, , run] = listSteps(push);
+    const run = listSteps(push).at(-1);
 
     expect(post?.with?.preview_comment_author).toBe(previewCommentAuthor);
     expect(run?.with?.preview_comment_author).toBe(post?.with?.preview_comment_author);

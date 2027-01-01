@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { cp, mkdir, readdir, rm } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
 import { checkCommandTimeoutMs, ToolchainNotFoundException } from '@stainlex/core';
@@ -14,11 +14,12 @@ import type { IArtefactPackOutcome } from '../interfaces/i-artefact-pack-outcome
 import type { IArtefactPackParts } from '../interfaces/i-artefact-pack-parts.js';
 import type { IArtefactPackRequest } from '../interfaces/i-artefact-pack-request.js';
 
-/** The file names each packed artefact kind ends with; a Go module commit packs no file. */
-const packedFileSuffixes: Readonly<Record<PreviewArtefactKind, readonly string[]>> = {
+/** The file names each kind a tool packs ends with. */
+const packedFileSuffixes: Readonly<
+  Record<Exclude<PreviewArtefactKind, PreviewArtefactKind.goModuleCommit>, readonly string[]>
+> = {
   [PreviewArtefactKind.npmTarball]: ['.tgz'],
   [PreviewArtefactKind.pythonDistribution]: ['.whl', '.tar.gz'],
-  [PreviewArtefactKind.goModuleCommit]: [],
 };
 
 /** How much of a failed tool's output the diagnostic keeps at each end. */
@@ -39,9 +40,10 @@ const toolOutputLimitChars = 2000;
  * - **Python.** `uv build --out-dir artefacts/python/`: a wheel and an sdist. Whether uv may reach an
  *   index is uv's own configuration (`UV_OFFLINE`, `UV_FIND_LINKS`), so a CI job and an offline test
  *   run the same command.
- * - **Go.** The module is committed onto `codegen/preview/<ref>` in the target's SDK repository,
- *   from `generated`'s tip when the repository has one; `go get <module>@<commit>` installs it once
- *   the branch is pushed. Nothing is pushed here.
+ * - **Go.** The module's directory goes into `artefacts/go/`, and is what the comment says to install.
+ *   Where the output path is a clone of the SDK repository, the module is also committed there onto
+ *   `codegen/preview/<ref>`, from `generated`'s tip when there is one. Nothing is pushed, so that commit
+ *   is the run's own; the generated workflow, which a fork runs without a token, has no clone.
  * - bash, npm and uv run through `IToolchain` and the process runner, never a shell. A missing toolchain
  *   is `Toolchain/NotFound`, and any other failure `Action/ArtefactPackFailed` with the tool's
  *   output: a target that cannot be packed is always reported (P1).
@@ -85,7 +87,7 @@ export class ArtefactPackService {
       case 'python':
         return this.packPythonDistribution(request);
       case 'go':
-        return this.commitGoModule(request);
+        return this.packGoModule(request);
       default:
         return Promise.resolve(
           this.toFailure(request.target, `stainlex has no preview artefact for ${request.target}.`),
@@ -139,26 +141,32 @@ export class ArtefactPackService {
   }
 
   /**
-   * Commits the Go module onto its preview branch.
+   * Puts the Go module's directory beside the other artefacts, and commits it onto its preview branch
+   * where the run has a clone of the SDK repository.
    *
    * @param request - the target, its head output, its SDK repository and the head branch.
-   * @returns the commit, or the failure.
+   * @returns the module's directory and its commit, if any, or the failure.
    */
-  private async commitGoModule(request: IArtefactPackRequest): Promise<IArtefactPackOutcome> {
-    const repositoryPath = request.repositoryPath;
-    if (repositoryPath === null || !existsSync(join(repositoryPath, '.git'))) {
-      return this.toFailure(
-        request.target,
-        'The go artefact is a commit in the SDK repository, and the go output path is not a git repository.',
-      );
-    }
+  private async packGoModule(request: IArtefactPackRequest): Promise<IArtefactPackOutcome> {
+    const { repositoryPath } = request;
+    const isCommitted = repositoryPath !== null && existsSync(join(repositoryPath, '.git'));
     const branch = `${previewBranchPrefix}${request.headRef}`;
-    if (!(await this.parts.gitBranchService.isValidBranchName(repositoryPath, branch))) {
+    if (
+      isCommitted &&
+      !(await this.parts.gitBranchService.isValidBranchName(repositoryPath, branch))
+    ) {
       return this.toFailure(request.target, `git refuses ${branch} as a branch name.`);
     }
-    const commit = await this.commitOnBranch(repositoryPath, branch, request);
+    const commit = isCommitted ? await this.commitOnBranch(repositoryPath, branch, request) : null;
+    const artefactDirectory = await this.prepareArtefactDirectory(request);
+    await cp(request.outputDirectory, artefactDirectory, { recursive: true });
     return {
-      artefact: { kind: PreviewArtefactKind.goModuleCommit, files: [], branch, commit },
+      artefact: {
+        kind: PreviewArtefactKind.goModuleCommit,
+        files: [this.toPreviewPath(request, artefactDirectory)],
+        branch: isCommitted ? branch : null,
+        commit,
+      },
       diagnostics: [],
     };
   }
@@ -265,17 +273,20 @@ export class ArtefactPackService {
    */
   private async toPackedFiles(
     request: IArtefactPackRequest,
-    kind: PreviewArtefactKind,
+    kind: keyof typeof packedFileSuffixes,
     artefactDirectory: string,
   ): Promise<IArtefactPackOutcome> {
     const suffixes = packedFileSuffixes[kind];
     const names = (await readdir(artefactDirectory))
       .filter((name) => suffixes.some((suffix) => name.endsWith(suffix)))
       .sort();
-    const files = names.map((name) =>
-      relative(request.previewDirectory, join(artefactDirectory, name)).replaceAll('\\', '/'),
-    );
+    const files = names.map((name) => this.toPreviewPath(request, join(artefactDirectory, name)));
     return { artefact: { kind, files, branch: null, commit: null }, diagnostics: [] };
+  }
+
+  /** Writes a path the way the comment names it: relative to the preview directory, POSIX. */
+  private toPreviewPath(request: IArtefactPackRequest, path: string): string {
+    return relative(request.previewDirectory, path).replaceAll('\\', '/');
   }
 
   /**

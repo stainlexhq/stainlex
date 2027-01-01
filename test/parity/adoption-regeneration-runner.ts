@@ -46,6 +46,7 @@ const buildModeInputs: IActionInputs = {
   guessConfig: false,
   multipleCommitMessages: null,
   makeComment: false,
+  pushConfigBranch: false,
   ignoredInputs: [],
 };
 

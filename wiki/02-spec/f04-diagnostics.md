@@ -383,8 +383,7 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 - `fail_on`: https://github.com/stainless-api/upload-openapi-spec-action, retrieved 2026-10-28.
 
 **Acceptance**
-1. A config with `diagnostics: { ignored: { Model/Recommended: true } }` copied from a Stainless project
-   suppresses exactly those Notes, and no others.
+1. A config with `diagnostics: { ignored: { Model/Recommended: true } }` copied from a Stainless project suppresses exactly those Notes, and no others.
 2. A list-form ignore with a `location` that no longer matches produces one Note naming the stale entry.
 3. With `--fail-on warning`, a build with one unsuppressed Warning exits non-zero and still writes its
    output. With the default threshold, the same build exits zero.

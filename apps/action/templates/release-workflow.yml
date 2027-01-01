@@ -1,39 +1,19 @@
-# Release automation for an SDK repository (F38; M6 task 591). Copy this file to
-# `.github/workflows/stainlex-release.yml` in the SDK repository.
-# A Python or Go SDK copies the action's `workflows/stainlex-release-python.yml` or
-# `workflows/stainlex-release-go.yml` instead, and a Go SDK with a CLI `workflows/stainlex-release-go-cli.yml` (rendered by `tools/render-release-workflow.mjs`),
-# which add the toolchain its surface reader needs for release mode's break detection. A CLI copies this file.
+# stainlex release: for the repository of an SDK, or of a generated CLI.
 #
-# - A push to `next` keeps one release PR open from `next` to the release branch, at the next version,
-#   with its changelog, manifest and `extra-files` committed on top of the PR's head branch (never
-#   force-pushed).
-# - Editing the release PR's title to another version re-renders the branch at that version.
-# - Merging the release PR tags the merge commit `v<version>` and creates the GitHub release, marked a
-#   pre-release by `publish.release.prerelease` and carrying `publish.github.release_assets`.
-# Any other pull request, a closed but unmerged release PR, and an edit that leaves the title alone
-# do nothing.
+# - A push to `next` keeps one release pull request open from `next` to the release branch, with the next version, its
+#   changelog and every file that holds the version.
+# - Change the version in the title of that pull request, and it is rewritten for the version you chose.
+# - Merge it, and the merge commit gets the tag `v<version>` and a GitHub release. The publish workflow starts on those.
+# It does nothing on any other pull request.
 #
-# One owner per event in the SDK repository: this workflow owns `push` to `next` and the `edited` and
-# `closed` pull request actions. The generated `release-doctor.yml` and `detect-breaking-changes.yml`
-# run on `pull_request` with no `types:`, and the publish workflows on `release: published`, which
-# the release this workflow creates starts; a CLI's runs on the version tag, which this workflow pushes.
-#
-# The release mode reads the target whose `production_repo` names this repository from
-# `stainlex.yml`, which an SDK repository does not hold: the second checkout below fetches it from
-# the repository that holds your config. Replace `<owner>/<config-repository>`.
-#
-# Token: the release must be created with a token that starts other workflows, or the publish
-# workflows never run (F38 "CI identity"). Store a GitHub App or personal access token with
-# `contents: write` and `pull-requests: write` as the `STAINLEX_RELEASE_TOKEN` secret.
-#
-# UNCONFIRMED, none of this is a pinned read of GitHub's docs: the `on` keys and the `pull_request`
-# activity types (including which types run when none are listed), the `permissions` names, the
-# `concurrency` key at job level, `cancel-in-progress` and `queue`, the `github.*` expressions, the `actions/checkout` version and its `repository`,
-# `path`, `token` and `fetch-depth` inputs, and the `<owner>/<repository>/release@<ref>` form of
-# `uses:`. Replace `<owner>/<repository>` and `<ref>` with where you publish the action. The event
-# fields the job condition reads (`changes.title`, `pull_request.head.ref`, `pull_request.head.repo`,
-# whose `full_name` keeps a fork's same-named branch out, `pull_request.merged`)
-# are named in the pinned webhook schemas (`github/rest-api-description` at `e4d3628f`).
+# Copy this file to `.github/workflows/stainlex-release.yml`. For a Python or a Go SDK, copy `stainlex-release-python.yml`
+# or `stainlex-release-go.yml` instead, which set up the language. For a Go SDK with a generated CLI, copy
+# `stainlex-release-go-cli.yml`. A CLI copies this file. Before you use it:
+# 1. Put the repository that holds your `stainlex.yml` in place of `your-org/your-config`. The release reads the target
+#    whose `production_repo` names this repository.
+# 2. Store a token as the secret `STAINLEX_RELEASE_TOKEN`: a GitHub App's or a personal access token, with
+#    `contents: write` and `pull-requests: write` here, and `contents: read` on the repository with your config. With the
+#    workflow's own `GITHUB_TOKEN` the release would start no publish workflow.
 name: stainlex release
 
 on:
@@ -57,12 +37,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       (github.event.action == 'closed' && github.event.pull_request.merged ||
       github.event.action == 'edited' && github.event.changes.title))
-    # Two groups, set on the job so a run its condition skips (any other PR's `edited` or `closed`)
-    # never joins either. Only a merged release PR joins `publish`, so nothing else can displace a
-    # pending publish run, and `queue: max` keeps every pending run instead of the one a group holds
-    # by default, as 589's push workflow does (reviewer's unpinned source: GitHub changelog
-    # 2026-05-07, "concurrency groups now allow larger queues"; UNCONFIRMED, as are its ceiling and
-    # order, and that a skipped job never joins its group).
+    # A merged release pull request waits in a group of its own, so no other run can push it out of the queue. The group is
+    # on the job, so that a run which the condition above skips never joins it.
     concurrency:
       group: stainlex-release-${{ (github.event.action == 'closed' && github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'release-please--branches--')) && 'publish' || 'update' }}
       cancel-in-progress: false
@@ -75,10 +51,10 @@ jobs:
           token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}
       - uses: actions/checkout@v4
         with:
-          repository: <owner>/<config-repository>
+          repository: your-org/your-config
           path: .stainlex-config
           token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}
-      - uses: <owner>/<repository>/release@<ref>
+      - uses: stainlexhq/stainlex/release@{{action-tag}}
         with:
           config_path: .stainlex-config/stainlex.yml
           github_token: ${{ secrets.STAINLEX_RELEASE_TOKEN }}

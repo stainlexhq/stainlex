@@ -1,16 +1,14 @@
-# Spec polling for a repository that holds an OpenAPI spec (F40 "Spec polling"; M6 task 592).
-# Copy this file to `.github/workflows/stainlex-spec-sync.yml`. Every hour it fetches the spec URL;
-# when the text differs from the spec in the repository it commits the change to `stainlex/spec-sync`
-# and opens one pull request into `main`, or stacks a commit on the open one. An unchanged spec
-# touches nothing, and a closed pull request is never reopened.
+# stainlex spec sync: for a repository that holds a copy of an OpenAPI spec which is published at a URL.
 #
-# UNCONFIRMED: whether a pull request or branch pushed with the default `GITHUB_TOKEN` starts other
-# workflows (a preview build), and whether the repository lets Actions create pull requests. If not,
-# pass a personal access token or app token as `github_token` and in the checkout step.
+# Every hour it fetches the URL. When the text differs from the copy, it commits the change to the branch
+# `stainlex/spec-sync` and opens one pull request into `main`, or adds a commit to the one that is open. When nothing
+# changed it does nothing. It never reopens a pull request that you closed.
 #
-# UNCONFIRMED, none of this is a pinned read of GitHub's docs: the `schedule` and `cron` keys, the
-# `permissions` names, the `actions/checkout` version, and the `<owner>/<repository>/sync@<ref>`
-# form of `uses:`. Replace `<owner>/<repository>` and `<ref>` with where you publish the action.
+# Copy this file to `.github/workflows/stainlex-spec-sync.yml`. Before you use it:
+# 1. Put the URL of your spec in `spec_url`, and the path of the copy in `oas_path`.
+# 2. Allow GitHub Actions to create pull requests, in the repository's settings under Actions.
+# 3. A pull request opened with `GITHUB_TOKEN` starts no other workflow, so it gets no preview. If you want one, pass a
+#    personal access token or the token of a GitHub App, as `token` in the checkout step and as `github_token` below.
 name: stainlex spec sync
 
 on:
@@ -32,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: <owner>/<repository>/sync@<ref>
+      - uses: stainlexhq/stainlex/sync@{{action-tag}}
         with:
           spec_url: https://example.com/openapi.yml
           oas_path: openapi.yml

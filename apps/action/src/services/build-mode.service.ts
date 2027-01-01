@@ -25,6 +25,7 @@ import {
   gitlabBuildModeInputs,
   gitlabBuildUnusedInputReasons,
   mainProjectBranch,
+  pushConfigBranchUnusedReason,
 } from '../constants/build-mode.constant.js';
 import {
   gitlabCommitMessageVariable,
@@ -53,8 +54,9 @@ const generatedCommitTrailerKeys = [generatorTrailerKey, specHashTrailerKey, con
  * A `branch` input other than `main` (the upstream build's own default, "Stainless branch to create
  * the build on") runs `stainlex build --integrate --config-branch <branch>` instead: the build lands
  * on `codegen/<B>` → `integrated/<B>` → `<B>` (F37, F40) and, as the CLI flag does, pushes nothing,
- * because a config branch build neither pushes nor resumes (569-W). Reading `branch` as the config
- * branch is stainlex's own, UNCONFIRMED.
+ * because a config branch build neither pushes nor resumes (569-W, D123). `push_config_branch: true`
+ * asks for the push of that config branch's own branches, so a `merge` on another runner finds them.
+ * Reading `branch` as the config branch is stainlex's own, UNCONFIRMED.
  *
  * @remarks
  * Each generated commit carries the message computed from the SDK-model diff between the checkout's
@@ -310,13 +312,12 @@ export class BuildModeService implements IActionModeRunner {
    * The request the build and its diff share: `build --integrate --push` from the checkout.
    *
    * @param inputs - the action's inputs; `config_path`, `oas_path`, `fail_on` and `branch` are
-   *   read.
+   *   read, and `push_config_branch` on a config branch.
    * @returns the request, with no review host and no commit messages yet: on a config branch,
-   *   `build --integrate --config-branch <branch>`, which does not push.
+   *   `build --integrate --config-branch <branch>`, which pushes that branch only when asked.
    */
   private createRequest(inputs: IActionInputs): IBuildRequest {
-    const branch = inputs.values.get('branch') ?? mainProjectBranch;
-    const isConfigBranch = branch !== mainProjectBranch;
+    const configBranch = this.findConfigBranch(inputs);
     return {
       startDirectory: this.parts.startDirectory,
       configOverride: inputs.values.get('config_path') ?? null,
@@ -326,10 +327,18 @@ export class BuildModeService implements IActionModeRunner {
       failOn: inputs.failOn,
       isTestStepSkipped: false,
       isIntegrating: true,
-      isPushing: !isConfigBranch,
+      isPushing: configBranch === null,
       isResuming: false,
-      ...(isConfigBranch ? { configBranch: branch } : {}),
+      ...(configBranch === null
+        ? {}
+        : { configBranch, isPushingConfigBranch: inputs.pushConfigBranch }),
     };
+  }
+
+  /** The config branch the `branch` input names, or `null` on `mainProjectBranch`. */
+  private findConfigBranch(inputs: IActionInputs): string | null {
+    const branch = inputs.values.get('branch') ?? mainProjectBranch;
+    return branch === mainProjectBranch ? null : branch;
   }
 
   /**
@@ -365,8 +374,14 @@ export class BuildModeService implements IActionModeRunner {
     return this.parts.actionInputService.toUnusedInputNotes(
       inputs,
       ActionMode.build,
-      isGitlab ? gitlabBuildModeInputs : buildModeInputs,
-      isGitlab ? gitlabBuildUnusedInputReasons : undefined,
+      [
+        ...(isGitlab ? gitlabBuildModeInputs : buildModeInputs),
+        ...(this.findConfigBranch(inputs) === null ? [] : ['push_config_branch']),
+      ],
+      new Map([
+        ...(isGitlab ? gitlabBuildUnusedInputReasons : []),
+        ['push_config_branch', pushConfigBranchUnusedReason],
+      ]),
     );
   }
 

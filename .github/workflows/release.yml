@@ -32,6 +32,9 @@ name: Release
 # - `image` builds the monitor image and the status page image (F50) from that tarball, one run of the job for each. It
 #   smoke-tests and scans the image, then pushes it to GHCR with an SBOM and provenance and signs its digest with keyless
 #   cosign. A dry run builds and checks, and pushes nothing.
+# - `action` publishes the GitHub Action from the `dist/` that `build` built, once `npm` has succeeded, so it waits for the
+#   same approval: the branch `action-dist`, the tag `action-v<version>` and the moving tag `action-v<major>`
+#   (`tools/release/publish-action.sh`). A dry run asks the repository whether it would take the push, and pushes nothing;
 # - `github-release` attaches the tarball and `SHA256SUMS` to release-please's draft Release and publishes it last,
 #   once `npm` and `image` have succeeded. A dry run uploads nothing and leaves the draft.
 #
@@ -167,6 +170,15 @@ jobs:
             apps/cli/release/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
+      # `pnpm build` above built the action too. It is its own artefact: only the `action` job downloads it. The action
+      # holds folders whose name starts with a dot, which an artefact leaves out unless it is told to keep them.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: action-dist
+          path: apps/action/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
   # Publishes the `build` job's tarball to npm with provenance (R5), through `tools/release/publish-cli-npm.sh`.
   # It runs in the protected `npm-first-publish` Environment (R-19), which has a required reviewer, so a run
@@ -220,6 +232,47 @@ jobs:
             publish_flags+=(--dry-run)
           fi
           bash tools/release/publish-cli-npm.sh "${RUNNER_TEMP}/cli-tarball/stainlex-cli-${VERSION}.tgz" "${publish_flags[@]}"
+
+  # Publishes the GitHub Action (F40): every generated workflow names `stainlexhq/stainlex/<mode>@action-v<version>`, the
+  # version of the CLI it was written with. It waits for `npm`, and so for the owner's approval of that job, and no
+  # write token exists while anything is installed or built: this job installs and builds nothing. The tags start with
+  # `action-v`, never `v`, so they start no release. A push with the job's own token starts no workflow either.
+  # The token reaches git through the environment of the one step that pushes, so no checkout keeps it.
+  action:
+    name: Publish the GitHub Action
+    needs: [version, build, npm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # For the script and the commit it names; nothing is installed or built from the checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: action-dist
+          path: ${{ runner.temp }}/action-dist
+      # A tag push has no `dry-run` input, so it is a real publish. A rehearsal is always a dry run.
+      - name: Publish the action
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          DRY_RUN: ${{ inputs.dry-run }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          credentials="$(printf 'x-access-token:%s' "${GITHUB_TOKEN}" | base64 --wrap=0)"
+          echo "::add-mask::${credentials}"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.${GITHUB_SERVER_URL}/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${credentials}"
+          publish_flags=()
+          if [[ "${DRY_RUN}" == 'true' ]]; then
+            publish_flags+=(--dry-run)
+          fi
+          bash tools/release/publish-action.sh "${RUNNER_TEMP}/action-dist" "${VERSION}" "${publish_flags[@]}"
 
   # Builds an image from the `build` job's tarball, checks it, then pushes it to GHCR with an SBOM and build provenance and
   # signs it with a keyless cosign signature (R4, R5, R-10). The matrix has one line for each image: the monitor's, for

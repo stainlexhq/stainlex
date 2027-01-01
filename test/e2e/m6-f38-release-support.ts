@@ -17,6 +17,8 @@ import {
 import { YamlSourceService } from '@stainlex/source-positions';
 import {
   BreakingClassifierService,
+  GoCompatibilityRules,
+  PythonCompatibilityRules,
   SurfaceDiffService,
   TypeScriptCompatibilityRules,
 } from '@stainlex/surface';
@@ -47,6 +49,7 @@ import {
 } from '../../packages/release/src/services/spawn-process-runner.spec-support.js';
 import { VersionRulesService } from '../../packages/release/src/services/version-rules.service.js';
 import type { IScriptedGithubApi } from '../support/interfaces/i-scripted-github-api.js';
+import type { IF38Language } from './interfaces/i-f38-language.js';
 import type { IF38MergedRelease } from './interfaces/i-f38-merged-release.js';
 import type { IF38ReleaseServices } from './interfaces/i-f38-release-services.js';
 import type { IF38SdkHistory } from './interfaces/i-f38-sdk-history.js';
@@ -60,8 +63,11 @@ const releaseFiles: readonly string[] = ['.git', 'CHANGELOG.md', '.release-pleas
 /**
  * The release configuration: the observed release-please shape (F38; release workflow observed §2),
  * `bump-minor-pre-major` on and `bump-patch-for-minor-pre-major` off.
+ *
+ * @param language - the SDK's language, whose release type and version files it names.
+ * @returns the configuration.
  */
-export const releaseConfig: IReleaseConfig = {
+const toReleaseConfig = (language: IF38Language): IReleaseConfig => ({
   schema: 'https://example.invalid/schema.json',
   includeVInTag: true,
   includeComponentInTag: false,
@@ -72,10 +78,10 @@ export const releaseConfig: IReleaseConfig = {
   pullRequestHeader: 'Automated Release PR',
   pullRequestTitlePattern: `release: ${titleVersionPlaceholder}`,
   changelogSections: observedChangelogSections,
-  releaseType: 'node',
-  extraFiles: [],
+  releaseType: language.releaseType,
+  extraFiles: language.extraFiles,
   format: defaultReleaseFileFormat,
-};
+});
 
 /**
  * Runs one git command under a fixed identity and none of the caller's `GIT_` variables.
@@ -108,13 +114,15 @@ export function git(cwd: string, args: readonly string[]): string {
  *
  * @param root - a fresh directory for the remote and the clone.
  * @param version - the released version.
- * @param tree - an SDK's files to commit with the release, or `null` for none.
+ * @param language - the SDK's language.
+ * @param tree - the SDK's files, whose version files are set to `version`.
  * @returns the history.
  */
 export function createSdkHistory(
   root: string,
   version: string,
-  tree: string | null,
+  language: IF38Language,
+  tree: string,
 ): IF38SdkHistory {
   const remotePath = join(root, 'remote.git');
   const clonePath = join(root, 'clone');
@@ -123,9 +131,7 @@ export function createSdkHistory(
   mkdirSync(clonePath, { recursive: true });
   git(remotePath, ['init', '--quiet', '--bare', '--initial-branch=main']);
   git(clonePath, ['init', '--quiet', '--initial-branch=main']);
-  if (tree !== null) {
-    cpSync(tree, clonePath, { recursive: true });
-  }
+  copySdk(tree, { clonePath, version, language });
   writeFileSync(join(clonePath, '.release-please-manifest.json'), `{\n  ".": "${version}"\n}\n`);
   writeFileSync(
     join(clonePath, 'CHANGELOG.md'),
@@ -137,7 +143,7 @@ export function createSdkHistory(
   git(clonePath, ['remote', 'add', 'origin', remotePath]);
   git(clonePath, ['checkout', '--quiet', '-b', 'next']);
   git(clonePath, ['push', '--quiet', 'origin', 'main', 'next', `v${version}`]);
-  return { clonePath, remotePath, version };
+  return { clonePath, remotePath, version, language };
 }
 
 /**
@@ -160,7 +166,7 @@ export function commitOnNext(
     readdirSync(clonePath)
       .filter((entry) => !releaseFiles.includes(entry))
       .forEach((entry) => rmSync(join(clonePath, entry), { recursive: true, force: true }));
-    cpSync(tree, clonePath, { recursive: true });
+    copySdk(tree, history);
   }
   git(clonePath, ['add', '--all']);
   git(clonePath, ['commit', '--quiet', '--allow-empty', '-m', message]);
@@ -207,7 +213,11 @@ export function createReleaseServices(api: IScriptedGithubApi, clock: IClock): I
     commits: new ConventionalCommitService(new GitCommitReaderService(runner, gitExecutable)),
     breaks: new ReleaseBreakDetectionService(
       new GitRepositoryService(runner, gitExecutable),
-      new BreakingClassifierService(new SurfaceDiffService(), [new TypeScriptCompatibilityRules()]),
+      new BreakingClassifierService(new SurfaceDiffService(), [
+        new TypeScriptCompatibilityRules(),
+        new PythonCompatibilityRules(),
+        new GoCompatibilityRules(),
+      ]),
       new DiagnosticSuppressionService(diagnosticCatalogue),
     ),
     manifests,
@@ -228,10 +238,15 @@ export async function readReleaseSource(
   services: IF38ReleaseServices,
   overrides: Partial<IReleasePullRequestSource> = {},
 ): Promise<IReleasePullRequestSource> {
-  const { clonePath, version } = history;
+  const { clonePath, version, language } = history;
+  const config = toReleaseConfig(language);
+  const versionFiles = Object.keys(language.versionFiles).map((path) => ({
+    path,
+    content: `${git(clonePath, ['show', `next:${path}`])}\n`,
+  }));
   const manifestText = git(clonePath, ['show', 'main:.release-please-manifest.json']);
   return {
-    config: releaseConfig,
+    config,
     manifest: services.manifests.read(`${manifestText}\n`, '.release-please-manifest.json'),
     sourceCommit: git(clonePath, ['rev-parse', 'next']),
     commits: await services.commits.listCommitsSince(clonePath, 'next', `v${version}`),
@@ -241,8 +256,8 @@ export async function readReleaseSource(
     reviewers: [],
     repositoryUrl,
     changelog: `${git(clonePath, ['show', 'main:CHANGELOG.md'])}\n`,
-    extraFiles: [],
-    implicitFiles: [],
+    extraFiles: versionFiles.filter(({ path }) => config.extraFiles.includes(path)),
+    implicitFiles: versionFiles.filter(({ path }) => !config.extraFiles.includes(path)),
     ...overrides,
   };
 }
@@ -331,7 +346,7 @@ export function publishMergedRelease(
       headCommit: null,
       createdAt: null,
     },
-    config: releaseConfig,
+    config: toReleaseConfig(history.language),
     repositoryPath: history.clonePath,
     remote: 'origin',
     releaseCommit: merged.commit,
@@ -361,6 +376,34 @@ export function toConventionalMessage(commit: IChangelogCommit): string {
  */
 export const readPlannedFile = (plan: IReleasePullRequestPlan | null, path: string): string =>
   plan?.files.find((file) => file.path === path)?.content ?? '';
+
+/**
+ * Reads the version each of the SDK's own version files holds at a revision.
+ *
+ * @param history - the SDK repository.
+ * @param revision - the branch, tag or commit.
+ * @returns the version by file path.
+ */
+export const readSdkVersions = (
+  { clonePath, language }: IF38SdkHistory,
+  revision: string,
+): Record<string, string | undefined> =>
+  Object.fromEntries(
+    Object.entries(language.versionFiles).map(([path, pattern]) => [
+      path,
+      pattern.exec(git(clonePath, ['show', `${revision}:${path}`]))?.[0],
+    ]),
+  );
+
+/** Copies an SDK's files into the clone and sets its version files to the released version. */
+function copySdk(tree: string, history: Omit<IF38SdkHistory, 'remotePath'>): void {
+  const { clonePath, version, language } = history;
+  cpSync(tree, clonePath, { recursive: true });
+  for (const [path, pattern] of Object.entries(language.versionFiles)) {
+    const file = join(clonePath, path);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(pattern, version));
+  }
+}
 
 /** Writes files below a root. */
 function writeFiles(root: string, files: readonly IOutputFile[]): void {

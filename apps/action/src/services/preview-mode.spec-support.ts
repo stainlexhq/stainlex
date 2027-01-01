@@ -120,11 +120,13 @@ export function createRecordingPacker(): RecordingPacker {
  *
  * @param core - the pipeline stub.
  * @param packer - the packer stub.
+ * @param knownRefs - the full refs the checkout has.
  * @returns the mode.
  */
 export function createStubbedPreviewMode(
   core: StubCore,
   packer: RecordingPacker,
+  knownRefs: readonly string[] = ['refs/heads/main'],
 ): PreviewModeService {
   const { diagnosticJsonService } = createDiagnosticsModule();
   const diffReportService = new DiffReportService(diagnosticJsonService);
@@ -138,6 +140,10 @@ export function createStubbedPreviewMode(
     ),
     artefactPackService: packer,
     actionInputService: new ActionInputService(),
+    gitBranchService: {
+      findTip: (_repositoryPath, ref) =>
+        Promise.resolve(knownRefs.includes(ref) ? 'a'.repeat(40) : null),
+    },
     gitlabPreviewNoteService: new GitlabPreviewNoteService(
       new PreviewCommentRendererService(new CommitMessageBlockService()),
     ),

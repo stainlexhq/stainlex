@@ -74,6 +74,15 @@ describe('ActionInputService', () => {
     );
   });
 
+  it('reads push_config_branch as false when unset, and refuses a value that is not a boolean', () => {
+    expect(service.readInputs({}).pushConfigBranch).toBe(false);
+    expect(service.readInputs({ INPUT_PUSH_CONFIG_BRANCH: 'true' }).pushConfigBranch).toBe(true);
+    expect(service.readInputs({ INPUT_PUSH_CONFIG_BRANCH: 'false' }).pushConfigBranch).toBe(false);
+    expect(() => service.readInputs({ INPUT_PUSH_CONFIG_BRANCH: 'force' })).toThrow(
+      ActionInputInvalidException,
+    );
+  });
+
   it('reads make_comment as true when unset, and refuses a value that is not a boolean', () => {
     expect(service.readInputs({}).makeComment).toBe(true);
     expect(service.readInputs({ INPUT_MAKE_COMMENT: 'true' }).makeComment).toBe(true);

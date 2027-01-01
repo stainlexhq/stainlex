@@ -42,6 +42,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   commitMessageNotComputedFix,
   eventPathVariable,
+  pushConfigBranchUnusedReason,
 } from '../constants/build-mode.constant.js';
 import { gitlabCommitMessageVariable } from '../constants/gitlab-ci.constant.js';
 import { BuildBaseMissingException } from '../exceptions/build-base-missing.exception.js';
@@ -225,6 +226,7 @@ function createInputs(values: Record<string, string> = {}): IActionInputs {
     guessConfig: false,
     multipleCommitMessages: null,
     makeComment: true,
+    pushConfigBranch: false,
     ignoredInputs: [],
   };
 }
@@ -377,9 +379,41 @@ describe('BuildModeService', () => {
         isPushing: false,
         isResuming: false,
         configBranch: 'preview/feature-x',
+        isPushingConfigBranch: false,
       }),
     ]);
     expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('asks for the push of the config branch only when push_config_branch is true, and raises no Note for it', async () => {
+    const outcome = await service.run(
+      {
+        ...createInputs({ branch: 'preview/feature-x', push_config_branch: 'true' }),
+        pushConfigBranch: true,
+      },
+      {},
+    );
+
+    expect(core.requests).toEqual([
+      expect.objectContaining({
+        isPushing: false,
+        configBranch: 'preview/feature-x',
+        isPushingConfigBranch: true,
+      }),
+    ]);
+    expect(outcome.diagnostics).toEqual([]);
+  });
+
+  it('notes push_config_branch on branch main, where it has no effect', async () => {
+    const outcome = await service.run(
+      { ...createInputs({ push_config_branch: 'true' }), pushConfigBranch: true },
+      {},
+    );
+
+    expect(core.requests[0]).not.toHaveProperty('isPushingConfigBranch');
+    expect(outcome.diagnostics.map(({ code, message }) => [code, message])).toEqual([
+      ['Action/InputNotUsed', pushConfigBranchUnusedReason],
+    ]);
   });
 
   it('builds branch main, the upstream default, onto the integrated branch with --push and no config branch', async () => {

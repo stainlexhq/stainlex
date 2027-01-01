@@ -20,6 +20,8 @@ export interface IActionInputs {
    * `true` when unset (a stainlex choice, UNCONFIRMED: the upstream action documents no default).
    */
   makeComment: boolean;
+  /** `push_config_branch`: whether `build` pushes the config branch it built; `false` when unset (D123). */
+  pushConfigBranch: boolean;
   /** The hosted-service inputs that were set, each ignored with a Note, in declaration order. */
   ignoredInputs: readonly string[];
 }

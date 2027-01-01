@@ -27,12 +27,19 @@
 //   ceiling and the order it runs in). `contents: write` lets the pipeline push when the SDK
 //   branches live in this repository; pushing to a separate SDK repository needs a token with
 //   access to it (UNCONFIRMED).
+// - `stainlex-spec-sync.yml` runs `sync` every hour (task 592): the committed template, with the action's tag.
 // - Both the comment and the push workflow pass `preview_comment_author` from one entry, so the login
 //   that writes the comment and the login push mode trusts can only be changed together. It is
 //   rendered explicitly, though it equals the input's default, so a user who swaps the token sees it.
 // - The preview and push jobs install the check toolchain (`check-toolchain.mjs`, M6 task 596) before
 //   the action step, because their modes run the TypeScript lint and test steps and a runner has no
 //   `node_modules` beside the action. The comment job runs no check, so it installs nothing.
+// - The same two jobs set up uv, Python and Go, with the release workflow's own steps: a Python or Go SDK
+//   cannot be built, checked or packed without them, and an image may hold none of them or another version.
+// - The preview checks out no SDK repository, so it needs no secret and works for a fork: what it packs,
+//   the Go module included, goes into the CI artefact. The push job does check the SDK repository out, at
+//   the target's output path, because `push` commits onto its branches. The file shows the step once,
+//   for one SDK; a token of the user's own is needed, since `GITHUB_TOKEN` reaches one repository only.
 //
 // The event payload fields the action reads, and the two REST operations named above, are from the
 // pinned REST description (`github/rest-api-description` at `e4d3628f`). Everything below about how
@@ -51,6 +58,8 @@
 // `stainlex preview`, which also starts the comment workflow: harmless, because the document is
 // untrusted either way and `comment`'s validation is the only gate.
 
+import { readFileSync } from 'node:fs';
+
 import { honouredActionInputs } from '../src/constants/action-inputs.constant.ts';
 import { sdkRepoConcurrencyGroupPrefix } from '../src/constants/build-mode.constant.ts';
 import { previewCommentAuthor } from '../src/constants/comment-mode.constant.ts';
@@ -68,13 +77,31 @@ import {
   previewWorkflowPath,
 } from '../src/constants/preview-workflow.constant.ts';
 import { pushWorkflowName, pushWorkflowPath } from '../src/constants/push-workflow.constant.ts';
+import { syncWorkflowPath } from '../src/constants/sync-mode.constant.ts';
 import { renderToolchainInstallStep } from './check-toolchain.mjs';
+import { fillActionTag, renderActionReference } from './published-action.mjs';
+import { languageToolchainSteps } from './render-release-workflow.mjs';
+
+/** The spec sync workflow, a committed template. */
+const syncWorkflowTemplate = fillActionTag(
+  readFileSync(new URL('../templates/sync-workflow.yml', import.meta.url), 'utf8'),
+);
 
 /** Where the comment job downloads the document: a fresh directory outside the workspace. */
 const downloadDirectory = `\${{ runner.temp }}/${previewCommentArtefactName}`;
 
 /** The workflow's token, which the comment job passes to the download and the comment action. */
 const workflowToken = `\${{ secrets.GITHUB_TOKEN }}`;
+
+/** The user's own token, which reads and pushes the SDK repositories. The name is a stainlex choice. */
+const sdkToken = `\${{ secrets.STAINLEX_SDK_TOKEN }}`;
+
+/** The SDK repository a user names in the push workflow, and where it is checked out. */
+const exampleSdk = { repository: 'your-org/your-sdk', path: 'out/typescript' };
+
+/** What both headers say about the steps of `languageToolchainSteps`. */
+const languageStepsComment =
+  '# The uv, Python and Go steps serve Python and Go SDKs: delete those of a language you do not build.';
 
 /**
  * The `preview_comment_author` entry, the one value both the comment workflow (which writes the
@@ -84,9 +111,6 @@ const workflowToken = `\${{ secrets.GITHUB_TOKEN }}`;
  * @type {[string, string]}
  */
 const previewCommentAuthorInput = ['preview_comment_author', previewCommentAuthor];
-
-/** Where a copied workflow names the published action. */
-const actionReference = (mode) => `<owner>/<repository>/${mode}@<ref>`;
 
 /** The comment job's probe step, whose output gates the download and the comment. */
 const probeStepId = 'probe';
@@ -147,13 +171,12 @@ function renderPreviewWorkflow(header, toolchainSpecifiers) {
   const uploadCondition = `\${{ !cancelled() }}`;
   return [
     header,
-    '# Fork-safe preview, part 1 of 2: builds the preview with a read-only token and no secrets, and',
-    `# uploads the comment document for "${previewCommentWorkflowName}" to post. Copy both files into`,
-    '# `.github/workflows/` and replace `<owner>/<repository>` and `<ref>` with where you publish the',
-    "# action. UNCONFIRMED, not a pinned read of GitHub's docs: the `permissions` keys, that a run",
-    "# from a fork gets a read-only token and no secrets, and the actions' versions and inputs.",
-    "# The install step puts the check toolchain in the runner's temporary directory. UNCONFIRMED: that",
-    '# the image has npm and reaches the npm registry, and `$RUNNER_TEMP` and `$GITHUB_ENV`.',
+    '# stainlex preview, part 1 of 2: shows what a pull request does to your SDKs. It builds them from the base and from',
+    '# the pull request, compares the two and packs the new ones, so that everybody can try them.',
+    '#',
+    '# Copy this file and `stainlex-preview-comment.yml` to `.github/workflows/`. Nothing in them has to be changed.',
+    '# This part has a read-only token and no secrets, so it is safe on pull requests from forks. Part 2 posts the result.',
+    languageStepsComment,
     `name: ${JSON.stringify(previewWorkflowName)}`,
     'on:',
     '  pull_request:',
@@ -168,8 +191,9 @@ function renderPreviewWorkflow(header, toolchainSpecifiers) {
       ['fetch-depth', '0'],
       ['persist-credentials', false],
     ]),
+    ...languageToolchainSteps,
     ...renderToolchainInstallStep(toolchainSpecifiers),
-    ...renderStep(actionReference('preview'), [['output_dir', defaultPreviewDirectoryName]]),
+    ...renderStep(renderActionReference('preview'), [['output_dir', defaultPreviewDirectoryName]]),
     ...renderStep(
       'actions/upload-artifact@v4',
       [
@@ -201,14 +225,12 @@ function renderPreviewWorkflow(header, toolchainSpecifiers) {
 function renderCommentWorkflow(header) {
   return [
     header,
-    '# Fork-safe preview, part 2 of 2: after the preview completes, downloads its comment document and',
-    "# posts it. It never checks out or runs the pull request's code: the comment action validates the",
-    '# document against its schema and a size cap before anything is posted. A preview that uploaded',
-    '# no document (`make_comment: false`) skips the download and the comment. UNCONFIRMED, not a',
-    "# pinned read of GitHub's docs: the `workflow_run` trigger running from the default branch with a",
-    "# token that can write, the `permissions` keys, and the actions' versions and inputs.",
-    "# `preview_comment_author` must match the push workflow's: change both if `github_token` is not",
-    '# the workflow token (that `GITHUB_TOKEN` comments as github-actions[bot] is UNCONFIRMED).',
+    '# stainlex preview, part 2 of 2: posts the result of part 1 as one comment on the pull request, and updates that',
+    '# comment on every push. It never checks out or runs code of the pull request.',
+    '#',
+    '# Copy it to `.github/workflows/` on your default branch: GitHub runs this part from there.',
+    '# Do you pass another token as `github_token`? Then set `preview_comment_author` to the login it writes as, here and',
+    '# in `stainlex-push.yml`.',
     `name: ${JSON.stringify(previewCommentWorkflowName)}`,
     'on:',
     '  workflow_run:',
@@ -234,7 +256,7 @@ function renderCommentWorkflow(header) {
       uploadedCondition,
     ),
     ...renderStep(
-      actionReference('comment'),
+      renderActionReference('comment'),
       [
         ['output_dir', downloadDirectory],
         ['github_token', workflowToken],
@@ -254,19 +276,22 @@ function renderCommentWorkflow(header) {
  * @returns {string} the file's text, LF-terminated
  */
 function renderPushWorkflow(header, toolchainSpecifiers) {
-  const group = `${sdkRepoConcurrencyGroupPrefix}/<sdk-owner>/<sdk-repository>/\${{ github.ref_name }}`;
+  const group = `${sdkRepoConcurrencyGroupPrefix}/${exampleSdk.repository}/\${{ github.ref_name }}`;
   return [
     header,
-    '# Push: on a push to the base branch, merges a previewed pull request with the commit messages',
-    '# edited in its preview comment, or builds any other push. It is the only workflow that runs on',
-    '# that push: do not also run `build` on it. Replace `<sdk-owner>/<sdk-repository>` with the SDK',
-    '# repository the build pushes to, and `main` if your base branch differs. `queue: max` is meant',
-    '# to keep every push waiting its turn; without it a newer push cancels a pending one. UNCONFIRMED,',
-    "# not a pinned read of GitHub's docs: the `push.branches` filter, `concurrency` and `queue`, the",
-    "# `permissions` keys, and the actions' versions and inputs. `preview_comment_author` must match",
-    "# the comment workflow's: change both if `github_token` is not the workflow token.",
-    "# The install step puts the check toolchain in the runner's temporary directory. UNCONFIRMED: that",
-    '# the image has npm and reaches the npm registry, and `$RUNNER_TEMP` and `$GITHUB_ENV`.',
+    '# stainlex push: on every push to `main`, builds your SDKs and commits them to their repositories, on the branches',
+    '# `generated` and `next`. After the merge of a pull request with a preview, it uses the commit messages as you edited',
+    '# them in the preview comment.',
+    '#',
+    '# Copy this file to `.github/workflows/`. Before you use it:',
+    `# 1. Put the repository of your SDK in place of \`${exampleSdk.repository}\`, in \`group\` and in the second checkout.`,
+    "# 2. Set `path` of that checkout to the target's `output_path`, as seen from the root of this repository, and add it to",
+    '#    `.gitignore`. Do you have several SDKs? Repeat the checkout for each.',
+    '# 3. Store a token as the secret `STAINLEX_SDK_TOKEN`: a GitHub App or personal access token that may write the',
+    '#    contents of the SDK repositories (`contents: write`), and nothing else.',
+    '# 4. Is your base branch not `main`? Change `branches`.',
+    '# Do not run the `build` action on the same push: this workflow builds already.',
+    languageStepsComment,
     `name: ${JSON.stringify(pushWorkflowName)}`,
     'on:',
     '  push:',
@@ -283,8 +308,15 @@ function renderPushWorkflow(header, toolchainSpecifiers) {
     '    runs-on: ubuntu-latest',
     '    steps:',
     ...renderStep('actions/checkout@v4', [['fetch-depth', '2']]),
+    ...renderStep('actions/checkout@v4', [
+      ['repository', exampleSdk.repository],
+      ['path', exampleSdk.path],
+      ['fetch-depth', '0'],
+      ['token', sdkToken],
+    ]),
+    ...languageToolchainSteps,
     ...renderToolchainInstallStep(toolchainSpecifiers),
-    ...renderStep(actionReference('push'), [
+    ...renderStep(renderActionReference('push'), [
       ['github_token', workflowToken],
       previewCommentAuthorInput,
     ]),
@@ -304,5 +336,6 @@ export function renderWorkflows(header, toolchainSpecifiers) {
     [previewWorkflowPath, renderPreviewWorkflow(header, toolchainSpecifiers)],
     [previewCommentWorkflowPath, renderCommentWorkflow(header)],
     [pushWorkflowPath, renderPushWorkflow(header, toolchainSpecifiers)],
+    [syncWorkflowPath, `${header}\n${syncWorkflowTemplate}`],
   ];
 }

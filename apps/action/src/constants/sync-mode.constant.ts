@@ -4,6 +4,9 @@
  */
 export const specSyncBranch = 'stainlex/spec-sync';
 
+/** Where, under `dist/`, the generator writes the spec sync workflow. */
+export const syncWorkflowPath = 'workflows/stainlex-spec-sync.yml';
+
 /** The commit message and pull request title of a spec update. Stainlex's own wording, UNCONFIRMED. */
 export const specSyncTitle = 'chore: update the OpenAPI spec';
 
