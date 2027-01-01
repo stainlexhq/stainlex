@@ -1,0 +1,61 @@
+whatHappened: >-
+  `extra-files` in your `release-please-config.json` lists a file in which stainlex finds no version to
+  replace. The release goes on, and the file keeps the old version number.
+causes:
+  - >-
+    The file has no marker. stainlex does not search for version numbers by itself: it changes only a line
+    that contains `x-release-please-version`, or the lines between `x-release-please-start-version` and
+    `x-release-please-end`.
+  - >-
+    The markers were there, and somebody removed them, for example in a new README.
+  - >-
+    The file has only a marker of another kind, such as `x-release-please-major` or `x-release-please-date`.
+    stainlex does not act on these.
+  - >-
+    The entry has `type: json`, and the file has no `version` at the top level, or a value without a number
+    such as `1.2.3`.
+  - >-
+    The entry has `type: toml`, and there is no fixed version in the `[project]` table, for example because
+    the file says `dynamic = ["version"]`.
+example:
+  broken:
+    command: 'uses: <owner>/<repository>/release@<ref>'
+    files:
+      release-please-config.json: |
+        {
+          "packages": { ".": {} },
+          "release-type": "node",
+          "versioning": "prerelease",
+          "extra-files": ["README.md"]
+        }
+      README.md: |
+        # Pet Store
+
+        npm install pet-store@1.5.0
+  message: >-
+    'README.md' is listed in extra-files but has no 'version' marker line or 'version' block, so its version
+    is left unchanged, as release-please does.
+  fixed:
+    files:
+      README.md: |
+        # Pet Store
+
+        <!-- x-release-please-start-version -->
+
+        npm install pet-store@1.5.0
+
+        <!-- x-release-please-end -->
+  provenBy: packages/release/src/services/extra-files-updater.service.spec.ts
+ignoring: >-
+  Only when the file needs no new version. Then it is better to remove it from `extra-files`. It is a
+  warning, and the pull request for the release is opened all the same, so it is easy to miss. The result is
+  a README that tells people to install an old version, or a program that reports the wrong version number.
+  Put the markers in the file, on the branch that the release is made from, such as `next`. When stainlex
+  next updates the pull request, it finds them.
+related:
+  Release/ExtraFileMissing: >-
+    The file in the list does not exist. That is an error, and no pull request for the release is opened.
+  Release/ExtraFileNotListed: >-
+    The opposite: a file was handed over for the release, and `extra-files` does not list it.
+  Release/ComputedVersionMarkerMissing: >-
+    Another marker, in the text of the pull request for the release and not in a file.

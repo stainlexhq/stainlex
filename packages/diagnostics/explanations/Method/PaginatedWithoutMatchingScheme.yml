@@ -1,0 +1,142 @@
+whatHappened: >-
+  A method in your config says `paginated: true`, but none of the schemes under `pagination` describes
+  that endpoint. The method is still built, and returns a single response instead of pages.
+causes:
+  - >-
+    The scheme names another query parameter than the endpoint has, for example `cursor` where the API
+    takes `page_token`. The names have to be the same, and so has the place, such as the query.
+  - >-
+    The scheme names another response field, for example `data` for the list of items where the API
+    returns `items`. The field must be an array and stand at the same depth.
+  - >-
+    A name is right but the type is not, for example `type: integer` in the scheme and a string in the
+    OpenAPI file.
+  - >-
+    The response has no schema in the OpenAPI file, so there is nothing to compare.
+  - >-
+    The config has no `pagination` at all. The message then says so.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        pagination:
+          - name: token_page
+            type: cursor
+            request:
+              cursor:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_param
+            response:
+              items:
+                type: array
+                items: {}
+                x-stainless-pagination-property:
+                  purpose: items
+              next_page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_field
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list:
+                endpoint: get /pets
+                paginated: true
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - { name: page_token, in: query, schema: { type: string } }
+              responses:
+                '200':
+                  description: One page of pets.
+                  content:
+                    application/json:
+                      schema:
+                        type: object
+                        required: [items]
+                        properties:
+                          items:
+                            type: array
+                            items: { $ref: '#/components/schemas/Pet' }
+                          next_page_token: { type: string }
+        components:
+          schemas:
+            Pet:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+  message: >-
+    This method is marked paginated, but no pagination scheme fits it, so it is not paginated.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        pagination:
+          - name: token_page
+            type: cursor
+            request:
+              page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_param
+            response:
+              items:
+                type: array
+                items: {}
+                x-stainless-pagination-property:
+                  purpose: items
+              next_page_token:
+                type: string
+                x-stainless-pagination-property:
+                  purpose: next_cursor_field
+        readme:
+          example_requests:
+            default: { type: request, endpoint: get /pets, params: {} }
+            headline: { type: request, endpoint: get /pets, params: {} }
+            pagination: { type: request, endpoint: get /pets, params: {} }
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list:
+                endpoint: get /pets
+                paginated: true
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Only when one response is enough for this method. Then it is better to write `paginated: false`, which
+  says the same and stops the warning. If the API does return pages, correct the scheme before you
+  release: without it, your users have to ask for each next page themselves, and turning paging on later
+  changes what the method returns.
+related:
+  Method/ExpectedMatchPaginationScheme: >-
+    The method asks for one scheme by name, as in `paginated: token_page`, and that one does not fit.
+  Method/MatchedMultiplePages: >-
+    The opposite: several schemes fit, and the first in the config is used.
+  Pagination/NotConfigured: >-
+    There is no `pagination` in the config, and a method is only named like a list. Nothing asks for pages.
+  Readme/MissingPaginationSnippet: >-
+    You may see this next, once a scheme fits. That is why the corrected example also has a README example.

@@ -1,0 +1,87 @@
+whatHappened: >-
+  A code example in the README of your TypeScript SDK does not compile. `stainlex build` runs the TypeScript
+  compiler on every example, so that your users do not copy code that does not work.
+causes:
+  - >-
+    A value under `readme.example_requests` has the wrong type. In the example below `limit` is an integer in
+    the OpenAPI file, and the config gives it the text `ten`.
+  - >-
+    The value was right, but the type of the parameter has changed in the OpenAPI file since then.
+  - >-
+    Your values are right, and the SDK or the example around them is not. Then stainlex made a mistake: please
+    report it, with the message.
+example:
+  broken:
+    command: stainlex build
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pets
+              params:
+                limit: ten
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              parameters:
+                - { name: limit, in: query, schema: { type: integer } }
+              responses:
+                '204': { description: No pets. }
+      .stainlex/workspace.json: |
+        { "targets": { "typescript": { "output_path": "../sdk" } } }
+  message: >-
+    README block … does not type-check: README.md:… Type 'string' is not assignable to type 'number'.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        readme:
+          example_requests:
+            default:
+              type: request
+              endpoint: get /pets
+              params:
+                limit: 10
+        targets:
+          typescript:
+            package_name: pet-store
+  provenBy: packages/core/src/services/readme-block-check.service.spec.ts
+ignoring: >-
+  Better not. The SDK and its README are written, but the README holds the code that does not compile, and the
+  run ends with exit code 1. One wrong value can give many errors, because the README uses the `default`
+  example in several places, such as the sections about retries and timeouts. Correct the value once, and they
+  are all gone. The message gives the line in the `README.md` of the SDK, with the number and the text of the
+  TypeScript error. Do not correct it there, but in the config, because the next build writes the README
+  again. `stainlex lint` does not find this error: it does not build the SDK. The README of the Python and the
+  Go SDK is not checked this way.
+related:
+  Snippet/TypeCheckFailed: >-
+    The same for the short code sample of a method, outside the README. A wrong value in an example can raise
+    both.
+  ReadmeExample/MissingParam: >-
+    A required value is not there at all. The example is then left out of the README, and nothing fails.

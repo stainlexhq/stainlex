@@ -1,0 +1,37 @@
+whatHappened: >-
+  `stainlex monitor setup` downloads Deno, which runs the scripts in your checks. It has no Deno for the
+  operating system and processor you use or asked for, so it downloads nothing.
+causes:
+  - >-
+    You run it on Linux with an ARM processor, for example on an ARM server, or in an ARM container on a Mac.
+    For Linux there is only x64.
+  - >-
+    You run it on Windows with an ARM version of Node.js, or on a system such as FreeBSD. stainlex asks
+    Node.js for the system and the processor.
+  - >-
+    The name after `--platform` is spelled differently. Only `win32-x64`, `linux-x64`, `darwin-arm64` and
+    `darwin-x64` work. Windows is `win32`, macOS is `darwin`, and `amd64` is called `x64` here.
+example:
+  broken:
+    command: stainlex monitor setup --platform linux-arm64
+    files: {}
+  message: >-
+    Deno … is not pinned for linux-arm64; the pinned platforms are win32-x64, linux-x64, darwin-arm64,
+    darwin-x64.
+  fixed:
+    command: stainlex monitor setup --platform linux-x64
+  provenBy: packages/monitor/src/services/deno-setup.service.spec.ts
+ignoring: >-
+  Yes, if none of your checks has `scripts`. Those checks never need Deno, and you can leave out
+  `monitor setup`. Checks with scripts need a machine from the list, such as a CI runner or a container for
+  Linux on x64. `--platform` does not get around this. It is meant for the AWS Lambda bundle, which needs the
+  `linux-x64` Deno. After that download stainlex also sets up the machine it runs on, so on ARM Linux the
+  command still ends with this error and exit code 1.
+related:
+  Monitor/DenoSetupFailed: >-
+    Your platform is supported, but the download or the setup went wrong, for example because a firewall
+    blocks it.
+  Monitor/DenoDownloadMismatch: >-
+    Deno was downloaded, but the file is not the one that stainlex expects.
+  Monitor/BundleScriptUnsupported: >-
+    Raised by `monitor bundle`, when the target can't run scripts or the right Deno for it is missing.

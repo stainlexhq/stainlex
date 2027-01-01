@@ -315,5 +315,8 @@ describe('the Go cell', () => {
 
     expect(outcome.artefact).toBeNull();
     expect(outcome.diagnostics.map(({ code }) => code)).toEqual(['Action/ArtefactPackFailed']);
+    expect(outcome.diagnostics[0]?.message).toBe(
+      'The go artefact is a commit in the SDK repository, and the go output path is not a git repository.',
+    );
   });
 });

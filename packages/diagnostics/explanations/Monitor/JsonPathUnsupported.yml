@@ -1,0 +1,55 @@
+whatHappened: >-
+  A `path` in your check uses a part of JSONPath that stainlex does not support. The check is refused before
+  any request is sent.
+causes:
+  - >-
+    The path has a wildcard, such as `$.pets[*].name`. A path in stainlex always points at one value, so use
+    an index: `$.pets[0].name`, or `$.pets[-1].name` for the last one.
+  - >-
+    The path does not start with `$`. Write `$.data.id` and not `data.id`.
+  - >-
+    The path searches at every depth with two dots, as in `$..id`. Write the whole way to the value.
+  - >-
+    The path has a filter, such as `$.pets[?(@.id==1)]`, or a slice, such as `$.pets[0:2]`.
+  - >-
+    A name holds a space or another special character. After a dot only letters, digits, `_` and `-` may
+    stand. Put any other name in brackets and quotes: `$['first name']`.
+example:
+  broken:
+    command: stainlex monitor run --no-notify
+    files:
+      monitors/pets.monitor.yml: |
+        name: pets
+        steps:
+          - request:
+              method: GET
+              url: https://api.example.com/pets
+            assert:
+              - { source: status, is: equals, value: 200 }
+              - { source: json, path: '$.pets[*].name', is: notEmpty }
+  message: >-
+    The JSONPath $.pets[*].name is not supported: "[*].name" is outside the subset. Use $, .name, ['name'],
+    [n] or [-n].
+  fixed:
+    files:
+      monitors/pets.monitor.yml: |
+        name: pets
+        steps:
+          - request:
+              method: GET
+              url: https://api.example.com/pets
+            assert:
+              - { source: status, is: equals, value: 200 }
+              - { source: json, path: '$.pets[0].name', is: notEmpty }
+ignoring: >-
+  No. The check does not run at all, and the command ends with exit code 1. stainlex refuses such a path,
+  because a check that reads the wrong value could pass without testing anything. To test every item of a
+  list, use `matchesSchema: true` in the step: it compares the whole answer with the schema in your OpenAPI
+  file. To find one value in a list of plain values, point the path at the list and use `is: contains`. The
+  same rules apply to the paths under `extract`.
+related:
+  Monitor/CheckFileInvalid: >-
+    The form of the check file is wrong: a missing key, an unknown `is` or broken YAML. Here the form is
+    right, and only the text of the path is not.
+  Monitor/ResponseSchemaMissing: >-
+    You use `matchesSchema`, but the OpenAPI file has no JSON schema for the status that the API answered.

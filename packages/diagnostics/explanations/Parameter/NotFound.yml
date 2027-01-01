@@ -1,0 +1,74 @@
+whatHappened: >-
+  `positional_params` of a method lists a name that the endpoint does not have as a parameter. stainlex
+  skips that name and builds the method with the others.
+causes:
+  - >-
+    The name is written in the style of your SDK, for example `petId`, and the OpenAPI file has `pet_id`.
+    Use the name from the OpenAPI file, letter for letter, for every language.
+  - >-
+    The parameter was renamed or removed in the OpenAPI file, and the config still has the old name.
+  - >-
+    The name belongs to a field inside another object of the request body. Only the fields at the top of
+    the body count, beside the path, query, header and cookie parameters.
+  - >-
+    The list was copied from another method, whose endpoint has other parameters.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              retrieve:
+                endpoint: get /owners/{owner_id}/pets/{pet_id}
+                positional_params: [petId]
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /owners/{owner_id}/pets/{pet_id}:
+            get:
+              parameters:
+                - { name: owner_id, in: path, required: true, schema: { type: string } }
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '204': { description: No such pet. }
+  message: >-
+    positional_params names 'petId', which is not a parameter of this method, so it is ignored.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              retrieve:
+                endpoint: get /owners/{owner_id}/pets/{pet_id}
+                positional_params: [pet_id]
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Better not. It is a warning, so the run still passes, but the parameter is then not one of the
+  positional arguments. A user of the SDK has to pass it with the other parameters, and correcting the
+  name after a release changes the call: `retrieve(petID, { owner_id })` is not the same as
+  `retrieve({ owner_id, pet_id })`. If the parameter is gone from the API, delete the name from the list.
+related:
+  Endpoint/NotFound: >-
+    The endpoint of the method is missing in the OpenAPI file, not one of its parameters.
+  Parameter/InvalidLocation: >-
+    The OpenAPI file has the parameter, but with an `in` that is not valid, so the SDK does not have it.
+    Then `positional_params` cannot find it either.

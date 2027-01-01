@@ -1,0 +1,37 @@
+whatHappened: >-
+  You want to import your tests straight from Runscope, but stainlex found no access token for it. It stopped
+  before it sent a request or wrote a file.
+causes:
+  - >-
+    The environment variable `RUNSCOPE_ACCESS_TOKEN` is not set. `--bucket` reads the tests through the
+    Runscope API, and that needs a token.
+  - >-
+    The variable is set, but in another terminal, or without `export`. Then the command does not see it.
+  - >-
+    The variable is set but empty. In a CI job this can happen when the name of the secret is wrong.
+  - >-
+    Your token is in a variable with another name. Say which one with `--token-env`. That option takes the
+    name of the variable, and not the token itself.
+example:
+  broken:
+    command: stainlex monitor import runscope --bucket my-bucket
+    files: {}
+  message: >-
+    No Runscope token was found: set the RUNSCOPE_ACCESS_TOKEN environment variable.
+  fixed:
+    command: RUNSCOPE_ACCESS_TOKEN=<your token> stainlex monitor import runscope --bucket my-bucket
+  provenBy: packages/monitor/src/services/runscope-bucket-pull.service.spec.ts
+ignoring: >-
+  No, nothing is imported without the token. The command ends with exit code 2. You can do without a token,
+  though: export the tests from Runscope as files and name them, as in
+  `stainlex monitor import runscope tests.json`. With a token stainlex only reads from Runscope and changes
+  nothing there. Add `--dry-run` to see first which files the import would write. In PowerShell set the
+  variable on a line of its own, with `$env:RUNSCOPE_ACCESS_TOKEN = '<your token>'`.
+related:
+  Monitor/RunscopeRequestFailed: >-
+    There is a token, but Runscope did not answer as expected, for example with status 401 because the token
+    is wrong.
+  Monitor/ImportFileInvalid: >-
+    You import from a file, and it is not an export of Runscope.
+  Monitor/EnvironmentVariableMissing: >-
+    A check, and not the import, uses a variable that is not set.

@@ -1,0 +1,105 @@
+whatHappened: >-
+  Your config makes two models from the same schema. Both types are in the SDK, but every method uses the
+  first one, and the second one is used nowhere.
+causes:
+  - >-
+    Two resources use the same schema, and each lists it under `models`, with a different name.
+  - >-
+    A model was renamed by adding a line with the new name, and the old line is still there.
+  - >-
+    A `deduplicate` list of one model names a schema that is also a model of its own.
+  - >-
+    The schema has an `x-stainless-model` in the OpenAPI file, and the config declares the same model. The
+    message is then a different one and says that the config is used.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list: get /pets
+          orders:
+            models:
+              order_pet: '#/components/schemas/Pet'
+            methods:
+              retrieve_pet: get /orders/{order_id}/pet
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '200':
+                  description: All pets.
+                  content:
+                    application/json:
+                      schema:
+                        type: array
+                        items: { $ref: '#/components/schemas/Pet' }
+          /orders/{order_id}/pet:
+            get:
+              parameters:
+                - { name: order_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '200':
+                  description: The pet of an order.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Pet' }
+        components:
+          schemas:
+            Pet:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+  message: >-
+    The model OrderPet has the same schema as Pet, which names every use of it.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            models:
+              pet: '#/components/schemas/Pet'
+            methods:
+              list: get /pets
+          orders:
+            models:
+              order_pet: { type: alias, to: pets.pet }
+            methods:
+              retrieve_pet: get /orders/{order_id}/pet
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Yes, if you know about the second name and want to keep it. It is a warning, and the SDK works. But it can
+  confuse your users: they see a type such as `OrderPet`, and no method takes or returns it. If you do not
+  need the second name, delete its line. If existing code imports it, turn it into an alias, as in the
+  corrected example. Then both names are the same type.
+related:
+  Model/DuplicateName: >-
+    The other way round: two different models get the same type name. That is an error, and the later one is
+    left out.
+  Method/XStainlessAlreadyConfigured: >-
+    The same overlap between the config and the OpenAPI file, for a method.
+  Config/DuplicateKey: >-
+    One key stands twice in the same block of the config.

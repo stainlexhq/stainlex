@@ -1,0 +1,77 @@
+whatHappened: >-
+  A method in your config has an endpoint that is not written as a verb, a space and a path, such as
+  `get /pets`. stainlex cannot tell which endpoint is meant, so it leaves the method out of the SDK.
+causes:
+  - >-
+    The verb is in capitals, as in `GET /pets`. Only lowercase verbs are read: `get`, `put`, `post`,
+    `delete`, `options`, `head`, `patch` and `trace`.
+  - >-
+    The verb is missing, as in `list: /pets`, or is not an HTTP verb, as in `fetch /pets`.
+  - >-
+    There is more or less than one space between the verb and the path, or a space inside the path.
+  - >-
+    The method is written as an object with `type: http` and has no `endpoint`. Then the message is
+    different: it names the method and says that it is an http method with no endpoint.
+  - >-
+    An entry of `unspecified_endpoints` is written in one of these ways. The same rules apply there.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: GET /pets
+              create: post /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+            post:
+              responses:
+                '204': { description: Created. }
+  message: >-
+    GET /pets is not an endpoint: a method is written '<verb> <path>', with a lowercase verb and a path
+    beginning '/'.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+              create: post /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  No, not for a method that you want in the SDK. This is an error, so the run ends with exit code 1, and
+  ignoring the code only hides the message: the method is still missing. If you do not want the method,
+  delete its line. An entry in `unspecified_endpoints` that raises this error excludes nothing, so correct
+  it or delete it.
+related:
+  Endpoint/NotFound: >-
+    The endpoint is written correctly, but the OpenAPI file has no such verb and path.
+  Method/PathNotValid: >-
+    The verb is correct, but the path does not begin with a slash, as in `get pets`.
+  Endpoint/NotConfigured: >-
+    The OpenAPI file has an endpoint that no method uses. You often see this note beside the error, for
+    the endpoint that the wrong line was meant to name.

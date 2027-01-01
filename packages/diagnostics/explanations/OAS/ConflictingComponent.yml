@@ -1,0 +1,110 @@
+whatHappened: >-
+  stainlex puts several OpenAPI files together, and two of them define something under the same name in
+  different ways. The first definition is used everywhere, also where the second one was meant.
+causes:
+  - >-
+    You pass several files with `--spec`, and each has its own `Address` or `User` under
+    `components/schemas`. The files have grown apart.
+  - >-
+    Your OpenAPI file points to other files with `$ref`, and a schema there has the name of another one that
+    is not the same.
+  - >-
+    The difference is small, such as another `description` or one more entry in `required`. The two have to
+    be equal in everything except the order of their keys.
+  - >-
+    The files differ outside the components: in `servers`, `security`, the version in `openapi`, a tag, or
+    the parameters of a path that both have. The message then begins with what is set twice.
+example:
+  broken:
+    command: stainlex lint --spec shop.yml --spec owner.yml
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          shop:
+            methods:
+              retrieve_address: get /shop/address
+          owner:
+            methods:
+              retrieve_address: get /owner/address
+        targets:
+          typescript:
+            package_name: pet-store
+      shop.yml: |
+        openapi: 3.1.0
+        info: { title: Shop, version: 1.0.0 }
+        paths:
+          /shop/address:
+            get:
+              responses:
+                '200':
+                  description: An address.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Address' }
+        components:
+          schemas:
+            Address:
+              type: object
+              properties:
+                street: { type: string }
+      owner.yml: |
+        openapi: 3.1.0
+        info: { title: Owner, version: 1.0.0 }
+        paths:
+          /owner/address:
+            get:
+              responses:
+                '200':
+                  description: An address.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Address' }
+        components:
+          schemas:
+            Address:
+              type: object
+              properties:
+                street: { type: string }
+                country: { type: string }
+  message: >-
+    The component '#/components/schemas/Address' is defined at shop.yml:14 and differently at owner.yml:14.
+    The first definition is used.
+  fixed:
+    files:
+      shop.yml: |
+        openapi: 3.1.0
+        info: { title: Shop, version: 1.0.0 }
+        paths:
+          /shop/address:
+            get:
+              responses:
+                '200':
+                  description: An address.
+                  content:
+                    application/json:
+                      schema: { $ref: '#/components/schemas/Address' }
+        components:
+          schemas:
+            Address:
+              type: object
+              properties:
+                street: { type: string }
+                country: { type: string }
+ignoring: >-
+  No, unless you have compared the two and the first one is right for both. This is an error, and the run
+  ends with exit code 1. If you ignore it, the SDK has only the first version of the type, so fields that
+  stand only in the second are missing from it. Make the two definitions equal, or give one of them another
+  name, such as `OwnerAddress`, and change each `$ref` that points to it. The message gives the file and the
+  line of both.
+related:
+  OAS/DuplicateOperation: >-
+    Two files define the same verb and path. This is fatal and cannot be ignored.
+  OAS/DuplicateKey: >-
+    One name stands twice in the same block of one file.
+  Model/DuplicateName: >-
+    The OpenAPI files fit together, but two models in the config get the same type name.

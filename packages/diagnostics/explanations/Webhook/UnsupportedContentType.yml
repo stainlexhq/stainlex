@@ -1,0 +1,93 @@
+whatHappened: >-
+  Your config asks for a method that reads webhooks, but one webhook in the OpenAPI file does not send JSON.
+  stainlex can only read JSON there, so it leaves out the whole method.
+causes:
+  - >-
+    The body of the webhook has another media type, such as `application/x-www-form-urlencoded` or
+    `text/plain`. The message names it.
+  - >-
+    The webhook has no `requestBody`. The message then says that it has no request body. Describe what your
+    API sends, with `application/json` and a schema.
+  - >-
+    Your API does send JSON, and only the OpenAPI file says something else. Look at a real webhook: if its
+    `Content-Type` is `application/json`, or ends with `+json`, correct the file.
+  - >-
+    The method covers more webhooks than you want. Without `event_types` it takes every webhook in the file,
+    so one that is not JSON is enough for this error.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+        webhooks:
+          petAdopted:
+            post:
+              requestBody:
+                content:
+                  application/x-www-form-urlencoded:
+                    schema:
+                      type: object
+                      properties:
+                        pet_id: { type: string }
+              responses:
+                '200': { description: Received. }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+          webhooks:
+            methods:
+              unwrap:
+                type: webhook_unwrap
+        targets:
+          typescript:
+            package_name: pet-store
+  message: >-
+    The webhook petAdopted has application/x-www-form-urlencoded request body, not application/json, so the
+    method that unwraps it is not generated.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+        webhooks:
+          petAdopted:
+            post:
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      type: object
+                      properties:
+                        pet_id: { type: string }
+              responses:
+                '200': { description: Received. }
+ignoring: >-
+  Only if you do not need the method yet. The rest of the SDK is written, but without `unwrap`, also for the
+  webhooks that do send JSON, and the run ends with exit code 1. If one webhook really can't send JSON, name
+  the others under `event_types` of the method, for example `event_types: [petAdopted]`. Then the method is
+  made for those, and the error is gone. Do not write JSON into the OpenAPI file when your API sends something
+  else: the SDK would then expect JSON in every webhook and not get it.
+related:
+  Webhook/OASWebhooksMissing: >-
+    The OpenAPI file has no `webhooks` at all.
+  Webhook/OperationNotFound: >-
+    `event_types` names a webhook that is not in the OpenAPI file.

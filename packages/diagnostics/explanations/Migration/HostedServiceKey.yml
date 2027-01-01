@@ -1,0 +1,73 @@
+whatHappened: >-
+  Your files have a setting that belonged to a service hosted by Stainless. stainlex runs on your machine
+  or in your CI and has no such service, so this note says what happens with the setting instead.
+causes:
+  - >-
+    `organization.upload_spec` is in the config. It published the OpenAPI file to the storage of
+    Stainless, for the mock tests in CI. stainlex uploads nothing. It puts a copy into the SDK as
+    `scripts/mock-spec.json`, whether the value is `true` or `false`.
+  - >-
+    `project` is in the workspace file, such as `.stainlex/workspace.json`. It named your project at
+    Stainless. stainlex has no projects and does not use it.
+  - >-
+    `mcp_server` has `host.stainless` among its options. It published the MCP server to the hosting of
+    Stainless. With stainlex you run the server yourself, through its HTTP transport, its Docker image or
+    a Cloudflare Worker.
+  - >-
+    A workflow gives the stainlex action an input that only the hosted service used: the API key of
+    Stainless, `org` or `project`. Each one gets its own note and is ignored.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+          upload_spec: true
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: >-
+    organization.upload_spec published the spec to Stainless storage for CI mock tests; stainlex uploads
+    nothing and bundles the spec into the SDK as scripts/mock-spec.json, whatever the value.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+ignoring: >-
+  Yes. It is a note and does not fail the run, unless you use `--fail-on note`. You can also delete the
+  setting: the result stays the same. Look twice at two of them. If users connect to an MCP server that
+  Stainless hosted, they need a new address from you. And if `upload_spec: false` was there to keep the
+  OpenAPI file private, know that the SDK now holds a copy of it. The secret with your Stainless API key
+  can go from your CI, because stainlex never sends it anywhere.
+related:
+  Migration/LeftoverStainlessFile: >-
+    A whole Stainless file, not one setting, is still beside `stainlex.yml`. stainlex does not read it.
+  Config/UndocumentedKey: >-
+    stainlex does not know the key at all, for example because of a typing mistake.

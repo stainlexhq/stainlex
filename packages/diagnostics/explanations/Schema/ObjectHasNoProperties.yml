@@ -1,0 +1,86 @@
+whatHappened: >-
+  A schema in your OpenAPI file does not say what is in it. The SDK is built, but for this value your users
+  get no types and no help from their editor.
+causes:
+  - >-
+    The schema is only `type: object`, without `properties`. Somebody may have wanted to fill it in later.
+  - >-
+    The schema is empty, or has only a `description`. The message then says that the schema has no type
+    information.
+  - >-
+    The value is a map whose keys are not known, such as labels. Say so with
+    `additionalProperties: { type: string }`.
+  - >-
+    Any value is allowed here, and that is right. Say so with `x-stainless-any: true`.
+  - >-
+    The program that writes your OpenAPI file could not see the type in your code, for example because the
+    code says `object` or `any`.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '200':
+                  description: One pet.
+                  content:
+                    application/json:
+                      schema:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          owner: { type: object }
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              retrieve: get /pets/{pet_id}
+        targets:
+          typescript:
+            package_name: pet-store
+  message: The object schema lists no properties, so its values are not typed.
+  fixed:
+    files:
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets/{pet_id}:
+            get:
+              parameters:
+                - { name: pet_id, in: path, required: true, schema: { type: string } }
+              responses:
+                '200':
+                  description: One pet.
+                  content:
+                    application/json:
+                      schema:
+                        type: object
+                        properties:
+                          name: { type: string }
+                          owner:
+                            type: object
+                            properties:
+                              email: { type: string }
+ignoring: >-
+  Yes, it is a note and does not fail the run. In TypeScript an object without `properties` gets the type
+  `{}`, and an empty schema gets `unknown`. So reading `email` from such an `owner` does not compile, although
+  the API sends it, and your users have to write a cast. If there are several of these notes, stainlex only
+  prints their number. Run `stainlex lint --verbose` to see each place.
+related:
+  Schema/TypeMissing: >-
+    A response has no `schema` at all, and not one that is empty.
+  Unsupported/EmptyAdditionalProperties: >-
+    The schema has `additionalProperties: {}`. It is a map, but the type of its values is open.

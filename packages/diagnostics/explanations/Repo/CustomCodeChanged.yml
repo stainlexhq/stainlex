@@ -1,0 +1,43 @@
+whatHappened: >-
+  stainlex merged a new version into your SDK and then compared the code you added yourself, before and after.
+  Some of it was lost or changed. So it took the merge back, and nothing was pushed.
+causes:
+  - >-
+    While solving a conflict, somebody also changed or deleted something that had nothing to do with it. The
+    message then ends with the sentence about a conflict review.
+  - >-
+    A new file, or a small correction, was added to the branch `integrated--merge-conflict`. It counts as a
+    change as well, even if it is useful.
+  - >-
+    No conflict was solved, and the message has no such sentence. Then the merge itself changed your code.
+    Look at the files that the message names, and compare them with your branch.
+example:
+  broken:
+    command: stainlex build --integrate --push
+    files:
+      src/lib/custom.ts: |
+        // On the branch integrated--merge-conflict. The conflict was in src/api.ts, not here.
+        export const custom = false;
+  message: >-
+    The integration changed custom code in src/lib/custom.ts; the local 'generated' and 'next' branches are
+    reset to their previous commits and nothing is pushed. A conflict review resolves conflicts only: move any
+    other change onto 'next'.
+  fixed:
+    files:
+      src/lib/custom.ts: |
+        export const custom = true;
+  provenBy: packages/repo/src/services/integration-chain.service.spec.ts
+ignoring: >-
+  No. The run fails, whatever `--fail-on` says, and the new version does not reach your branch. Your code is
+  safe, because the branches are back where they were. Take the other change out of
+  `integrated--merge-conflict`, commit and push that, and build again. If you want to keep the change, commit
+  it on your own branch, here `next`. If the solution is right as it stands, you can accept it without this
+  check: delete the branches `integrated--merge-conflict` and `generated--merge-conflict`, in your clone and
+  on `origin`, run `git fetch --prune origin`, and build again.
+related:
+  Repo/ConflictPrOpened: >-
+    The step before: the new version and your code change the same lines, and somebody has to decide.
+  Adoption/CustomCodeChanged: >-
+    The same check while stainlex takes over a repository that Stainless made, and not in a later build.
+  Repo/SemanticMergeApplied: >-
+    stainlex solved a conflict itself, and no code was lost.

@@ -1,0 +1,79 @@
+whatHappened: >-
+  Your config or your OpenAPI file uses something that Stainless documents and stainlex knows, but does
+  not act on yet. The run tells you, so that the setting is not skipped in silence.
+causes:
+  - >-
+    The config enables a target that stainlex cannot write yet: `java`, `kotlin`, `ruby`, `php`, `csharp`,
+    `terraform` or `sql`. It is a warning, that SDK is skipped, and the others are built.
+  - >-
+    A key would change an SDK that you build, but stainlex does not apply it, for example
+    `readme.example_types`. This is an error, because the SDK would differ from the one you expect.
+  - >-
+    A name under `readme.example_requests` has a typing mistake, such as `paginaton`. stainlex then reports
+    `endpoint` and the other keys below it as errors with this code, and not the wrong name itself.
+  - >-
+    Stainless never documented what the key does, for example `client_settings.response_headers`. This is
+    a warning.
+  - >-
+    An `x-stainless-*` extension in the OpenAPI file belongs to a target or a place that is not supported
+    yet. It is only a note when no SDK that you build uses that place.
+example:
+  broken:
+    command: stainlex lint
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+          kotlin:
+            reverse_domain: com.example.petstore
+      openapi.yml: |
+        openapi: 3.1.0
+        info: { title: Pet Store, version: 1.0.0 }
+        paths:
+          /pets:
+            get:
+              responses:
+                '204': { description: No pets. }
+  message: >-
+    targets.kotlin is not honoured yet; the kotlin target has no writer yet, so it is skipped.
+  fixed:
+    files:
+      stainlex.yml: |
+        edition: 2026-02-23
+        organization:
+          name: pet-store
+        environments:
+          production: https://api.example.com
+        resources:
+          pets:
+            methods:
+              list: get /pets
+        targets:
+          typescript:
+            package_name: pet-store
+          kotlin:
+            reverse_domain: com.example.petstore
+            skip: true
+ignoring: >-
+  It depends on the severity, and the end of the message gives the reason. A note changes nothing in your
+  SDKs. A warning about a target is safe when you can do without that SDK for now; `skip: true` keeps its
+  settings and stops the warning. An error ends the run with exit code 1. Remove the key, or ignore the
+  code for that one key once you have looked at the generated code and can live without the setting.
+related:
+  Config/UndocumentedKey: >-
+    Nobody documents the key, so it is probably a typing mistake. Here the key is right.
+  Config/KeyNotApplicable: >-
+    stainlex supports the key, but it can have no effect where you wrote it.
+  Docs/OpenApiTargetMissing: >-
+    The key is supported, but it only changes the published OpenAPI file, and the `openapi` target that
+    writes this file is not enabled.
