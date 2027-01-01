@@ -227,7 +227,8 @@ jobs:
   #   8. `mcp-docker`: the two Docker images of a generated MCP server, with and without Deno (M9 task 758). It builds
   #      them with the runner's Docker and the network, and pushes nothing.
   #   9. `status-page`: the status page and its admin in a browser, and a page that is run without its admin, on a folder and
-  #      on a local S3 store (F50, task 1743), and the quickstart as it is written. It needs the build and the runner's Chrome, and no seed.
+  #      on a local S3 store (F50, task 1743), the quickstart as it is written, and the import from Instatus (task 1910), about ten
+  #      minutes. It needs the build and the runner's Chrome, and no seed.
   #   10. `status-accessibility`: every screen of the status page against WCAG 2.2 AA (F50, task 1776), about ten minutes alone.
   #   11. `status-mail`: emails to subscribers from the sign-up to the restore of a backup, to 10,000 people through a kill (F50, task
   #      1799), a page at full load (task 1810), the status hub (task 1859), and the import from Statuspage (task 1808). It needs what
@@ -259,7 +260,7 @@ jobs:
           - name: release-tarball
             files: release-tarball
           - name: status-page
-            files: status-page-script status-admin-components status-admin-incidents status-custom-html status-api-trial f50-emergency f50-guides f50-security
+            files: status-page-script status-admin-components status-admin-incidents status-custom-html status-api-trial f50-emergency f50-guides f50-security f50-instatus status-old-addresses
           - name: status-accessibility
             files: f50-accessibility
           - name: status-mail
