@@ -7,21 +7,15 @@ phase: 2
 depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: Acceptance 3 on TypeScript, and F21 acceptance 4
+  - criterion: adopt refuses a real repository for differences that the owner has accepted
     owner: phase 4
-    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; check 2 had 61 rows on 2027-01-01 (D124), classed by kind since, and 50 are left after that day's mends
-  - criterion: isaacus TypeScript and Python, check 2, and a check 3 with requests in it
-    owner: phase 4
-    reason: both build and were measured on 2027-01-01 (23 and 2 rows, all of a newer runtime); their baselines' tests send no request; whether such rows may be accepted is an open question for the owner
-  - criterion: honcho, check 2
-    owner: phase 4
-    reason: it builds, passes checks 1 and 3 and has 17 rows; whether added optional arguments of a newer runtime may be accepted as lumaai's were (D109) is an open question for the owner
+    reason: the pinned trees of hypeman-ts (52) and lumaai-python (10) stop with Adoption/PublicSurfaceDrift, which no flag or setting accepts, while D109, D277 and D279 accept such rows
   - criterion: grid, refused by later-phase keys and unwritten shapes
     owner: phase 4
-    reason: D107; the refusal is kept (P1)
-  - criterion: Acceptance 3 on the tier B baselines
+    reason: D107; 1 key, 1 pagination finding and 45 shapes on 2027-01-02; the refusal is kept (P1)
+  - criterion: Success metric M4 for Go, four verifiable SDKs that are not measured
     owner: phase 4
-    reason: anthropic-ts check 1 (D111) and anthropic-go (D112); whether tier B is a condition of this page is an open question for the owner
+    reason: D275 asks for every verifiable Go SDK; hypeman-go passes, and imagekit-go, stagehand-go, ogx-client-go and OneBusAway go-sdk were found on 2027-01-02
 ---
 
 # F46 — Stainless migration
@@ -312,3 +306,25 @@ Per acceptance criterion:
 `Adoption/PublicSurfaceDrift` rows (63 before) in `m7-regeneration.spec.ts`. isaacus-ts is `[3, 23, 1]`: its old tests run now, and three
 failed, because its SDK refuses a list, an object and a date in the query and stainlex sent them. Mended by rule
 ([F19](f19-serialisation-and-presence.md), the note of this date); `[0, 23, 1]` is expected next, not measured.
+
+**Status note, 2027-01-02: the owner's rulings, and where each acceptance line stands at `e38c25ead`.** The rulings are
+[D275 to D279](../06-decisions/decision-log-phase-2-close.md); they answer the four questions of the note of 2027-01-01. The numbers are GitHub's: Parity
+([run 53286743684](https://github.com/stainlexhq/stainlex/actions/runs/53286743684), 223 passed, 1 skipped) and the three "Build and unit" jobs of the same
+run, all green.
+1. **Met.** `f46-acceptance-1` (`migrate.acceptance.spec.ts`): every key of every real public config is listed with a status and an owner,
+   and each one with a pinned spec builds with exactly the findings that its entry in the index records.
+2. **Met** on constructed layouts. `f46-acceptance-2` (`adopt.acceptance.spec.ts`), and `m7-regeneration.spec.ts` on hypeman-ts, lumaai-python and
+   hypeman-go: "adopts the constructed layout: invariant held" and "loses 0 custom lines over 10 regenerations".
+3. **Met.** Zero public-API test failures (check 1, D276) on six SDKs: hypeman-ts, isaacus-typescript, lumaai-python, honcho, isaacus-python and hypeman-go
+   (`m7-parity.spec.ts`; counts in `test/parity/*-parity-expectations.ts`). isaacus-ts's `[0, 23, 1]` is measured now. The differences of the surface
+   and of the requests are in [output parity, 2](../04-migration/output-parity-2.md). Anthropic's SDKs are no condition (D278).
+4. **Met.** `f46-acceptance-4`, and `m7-release-continuation.spec.ts` with its `-prerelease` twin on the same three SDKs (D118).
+5. **Met.** `f46-acceptance-5`, and `adoption-workflow-scan.service.spec.ts`.
+
+**Closed in the open list:** hypeman-ts and isaacus (D276), honcho (D277), Anthropic's SDKs (D278). **Truly open:**
+- **`adopt` still refuses what the owner accepted.** `Adoption/PublicSurfaceDrift` is an Error for every public difference, and
+  [repo adoption](../04-migration/repo-adoption.md) says that it is never accepted. So the owner of the real hypeman-ts or lumaai repository cannot finish the
+  move, though the parity check passes. The tests in `m7-regeneration.spec.ts` ("the pinned tree as G0: refuses adoption") hold exactly this. A way to
+  accept such rows by kind, with each one listed in the pull request, needs a decision.
+- **grid**, which is also the third TypeScript SDK in reach of M4.
+- **M4 for Go:** 1 of 5 ([success metric](../00-orientation/success-metric.md)).

@@ -7,9 +7,9 @@ phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]
 stainless_keys: [targets.typescript, targets.typescript.package_name, targets.typescript.options.browser, targets.typescript.options.browser.state, targets.typescript.options.browser.message, targets.typescript.options.browser.headers, targets.typescript.options.node_migration, targets.typescript.options.node_migration.previous_version, targets.typescript.options.node_migration.migrated_version, targets.typescript.options.enable_treeshaking, targets.typescript.options.package_manager, targets.node, targets.node.package_name, targets.node.options.browser.state, x-stainless-typescript-use-array-suffix]
 open_in_later_phase:
-  - criterion: Acceptance 4, output parity against the last Stainless build of a migrated SDK
+  - criterion: Success metric M4, a third TypeScript SDK with 0 failures of its old tests
     owner: phase 4
-    reason: hypeman-ts passes check 1, and none of its 81 switched-on requests differs; its check 2 had 61 rows on 2027-01-01 (D124), now classed by kind, of which 50 are left after that day's mends (the note of that date)
+    reason: hypeman-ts and isaacus-typescript pass; grid is refused, 45 of its 47 findings being shapes that this target does not write yet; no acceptance line of this page waits on it
 ---
 
 # F21 — TypeScript target
@@ -237,3 +237,17 @@ check 1 passes with 0 and check 2 has 61 rows. Of the 81 requests its switched-o
 Acceptance 4 stays open: 61 rows were measured, then 50 after these mends (none of them was seen to break ordinary calls). The requests are
 equal: 81 sent by the switched-on tests, 0 differ. isaacus-ts was measured for the first time: check 2 has 23 rows, all of them
 of the newer runtime; its 2 rows of check 1 were the harness's ([F46](f46-stainless-migration.md)).
+
+**Status note, 2027-01-02: every acceptance line has its proof at `e38c25ead`**
+([run 53286743684](https://github.com/stainlexhq/stainlex/actions/runs/53286743684)).
+1. **Met.** `f21-acceptance-1`, job "Runtime matrix", 158 scenarios on each: Node 24, Node 22, Bun 1.5.0 and Deno 2.9.8 pass all. Node 20 passes 156; its two
+   are the browser WebSocket scenarios, the floor that D115 accepts.
+2. **Met.** `f21-acceptance-2` in `m2-typescript-target.e2e.spec.ts`, job "E2E typescript-target" (24 passed).
+3. **Met.** `surface.check-2-diff` in `test/parity/parity.spec.ts`, which needs the structural checklist, job "Parity".
+4. **Met, judged by check 1** ([D276](../06-decisions/decision-log-phase-2-close.md)). The old tests of hypeman-ts and isaacus-typescript have 0 failures
+   (`m7-parity.spec.ts`). Published and not deciding: 50 and 23 rows of the surface, whose four rare ways to break code are accepted and in the migration
+   guide (D279), and no difference in the 81 requests that hypeman's switched-on tests send. This replaces "Acceptance 4 stays open" above.
+5. **Met.** `f21-acceptance-5`, in the same job as line 2.
+6. **Met.** `f21-acceptance-6` in `browser-guard.acceptance.spec.ts`, and the scenario `client/f21-acceptance-6` in the runtime matrix.
+
+**What is open is the metric, not this page:** M4 asks for three TypeScript SDKs and has two ([success metric](../00-orientation/success-metric.md)).
