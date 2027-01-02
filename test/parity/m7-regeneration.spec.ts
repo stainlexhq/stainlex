@@ -465,7 +465,7 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
 
   it(
     refusals.length === 0
-      ? 'adopts, listing each accepted difference in the pull request'
+      ? 'adopts with a conflict review, which lists each accepted difference'
       : `refuses adoption (${refusals.join(', ')}), listing each accepted difference`,
     async () => {
       const api = await startScriptedGithubApi();
@@ -512,10 +512,14 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
           return;
         }
         expect(run.exitCode, run.stderr).toBe(0);
-        expect(run.report.invariant?.isHeld).toBe(true);
+        // The pinned tree carries its owner's edits, and the drift conflicts with them: the one pull
+        // request is the conflict review, and the invariant waits for its merge.
+        expect(run.report.findings.map(({ code }) => code)).toContain(conflictOpenedCode);
+        expect(run.report.invariant).toBeNull();
         expect(real.gitMirror(['rev-parse', 'generated^'])).toBe(real.before[0]);
+        expect(real.readMirrorTip('next')).toBe(real.before[1]);
         expect(real.listPulls().map(({ head, base }) => [head.ref, base.ref])).toEqual([
-          ['stainlex/adopt', 'next'],
+          ['generated--merge-conflict', 'integrated--merge-conflict'],
         ]);
         const opened = api
           .listRecordedRequests()

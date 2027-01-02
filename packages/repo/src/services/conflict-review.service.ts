@@ -225,12 +225,14 @@ export class ConflictReviewService {
    * @param chain - the target and its integrated branch; nothing else of the chain is read.
    * @param conflict - the conflicting commit and the unmerged paths.
    * @param collector - receives the Warning, naming the files and the local route.
+   * @param details - the caller's own Markdown sections, written after the local route.
    * @returns once the request is open.
    */
   async requestReview(
     chain: Pick<IIntegrationChainRequest, 'target' | 'integratedBranch'>,
     conflict: IIntegrationConflict,
     collector: DiagnosticCollector,
+    details: readonly string[] = [],
   ): Promise<void> {
     const request =
       (await this.host.findReviewRequest(generatedConflictBranch, integratedConflictBranch)) ??
@@ -238,7 +240,9 @@ export class ConflictReviewService {
         head: generatedConflictBranch,
         base: integratedConflictBranch,
         title: this.text.describeTitle(conflict),
-        body: this.text.describeLocalRoute(chain.integratedBranch, conflict),
+        body: [this.text.describeLocalRoute(chain.integratedBranch, conflict), ...details].join(
+          '\n\n',
+        ),
       }));
     const where = request.url === null ? '' : ` at ${request.url}`;
     const relation = conflict.isMergeVetFailure

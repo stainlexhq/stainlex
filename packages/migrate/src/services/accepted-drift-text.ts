@@ -2,6 +2,7 @@ import {
   acceptedDriftGuideUrl,
   acceptedDriftMeanings,
 } from '../constants/accepted-drift.constant.js';
+import { reviewRequestItemsMaxLength } from '../constants/adoption-push.constant.js';
 import type { IAcceptedDriftGroup } from '../interfaces/i-accepted-drift-group.js';
 import type { IAcceptedSurfaceChange } from '../interfaces/i-accepted-surface-change.js';
 
@@ -69,4 +70,22 @@ export function renderAcceptedGroups(
     `The public surface of the SDK differs here from the last Stainless release. What to do about the kinds that can break code: [the migration guide](${acceptedDriftGuideUrl}).`,
     ...sections,
   ].join('\n\n');
+}
+
+/**
+ * Lists the accepted differences of the public surface for the reader of a pull request, by kind, the
+ * kinds that can break code first. The adoption PR and the adoption conflict PR both carry it.
+ *
+ * @param acceptedChanges - the differences.
+ * @returns a heading and the list; nothing when there is none.
+ */
+export function describeAcceptedChanges(
+  acceptedChanges: readonly IAcceptedSurfaceChange[],
+): readonly string[] {
+  return acceptedChanges.length === 0
+    ? []
+    : [
+        '## Accepted differences',
+        renderAcceptedGroups(groupAcceptedChanges(acceptedChanges), reviewRequestItemsMaxLength),
+      ];
 }

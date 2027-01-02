@@ -30,6 +30,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { IScriptedGithubApi } from '../../../../test/support/interfaces/i-scripted-github-api.js';
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
+import { AcceptedDriftKind } from '../enums/accepted-drift-kind.enum.js';
 import { AdoptionLayoutVariant } from '../enums/adoption-layout-variant.enum.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
 import { DriftClass } from '../enums/drift-class.enum.js';
@@ -509,8 +510,15 @@ describe('AdoptionIntegrationService', () => {
       const request = createRequest(clonePath, collector);
 
       const integration = await service.integrate(request);
-      await service.requestConflictReview(request, integration);
-      await service.requestConflictReview(request, integration);
+      const acceptedChanges = [
+        {
+          kind: AcceptedDriftKind.errorRequestId,
+          path: 'APIError#requestID',
+          description: 'APIError#requestID was added',
+        },
+      ];
+      await service.requestConflictReview(request, integration, acceptedChanges);
+      await service.requestConflictReview(request, integration, acceptedChanges);
 
       expect(integration.adoptedIntegrated).toBeNull();
       expect(integration.conflict).toEqual({
@@ -524,6 +532,11 @@ describe('AdoptionIntegrationService', () => {
       expect(pulls.map(({ head, base }) => [head.ref, base.ref])).toEqual([
         ['generated--merge-conflict', 'integrated--merge-conflict'],
       ]);
+      const opened = api
+        .listRecordedRequests()
+        .find(({ method, path }) => method === 'POST' && path.endsWith('/pulls'));
+      expect(opened?.bodyText).toContain('## Accepted differences');
+      expect(opened?.bodyText).toContain('APIError#requestID was added');
       expect(git(clonePath, 'rev-parse', 'generated--merge-conflict')).toBe(
         integration.adoptedGenerated,
       );

@@ -8,21 +8,17 @@ import {
 } from '@stainlex/repo';
 
 import { adoptionCommitSubject } from '../constants/adoption-integration.constant.js';
-import {
-  forgeUrlPattern,
-  reviewRequestItemsMaxLength,
-} from '../constants/adoption-push.constant.js';
+import { forgeUrlPattern } from '../constants/adoption-push.constant.js';
 import { adoptionReviewBranch } from '../constants/adoption-rollback.constant.js';
 import { AdoptionPushBranchMovedException } from '../exceptions/adoption-push-branch-moved.exception.js';
 import { AdoptionPushRefusedException } from '../exceptions/adoption-push-refused.exception.js';
 import { AdoptionPushRemoteMissingException } from '../exceptions/adoption-push-remote-missing.exception.js';
 import { AdoptionPushTargetMismatchException } from '../exceptions/adoption-push-target-mismatch.exception.js';
-import type { IAcceptedSurfaceChange } from '../interfaces/i-accepted-surface-change.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionPush } from '../interfaces/i-adoption-push.js';
 import type { IAdoptionPushParts } from '../interfaces/i-adoption-push-parts.js';
 import type { IAdoptionPushRequest } from '../interfaces/i-adoption-push-request.js';
-import { groupAcceptedChanges, renderAcceptedGroups } from './accepted-drift-text.js';
+import { describeAcceptedChanges } from './accepted-drift-text.js';
 
 /**
  * Publishes an adoption from the scratch clone: `stainlex adopt --push`, M7 design §3.3 step 9 and
@@ -239,7 +235,7 @@ export class AdoptionPushService {
         title: adoptionCommitSubject,
         body: [
           this.describeReviewRequest(integratedBranch, integration, adoptedIntegrated),
-          ...this.describeAcceptedChanges(request.acceptedChanges),
+          ...describeAcceptedChanges(request.acceptedChanges),
         ].join('\n\n'),
       })
     );
@@ -265,23 +261,5 @@ export class AdoptionPushService {
       `'${integratedBranch}' as ${adoptedIntegrated}, and custom code is unchanged ` +
       `(repo adoption §4 step 6).`
     );
-  }
-
-  /**
-   * Lists the accepted differences of the public surface for the PR's reader, by kind, the kinds that
-   * can break code first.
-   *
-   * @param acceptedChanges - the differences.
-   * @returns a heading and the list; nothing when there is none.
-   */
-  private describeAcceptedChanges(
-    acceptedChanges: readonly IAcceptedSurfaceChange[],
-  ): readonly string[] {
-    return acceptedChanges.length === 0
-      ? []
-      : [
-          '## Accepted differences',
-          renderAcceptedGroups(groupAcceptedChanges(acceptedChanges), reviewRequestItemsMaxLength),
-        ];
   }
 }

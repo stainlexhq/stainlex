@@ -347,17 +347,19 @@ export class AdoptionStepsService {
   ): Promise<IAdoptionPush> {
     const { collector } = conclusion;
     const forgeSteps = this.parts.migrateModule.createAdoptionForgeSteps(host);
+    const acceptedChanges = record.acceptedChanges ?? [];
     const push = await forgeSteps.adoptionPushService.push({
       workspace: conclusion.workspace,
       integratedBranch: record.integratedBranch,
       integration: record.integration,
-      acceptedChanges: record.acceptedChanges ?? [],
+      acceptedChanges,
       diagnostics: this.suppress(collector.list(), conclusion.suppressionRules),
       forgeRepository: record.forgeRepository,
     });
     await forgeSteps.adoptionIntegrationService.requestConflictReview(
       { layout: this.requireValue(conclusion.layout, 'layout'), target: record.target, collector },
       record.integration,
+      acceptedChanges,
     );
     return push;
   }

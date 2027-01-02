@@ -16,11 +16,13 @@ import {
 } from '../constants/adoption-integration.constant.js';
 import { AdoptionConflictBranchesException } from '../exceptions/adoption-conflict-branches.exception.js';
 import { AdoptionPublicDriftException } from '../exceptions/adoption-public-drift.exception.js';
+import type { IAcceptedSurfaceChange } from '../interfaces/i-accepted-surface-change.js';
 import type { IAdoptionDrift } from '../interfaces/i-adoption-drift.js';
 import type { IAdoptionIntegration } from '../interfaces/i-adoption-integration.js';
 import type { IAdoptionIntegrationParts } from '../interfaces/i-adoption-integration-parts.js';
 import type { IAdoptionIntegrationRequest } from '../interfaces/i-adoption-integration-request.js';
 import type { IAdoptionInputPinning } from '../interfaces/i-adoption-input-pinning.js';
+import { describeAcceptedChanges } from './accepted-drift-text.js';
 
 /**
  * Step 5 of `stainlex adopt` (repo adoption §4 steps 4–5, M7 design §3.3 step 5): commits G1 onto
@@ -116,6 +118,7 @@ export class AdoptionIntegrationService {
    *
    * @param request - the clone, its layout, the target and the collector.
    * @param integration - what {@link integrate} returned.
+   * @param acceptedChanges - the accepted differences of the public surface, which the PR lists.
    * @returns once the request is open; at once when D applied with no conflict.
    * @remarks Call it once per run: the request is found rather than reopened, but every call raises
    *   `Repo/ConflictPrOpened` again.
@@ -123,6 +126,7 @@ export class AdoptionIntegrationService {
   async requestConflictReview(
     request: Pick<IAdoptionIntegrationRequest, 'layout' | 'target' | 'collector'>,
     integration: IAdoptionIntegration,
+    acceptedChanges: readonly IAcceptedSurfaceChange[],
   ): Promise<void> {
     if (integration.conflict === null) {
       return;
@@ -134,6 +138,7 @@ export class AdoptionIntegrationService {
       },
       integration.conflict,
       request.collector,
+      describeAcceptedChanges(acceptedChanges),
     );
   }
 
