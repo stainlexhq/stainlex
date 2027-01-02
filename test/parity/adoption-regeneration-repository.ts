@@ -35,9 +35,8 @@ const reviewBase = 'integrated--merge-conflict';
  *
  * @remarks
  * - **G0 is constructed** (labelled): stainlex's own build of the pinned spec and config at the
- *   manifest's version, as if Stainless's last output were stainlex's. A real adoption of the pinned
- *   tree refuses on public drift today (see the fixture's `pinnedTreeRefusals`), so no G1 could be
- *   regenerated from it.
+ *   manifest's version, as if Stainless's last output were stainlex's. What a real adoption of the pinned
+ *   tree does is measured apart (see the fixture's `pinnedTreeRefusals`).
  * - The mirror sits at `remotes/<owner>/<repo>.git`, so its path ends in the target's
  *   `production_repo`, as adopt's push check and `build --integrate`'s clone check require.
  * - Every git command here runs with an isolated environment and `core.autocrlf=false`.
@@ -52,9 +51,8 @@ const reviewBase = 'integrated--merge-conflict';
  *
  * @remarks
  * - **G0 is constructed** (labelled): stainlex's own build of the pinned spec and config at the
- *   manifest's version, as if Stainless's last output were stainlex's. A real adoption of the pinned
- *   tree refuses on public drift today (see the fixture's `pinnedTreeRefusals`), so no G1 could be
- *   regenerated from it.
+ *   manifest's version, as if Stainless's last output were stainlex's. What a real adoption of the pinned
+ *   tree does is measured apart (see the fixture's `pinnedTreeRefusals`).
  * - The mirror sits at `remotes/<owner>/<repo>.git`, so its path ends in the target's
  *   `production_repo`, as adopt's push check and `build --integrate`'s clone check require.
  * - Every git command here runs with an isolated environment and `core.autocrlf=false`.

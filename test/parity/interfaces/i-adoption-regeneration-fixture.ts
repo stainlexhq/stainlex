@@ -1,3 +1,5 @@
+import type { AcceptedDriftKind } from '@stainlex/migrate';
+
 import type { ConflictMeasurementVerdict } from '../enums/conflict-measurement-verdict.enum.js';
 import type { IExpectedRefusingCode } from './i-expected-refusing-code.js';
 import type { IRegenerationRefusal } from './i-regeneration-refusal.js';
@@ -68,10 +70,15 @@ export interface IAdoptionRegenerationFixture {
   /** What the D15 measurement says of the fixture's regenerations that built (task 643). */
   conflictVerdict: ConflictMeasurementVerdict;
   /**
-   * The `Adoption/*` codes that refuse a real adoption whose G0 is the pinned tree itself, each with
-   * its count: the public drift the writers have not closed yet.
+   * The `Adoption/*` Errors that refuse a real adoption whose G0 is the pinned tree itself, each with
+   * its count: the public drift that is not accepted. Empty when the pinned tree is adopted.
    */
   pinnedTreeRefusals: IExpectedRefusingCode[];
+  /**
+   * How many differences of that adoption's public surface are accepted, by kind, in the order the
+   * report lists them (D277, D279).
+   */
+  pinnedTreeAcceptedCounts: Array<[AcceptedDriftKind, number]>;
   /**
    * Which of the SDK's paths are its source: `src/…` for TypeScript and Python, every `.go` file for a
    * Go module, whose source sits at the repository's root beside `README.md`, `api.md` and

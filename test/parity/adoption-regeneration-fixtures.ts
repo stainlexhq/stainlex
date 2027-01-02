@@ -1,3 +1,5 @@
+import { AcceptedDriftKind } from '@stainlex/migrate';
+
 import { ConflictMeasurementVerdict } from './enums/conflict-measurement-verdict.enum.js';
 import type { IAdoptionRegenerationFixture } from './interfaces/i-adoption-regeneration-fixture.js';
 import type { IUnadoptedFixture } from './interfaces/i-unadopted-fixture.js';
@@ -29,9 +31,9 @@ const releaseStateOwner =
  * hypeman-ts's real C0 is `src/lib/` (`cp.ts`, `push.ts`, `index.ts`, laid from the pin); the TypeScript
  * overlay is laid as well, because the real C0 holds only new files and so could never conflict.
  * The layout is constructed (ON-13 item 3: the branches are not fetched; no network beyond localhost).
- * `pinnedTreeRefusals` is what a real `adopt` of the pinned tree raises on 5571e391 (observed
- * 2026-12-05, 142 before the TypeScript check-2 work merged): 126 public-surface items the TypeScript
- * writer does not match yet.
+ * `pinnedTreeRefusals` is what refuses a real `adopt` of the pinned tree: 126 on 5571e391 (observed
+ * 2026-12-05, 142 before the TypeScript check-2 work merged). Since 2027-01-02 the differences of the
+ * accepted kinds refuse nothing; `pinnedTreeAcceptedCounts` counts them.
  */
 export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
   {
@@ -72,8 +74,19 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // the map `credentials` holds the named `InstanceCreateParams.Credentials` and its nested types, as the
     // pinned tree has them; the same 12 rows the M7 parity proof's check 2 drops); 63 → 52 (measured 2027-01-01,
     // F46: the model `SnapshotSchedule` keeps its name beside the sub-resource class of that name, H-M7 7; the
-    // same 11 rows check 2 drops, 61 → 50).
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 52 }],
+    // same 11 rows check 2 drops, 61 → 50). 52 → 2 (expected, not measured, 2027-01-02): check 2's rows
+    // are accepted by kind (D277, D279), one fewer since `typeof toFile` reads as the function. Left is
+    // check 1, which `adopt` compiles without the baseline's test toolchain: by task 633's rows H2 and H3,
+    // `tests/qs/stringify.test.ts` (`iconv-lite`) and `tests/lib/push.test.ts` (the custom `src/lib`).
+    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 2 }],
+    pinnedTreeAcceptedCounts: [
+      [AcceptedDriftKind.errorRequestId, 12],
+      [AcceptedDriftKind.promiseRequestId, 6],
+      [AcceptedDriftKind.sendingType, 10],
+      [AcceptedDriftKind.optionalArgument, 2],
+      [AcceptedDriftKind.addition, 18],
+      [AcceptedDriftKind.compatible, 1],
+    ],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config at the manifest version 0.2.2; N0 is G0 plus the real src/lib and the synthetic TypeScript overlay, then the pinned release files, tagged v0.2.2. G0's build and every regeneration take --target typescript (D110; since 520-G, 2026-12-06)",
   },
@@ -127,8 +140,13 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     regenerationRefusal: null,
     conflictedRegenerations: [9],
     conflictVerdict: ConflictMeasurementVerdict.thin,
-    // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows.
-    pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 10 }],
+    // Observed 2026-12-06 with the checker venv: exactly check 2's 10 runtime vintage rows. Since
+    // 2027-01-02 they are accepted (D109, D277, D279), so the pinned tree is adopted (expected, not measured).
+    pinnedTreeRefusals: [],
+    pinnedTreeAcceptedCounts: [
+      [AcceptedDriftKind.streamOptions, 2],
+      [AcceptedDriftKind.optionalArgument, 8],
+    ],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and the pinned config's own bytes with --target python (D110: the workspace holds only this clone), at the manifest version 1.18.2; N0 is G0 plus the real lib/ directories (only their .keep files) and the synthetic Python overlay, then the pinned release files, tagged v1.18.2. Adopt and every regeneration read the same bytes, the regenerations with --target python",
   },
@@ -194,6 +212,7 @@ export const adoptionRegenerationFixtures: IAdoptionRegenerationFixture[] = [
     // gjson and sjson, so check 1's one compile error is lib/cp_test.go's websocket, which T1's go.mod
     // does not require.
     pinnedTreeRefusals: [{ code: 'Adoption/PublicSurfaceDrift', count: 46 }],
+    pinnedTreeAcceptedCounts: [],
     layoutNote:
       "constructed: G0 is stainlex's own build of the pinned spec and config with --target go, at the manifest version 0.21.0 (written where the pinned release config puts it: internal/version.go and README.md, its extra-files); N0 is G0 plus the real lib/ and the synthetic Go overlay, then the pinned release files, tagged v0.21.0",
   },

@@ -42,8 +42,8 @@ import { moduleCache } from '../../tools/lib/go-environment.mjs';
  * kept (repo adoption §4). Every conflict must be a pull request on the fake; every branch move on
  * the mirror is a fast-forward, and the mirror refuses anything else.
  *
- * The layout is constructed and labelled: G0 is stainlex's own build of the pinned inputs, because a
- * real adoption of the pinned tree refuses on public drift today (asserted below with its count).
+ * The layout is constructed and labelled: G0 is stainlex's own build of the pinned inputs. What a real
+ * adoption of the pinned tree does, what it accepts and what refuses it, is asserted below.
  * Fixtures not adopted are listed with their reason in `adoption-regeneration-fixtures.ts`.
  */
 
@@ -461,8 +461,12 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: adopt and 10 regenerati
 });
 
 describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0', (fixture) => {
+  const refusals = fixture.pinnedTreeRefusals.map(({ code, count }) => `${code} x${String(count)}`);
+
   it(
-    `refuses adoption (${fixture.pinnedTreeRefusals.map(({ code, count }) => `${code} x${String(count)}`).join(', ')})`,
+    refusals.length === 0
+      ? 'adopts, listing each accepted difference in the pull request'
+      : `refuses adoption (${refusals.join(', ')}), listing each accepted difference`,
     async () => {
       const api = await startScriptedGithubApi();
       vi.stubEnv('GITHUB_API_URL', api.origin);
@@ -487,16 +491,39 @@ describe.each(adoptionRegenerationFixtures)('$fixtureId: the pinned tree as G0',
         );
         const run = await real.adopt();
 
-        expect(run.exitCode).toBe(1);
+        const refusing = run.report.findings.filter(
+          ({ code, severity }) => code.startsWith('Adoption/') && isFailing(severity),
+        );
+        const acceptedItems = run.report.drift?.acceptedItems ?? [];
         expect(
-          countCodes(
-            run.report.findings
-              .map(({ code }) => code)
-              .filter((code) => code.startsWith('Adoption/')),
-          ),
+          countCodes(refusing.map(({ code }) => code)),
+          refusing.map(({ message }) => message).join('\n'),
         ).toEqual(fixture.pinnedTreeRefusals);
-        expect(real.readMirrorTip('generated')).toBe(real.before[0]);
-        expect(real.listPulls()).toEqual([]);
+        expect(acceptedItems.map(({ kind, items }) => [kind, items.length])).toEqual(
+          fixture.pinnedTreeAcceptedCounts,
+        );
+        expect(
+          run.report.findings.filter(({ code }) => code === 'Adoption/AcceptedSurfaceDrift'),
+        ).toHaveLength(acceptedItems.length === 0 ? 0 : 1);
+        if (refusals.length > 0) {
+          expect(run.exitCode).toBe(1);
+          expect(real.readMirrorTip('generated')).toBe(real.before[0]);
+          expect(real.listPulls()).toEqual([]);
+          return;
+        }
+        expect(run.exitCode, run.stderr).toBe(0);
+        expect(run.report.invariant?.isHeld).toBe(true);
+        expect(real.gitMirror(['rev-parse', 'generated^'])).toBe(real.before[0]);
+        expect(real.listPulls().map(({ head, base }) => [head.ref, base.ref])).toEqual([
+          ['stainlex/adopt', 'next'],
+        ]);
+        const opened = api
+          .listRecordedRequests()
+          .find(({ method, path }) => method === 'POST' && path.endsWith('/pulls'));
+        const body = readPullBody(opened?.bodyText ?? '{}');
+        for (const item of acceptedItems.flatMap(({ items }) => items)) {
+          expect(body).toContain(item);
+        }
       } finally {
         vi.unstubAllEnvs();
         await api.stop();
@@ -600,6 +627,17 @@ function readExtraFiles(repository: AdoptionRegenerationRepository, commit: stri
   return isSeq(extraFiles)
     ? extraFiles.items.map((item) => String(isScalar(item) ? item.value : item))
     : [];
+}
+
+/**
+ * Reads the body of a pull request from the request that opened it.
+ *
+ * @param requestText - the request's JSON.
+ * @returns the body; empty when the request has none.
+ */
+function readPullBody(requestText: string): string {
+  const body = parseDocument(requestText).get('body');
+  return typeof body === 'string' ? body : '';
 }
 
 /**

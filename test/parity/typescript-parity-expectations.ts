@@ -103,7 +103,8 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     fixtureId: 'anthropic-sdk-typescript-0.85.0',
     refusingCodes: [],
     checkStatuses: compileFailedStatuses,
-    differenceCounts: [39, 1960, 0],
+    // Check 2: 1960 → 1959 (expected, not measured, 2027-01-02): `Anthropic.toFile`, as on hypeman-ts.
+    differenceCounts: [39, 1959, 0],
     owner: phase3Owner,
     ownerReason: anthropicTypescriptReownedReason,
     ownersByCheck: [],
@@ -124,10 +125,11 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // `tests/stringifyQuery.test.ts`: the pin throws for a list, an object and a date in the query, and stainlex
     // wrote them. An SDK whose query parameters are plain values alone refuses them since (F19), so check 1
     // passes, measured at `e38c25ead` (2027-01-02). Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
-    // `APIPromise`, `_options`, `toFile`, `stringifyQuery` and 2 of `__streamClass`.
+    // `APIPromise`, `_options`, `toFile`, `stringifyQuery` and 2 of `__streamClass`. 23 → 22 (expected, not
+    // measured, 2027-01-02): the surface reader reads `typeof toFile` as the function, so `toFile` is no row.
     refusingCodes: [],
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 23, 1],
+    differenceCounts: [0, 22, 1],
     owner: phase3Owner,
     ownerReason: isaacusReason,
     ownersByCheck: [],
@@ -145,9 +147,10 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // 2027-01-01, measured at `34c5a7f32`: 61 → 50. The model `SnapshotSchedule` keeps its name beside the
     // sub-resource class of that name (H-M7 7), which was 11 rows. The two `createFromArchive` rows stay:
     // the body takes all that the pin's does, and an `Uploadable` too (H-M7 4). The rest are 27 of the
-    // `…Param` types, 12 `requestID`, 6 of `APIPromise`, `_options`, `toFile` and `Resources`.
+    // `…Param` types, 12 `requestID`, 6 of `APIPromise`, `_options`, `toFile` and `Resources`. 50 → 49 (expected, not
+    // measured, 2027-01-02): `toFile` is no row, as on isaacus.
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],
-    differenceCounts: [0, 50, 1],
+    differenceCounts: [0, 49, 1],
     owner: null,
     ownerReason: null,
     ownersByCheck: [
