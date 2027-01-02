@@ -246,3 +246,8 @@ fix round 1). Whether the pin lies on `generated` or `next` is UNCONFIRMED, so t
 package `1.18.2`), `release-please-config.json` (`release-type: python`, `extra-files: ["src/lumaai/_version.py"]`)
 and `CHANGELOG.md` (newest entry `1.18.2 (2025-12-19)`). The re-pin listed the commit's tree afresh: the 90 earlier
 SHA-256s did not move, and 3 files were added (93 in all).
+
+## 10. Append 2027-01-02: Go has five, not one
+
+A new search found four more Go SDKs whose config and spec are both verified by hash, so the shortfall for Go in §1 and §8 no longer holds: see
+[reference SDKs v5](reference-sdks-v5.md).
