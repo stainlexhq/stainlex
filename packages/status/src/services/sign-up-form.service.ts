@@ -17,6 +17,7 @@ const parts = signUpFormParts;
 const failures = [
   ['refused', words.refusedTitle, words.refused],
   ['tooMany', words.tooManyTitle, words.tooMany],
+  ['tooManyToday', words.tooManyTodayTitle, words.tooManyToday],
   ['unreachable', words.unreachableTitle, words.unreachable],
 ] as const;
 

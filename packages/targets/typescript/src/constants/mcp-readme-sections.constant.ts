@@ -19,7 +19,7 @@ export const docsToolDescription =
 
 /** The code tool's line in the README. */
 export const codeToolDescription =
-  '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.';
+  '`execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno process of its own. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.';
 
 /** The tools for each method, as the README offers them, and when they are the better choice. */
 export const endpointToolsStatement = `### One tool for each API method

@@ -16,6 +16,7 @@ import { RequestForgeryGuardService } from './services/request-forgery-guard.ser
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RouteTableService } from './services/route-table.service.js';
 import { SendSwitchService } from './services/send-switch.service.js';
+import { toSignUpDayRate } from './services/sign-up-day-rate.function.js';
 import { SignUpLimitService } from './services/sign-up-limit.service.js';
 import { SignUpService } from './services/sign-up.service.js';
 import { SubscriberAssetService } from './services/subscriber-asset.service.js';
@@ -58,6 +59,7 @@ export async function createSubscriberHandler(
   const leaveRecords = new LeaveRecordService(store, options.backupFiles, clock);
   const routes = new SubscriberRoutesService({
     ...{ sendSwitch, limits, linkMails, linkQuestions, pages, publicUrl, runAfterAnswer },
+    signUpDayRate: toSignUpDayRate(email ?? {}),
     signUps: new SignUpService({
       ...{ store, clock, random, secretSource, publicUrl, reportFailure },
       ...{ choices, linkMails },

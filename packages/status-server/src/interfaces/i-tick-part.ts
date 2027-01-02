@@ -26,4 +26,9 @@ export interface ITickPart {
    * @param reason - why, as one line with no address in it.
    */
   noteFailure(reason: string): Promise<void>;
+  /**
+   * Tells the team what the last run found. It is called after a run that did not fail, once the lease is free, and may take minutes; it
+   * never rejects. Left out by a part that finds nothing to tell.
+   */
+  tellFindings?(): Promise<void>;
 }

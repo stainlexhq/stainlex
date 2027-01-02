@@ -113,6 +113,19 @@ describe("the team's own header and footer (F50, task 1782)", () => {
     );
   });
 
+  it('takes only words in the title and the description of a drawing', () => {
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['<svg><title><g/></title></svg>', 'unknownTag g 1:13'],
+      ['<svg><desc>x <path d="M0 0"/></desc></svg>', 'unknownTag path 1:14'],
+      ['<svg><g><title><tspan>x</tspan></title></g></svg>', 'unknownTag tspan 1:16'],
+      ['<svg><title>A &amp; b</title><desc>Ours</desc><g/></svg>', 'none'],
+    ];
+    for (const [html, found] of cases) expect(describeProblem(html), html).toBe(found);
+
+    const page = drawPage({ customHeaderHtml: '<svg><title><g/></title></svg>' });
+    expect(page).toContain('<svg><title><g></g></title></svg>');
+  });
+
   it('takes the header and the footer of the mockup, and a drawn logo', () => {
     const logo =
       '<!-- ours --><header><a href="/" class="x"><svg viewBox="0 0 9 9" role="img" aria-label="Tidewick">' +

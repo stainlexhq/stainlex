@@ -2,11 +2,12 @@ import { zoneCookieName } from '../browser/zone-cookie.js';
 import { currentZoneNames, personZoneWords } from '../constants/person-zone.constant.js';
 import type { IIncidentScreenView } from '../interfaces/i-incident-screen-view.js';
 import type { IPersonZone } from '../interfaces/i-person-zone.js';
+import { toCookiePattern } from './cookie-pattern.function.js';
 import { formatPlace } from './incident-time.function.js';
 import { safeHtml, type SafeHtml } from './safe-html.function.js';
 import { readText } from './sent-form.function.js';
 
-const cookiePattern = new RegExp(String.raw`(?:^|;\s*)${zoneCookieName}=([\w+/-]{1,64})(?:;|$)`);
+const cookiePattern = toCookiePattern(zoneCookieName, String.raw`[\w+/-]{1,64}`);
 
 /** @returns whether the runtime knows a zone. */
 function isKnownZone(zoneId: string): boolean {

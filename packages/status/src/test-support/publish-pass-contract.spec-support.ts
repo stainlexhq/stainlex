@@ -154,7 +154,8 @@ function defineChangeTests(openPublished: OpenRig): void {
 /** Lets the store refuse one file of a pass, and expects that readers keep a good page and the next pass publishes. */
 async function expectRefusal(openChanged: OpenRig, refusedKey: string): Promise<void> {
   const rig = await openChanged();
-  const before = await readFiles(rig.target);
+  // An older model goes as soon as the next one counts.
+  const before = await readFiles(rig.target, (key) => !key.startsWith('site/'));
   const target = refuseWritesOf(refusedKey, rig.target);
   const refusal: unknown = await buildPass({ ...rig, target })
     .publish()

@@ -10,7 +10,20 @@ export interface CodeRequest {
   allowedCalls: readonly string[];
 }
 
-/** What the sandbox writes on stdout, as one line of JSON. The code can write there too, so it is not trusted. */
+/** Writes the line with which the sandbox says, before it gets any code, which process it is. */
+export function toProcessLine(pid: number): string {
+  return `process ${pid}\n`;
+}
+
+/** Reads the number of the sandbox's process from what was written so far. */
+export function readProcessLine(output: string): number | undefined {
+  const pid = /^process (\d+)\n/m.exec(output)?.[1];
+  return pid === undefined ? undefined : Number(pid);
+}
+
+/**
+ * What the sandbox writes on stdout at its end, as one line of JSON. The code can write there too, so it is not trusted.
+ */
 export interface CodeResult {
   isError: boolean;
   /** What `run` returned, as text. */

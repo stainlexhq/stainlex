@@ -71,7 +71,9 @@ function openAdmin(database: IStatusDatabase, stop: IStop | null = null): IResto
   const pass = statusModule.createPublishPass({
     ...{ store, target: reached, settings, isEmergencyFile },
   });
-  const catchUp = statusModule.createRestoreCatchUp({ store, target: reached, isSiteModel });
+  const catchUp = statusModule.createRestoreCatchUp({
+    ...{ store, target: reached, isSiteModel, isEmergencyFile },
+  });
   return {
     content: statusModule.createContentServices(store),
     catchUp,

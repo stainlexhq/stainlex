@@ -56,7 +56,7 @@ export class PublishEditionService {
   async writeEdition(
     { listing, state }: Pick<IPublishStart, 'listing' | 'state'>,
     plan: IPublishPlan,
-    { model, isTextWithdrawn = false, ...maker }: IPublishEdition,
+    { model, ...maker }: IPublishEdition,
   ): Promise<IPublishManifest | null> {
     const images = listImageKeys(model);
     const nextKeys = Object.fromEntries(
@@ -69,7 +69,7 @@ export class PublishEditionService {
     // Before the first write: a page written now loads none of the files that are dropped.
     const dropped = this.services.deletes.noteDropped(
       state.manifest,
-      { ...next, isTextWithdrawn },
+      { ...next, writer: maker.writer },
       listing,
     );
     const writtenTags = await this.services.writes.writeFiles(

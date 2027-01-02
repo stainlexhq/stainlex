@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TickPartOutcome } from '../enums/tick-part-outcome.enum.js';
 import type { ITickPart } from '../interfaces/i-tick-part.js';
 import { AdminAccess } from '../test-support/admin-access.spec-support.js';
+import { noRestore, silentReports } from '../test-support/idle-publishing.spec-support.js';
 import { FakeHttpRequester, until } from '../test-support/tick-world.spec-support.js';
 import { AdminHealthService } from './admin-health.service.js';
 import { HeartbeatService } from './heartbeat.service.js';
@@ -100,8 +101,9 @@ describe('TickService (F50, task 1748)', () => {
     const createPass = vi.fn();
     const publishing = new PublishingPartService(
       store,
-      { createPass, catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) } },
+      { createPass, catchUp: noRestore },
       access.parts,
+      silentReports,
     );
     await (await buildTick([publishing])).runTick(signal);
 

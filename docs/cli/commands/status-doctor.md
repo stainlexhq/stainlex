@@ -43,7 +43,7 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 | What the server does by itself | Publishing that fails, and any other part that has stopped, with the time. |
 | The clock of this machine | A clock more than a minute from that of the server of your page. Not with a folder as the store. |
 | The admin and its sign-in page | A server that does not run or has stopped working, an address that does not lead to it, and an admin without an owner. |
-| The proxies in front of the admin | A proxy that `trustedProxies` does not count, so that everybody shares one limit for signing in. |
+| The proxies in front of the admin | A proxy that `trustedProxies` does not count, so that everybody shares one limit for signing in, and a proxy that [drops the addresses](../guides/status-page-hosting.md#behind-a-cdn-or-another-proxy) of a CDN in front of it. |
 | The public store | A wrong name or key, half a key, a `gs://` store, and a store that ignores the conditions of a write. |
 | The store of the backups | No `backupTo`, or a store that cannot be written to and read from with its own key. |
 | The last backup | A last backup that is over a day old, with its time, or none at all. |

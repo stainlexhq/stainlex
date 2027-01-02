@@ -81,7 +81,7 @@ export function createEmergencyPublisher(
   );
   const reads = { manifests, writes, files };
   const services = {
-    ...{ files, plans, writes },
+    ...{ files, plans, writes, deletes },
     starts: new EmergencyStartService(target, reads, clock, validators.siteModel),
     merges: createEmergencyMerge({ clock }),
     editions: new PublishEditionService({ plans, writes, deletes, manifests, numbers }),

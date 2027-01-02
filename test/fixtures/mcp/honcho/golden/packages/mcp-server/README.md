@@ -54,7 +54,7 @@ The build also packs the server as an MCP bundle, `honcho_ai_core_api.mcpb`. It 
 ## What it does
 
 - `search_docs` searches this API's documentation and returns the methods and guides that fit a task, with their signatures and examples.
-- `execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno sandbox. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.
+- `execute` runs TypeScript code that calls the API through a ready-made SDK client, so a model can chain several calls in one step. The code runs in a Deno process of its own. npm installs Deno with the server; if that was left out, install Deno yourself or point `DENO_PATH` at its program.
 
 ### One tool for each API method
 

@@ -2,6 +2,6 @@
 export interface IFinishedSignIn {
   /** The path of the next screen, one of our own admin; `null` for Home. */
   path: string | null;
-  /** The value of the header `Set-Cookie` of the new session; `null` when the person was signed in and stays so. */
-  cookie: string | null;
+  /** The values of the headers `Set-Cookie` of the new session; `null` when the person was signed in and stays so. */
+  cookies: readonly string[] | null;
 }

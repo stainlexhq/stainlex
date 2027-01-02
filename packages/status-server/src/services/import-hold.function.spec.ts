@@ -1,10 +1,16 @@
-import { type IStatusStore, LeaseName, type PublishPassService } from '@stainlex/status';
+import {
+  type IStatusStore,
+  LeaseName,
+  type PublishPassService,
+  PublishResult,
+} from '@stainlex/status';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ImportItemKind } from '../enums/import-item-kind.enum.js';
 import { ImportItemState } from '../enums/import-item-state.enum.js';
 import { ImportStep } from '../enums/import-step.enum.js';
 import { OldSubscriberChoice } from '../enums/old-subscriber-choice.enum.js';
+import { noRestore, silentReports } from '../test-support/idle-publishing.spec-support.js';
 import { ImportWorld } from '../test-support/import-world.spec-support.js';
 import { readAccountWith } from '../test-support/statuspage-events.spec-support.js';
 import { PublishingPartService } from './publishing-part.service.js';
@@ -24,14 +30,15 @@ beforeEach(async () => {
     store,
     {
       createPass: (): Pick<PublishPassService, 'publish'> => ({
-        publish: (): Promise<never> => {
+        publish: (): ReturnType<PublishPassService['publish']> => {
           passCount += 1;
-          return Promise.resolve() as Promise<never>;
+          return Promise.resolve({ result: PublishResult.unchanged, serial: 1, diagnostics: [] });
         },
       }),
-      catchUp: { prepare: (): Promise<boolean> => Promise.resolve(true) },
+      catchUp: noRestore,
     },
     parts,
+    silentReports,
   );
 });
 

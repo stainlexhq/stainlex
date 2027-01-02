@@ -18,6 +18,8 @@ export const signUpWords = {
   refused: 'Check the address, and choose the whole page or at least one component.',
   tooManyTitle: 'Too many sign-ups for now.',
   tooMany: 'Try again in an hour. The RSS and Atom feeds work meanwhile.',
+  tooManyTodayTitle: 'No more sign-ups today.',
+  tooManyToday: 'Sign-up is open again tomorrow. The RSS and Atom feeds work meanwhile.',
   unreachableTitle: 'Sign-up for status updates does not work right now.',
   unreachable: 'Try again later. The RSS and Atom feeds work meanwhile.',
   /** For a browser without a script, which cannot tell by itself that the server is down. */

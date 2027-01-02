@@ -115,8 +115,8 @@ export class IntakeWorld {
     const parts = { clock: this.page.clock, random: this.createRandom() };
     const store = createStatusStore(processSwitch.wrapDatabase(this.page.database), parts);
     const target = processSwitch.wrapTarget(publicStore);
-    const isSiteModel = emergencyValidators.siteModel;
-    const catchUp = createRestoreCatchUp({ store, target, isSiteModel }, parts);
+    const { emergencyFile: isEmergencyFile, siteModel: isSiteModel } = emergencyValidators;
+    const catchUp = createRestoreCatchUp({ store, target, isSiteModel, isEmergencyFile }, parts);
     const pass = this.buildPass(processSwitch, publicStore);
     return {
       publish: async (): Promise<IPublishOutcome | null> =>
@@ -126,9 +126,9 @@ export class IntakeWorld {
 
   /** Makes what tells Home what an owner has to look at. */
   createCatchUp(): RestoreCatchUpService {
-    const { siteModel: isSiteModel } = emergencyValidators;
+    const { emergencyFile: isEmergencyFile, siteModel: isSiteModel } = emergencyValidators;
     return createRestoreCatchUp(
-      { store: this.page.store, target: this.target, isSiteModel },
+      { store: this.page.store, target: this.target, isSiteModel, isEmergencyFile },
       { clock: this.page.clock, random: this.createRandom() },
     );
   }

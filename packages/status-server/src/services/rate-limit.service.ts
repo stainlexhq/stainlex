@@ -4,6 +4,7 @@ import type { IClock } from '@stainlex/writer-kit';
 import {
   accountSignInRate,
   fullMailboxReportRate,
+  knownBrowserMailRate,
   requestRates,
   signInMailRate,
 } from '../constants/request-rates.constant.js';
@@ -28,6 +29,16 @@ const countStatement = `INSERT INTO rateCount (bucket, windowStart, count) VALUE
     count = CASE WHEN windowStart > ?3 AND windowStart <= ?4 THEN count + 1 ELSE 1 END,
     windowStart = CASE WHEN windowStart > ?3 AND windowStart <= ?4 THEN windowStart ELSE ?2 END
   WHERE count < ?5 OR windowStart <= ?3 OR windowStart > ?4`;
+
+/**
+ * Makes the key of a count in `rateCount`.
+ *
+ * @param bucketParts - what names the count.
+ * @returns a hash, so that no address can be read in the database.
+ */
+export function toRateBucket(bucketParts: readonly string[]): Promise<string> {
+  return hashText(JSON.stringify(bucketParts));
+}
 
 /**
  * Holds the limits on how many requests may come (F50, design part 3 §15 and appendix §D).
@@ -87,13 +98,18 @@ export class RateLimitService {
   }
 
   /**
-   * Counts a mail with a sign-in link, for the mailbox alone, whoever asks for it.
+   * Counts a mail with a sign-in link, for the mailbox, whoever asks for it. A browser in which the person has signed in before has
+   * some mails of its own, which nobody else can use up.
    *
    * @param memberId - the person it goes to, `member.id`.
+   * @param knownBrowser - the browser, as `KnownBrowserService.readSecret` gives it; `null` for any other.
    * @returns whether it may go out. Do not show a no to whoever asked: it tells that the address is known.
    */
-  async countSignInMail(memberId: string): Promise<boolean> {
-    return this.isWithinRate(signInMailRate, ['signInMail', memberId]);
+  async countSignInMail(memberId: string, knownBrowser: string | null): Promise<boolean> {
+    const hasOwnMail =
+      knownBrowser !== null &&
+      (await this.isWithinRate(knownBrowserMailRate, ['knownBrowserMail', memberId, knownBrowser]));
+    return hasOwnMail || this.isWithinRate(signInMailRate, ['signInMail', memberId]);
   }
 
   /**
@@ -117,7 +133,7 @@ export class RateLimitService {
     { maxRequests, windowMs }: IRequestRate,
     bucketParts: readonly string[],
   ): Promise<boolean> {
-    const bucket = await this.toBucket(bucketParts);
+    const bucket = await toRateBucket(bucketParts);
     const nowMs = this.clock.now().getTime();
     const [countedRequests] = await this.store.outsideWrites.write([
       {
@@ -139,7 +155,7 @@ export class RateLimitService {
     if (await this.isWithinRate(rate, bucketParts)) {
       return;
     }
-    const bucket = await this.toBucket(bucketParts);
+    const bucket = await toRateBucket(bucketParts);
     const { windowMs } = rate;
     const nowMs = this.clock.now().getTime();
     const [row] = await this.store.reader.readAll<IRateWindowRow>({
@@ -149,10 +165,5 @@ export class RateLimitService {
     const waitMs = (row?.windowStart ?? nowMs) + windowMs - nowMs;
     const waitSeconds = Math.max(1, Math.ceil(waitMs / 1000));
     throw new RequestRefusedException(429, new Map([['Retry-After', String(waitSeconds)]]));
-  }
-
-  /** @returns the key of a count: a hash, so that no address can be read in the database. */
-  private toBucket(bucketParts: readonly string[]): Promise<string> {
-    return hashText(JSON.stringify(bucketParts));
   }
 }

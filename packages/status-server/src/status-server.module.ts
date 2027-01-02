@@ -51,7 +51,6 @@ import { RequestForgeryGuardService } from './services/request-forgery-guard.ser
 import { RequestHandlerService } from './services/request-handler.service.js';
 import { RestoreMarkService } from './services/restore-mark.service.js';
 import { RouteTableService } from './services/route-table.service.js';
-import { SessionService } from './services/session.service.js';
 import { SetUpScreenService } from './services/set-up-screen.service.js';
 import { SignInLinkService } from './services/sign-in-link.service.js';
 import { SignInRoutesService } from './services/sign-in-routes.service.js';
@@ -60,6 +59,7 @@ import { StoppedPartService } from './services/stopped-part.service.js';
 import { TeamAlertService } from './services/team-alert.service.js';
 import { TeamImageService } from './services/team-image.service.js';
 import { TellChoiceService } from './services/tell-choice.service.js';
+import { createSessionService } from './session.module.js';
 import { createSettingsRoutes } from './settings-screen.module.js';
 import { createSignInScreen } from './sign-in-screen.module.js';
 import { createSubscriberHandler } from './subscriber-port.module.js';
@@ -205,7 +205,7 @@ function createHostServices(
  * to 1758) are given the one `SessionService`: its `startSession` is the only way to a session.
  */
 export function createStatusServerModule(parts: IStatusServerModuleParts): IStatusServerModule {
-  const { clock, random, secretSource } = parts;
+  const { clock, random } = parts;
   const health = new AdminHealthService(clock);
   const lastBackup = new LastBackupService();
   const createMembers = ({ reader }: IStatusStore): MemberService =>
@@ -222,7 +222,7 @@ export function createStatusServerModule(parts: IStatusServerModuleParts): IStat
       const brands = new PageBrandService(store.reader);
       const shell = new AdminShellService(assets, forms, brands);
       const members = createMembers(store);
-      const sessions = new SessionService(store, secretSource, clock);
+      const sessions = createSessionService(store, parts);
       const guard = new AccessGuardService({
         sessions,
         keys: new ApiKeyService(store, parts),

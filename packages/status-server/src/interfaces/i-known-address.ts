@@ -6,6 +6,8 @@ export interface IKnownAddress {
   pageId: string;
   /** The keyed hash of the address. */
   addressHash: string;
+  /** The same for its mailbox, without a tag such as `+work`: what the limits of mails count. */
+  mailboxHash: string;
   /** Where its subscription stands; `null` when it has none. */
   state: SubscriberState | null;
 }

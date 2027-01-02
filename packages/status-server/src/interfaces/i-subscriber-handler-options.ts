@@ -26,7 +26,7 @@ export interface ISubscriberHandlerOptions
    * The sender of `status.yml`; `null` when no mail can be sent. Without one whose test email has passed nobody can sign up, but
    * whoever has a link can still confirm, change and leave.
    */
-  email: Pick<IStatusEmailConfig, 'from' | 'smtpUrl'> | null;
+  email: Pick<IStatusEmailConfig, 'from' | 'smtpUrl' | 'perDay'> | null;
   /** Tells the team when sign-up is paused. */
   alerts: Pick<TeamAlertService, 'tell'>;
 }

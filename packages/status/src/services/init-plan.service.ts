@@ -69,7 +69,7 @@ export class InitPlanService {
 publicUrl: ${publicUrl}
 adminUrl: ${adminUrl}
 publishTo: ${publishTo}
-# The proxy in compose.yml. Add one for each other proxy or CDN you put in front of the admin.
+# The proxy in compose.yml. Add one for each other proxy or CDN in front of it, and name its addresses in compose.yml too.
 trustedProxies: 1
 `;
   }

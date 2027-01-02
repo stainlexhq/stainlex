@@ -12,8 +12,11 @@ import { request as sendHttps } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { pipeline } from 'node:stream';
 
+import { sandboxLimits } from './code-limits';
 import { credentialHeaders, credentialQueryNames } from './code-settings';
 import { hostFolder, securityHeader } from './code-tool-types';
+import { createDecoders } from './gate-answers';
+import { BodyRefusal, GateBodies } from './gate-bodies';
 import type { CallPolicy } from './methods-resolver';
 import { methodFieldPattern, overridingHeaderPattern, redirectStatuses } from './request-rules';
 import type { SecretMask } from './secret-mask';
@@ -39,6 +42,8 @@ export interface CodeGate {
   port: number;
   /** The base URL the sandbox's client uses. It holds the secret of this call, so no other program can use the gate. */
   url: string;
+  /** Why answers were cut off after the code had their start, in words for the model. */
+  problems: ReadonlySet<string>;
   /** Ends the calls still running and stops listening. */
   close: () => Promise<void>;
 }
@@ -82,19 +87,34 @@ const refusedAnswerHeaders = new Set([
 export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   const secret = randomBytes(32).toString('hex');
   const running = new Set<ClientRequest>();
+  const bodies = new GateBodies();
+  const problems = new Set<string>();
   let isClosed = false;
   let port = 0;
   const server = createServer((request, response) => {
+    const seconds = sandboxLimits.requestMilliseconds / 1000;
+    const timer = setTimeout(() => {
+      const reason = `The request took longer than ${seconds} ${seconds === 1 ? 'second' : 'seconds'} and was ended. Ask for less in one request.`;
+      if (response.headersSent) {
+        problems.add(reason);
+      }
+      refuse(response, new GateRefusal(504, reason));
+    }, sandboxLimits.requestMilliseconds);
+    response.once('close', () => {
+      clearTimeout(timer);
+    });
     const forward = async (): Promise<void> => {
       const target = readTarget(request, { ...options, port, secret });
       const outgoing = await buildOutgoing(request, target, options);
-      // The client may have fetched a token for that, and the run may be over since. Nobody waits for the answer then.
-      if (isClosed || response.destroyed) {
+      const body = await bodies.read(response, target.httpMethod, readBodyHeaders(outgoing));
+      // The client may have fetched a token for that, and the run or the request may be over since. Nobody waits for the
+      // answer then.
+      if (isClosed || response.writableEnded || response.destroyed) {
         return;
       }
       const { authorization } = outgoing.headers;
       const noteStatus = options.tokenWatch?.noteRequest(target.httpMethod, String(authorization));
-      const call = send(outgoing, target, { request, response, mask: options.mask });
+      const call = send(outgoing, target, { request, body, response, mask: options.mask, problems });
       call.once('response', ({ statusCode = 0 }) => noteStatus?.(statusCode));
       running.add(call);
       call.once('close', () => running.delete(call));
@@ -111,6 +131,7 @@ export async function openCodeGate(options: GateOptions): Promise<CodeGate> {
   return {
     port,
     url: `http://127.0.0.1:${port}/${secret}`,
+    problems,
     close: () =>
       new Promise((resolve) => {
         isClosed = true;
@@ -230,7 +251,7 @@ async function buildOutgoing(
   const headers = {
     ...ownHeaders,
     ...sentHeaders,
-    // Compressed, an answer could hide a credential from the mask.
+    // An answer that is compressed all the same is decoded before the mask (`gate-answers.ts`).
     'accept-encoding': 'identity',
     ...(isChunked ? { 'transfer-encoding': 'chunked' } : {}),
   };
@@ -252,6 +273,15 @@ async function buildOutgoing(
     .filter((part) => part !== '')
     .join('&');
   return { path: `${basePath}${path}${fullQuery === '' ? '' : `?${fullQuery}`}`, headers };
+}
+
+/** Gives the headers that say how the body of a request is to be read, as the API gets them. */
+function readBodyHeaders({ headers }: OutgoingCall): Headers {
+  return new Headers(
+    ['content-type', 'content-encoding'].flatMap((name) =>
+      headers[name] === undefined ? [] : [[name, String(headers[name])]],
+    ),
+  );
 }
 
 /** Lets the server's client build the request, for its credentials and its default headers and query. */
@@ -286,11 +316,22 @@ function readSecurity(text: string): unknown {
   }
 }
 
-/** Sends a call to the API and its answer back, both as they arrive. */
+/** The two ends of a call at the gate. */
+interface GateExchange {
+  request: IncomingMessage;
+  /** The body of the request, when it may hold fields and so was read already. */
+  body: Buffer | undefined;
+  response: ServerResponse;
+  mask: SecretMask;
+  /** Told why an answer was cut off. */
+  problems: Set<string>;
+}
+
+/** Sends a call to the API and its answer back, both as they arrive but for a body with fields. */
 function send(
   { path, headers }: OutgoingCall,
   target: GateTarget,
-  { request, response, mask }: { request: IncomingMessage; response: ServerResponse; mask: SecretMask },
+  { request, body, response, mask, problems }: GateExchange,
 ): ClientRequest {
   const { baseUrl, httpMethod } = target;
   const start = baseUrl.protocol === 'https:' ? sendHttps : sendHttp;
@@ -305,7 +346,15 @@ function send(
     );
   });
   call.once('response', (answer) => {
+    const encoding = answer.headers['content-encoding'] ?? '';
+    const decoders = createDecoders(encoding, (reason) => problems.add(reason));
     try {
+      if (decoders === undefined) {
+        throw new GateRefusal(
+          502,
+          `The API answered with data compressed in a way that this server cannot read (${encoding}). This result cannot be read here; tell the user so.`,
+        );
+      }
       response.writeHead(answer.statusCode ?? 502, buildAnswerHeaders(answer, target, mask));
     } catch (error) {
       answer.destroy();
@@ -314,12 +363,17 @@ function send(
     }
     // At once, so that the code can start on a stream before its first event.
     response.flushHeaders();
-    pipeline(answer, mask.createStream(), response, () => undefined);
+    pipeline([answer, ...decoders, mask.createStream(), response], () => undefined);
   });
   response.once('close', () => {
     call.destroy();
   });
-  if (request.headers['content-length'] === undefined && request.headers['transfer-encoding'] === undefined) {
+  if (body !== undefined) {
+    call.end(body);
+  } else if (
+    request.headers['content-length'] === undefined &&
+    request.headers['transfer-encoding'] === undefined
+  ) {
     call.end();
   } else {
     // An error of either side is reported by the listener above.
@@ -340,8 +394,11 @@ function buildAnswerHeaders(
   mask: SecretMask,
 ): OutgoingHttpHeaders {
   const headers: OutgoingHttpHeaders = {};
+  // Of an answer that is decoded, the length is another one.
+  const isDecoded = answer.headers['content-encoding'] !== undefined;
   for (const [name, value] of Object.entries(answer.headers)) {
-    if (value !== undefined && !refusedAnswerHeaders.has(name)) {
+    const isOfEncoding = isDecoded && /^content-(?:encoding|length)$/.test(name);
+    if (value !== undefined && !isOfEncoding && !refusedAnswerHeaders.has(name)) {
       headers[name] = mask.maskText(String(value));
     }
   }
@@ -367,6 +424,9 @@ function toGateLocation(location: string, { baseUrl, basePath, path, gateUrl }: 
 function toRefusal(error: unknown, mask: SecretMask): GateRefusal {
   if (error instanceof GateRefusal) {
     return new GateRefusal(error.status, mask.maskText(error.message));
+  }
+  if (error instanceof BodyRefusal) {
+    return new GateRefusal(403, error.message);
   }
   return new GateRefusal(500, 'The MCP server could not send this call. Try again.');
 }

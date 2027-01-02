@@ -116,14 +116,13 @@ class SteppedLaptop extends SteppedWriter {
 
   /**
    * Reads files that never change without waiting to be told: what such a read gives does not depend on when it is made, so an
-   * order in which only that moment differs is no other order. It is so for the live model, which stays for a day. Without an
-   * admin, who deletes both, it is so for the files in `emergency/` too, and for writing a model, which nobody sees before
-   * `publish.json` names it.
+   * order in which only that moment differs is no other order. Without an admin, who deletes both, it is so for the live model and
+   * for the files in `emergency/`, and for writing a model, which nobody sees before `publish.json` names it.
    */
   private createTargetOfFixedFiles(): IPublishTarget {
     const target = this.createTarget();
     const isFixed = (key: string): boolean =>
-      key.startsWith('site/') || (!this.isAdminThere && key.startsWith('emergency/'));
+      !this.isAdminThere && (key.startsWith('site/') || key.startsWith('emergency/'));
     return {
       readBytes: (key) => target.readBytes(key),
       list: (prefix) => target.list(prefix),

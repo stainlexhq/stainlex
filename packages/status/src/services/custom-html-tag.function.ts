@@ -27,7 +27,8 @@ export function findTagProblem(
   const { attrs, location, tagName } = tag;
   const isInDrawing = openTags.some(({ name }) => name === 'svg');
   const isDrawing = isInDrawing || tagName === 'svg';
-  const tagFault = findTagFault(tag, isInDrawing);
+  const isInWords = openTags.some(({ name }) => rules.wordTags.has(name));
+  const tagFault = isInWords ? CustomTextFault.unknownTag : findTagFault(tag, isInDrawing);
   if (tagFault !== null) return toProblem(tagFault, tagName, toTagPlace(location));
   for (const attribute of attrs) {
     const fault =

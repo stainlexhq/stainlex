@@ -13,6 +13,7 @@ import {
 import type { IKnownAddress } from '../interfaces/i-known-address.js';
 import type { ILinkMailParts } from '../interfaces/i-link-mail-parts.js';
 import { describeError } from './describe-failure.function.js';
+import { toCountedMailbox } from './subscriber-address.function.js';
 
 /** What the hash of an address needs of the page. */
 interface IHashingPageRow {
@@ -45,13 +46,16 @@ export class LinkMailService {
       values: [],
     });
     if (page === undefined) return null;
-    const addressHash = await hashSubscriberAddress(page.suppressionKey, address);
+    const [addressHash, mailboxHash] = await Promise.all([
+      hashSubscriberAddress(page.suppressionKey, address),
+      hashSubscriberAddress(page.suppressionKey, toCountedMailbox(address)),
+    ]);
     const [person] = await reader.readAll<Pick<IKnownAddress, 'state'>>({
       sql: `SELECT state FROM subscriber
         WHERE pageId = ?1 AND channel = '${SubscriberChannel.email}' AND addressHash = ?2`,
       values: [page.id, addressHash],
     });
-    return { pageId: page.id, addressHash, state: person?.state ?? null };
+    return { pageId: page.id, addressHash, mailboxHash, state: person?.state ?? null };
   }
 
   /**
@@ -90,11 +94,16 @@ export class LinkMailService {
    * @param known - the address. One that has confirmed gets the link to change; any other the link to confirm.
    * @returns the statements, for the batch that writes the subscriber; none when the address has had enough for now.
    */
-  async buildMail({ addressHash, pageId, state }: IKnownAddress): Promise<IStatusStatement[]> {
+  async buildMail({
+    addressHash,
+    mailboxHash,
+    pageId,
+    state,
+  }: IKnownAddress): Promise<IStatusStatement[]> {
     const { clock, limits, random } = this.parts;
     const isActive = state === SubscriberState.active;
     const kind = isActive ? NoticeKind.manage : NoticeKind.confirm;
-    if (!(await limits.hasRoomForMail(kind, addressHash))) return [];
+    if (!(await limits.hasRoomForMail(kind, mailboxHash))) return [];
     const noticeId = createStatusId(random);
     return [
       {

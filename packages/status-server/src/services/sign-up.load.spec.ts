@@ -21,7 +21,7 @@ const postsAtWrite: readonly number[] = [200, 700, 1_200, 1_700, 2_200];
 let world: SubscriberWorld;
 
 beforeEach(async () => {
-  world = await SubscriberWorld.open();
+  world = await SubscriberWorld.open(true, null, 50_000);
 });
 
 afterEach(async () => {

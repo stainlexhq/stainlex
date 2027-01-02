@@ -1,4 +1,4 @@
-import type { IHttpRequester } from '@stainlex/monitor';
+import type { IHttpRequester, ITimer } from '@stainlex/monitor';
 import type { IEmergencyValidators, IStatusModule } from '@stainlex/status';
 import type { IClock } from '@stainlex/writer-kit';
 
@@ -16,6 +16,8 @@ export interface IStatusEmergencyParts {
   httpRequester: IHttpRequester;
   /** The only source of now. */
   clock: IClock;
+  /** Waits for a CDN to give the present list of a page that moves. */
+  timer: ITimer;
   /** The version of stainlex, for what is written. */
   generator: string;
 }
