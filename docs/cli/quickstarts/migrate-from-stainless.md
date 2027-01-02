@@ -90,6 +90,19 @@ A fresh adoption needs the time you froze Stainless. Run it again with `--frozen
 `generated` baseline in a scratch clone and checks the drift. It never writes to your repository. Add `--push` and
 `--bot-identity` only when you are ready to publish.
 
+## What can break your users' code
+
+Ordinary code goes on working in the SDKs that we compared with the old ones: calling the API, reading answers and catching errors. Four rare ways of using an SDK can break. The first three show when your user builds, and the last one while the program runs. If your users may do one of them, name it in the notes of your first release.
+
+| Language | What breaks | What to do |
+|---|---|---|
+| TypeScript | Code that builds an error of the SDK by hand, as some tests do, because errors now have a `requestID`. Also an error class of their own, based on the SDK's, that has a `requestID` of another type | Make the error with its class, `new APIError(status, error, message, headers)`, or add `requestID` to the object. In a class of their own, give the field another name, or the type `string \| null \| undefined` |
+| TypeScript | Code that builds the SDK's own `APIPromise` by hand, for any type `T`. Its value now also has the request's ID, `_request_id` | Return the promise that a method of the SDK gave. In a test, name the type of the answer instead of `T` |
+| TypeScript | Code that uses a type with a name that ends in `Param`, when your API marks one of its fields as read-only. The type for sending has no such field, so code that writes it or reads it back does not build | Leave the field out when sending. Read it from the answer, whose type has the name without `Param` |
+| Python | A stream class of their own, based on `Stream` or `AsyncStream`, whose `__init__` takes only the old arguments. Python says `unexpected keyword argument 'options'` | Let `__init__` take `options=None` too, and pass it on to `super().__init__` |
+
+Look for these in your own tests and examples as well, before you publish.
+
 ## Next steps
 
 - [Migration runbook](../../../wiki/04-migration/runbook.md): the whole move, step by step, with a check for each.
