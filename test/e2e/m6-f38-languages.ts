@@ -42,6 +42,6 @@ export const f38Languages: readonly IF38Language[] = [
     releaseType: 'go',
     versionFiles: { 'internal/version.go': /(?<=PackageVersion = ")[^"]+/u },
     reader: new GoSurfaceReader(toolchain, processes),
-    renameBreak: 'go:Account',
+    renameBreak: 'go:Customer',
   },
 ];
