@@ -1,7 +1,9 @@
 import { CompatibilityVerdict } from '../enums/compatibility-verdict.enum.js';
 import { SurfaceClassificationException } from '../exceptions/surface-classification.exception.js';
 import type { IBreakingClassification } from '../interfaces/i-breaking-classification.js';
+import type { IChangeSurfaces } from '../interfaces/i-change-surfaces.js';
 import type { IPublicSurface } from '../interfaces/i-public-surface.js';
+import type { ISurfaceChange } from '../interfaces/i-surface-change.js';
 import type { ICompatibilityRules } from '../ports/compatibility-rules.port.js';
 import type { SurfaceDiffService } from './surface-diff.service.js';
 
@@ -34,12 +36,7 @@ export class BreakingClassifierService {
         `Cannot classify a ${base.target} surface against a ${head.target} one.`,
       );
     }
-    const targetRules = this.rules.find((candidate) => candidate.target === base.target);
-    if (targetRules === undefined) {
-      throw new SurfaceClassificationException(
-        `No compatibility rules are registered for the ${base.target} target.`,
-      );
-    }
+    const targetRules = this.requireRules(base.target);
     const changes = this.diffService
       .diff(base, head)
       .map((change) => ({ change, verdict: targetRules.judge(change, { base, head }) }));
@@ -47,5 +44,35 @@ export class BreakingClassifierService {
       changes,
       isBreaking: changes.some(({ verdict }) => verdict === CompatibilityVerdict.breaking),
     };
+  }
+
+  /**
+   * Judges one change with the rules {@link classify} uses, for a caller that reads a change another
+   * way than the diff wrote it (`adopt`'s accepted kinds, D279).
+   *
+   * @param change - the change.
+   * @param surfaces - the two surfaces it is between.
+   * @returns what the change means for existing callers.
+   * @throws SurfaceClassificationException when no rules are registered for the surfaces' target.
+   */
+  judge(change: ISurfaceChange, surfaces: IChangeSurfaces): CompatibilityVerdict {
+    return this.requireRules(surfaces.base.target).judge(change, surfaces);
+  }
+
+  /**
+   * Finds a target's rules.
+   *
+   * @param target - the target.
+   * @returns its rules.
+   * @throws SurfaceClassificationException when none are registered.
+   */
+  private requireRules(target: string): ICompatibilityRules {
+    const targetRules = this.rules.find((candidate) => candidate.target === target);
+    if (targetRules === undefined) {
+      throw new SurfaceClassificationException(
+        `No compatibility rules are registered for the ${target} target.`,
+      );
+    }
+    return targetRules;
   }
 }

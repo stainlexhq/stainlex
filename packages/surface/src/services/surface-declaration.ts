@@ -133,6 +133,20 @@ function toSignatureMember(
 }
 
 /**
+ * Says whether a written type is `typeof f` for a function `f`.
+ *
+ * @param checker - the program's type checker.
+ * @param written - the written type.
+ * @returns `true` for a function's type query; `false` for a class's (`typeof Client`) or any other type.
+ */
+function isFunctionQuery(checker: ts.TypeChecker, written: ts.TypeNode): boolean {
+  const queried = ts.isTypeQueryNode(written)
+    ? checker.getTypeFromTypeNode(written).getSymbol()
+    : undefined;
+  return queried !== undefined && (queried.flags & ts.SymbolFlags.Function) !== 0;
+}
+
+/**
  * Describes the declarations of one program for its surface model.
  */
 export class DeclarationDescriber {
@@ -220,13 +234,15 @@ export class DeclarationDescriber {
 
   /**
    * Describes a symbol's type from its written annotation, or from the compiler when there is none.
+   * `typeof f` of a function reads as the function's signature, as it does where the source leaves
+   * the annotation out (`static toFile = Uploads.toFile`): the two are one type.
    *
    * @param symbol - the symbol.
    * @param written - the annotation, if any.
    * @returns the surface type.
    */
   private describeSymbolType(symbol: ts.Symbol, written: ts.TypeNode | undefined): ISurfaceType {
-    return written === undefined
+    return written === undefined || isFunctionQuery(this.checker, written)
       ? this.describeComputedType(this.checker.getTypeOfSymbol(symbol))
       : this.writer.describe(written);
   }

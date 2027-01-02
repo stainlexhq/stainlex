@@ -186,6 +186,16 @@ describe('TypeScriptSurfaceReader: the entry and the symbols beside the members'
     ]);
   });
 
+  it('reads `typeof` of a function as its signature, as where the annotation is left out', async () => {
+    const { symbols } = await reader.read(join(readerFixtures, 'function-query'));
+    const typeTextAt = (path: string): string | undefined =>
+      symbols.find((symbol) => symbol.path === path)?.typeText;
+
+    expect(typeTextAt('Client.written')).toContain('=> Promise<File>');
+    expect(typeTextAt('Client.written')).toBe(typeTextAt('Client.inferred'));
+    expect(typeTextAt('Client.errors')).toBe('typeof Errors');
+  });
+
   it('gives a path a static member shares with a type-only export to the static member', async () => {
     const surface = await reader.read(join(readerFixtures, 'collisions'));
 

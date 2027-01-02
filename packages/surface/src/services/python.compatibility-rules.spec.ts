@@ -115,6 +115,28 @@ describe('PythonCompatibilityRules on an added property', () => {
     );
   });
 
+  it('judges a parameter that takes any value now additive, and a return type that became Any breaking', () => {
+    const method = (typeText: string): ISurfaceSymbol => ({
+      ...symbol('Library#dump', SurfaceSymbolKind.method),
+      typeText,
+      returnTypeText: typeText.split(' -> ')[1] ?? '',
+    });
+    const before = [method('(*, context: Dict[str, str] | None = ...) -> str')];
+
+    expect(
+      verdictAt(
+        classify(before, [method('(*, context: Any | None = ...) -> str')]),
+        'Library#dump',
+      ),
+    ).toBe(CompatibilityVerdict.additive);
+    expect(
+      verdictAt(
+        classify(before, [method('(*, context: Dict[str, str] | None = ...) -> Any')]),
+        'Library#dump',
+      ),
+    ).toBe(CompatibilityVerdict.breaking);
+  });
+
   it('judges a required property that holds no resource breaking where no position is recorded', () => {
     expect(verdictAt(classify([client], [client, reviews]), 'Library#reviews')).toBe(
       CompatibilityVerdict.breaking,
