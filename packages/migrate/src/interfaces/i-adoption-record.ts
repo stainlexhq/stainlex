@@ -1,3 +1,4 @@
+import type { IAcceptedSurfaceChange } from './i-accepted-surface-change.js';
 import type { IAdoptionIntegration } from './i-adoption-integration.js';
 
 /**
@@ -17,4 +18,9 @@ export interface IAdoptionRecord {
   forgeRepository: string | null;
   /** G0, G1, N0, and N1 or the conflict, as step 5 made them, or as a resume after review found them. */
   integration: IAdoptionIntegration;
+  /**
+   * The accepted differences of the public surface, which the pull request lists, a resumed push's too.
+   * Absent from a record that an older stainlex wrote, which accepted none.
+   */
+  acceptedChanges?: readonly IAcceptedSurfaceChange[];
 }

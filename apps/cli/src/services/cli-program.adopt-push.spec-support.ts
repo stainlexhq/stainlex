@@ -62,6 +62,9 @@ export const hostedMockLine = '# the mock server used to read the spec from a ho
  */
 const internalHelperLine = "const retryNote = 'waits between attempts';";
 
+/** The field that an error of an older Stainless SDK does not have: accepted drift (D279). */
+const errorRequestIdLine = '  readonly requestID: string | null | undefined;\n';
+
 /** Git by absolute path, so a child gets an environment holding only what each call sets. */
 const gitExecutable = join(
   spawnSync('git', ['--exec-path'], { encoding: 'utf8' }).stdout.trim(),
@@ -148,8 +151,8 @@ function replaceInFile(path: string, from: string, to: string): void {
 /**
  * Builds an adoptable repository whose G0 is stainlex's own output at the released version, plus
  * the drift asked for (the hosted mock line Stainless's scaffolding carried, or a constant its
- * internal helper carried). `next` holds G0, the customer's custom code and the release files at
- * `1.4.0`, tagged `v1.4.0`. The bare mirror refuses non-fast-forward updates and is the working
+ * internal helper carried), or less the `requestID` of its errors. `next` holds G0, the customer's
+ * custom code and the release files at `1.4.0`, tagged `v1.4.0`. The bare mirror refuses non-fast-forward updates and is the working
  * clone's `origin`.
  *
  * @param scratchDirectory - where the repository, its mirror and its start directory go.
@@ -179,6 +182,28 @@ export function buildAdoptableRepository(
 }
 
 /**
+ * Writes the drift G0 carries over stainlex's output.
+ *
+ * @param workingPath - the working clone, holding the built SDK.
+ * @param drift - which drift.
+ */
+function writeDrift(workingPath: string, drift: AdoptableDrift): void {
+  if (drift === 'internal') {
+    const sleepPath = join(workingPath, 'src', 'internal', 'utils', 'sleep.ts');
+    writeFileSync(sleepPath, `${readFileSync(sleepPath, 'utf8')}\n${internalHelperLine}\n`);
+  } else if (drift === 'accepted') {
+    replaceInFile(join(workingPath, 'src', 'core', 'error.ts'), errorRequestIdLine, '');
+  } else if (drift === 'countOnly') {
+    const statsPath = join(workingPath, '.stats.yml');
+    const [endpointLine = ''] = readFileSync(statsPath, 'utf8').split('\n');
+    writeFileSync(statsPath, `${endpointLine}\n`);
+  } else {
+    const mockPath = join(workingPath, 'scripts', 'mock');
+    writeFileSync(mockPath, readFileSync(mockPath, 'utf8').replace('\n', `\n${hostedMockLine}\n`));
+  }
+}
+
+/**
  * Commits G0 on `generated` as the Stainless bot: the built SDK at the released version, with the
  * drift's line written in.
  *
@@ -197,17 +222,7 @@ function writeGeneratedBranch(
   for (const versionFile of ['package.json', 'src/version.ts']) {
     replaceInFile(join(workingPath, versionFile), firstVersion, releasedVersion);
   }
-  if (drift === 'internal') {
-    const sleepPath = join(workingPath, 'src', 'internal', 'utils', 'sleep.ts');
-    writeFileSync(sleepPath, `${readFileSync(sleepPath, 'utf8')}\n${internalHelperLine}\n`);
-  } else if (drift === 'countOnly') {
-    const statsPath = join(workingPath, '.stats.yml');
-    const [endpointLine = ''] = readFileSync(statsPath, 'utf8').split('\n');
-    writeFileSync(statsPath, `${endpointLine}\n`);
-  } else {
-    const mockPath = join(workingPath, 'scripts', 'mock');
-    writeFileSync(mockPath, readFileSync(mockPath, 'utf8').replace('\n', `\n${hostedMockLine}\n`));
-  }
+  writeDrift(workingPath, drift);
   gitAs(workingPath, bot, 'add', '--all');
   gitAs(workingPath, bot, 'commit', '--quiet', '-m', 'chore: update generated SDK');
 }

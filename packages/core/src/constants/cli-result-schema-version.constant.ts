@@ -30,5 +30,9 @@
  * already set up, `null` otherwise), and the `migrate` result gains `import` (the
  * planned or applied import, `null` when there is no source), which the closed v7 schemas refuse.
  * One bump for both commands.
+ *
+ * Version 9 (F46, the owner's rulings D277 and D279): the `adopt` document's `drift` gains
+ * `acceptedItems`, the accepted differences of the public surface by kind, which the closed v8 adopt
+ * schema refuses.
  */
-export const cliResultSchemaVersion = 8;
+export const cliResultSchemaVersion = 9;

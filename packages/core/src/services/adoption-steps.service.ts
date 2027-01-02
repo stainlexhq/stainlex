@@ -277,7 +277,13 @@ export class AdoptionStepsService {
       drift,
       collector: context.collector,
     });
-    return { target, integratedBranch: layout.integratedBranch, forgeRepository, integration };
+    return {
+      target,
+      integratedBranch: layout.integratedBranch,
+      forgeRepository,
+      integration,
+      acceptedChanges: drift.acceptedChanges,
+    };
   }
 
   /**
@@ -345,6 +351,7 @@ export class AdoptionStepsService {
       workspace: conclusion.workspace,
       integratedBranch: record.integratedBranch,
       integration: record.integration,
+      acceptedChanges: record.acceptedChanges ?? [],
       diagnostics: this.suppress(collector.list(), conclusion.suppressionRules),
       forgeRepository: record.forgeRepository,
     });

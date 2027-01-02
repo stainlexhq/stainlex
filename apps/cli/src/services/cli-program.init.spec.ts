@@ -171,7 +171,7 @@ describe('stainlex init', () => {
 
     expect(validate(importedDocument), JSON.stringify(validate.errors)).toBe(true);
     expect(validate(guessedDocument), JSON.stringify(validate.errors)).toBe(true);
-    expect(importedDocument).toMatchObject({ schemaVersion: 8, import: { source: 'stainless' } });
+    expect(importedDocument).toMatchObject({ schemaVersion: 9, import: { source: 'stainless' } });
     expect(guessedDocument).toMatchObject({ import: null });
   });
 

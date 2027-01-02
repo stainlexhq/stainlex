@@ -1,5 +1,6 @@
 import { type IJsonObject, isJsonArray, isJsonObject, type JsonValue } from '@stainlex/config';
 
+import { AcceptedDriftKind } from '../enums/accepted-drift-kind.enum.js';
 import type { IAdoptionRecord } from '../interfaces/i-adoption-record.js';
 
 /**
@@ -50,6 +51,28 @@ const isIntegrationField = (value: JsonValue | undefined): boolean =>
   isConflictField(value.conflict) &&
   isTextList(value.resolvedPaths);
 
+/** The accepted kinds a record may name. */
+const acceptedDriftKinds: readonly string[] = Object.values(AcceptedDriftKind);
+
+/**
+ * Whether a JSON value is the accepted differences, as `IAcceptedSurfaceChange` records them, or
+ * absent, as in an older record.
+ *
+ * @param value - the value, if there is one.
+ * @returns the verdict.
+ */
+const isAcceptedChangesField = (value: JsonValue | undefined): boolean =>
+  value === undefined ||
+  (isJsonArray(value) &&
+    value.every(
+      (change) =>
+        isJsonObject(change) &&
+        typeof change.kind === 'string' &&
+        acceptedDriftKinds.includes(change.kind) &&
+        isTextField(change.path, false) &&
+        isTextField(change.description, false),
+    ));
+
 /**
  * Whether parsed JSON is an adoption record as `AdoptionWorkspaceService.recordAdoption` writes it:
  * every field of `IAdoptionRecord`, at its type, so a truncated or edited record is refused rather
@@ -63,4 +86,5 @@ export const isAdoptionRecord = (value: JsonValue): value is IJsonObject & IAdop
   isTextField(value.target, false) &&
   isTextField(value.integratedBranch, false) &&
   isTextField(value.forgeRepository, true) &&
-  isIntegrationField(value.integration);
+  isIntegrationField(value.integration) &&
+  isAcceptedChangesField(value.acceptedChanges);

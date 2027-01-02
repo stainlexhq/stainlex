@@ -19,7 +19,7 @@ import {
   type IReviewRequestHost,
 } from '@stainlex/repo';
 import { createSourcePositionsModule, YamlSourceService } from '@stainlex/source-positions';
-import { GoSurfaceReader, SurfaceDiffService } from '@stainlex/surface';
+import { GoSurfaceReader } from '@stainlex/surface';
 import {
   type IChildProcessOutcome,
   type IChildProcessRequest,
@@ -28,6 +28,7 @@ import {
 } from '@stainlex/writer-kit';
 
 import type { IMigrateModule } from '../interfaces/i-migrate-module.js';
+import { createAcceptedDriftService } from '../adoption.wiring.js';
 import { createMigrateModule } from '../migrate.module.js';
 import { AdoptionDriftService } from './adoption-drift.service.js';
 import type { AdoptionIntegrationService } from './adoption-integration.service.js';
@@ -144,7 +145,7 @@ function createDriftService(gitRunner: RecordingGitRunner): AdoptionDriftService
     gitRepositoryService,
     adoptionReleasePathService: createReleasePathService(gitRepositoryService),
     readers,
-    surfaceDiffService: new SurfaceDiffService(),
+    acceptedDriftService: createAcceptedDriftService(),
     parityCheck: new ParityRunnerService(parityParts),
   });
 }

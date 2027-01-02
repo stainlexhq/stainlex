@@ -127,7 +127,7 @@ describe('stainlex migrate', () => {
     expect(validate.errors ?? []).toEqual([]);
     expect(validatePublished(report)).toBe(true);
     expect(resultSchema).toEqual(published);
-    expect(report).toMatchObject({ schemaVersion: 8, result: { errorCount: 1, isFailing: true } });
+    expect(report).toMatchObject({ schemaVersion: 9, result: { errorCount: 1, isFailing: true } });
     expect(report.inputs).toMatchObject({
       configPath: 'stainless.yml',
       specPaths: ['openapi.yml'],
@@ -161,7 +161,7 @@ describe('stainlex migrate', () => {
     const second = await runCli(directory, ['migrate', '--out', 'report']);
 
     expect(markdown).toBe(first.stdout);
-    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 8 });
+    expect(JSON.parse(json)).toMatchObject({ schemaVersion: 9 });
     expect(second.stdout).toBe(first.stdout);
     expect(readFileSync(join(directory, 'report', 'migration-report.md'), 'utf8')).toBe(markdown);
     expect(readFileSync(join(directory, 'report', 'migration-report.json'), 'utf8')).toBe(json);

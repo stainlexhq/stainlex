@@ -55,8 +55,7 @@ Stainlex is an open-source SDK generator that rebuilds Stainless. It imports an 
     must confirm the Stainless form.
 - **`fail_on` threshold.**
   - The run exits non-zero when any unsuppressed diagnostic is at or above the threshold.
-  - The threshold is `never`, `note`, `warning`, `error` or `fatal`, and the default is `error`, as in the
-    Stainless GitHub Action.
+  - The threshold is `never`, `note`, `warning`, `error` or `fatal`, and the default is `error`, as in the Stainless GitHub Action.
   - It is a CLI flag and a CI-action input ([F40](f40-preview-builds-and-ci.md)), not a `stainless.yml`
     key.
 - **Collect, don't stop.**
@@ -120,7 +119,8 @@ These codes do not exist in Stainless. They are the complete set used anywhere i
 | `Adoption/GeneratedNotIntegrated` | Fatal | Generated commits have not reached the integrated branch | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/InputsUnpinned` | Error | The spec and config of the last Stainless build cannot be established | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/InputHashMismatch` | Error | A `.stats.yml` hash or endpoint count disagrees with the pinned inputs | [repo adoption](../04-migration/repo-adoption.md) |
-| `Adoption/PublicSurfaceDrift` | Error | Generator drift touches the public surface | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/PublicSurfaceDrift` | Error | Generator drift changes the public surface in a way that can break ordinary code, so adoption stops | [repo adoption](../04-migration/repo-adoption.md) |
+| `Adoption/AcceptedSurfaceDrift` | Warning, Note | Generator drift changes the public surface in accepted ways, which the report and the pull request list by kind; a Warning when a kind can break code in a rare way | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/CustomCodeChanged` | Fatal | The custom-code invariant does not hold | [repo adoption](../04-migration/repo-adoption.md) |
 | `Adoption/StaleReleasePr` | Warning | The open release PR is more than 60 days old | [repo adoption](../04-migration/repo-adoption.md) |
 | `Model/SharedUsesUnshared` | Error | A `$shared` model uses a model of a resource, which package `shared` cannot import (Stainless's shared models use only shared models); the patch moves the used models, and what they use, into `$shared` | [F7](f07-models-and-naming.md), [M18 design 2 §8.7](../07-implementation/phase-3/m18-python-go-gaps-design-2-v1.md) |

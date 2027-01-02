@@ -205,6 +205,7 @@ function createRequest(
     },
     drift: {
       surfaceChanges: [],
+      acceptedChanges: [],
       paths: [{ path: 'src/client.ts', driftClass: DriftClass.cosmetic }],
       parityDifferences: [],
       hasPublicDrift: false,
@@ -337,7 +338,7 @@ describe('AdoptionIntegrationService', () => {
         '- Rung 2 (pinned): both hashes match',
         '',
         'Drift: 1 changed paths (1 cosmetic, 0 internal, 0 scaffolding, 0 public surface); ' +
-          '0 surface changes; 0 parity differences.',
+          '0 accepted surface changes; 0 parity differences.',
         '',
         `${generatorTrailerKey}: 0.4.0`,
         `${specHashTrailerKey}: ${specMd5}`,

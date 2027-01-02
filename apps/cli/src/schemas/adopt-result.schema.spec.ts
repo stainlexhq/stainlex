@@ -33,6 +33,7 @@ const fullReport: IAdoptJsonReport = {
   drift: {
     classes: [{ driftClass: DriftClass.cosmetic, fileCount: 1, hunkCount: 2 }],
     publicItems: [],
+    acceptedItems: [],
     hasPublicDrift: false,
   },
   invariant: {

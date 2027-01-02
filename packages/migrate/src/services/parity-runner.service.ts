@@ -46,12 +46,12 @@ const allChecks: readonly ParityCheckKind[] = [
  *
  * @remarks
  * - **Two entry points.** `check` is `adopt`'s port: it returns differences and raises nothing,
- *   since `adopt` raises `Adoption/PublicSurfaceDrift` for each; a check that did not run comes back
+ *   since `adopt` raises `Adoption/PublicSurfaceDrift` for each it does not accept; a check that did not run comes back
  *   as a difference, failing toward public drift. `run` is a fixture's run: it resolves the baseline
  *   ref, raises `Parity/PublicSurfaceChanged` (Error) per difference or `Parity/BaselineMissing`
  *   (Error), and writes `parity-result.json`.
  * - **Check 2 reports every surface change**, whatever a target's rules would call it: output parity
- *   §6 makes additive drift drift too, and `adopt`'s drift classification does the same.
+ *   §6 makes additive drift drift too. Which of them it accepts is for `adopt` to say.
  * - **Check 1's compile step comes first.** When a baseline test no longer compiles, its run on the
  *   mock and check 3 are recorded as not run: the tests cannot build against the new SDK, so running
  *   them would only report the same failure again, once per request. A stainlex rule, not a
@@ -84,16 +84,19 @@ export class ParityRunnerService implements IParityCheck {
    * Compares two trees of one target for `adopt`.
    *
    * @param request - the target, both trees, the spec and the idempotency header.
-   * @returns every difference in check order; when there is none, one per check that did not run.
+   * @returns every difference in check order, then one per check that did not run unless checks 1 and 3
+   *   found a difference, which is then why. Check 2's differences never hide such a check: `adopt`
+   *   may accept them.
    * @throws WireRecordingUnavailableException when the baseline's suite does not reach its tests.
    * @throws BaselineCheckUnavailableException when a compile command cannot start or runs too long.
    * @throws SurfaceExtractionException when a reader cannot read a tree.
    */
   async check(request: IParityCheckRequest): Promise<readonly IParityDifference[]> {
     const comparison = await this.compare(request);
-    return comparison.differences.length > 0
-      ? comparison.differences
-      : toNotRunDifferences(comparison.checks);
+    const { checks, differences } = comparison;
+    return differences.some(({ check }) => check !== ParityCheckKind.surface)
+      ? differences
+      : [...differences, ...toNotRunDifferences(checks)];
   }
 
   /**

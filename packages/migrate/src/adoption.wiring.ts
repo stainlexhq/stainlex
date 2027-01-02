@@ -7,11 +7,18 @@ import {
   MergeChainService,
   mergeGrammarSources,
 } from '@stainlex/repo';
-import { SurfaceDiffService } from '@stainlex/surface';
+import {
+  BreakingClassifierService,
+  GoCompatibilityRules,
+  PythonCompatibilityRules,
+  SurfaceDiffService,
+  TypeScriptCompatibilityRules,
+} from '@stainlex/surface';
 
 import type { IAdoptionForgeSteps } from './interfaces/i-adoption-forge-steps.js';
 import type { IAdoptionWiringParts } from './interfaces/i-adoption-wiring-parts.js';
 import type { IMigrateModule } from './interfaces/i-migrate-module.js';
+import { AcceptedDriftService } from './services/accepted-drift.service.js';
 import { AdoptionDriftService } from './services/adoption-drift.service.js';
 import { AdoptionIntegrationService } from './services/adoption-integration.service.js';
 import { AdoptionInvariantService } from './services/adoption-invariant.service.js';
@@ -55,7 +62,7 @@ export function createAdoptionSteps(
       gitRepositoryService,
       adoptionReleasePathService: parts.adoptionReleasePathService,
       readers: parts.readers,
-      surfaceDiffService: new SurfaceDiffService(),
+      acceptedDriftService: createAcceptedDriftService(),
       parityCheck: parts.parityCheck,
     }),
     adoptionInvariantService: new AdoptionInvariantService({
@@ -65,6 +72,22 @@ export function createAdoptionSteps(
     adoptionReportService: new AdoptionReportService(migrationReportService),
     createAdoptionForgeSteps: (host) => createForgeSteps(parts, conflictResolutionService, host),
   };
+}
+
+/**
+ * Builds the judge of the differences between two public surfaces, on the compatibility rules that
+ * `diff --breaking` uses.
+ *
+ * @returns the judge.
+ */
+export function createAcceptedDriftService(): AcceptedDriftService {
+  return new AcceptedDriftService(
+    new BreakingClassifierService(new SurfaceDiffService(), [
+      new TypeScriptCompatibilityRules(),
+      new PythonCompatibilityRules(),
+      new GoCompatibilityRules(),
+    ]),
+  );
 }
 
 /**

@@ -6,8 +6,8 @@ import { DomainException } from '@stainlex/diagnostics';
  * @remarks
  * Exit `1`, a diagnostic failure (F42). Repo adoption §4 step 3 gates public-surface drift before
  * step 4 commits G1: it "blocks adoption" with `Adoption/PublicSurfaceDrift` (Error), which the drift
- * classification has already raised, and is never accepted as drift. So nothing is committed and no
- * branch moves.
+ * classification has already raised for each difference that is of no accepted kind (D277, D279). So
+ * nothing is committed and no branch moves.
  */
 export class AdoptionPublicDriftException extends DomainException {
   readonly code = 'adoptionPublicDrift';

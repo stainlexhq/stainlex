@@ -281,6 +281,30 @@ describe('stainlex adopt end to end', { timeout: adoptTestTimeoutMs }, () => {
     expect(document.invariant).toBeNull();
   });
 
+  it('lists the accepted differences by kind in the JSON report and raises one Warning for them', async () => {
+    const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'accepted');
+
+    const run = await runAdopt(repository, [...adoptionFlags(), '--format', 'json']);
+
+    const document = JSON.parse(run.stdout) as IAdoptJsonReport;
+    const accepted = document.findings.filter(
+      ({ code }) => code === 'Adoption/AcceptedSurfaceDrift',
+    );
+    expect(document.drift?.acceptedItems).toHaveLength(1);
+    expect(document.drift?.acceptedItems[0]).toMatchObject({
+      kind: 'errorRequestId',
+      canBreakCode: true,
+    });
+    expect(document.drift?.acceptedItems[0]?.items).toContain('APIError#requestID was added');
+    expect(accepted.map(({ severity }) => severity)).toEqual(['warning']);
+    expect(accepted[0]?.fix).toContain('#what-can-break-your-users-code');
+    // What still refuses is that check 1 and check 3 did not run, never an accepted difference.
+    const blockingItems = document.drift?.publicItems.join('; ');
+    expect(blockingItems).not.toContain('requestID');
+    expect(blockingItems).toContain("check 1's compile step passed");
+    expect(run.exitCode).toBe(ExitCode.failed);
+  });
+
   it('refuses --push without --bot-identity, and --resume with --rollback', async () => {
     const repository = buildAdoptableRepository(scratchDirectory, baselineTree, 'scaffolding');
     const flags = adoptionFlags().slice(0, -2);

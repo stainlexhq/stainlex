@@ -163,6 +163,7 @@ export {
   AdoptionCheckOutcome,
   AdoptionLayoutVariant,
   AdoptionRungOutcome,
+  AcceptedDriftKind,
   DriftClass,
   HostedServiceStatus,
   ImportFileChangeKind,

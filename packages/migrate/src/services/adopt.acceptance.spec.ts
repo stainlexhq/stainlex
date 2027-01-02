@@ -24,6 +24,7 @@ import type { IStainlessRepository } from '../../../../test/support/interfaces/i
 import { startScriptedGithubApi } from '../../../../test/support/scripted-github-api.mjs';
 import { goSdkClient } from '../../../../test/support/stainless-sdk-files.mjs';
 import { workflowsDirectory } from '../constants/adoption-layout.constant.js';
+import { AcceptedDriftKind } from '../enums/accepted-drift-kind.enum.js';
 import { DriftClass } from '../enums/drift-class.enum.js';
 import { HostedServiceStatus } from '../enums/hosted-service-status.enum.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
@@ -85,6 +86,9 @@ const wireChangedClient = goSdkClient.replace(
   'c.send("POST", "/v1/records", "{}")',
   'c.send("POST", "/v1/records", "[]")',
 );
+
+/** T1's added method, which no caller of G0 can miss. */
+const extendedClient = `${goSdkClient}\n// List lists records.\nfunc (c *Client) List() error { return c.send("GET", "/v1/records", "{}") }\n`;
 
 let api: IScriptedGithubApi;
 let host: GithubGitHost;
@@ -222,6 +226,7 @@ async function pushAdoption(
     workspace: adopted.workspace,
     integratedBranch: 'next',
     integration: requireIntegration(adopted.integration),
+    acceptedChanges: adopted.drift?.acceptedChanges ?? [],
     diagnostics: adopted.collector.list(),
     forgeRepository: 'o/r',
   });
@@ -514,7 +519,7 @@ describe('adopt on a scripted Go repository', { timeout: acceptanceTestTimeoutMs
 });
 
 describe(
-  'the nine Adoption codes, each raised once at its severity',
+  'the ten Adoption codes, each raised once at its severity',
   { timeout: acceptanceTestTimeoutMs },
   () => {
     it('raises Adoption/NotStainlessLayout once', async () => {
@@ -631,24 +636,68 @@ describe(
     );
 
     it(
-      // An added method: the surface step raises it, and parity check 2's repeat is not raised again.
-      'raises Adoption/PublicSurfaceDrift once for an added method',
+      // An added method breaks no code: it is accepted, and the pull request lists it.
+      'raises Adoption/AcceptedSurfaceDrift once for an added method, and adopts',
       async () => {
-        const added = `${goSdkClient}\n// List lists records.\nfunc (c *Client) List() error { return c.send("GET", "/v1/records", "{}") }\n`;
         const adopted = await adopt(
           'added-method',
           {},
-          { regeneratedFiles: { 'client.go': added } },
+          { regeneratedFiles: { 'client.go': extendedClient } },
+        );
+
+        expect(listAdoptionCodes(adopted.collector.list())).toEqual([
+          ['Adoption/AcceptedSurfaceDrift', DiagnosticSeverity.note],
+        ]);
+        expect(adopted.drift?.acceptedChanges).toEqual([
+          {
+            kind: AcceptedDriftKind.addition,
+            path: 'Client#List',
+            description: 'Client#List was added',
+          },
+        ]);
+        expect(adopted.drift?.surfaceChanges).toEqual([]);
+        expect(adopted.drift?.parityDifferences).toEqual([]);
+        expect(adopted.invariant?.isHeld).toBe(true);
+
+        await pushAdoption(adopted);
+
+        const opened = api
+          .listRecordedRequests()
+          .find(({ method, path }) => method === 'POST' && path.endsWith('/pulls'));
+        expect(opened?.bodyText).toContain('## Accepted differences');
+        expect(opened?.bodyText).toContain('- `Client#List was added`');
+        expect(opened?.bodyText).toContain('#what-can-break-your-users-code');
+      },
+      acceptanceTestTimeoutMs,
+    );
+
+    it(
+      // The same added method beside one whose answer has another type: that row alone refuses.
+      'raises Adoption/PublicSurfaceDrift for the one breaking row among accepted ones',
+      async () => {
+        const broken = extendedClient.replace(
+          'Create() error {',
+          'Create() interface{ Error() string } {',
+        );
+        const adopted = await adopt(
+          'breaking-among-accepted',
+          {},
+          { regeneratedFiles: { 'client.go': broken } },
         );
 
         expect(listAdoptionCodes(adopted.collector.list())).toEqual([
           ['Adoption/PublicSurfaceDrift', DiagnosticSeverity.error],
+          ['Adoption/AcceptedSurfaceDrift', DiagnosticSeverity.note],
         ]);
-        expect(adopted.drift?.surfaceChanges.map(({ path }) => path)).toEqual(['Client#List']);
-        expect(adopted.drift?.parityDifferences.map(({ check }) => check)).toContain(
-          ParityCheckKind.surface,
-        );
+        expect(adopted.drift?.surfaceChanges.map(({ path }) => path)).toEqual(['Client#Create']);
+        expect(adopted.drift?.acceptedChanges.map(({ path }) => path)).toEqual(['Client#List']);
+        expect(adopted.drift?.parityDifferences.map(({ subject }) => subject)).toEqual([
+          'Client#Create',
+        ]);
         expect(adopted.integration).toBeNull();
+        expect(git(adopted.workspace.clonePath, 'rev-parse', 'generated')).toBe(
+          adopted.repository.generatedTip,
+        );
       },
       acceptanceTestTimeoutMs,
     );

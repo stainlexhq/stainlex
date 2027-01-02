@@ -261,6 +261,7 @@ function createRequest(
     workspace: adoption.workspace,
     integratedBranch: 'next',
     integration: adoption.integration,
+    acceptedChanges: [],
     diagnostics,
     forgeRepository: 'o/r',
   };

@@ -24,6 +24,7 @@ import type { IAdoptionReportReleaseState } from '../interfaces/i-adoption-repor
 import type { IAdoptionReportRequest } from '../interfaces/i-adoption-report-request.js';
 import type { IClassifiedDriftPath } from '../interfaces/i-classified-drift-path.js';
 import type { MigrationReportService } from './migration-report.service.js';
+import { groupAcceptedChanges } from './accepted-drift-text.js';
 import { renderAdoptionReport } from './adoption-report-text.js';
 
 /**
@@ -136,7 +137,7 @@ export class AdoptionReportService {
     return detail === null ? AdoptionCheckOutcome.passed : AdoptionCheckOutcome.failed;
   }
 
-  /** The drift section: counts by class, then the public items. */
+  /** The drift section: counts by class, then the public items, blocking and accepted. */
   private toDrift(request: IAdoptionReportRequest): IAdoptionReportDrift | null {
     const { drift, driftHunks } = request;
     if (drift === null) {
@@ -167,6 +168,7 @@ export class AdoptionReportService {
           ({ subject, check, detail }) => `${subject} (${check}): ${detail}`,
         ),
       ],
+      acceptedItems: groupAcceptedChanges(drift.acceptedChanges),
       hasPublicDrift: drift.hasPublicDrift || unclassified.length > 0,
     };
   }

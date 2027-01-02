@@ -1,5 +1,6 @@
 import type { IDiagnostic } from '@stainlex/diagnostics';
 
+import type { IAcceptedSurfaceChange } from './i-accepted-surface-change.js';
 import type { IAdoptionIntegration } from './i-adoption-integration.js';
 import type { IAdoptionWorkspace } from './i-adoption-workspace.js';
 
@@ -14,6 +15,8 @@ export interface IAdoptionPushRequest {
   integratedBranch: string;
   /** G0, G1, N0, and N1 or the conflict, as step 5 made them. */
   integration: IAdoptionIntegration;
+  /** The accepted differences of the public surface, which the PR lists by kind. */
+  acceptedChanges: readonly IAcceptedSurfaceChange[];
   /** The run's diagnostics after reasoned suppressions; any Error or Fatal refuses the push. */
   diagnostics: readonly IDiagnostic[];
   /**

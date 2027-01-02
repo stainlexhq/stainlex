@@ -3,6 +3,7 @@ import { hostedStainlessIdentifiers, type IHunkFingerprint } from '@stainlex/rep
 import { SurfaceChangeKind } from '@stainlex/surface';
 import { describe, expect, it } from 'vitest';
 
+import { AcceptedDriftKind } from '../enums/accepted-drift-kind.enum.js';
 import { AdoptionCheckOutcome } from '../enums/adoption-check-outcome.enum.js';
 import { AdoptionLayoutVariant } from '../enums/adoption-layout-variant.enum.js';
 import { AdoptionRungOutcome } from '../enums/adoption-rung-outcome.enum.js';
@@ -73,6 +74,7 @@ function fullRequest(): IAdoptionReportRequest {
           head: null,
         },
       ],
+      acceptedChanges: [],
       paths: [
         { path: 'src/a.ts', driftClass: DriftClass.cosmetic },
         { path: 'src/b.ts', driftClass: DriftClass.publicSurface },
@@ -248,6 +250,45 @@ describe('AdoptionReportService', () => {
     ]);
   });
 
+  it('lists the accepted differences by kind in the data and in the Markdown', () => {
+    const base = fullRequest();
+    const report = service.build({
+      ...base,
+      drift: {
+        surfaceChanges: [],
+        acceptedChanges: [
+          {
+            kind: AcceptedDriftKind.addition,
+            path: 'Client.new',
+            description: 'Client.new was added',
+          },
+          {
+            kind: AcceptedDriftKind.errorRequestId,
+            path: 'APIError#requestID',
+            description: 'APIError#requestID was added',
+          },
+        ],
+        paths: [{ path: 'src/a.ts', driftClass: DriftClass.cosmetic }],
+        parityDifferences: [],
+        hasPublicDrift: false,
+      },
+      driftHunks: [],
+      diagnostics: [],
+    });
+    const markdown = service.renderMarkdown(report);
+
+    expect(report.drift?.acceptedItems.map(({ kind, items }) => [kind, items])).toEqual([
+      [AcceptedDriftKind.errorRequestId, ['APIError#requestID was added']],
+      [AcceptedDriftKind.addition, ['Client.new was added']],
+    ]);
+    expect(report.drift?.publicItems).toEqual([]);
+    expect(markdown).toContain('### Accepted differences');
+    expect(markdown).toContain('only in ways that are accepted, listed below');
+    expect(markdown.indexOf('- `APIError#requestID was added`')).toBeLessThan(
+      markdown.indexOf('- `Client.new was added`'),
+    );
+  });
+
   it('counts a hunk on an unclassified path as public', () => {
     const request = { ...fullRequest(), driftHunks: [hunkOf('src/unknown.ts', '9')] };
     const counts = service.build(request).drift?.classes;
@@ -264,6 +305,7 @@ describe('AdoptionReportService', () => {
       ...base,
       drift: {
         surfaceChanges: [],
+        acceptedChanges: [],
         paths: [{ path: 'src/a.ts', driftClass: DriftClass.cosmetic }],
         parityDifferences: [],
         hasPublicDrift: false,

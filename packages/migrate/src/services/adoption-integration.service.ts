@@ -251,7 +251,7 @@ export class AdoptionIntegrationService {
   }
 
   /**
-   * Writes the drift summary: changed paths by class, surface changes and parity differences.
+   * Writes the drift summary: changed paths by class, accepted surface changes and parity differences.
    *
    * @param drift - the classified drift.
    * @returns one line.
@@ -263,7 +263,7 @@ export class AdoptionIntegrationService {
     });
     return (
       `Drift: ${String(drift.paths.length)} changed paths (${counts.join(', ')}); ` +
-      `${String(drift.surfaceChanges.length)} surface changes; ` +
+      `${String(drift.acceptedChanges.length)} accepted surface changes; ` +
       `${String(drift.parityDifferences.length)} parity differences.`
     );
   }

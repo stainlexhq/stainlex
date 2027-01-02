@@ -54,6 +54,9 @@ export { AdoptionWorkspaceService } from './services/adoption-workspace.service.
 export { shortHashLength, workflowsDirectory } from './constants/adoption-layout.constant.js';
 export { inputsUnpinnedCode } from './constants/adoption-input-pinning.constant.js';
 export { DriftClass } from './enums/drift-class.enum.js';
+export { AcceptedDriftKind } from './enums/accepted-drift-kind.enum.js';
+export type { IAcceptedDriftGroup } from './interfaces/i-accepted-drift-group.js';
+export type { IAcceptedSurfaceChange } from './interfaces/i-accepted-surface-change.js';
 export { ParityCheckKind } from './enums/parity-check-kind.enum.js';
 export type { IAdoptionDrift } from './interfaces/i-adoption-drift.js';
 export type { IAdoptionDriftParts } from './interfaces/i-adoption-drift-parts.js';

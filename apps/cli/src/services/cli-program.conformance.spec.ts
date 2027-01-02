@@ -429,7 +429,7 @@ describe('stainlex conformance', () => {
       'isFailing',
     ]);
     expect(document).toMatchObject({
-      schemaVersion: 8,
+      schemaVersion: 9,
       target: 'typescript',
       runtime: null,
       results: report.results,

@@ -27,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { IStainlessRepository } from '../../../../test/support/interfaces/i-stainless-repository.js';
 import { buildStainlessRepository } from '../../../../test/support/stainless-repo-builder.mjs';
+import { AcceptedDriftKind } from '../enums/accepted-drift-kind.enum.js';
 import { AdoptionRecordMissingException } from '../exceptions/adoption-record-missing.exception.js';
 import { AdoptionWorkspaceUnavailableException } from '../exceptions/adoption-workspace-unavailable.exception.js';
 import type { IAdoptionRecord } from '../interfaces/i-adoption-record.js';
@@ -233,6 +234,9 @@ describe('AdoptionWorkspaceService', () => {
         },
         resolvedPaths: [],
       },
+      acceptedChanges: [
+        { kind: AcceptedDriftKind.addition, path: 'Client', description: 'Client was added' },
+      ],
     };
 
     await service.recordAdoption(workspace, record);

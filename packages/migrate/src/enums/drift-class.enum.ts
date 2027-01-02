@@ -4,8 +4,8 @@
  */
 export enum DriftClass {
   /**
-   * Visible to SDK users: it blocks adoption with `Adoption/PublicSurfaceDrift` and is never
-   * accepted as drift. An internal path becomes public when a parity check finds a difference.
+   * Visible to SDK users: it blocks adoption with `Adoption/PublicSurfaceDrift`. An internal path
+   * becomes public when a parity check finds a difference that is not accepted (D277, D279).
    */
   publicSurface = 'publicSurface',
   /** Workflows, `scripts/`, `.stats.yml` and the mock-server wiring, by path: accepted, listed for review. */

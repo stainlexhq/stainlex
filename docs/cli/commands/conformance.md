@@ -90,7 +90,7 @@ $ stainlex conformance --target typescript --scenario 'timeouts/*' --isolated --
 
 ```text
 {
-  "schemaVersion": 8,
+  "schemaVersion": 9,
   "target": "typescript",
   "runtime": null,
   "results": [ { "id": "f12-acceptance-6", "fixture": "client-core-static", "row": "timeouts", "outcome": "pass", "failures": [] } ],

@@ -221,6 +221,44 @@ describe('ParityRunnerService on TypeScript (task 633)', () => {
   );
 
   it(
+    "never lets check 2's differences hide a check that did not run from adopt, which may accept them",
+    async () => {
+      const service = new ParityRunnerService(
+        createParityRunnerParts({
+          processRunner: new InheritingProcessRunner(),
+          toolchain: new RunningNodeToolchain(),
+          readers: [new TypeScriptSurfaceReader()],
+          suites: paritySuites,
+        }),
+      );
+
+      const differences = await service.check({
+        target: 'typescript',
+        baselineDirectory: writeTree('added-baseline', baselineFiles),
+        headDirectory: writeTree('added-head', {
+          'package.json': packageJson,
+          'src/index.ts': client.replace(
+            '  create()',
+            "  list(): string {\n    return '';\n  }\n\n  create()",
+          ),
+        }),
+        specPath: 'scripted.yml',
+        idempotencyHeader: null,
+        writerCheck,
+        testToolchain: null,
+      });
+
+      expect(differences.map(({ check }) => check)).toEqual([
+        ParityCheckKind.surface,
+        ParityCheckKind.compiledTests,
+        ParityCheckKind.wire,
+      ]);
+      expect(differences[1]?.detail).toContain(compiledOnlyReason);
+    },
+    parityTestTimeoutMs,
+  );
+
+  it(
     'runs neither check 1 nor check 3 without a writer check',
     async () => {
       const collector = new DiagnosticCollector(diagnosticCatalogue);

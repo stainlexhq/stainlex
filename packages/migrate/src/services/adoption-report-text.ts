@@ -1,4 +1,6 @@
+import type { IAcceptedDriftGroup } from '../interfaces/i-accepted-drift-group.js';
 import type { IAdoptionReport } from '../interfaces/i-adoption-report.js';
+import { renderAcceptedGroups } from './accepted-drift-text.js';
 import type { MigrationReportService } from './migration-report.service.js';
 
 /** The note a section carries when its step did not run. */
@@ -71,7 +73,7 @@ function renderPinning({ pinning }: IAdoptionReport, tables: MigrationReportServ
   return `## Input pinning\n\n${verdict}\n\n${tables.renderTable(['Rung', 'Outcome', 'Detail'], rows)}`;
 }
 
-/** Section 4: hunks and files by class, then the public items. */
+/** Section 4: hunks and files by class, the public items that block, then the accepted ones by kind. */
 function renderDrift({ drift }: IAdoptionReport, tables: MigrationReportService): string {
   if (drift === null) {
     return `## Drift\n\n${notRun}`;
@@ -83,7 +85,7 @@ function renderDrift({ drift }: IAdoptionReport, tables: MigrationReportService)
   ]);
   const verdict = drift.hasPublicDrift
     ? 'The drift touches the public surface, which blocks adoption.'
-    : 'The drift does not touch the public surface.';
+    : describeAdoptableDrift(drift.acceptedItems);
   const items =
     drift.publicItems.length === 0
       ? 'No public items.'
@@ -94,7 +96,17 @@ function renderDrift({ drift }: IAdoptionReport, tables: MigrationReportService)
     tables.renderTable(['Class', 'Files', 'Hunks'], rows),
     '### Public items',
     items,
+    ...(drift.acceptedItems.length === 0
+      ? []
+      : ['### Accepted differences', renderAcceptedGroups(drift.acceptedItems, null)]),
   ].join('\n\n');
+}
+
+/** The verdict on a drift that does not block adoption. */
+function describeAdoptableDrift(acceptedItems: readonly IAcceptedDriftGroup[]): string {
+  return acceptedItems.length === 0
+    ? 'The drift does not touch the public surface.'
+    : 'The drift touches the public surface only in ways that are accepted, listed below.';
 }
 
 /** Section 5: whether the custom code is unchanged. */

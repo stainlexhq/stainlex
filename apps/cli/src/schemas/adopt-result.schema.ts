@@ -1,4 +1,5 @@
 import {
+  AcceptedDriftKind,
   AdoptionCheckOutcome,
   AdoptionLayoutVariant,
   AdoptionRungOutcome,
@@ -40,6 +41,8 @@ const countSchema = { type: 'integer', minimum: 0 } as const;
  * - The findings and the result are the same rows `migrate` prints.
  * - `push` and `rollback` (schema v6, task 628-W) record what `--push` and `--rollback` changed
  *   on the remote; `null` when they did not run.
+ * - `drift.acceptedItems` (schema v9, F46) lists the accepted differences of the public surface by
+ *   kind, the kinds that can break code first.
  */
 export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
   $schema: 'http://json-schema.org/draft-07/schema#',
@@ -125,7 +128,7 @@ export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
         {
           type: 'object',
           additionalProperties: false,
-          required: ['classes', 'publicItems', 'hasPublicDrift'],
+          required: ['classes', 'publicItems', 'acceptedItems', 'hasPublicDrift'],
           properties: {
             classes: {
               type: 'array',
@@ -141,6 +144,20 @@ export const adoptResultSchema: JSONSchemaType<IAdoptJsonReport> = {
               },
             },
             publicItems: { type: 'array', items: { type: 'string' } },
+            acceptedItems: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['kind', 'canBreakCode', 'meaning', 'items'],
+                properties: {
+                  kind: { type: 'string', enum: Object.values(AcceptedDriftKind) },
+                  canBreakCode: { type: 'boolean' },
+                  meaning: { type: 'string' },
+                  items: { type: 'array', items: { type: 'string' }, minItems: 1 },
+                },
+              },
+            },
             hasPublicDrift: { type: 'boolean' },
           },
         },

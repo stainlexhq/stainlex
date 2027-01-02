@@ -3,7 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { DiagnosticCollector, diagnosticCatalogue } from '@stainlex/diagnostics';
+import {
+  DiagnosticCollector,
+  diagnosticCatalogue,
+  DiagnosticSeverity,
+} from '@stainlex/diagnostics';
 import {
   ExtraFilesUpdaterService,
   ImplicitVersionFilesService,
@@ -16,7 +20,6 @@ import {
   type IBaselineTestFailure,
   type IPublicSurface,
   type ISurfaceReader,
-  SurfaceDiffService,
   SurfaceExtractionException,
   SurfaceSymbolKind,
 } from '@stainlex/surface';
@@ -24,6 +27,7 @@ import { YamlSourceService } from '@stainlex/source-positions';
 import type { IFormatter, IOutputFile } from '@stainlex/writer-kit';
 import { afterAll, describe, expect, it } from 'vitest';
 
+import { createAcceptedDriftService } from '../adoption.wiring.js';
 import { AdoptionLayoutVariant } from '../enums/adoption-layout-variant.enum.js';
 import { DriftClass } from '../enums/drift-class.enum.js';
 import { ParityCheckKind } from '../enums/parity-check-kind.enum.js';
@@ -128,7 +132,7 @@ class FileSurfaceReader implements ISurfaceReader {
         isOptional: false,
         isNullable: false,
         parameters: [],
-        returnTypeText: 'void',
+        returnTypeText: symbolPath === 'VERSION' ? null : 'void',
         isTypeOnly: false,
         isProtected: false,
         owner: null,
@@ -226,7 +230,7 @@ async function classify(scenario: IScenario): Promise<IClassifiedRun> {
     gitRepositoryService,
     adoptionReleasePathService,
     readers: scenario.readers ?? [new FileSurfaceReader()],
-    surfaceDiffService: new SurfaceDiffService(),
+    acceptedDriftService: createAcceptedDriftService(),
     parityCheck,
   });
   const collector = new DiagnosticCollector(diagnosticCatalogue);
@@ -299,23 +303,54 @@ afterAll(() => {
 });
 
 describe('AdoptionDriftService', () => {
-  it('raises PublicSurfaceDrift for an added method', async () => {
+  it('raises PublicSurfaceDrift for a removed method', async () => {
     const { drift, collector } = await classify({
-      name: 'added-method',
-      generated: surface,
-      regenerated: { [surfaceFile]: 'Client.messages.create\nClient.messages.list\n' },
+      name: 'removed-method',
+      generated: { [surfaceFile]: 'Client.messages.create\nClient.messages.list\n' },
+      regenerated: surface,
     });
 
     const [diagnostic, ...others] = collector.list();
     expect(others).toEqual([]);
     expect(diagnostic?.code).toBe('Adoption/PublicSurfaceDrift');
-    expect(diagnostic?.message).toContain('Client.messages.list was added');
+    expect(diagnostic?.message).toContain('Client.messages.list was removed');
     expect(diagnostic?.location.surface).toEqual({
       target: 'typescript',
       symbol: 'Client.messages.list',
     });
     expect(drift.surfaceChanges.map(({ path }) => path)).toEqual(['Client.messages.list']);
     expect(drift.hasPublicDrift).toBe(true);
+  });
+
+  it('accepts an added method and raises it in one AcceptedSurfaceDrift, parity check 2 included', async () => {
+    const internal = 'src/internal/util.ts';
+    const { drift, collector } = await classify({
+      name: 'added-method',
+      generated: { ...surface, [internal]: 'export const limit = 1;\n' },
+      regenerated: {
+        [surfaceFile]: 'Client.messages.create\nClient.messages.list\n',
+        [internal]: 'export const limit = 2;\n',
+      },
+      differences: [
+        {
+          check: ParityCheckKind.surface,
+          subject: 'Client.messages.list',
+          detail: 'Client.messages.list was added',
+        },
+      ],
+    });
+
+    const [diagnostic, ...others] = collector.list();
+    expect(others).toEqual([]);
+    expect(diagnostic?.code).toBe('Adoption/AcceptedSurfaceDrift');
+    expect(diagnostic?.severity).toBe(DiagnosticSeverity.note);
+    expect(diagnostic?.message).toContain('1 difference(s)');
+    expect(diagnostic?.message).toContain('"Accepted differences"');
+    expect(drift.acceptedChanges.map(({ path }) => path)).toEqual(['Client.messages.list']);
+    expect(drift.surfaceChanges).toEqual([]);
+    expect(drift.parityDifferences).toEqual([]);
+    expect(classesOf(drift)[internal]).toBe(DriftClass.internal);
+    expect(drift.hasPublicDrift).toBe(false);
   });
 
   it('classes a reordered import as cosmetic', async () => {
@@ -604,16 +639,16 @@ describe('AdoptionDriftService', () => {
     expect(drift.hasPublicDrift).toBe(false);
   });
 
-  it('raises an added method once when parity check 2 finds it again', async () => {
+  it('raises a removed method once when parity check 2 finds it again', async () => {
     const { drift, collector } = await classify({
-      name: 'added-method-twice',
-      generated: surface,
-      regenerated: { [surfaceFile]: 'Client.messages.create\nClient.messages.list\n' },
+      name: 'removed-method-twice',
+      generated: { [surfaceFile]: 'Client.messages.create\nClient.messages.list\n' },
+      regenerated: surface,
       differences: [
         {
           check: ParityCheckKind.surface,
           subject: 'Client.messages.list',
-          detail: 'Client.messages.list was added',
+          detail: 'Client.messages.list was removed',
         },
         { check: ParityCheckKind.wire, subject: 'GET /v1/messages', detail: 'a new request' },
       ],
@@ -621,7 +656,7 @@ describe('AdoptionDriftService', () => {
 
     const messages = collector.list().map(({ message }) => message);
     expect(messages).toHaveLength(2);
-    expect(messages[0]).toContain('Client.messages.list was added between G0 and T1');
+    expect(messages[0]).toContain('Client.messages.list was removed between G0 and T1');
     expect(messages[1]).toContain('Parity check 3 (wire)');
     expect(drift.parityDifferences.map(({ check }) => check)).toEqual([
       ParityCheckKind.surface,
