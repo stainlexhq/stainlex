@@ -121,13 +121,19 @@ export class ImportScreens {
   /** What the stand-in does when a request comes. */
   onRequest: (path: string) => void = () => undefined;
 
+  /** Waited for before a service gets a request, so that a test can look at the screen in between. */
+  beforeRequest: (path: string) => Promise<void> = () => Promise.resolve();
+
   /** Starts a server over the database, as after a restart. */
   async startServer(options: Partial<IAdminHandlerOptions> = {}): Promise<void> {
     this.stopping = new AbortController();
     this.works = [];
     this.send = await this.access.openAdmin({
       httpRequester: {
-        send: (request, signal) => this.findStandIn(request.url).send(request, signal),
+        send: async (request, signal) => {
+          await this.beforeRequest(new URL(request.url).pathname);
+          return this.findStandIn(request.url).send(request, signal);
+        },
       },
       guardedFetch: this.guardedFetch,
       stopSignal: this.stopping.signal,

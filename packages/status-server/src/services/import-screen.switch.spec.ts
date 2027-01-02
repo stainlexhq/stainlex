@@ -361,13 +361,12 @@ describe('a team that goes from one service to the other midway (F50, task 1910)
     await screens.startServer();
     expect((await screens.readStanding()).stage).toBe('reading');
 
-    const readings: Array<Promise<string>> = [];
-    screens.onRequest = (path): void => {
-      if (path.startsWith('/v2/pages')) readings.push(screens.readText());
+    let first = '';
+    screens.beforeRequest = async (path): Promise<void> => {
+      if (path.startsWith('/v2/pages') && first === '') first = await screens.readText();
     };
     await screens.readAccount(instatusStandInKey, otherInstatusPath);
 
-    const first = (await readings[0]) ?? '';
     expect(first).toContain('Reading your page at Instatus');
     expect(first).toContain('Finding your page');
     expect(first).not.toContain('by now');
