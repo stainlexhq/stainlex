@@ -67,6 +67,11 @@ Every command also takes the [global flags](../global-flags.md): `--spec`, `--al
 - `--spec` and `--config` go together, both from the export, or neither.
 - `--config-repo` and `--transformed-spec` must name paths that exist.
 - `--resume` and `--rollback` need a recorded adoption: run `stainlex adopt` from the directory the adoption ran in.
+- A difference in the SDK's public surface stops the adoption with the error `Adoption/PublicSurfaceDrift`, unless it is of an accepted kind. No flag accepts others. Accepted are:
+  - what breaks no code: new names, new optional arguments, and arguments that take more than before;
+  - four rare kinds that can break unusual code: [what can break your users' code](../quickstarts/migrate-from-stainless.md#what-can-break-your-users-code).
+- Accepted differences are listed by kind, the rare ones first, in the report under "Accepted differences" and in the pull request. `Adoption/AcceptedSurfaceDrift` says how many there are. It is a warning if one can break code, else a note.
+- The old SDK's own tests must compile and pass against the new one. For a TypeScript SDK, `adopt` cannot run them yet, so it stops when files inside the SDK changed.
 - A repository of the `cli` target cannot be adopted yet: the run ends with the error `Adoption/PublicSurfaceDrift`, which says that the two versions cannot be compared.
 - A dirty repository, lost commits, or a scratch clone that already exists or would lie inside the repository also exit 2.
 
@@ -122,7 +127,7 @@ error: Cannot resume or roll back the adoption at <work>/.stainlex/adopt/sdk: th
 
 ## JSON output
 
-`--format json` prints `schemaVersion`, `layout`, `preconditions`, `manualSteps`, `pinning`, `drift`, `invariant`, `releaseState` and `hostedServices`. Print the schema with [`stainlex schema --result`](schema.md).
+`--format json` prints `schemaVersion`, `layout`, `preconditions`, `manualSteps`, `pinning`, `drift`, `invariant`, `releaseState`, `hostedServices`, `findings`, `result`, `push` and `rollback`. `drift.acceptedItems` has one entry for each accepted kind: `kind`, `canBreakCode`, `meaning` and `items`, the differences. Print the schema with [`stainlex schema --result`](schema.md).
 
 ## See also
 

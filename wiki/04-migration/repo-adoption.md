@@ -165,7 +165,18 @@ so they do not differ from `next`. It never rewrites `CHANGELOG.md` after adopti
    | Cosmetic | Formatting, comments, import order | Accepted |
    | Internal | Private helpers, file layout under internal directories | Accepted, provided parity passes |
    | Scaffolding | `scripts/mock` no longer reading a Stainless-hosted spec URL; workflow changes ([publishing handover](publishing-handover.md)) | Accepted, and listed for review |
-   | **Public surface** | Any change visible to SDK users ([output parity](output-parity.md)) | **Blocks adoption** (`Adoption/PublicSurfaceDrift`, Error). Fix the stainlex bug or the config, or add a compatibility shim. It is never accepted as drift. |
+   | **Public surface** | Any change visible to SDK users ([output parity](output-parity.md)) | **Blocks adoption** (`Adoption/PublicSurfaceDrift`, Error), unless it is of an accepted kind, below. Fix the stainlex bug or the config, or add a compatibility shim. |
+
+   **Accepted kinds** (the owner's rulings [D277 and D279](../06-decisions/decision-log-phase-2-close.md)). A row of the public surface does not block when:
+   - the target's compatibility rules, the ones of [`diff --breaking`](../02-spec/f41-breaking-change-detection.md), judge it additive or neutral:
+     a new name, an added optional argument, a wider argument type; or
+   - it is one of the four rare breaks of D279: the `requestID` of an error class, the request's ID on `APIPromise`, a type for sending
+     (`FooParam` for `Foo`), or the `options` of a Python stream class. Each is recognised by what it is: read as the old form, the same
+     rules find no break in it. A row that holds another break too is refused.
+
+   No flag accepts anything else. `Adoption/AcceptedSurfaceDrift` says how many rows are accepted (a Warning when any is a rare break, else a
+   Note), and the report, `--format json` (`drift.acceptedItems`) and the pull request list each one by kind, the rare breaks first. What the
+   baseline's own tests (check 1) or the requests (check 3) find still blocks, and so does a check that did not run.
 
 4. **Commit G1 onto `generated` as a child of G0.**
    - **The commit:** one commit, tree T1, authored by the customer's codegen bot.
@@ -268,7 +279,8 @@ This happens after adoption is verified. Freezing the bot (§2, precondition 1) 
 | Adoption/GeneratedNotIntegrated | Fatal | `git cherry` shows generated commits that have not reached the integrated branch. |
 | Adoption/InputsUnpinned | Error | The spec and config for G0 cannot be established. |
 | Adoption/InputHashMismatch | Error | A `.stats.yml` hash or the endpoint count disagrees with the pinned inputs. |
-| Adoption/PublicSurfaceDrift | Error | Generator drift touches the public surface. |
+| Adoption/PublicSurfaceDrift | Error | Generator drift changes the public surface in a way that can break ordinary code. |
+| Adoption/AcceptedSurfaceDrift | Warning, Note | Generator drift changes the public surface in accepted ways, listed by kind. |
 | Adoption/CustomCodeChanged | Fatal | The custom-code invariant (§4, step 6) does not hold. |
 | Adoption/StaleReleasePr | Warning | The open release PR is more than 60 days old. |
 

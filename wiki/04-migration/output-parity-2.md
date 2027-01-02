@@ -117,3 +117,6 @@ so every count below is measured, also isaacus-ts's `[0, 23, 1]`, which was only
 
 **Criterion 1 (metric M4):** met for Python (3 of 3), not met for TypeScript (2 of 3) and Go (1 of 5). The list for Go and the reasons are on
 [the metric's page](../00-orientation/success-metric.md).
+
+**Expected since 2027-01-02, not measured:** hypeman-ts `[0, 49, 1]`, isaacus-ts `[0, 22, 1]` and anthropic-ts `[39, 1959, 0]`. The surface reader reads
+`typeof toFile` as the function it names, so that row, which was a difference of the reader and not of the SDK, is gone from each.

@@ -7,9 +7,9 @@ phase: 2
 depends_on: [F2, F3, F4, F8, F20, F37, F38, F39, F41, F42]
 stainless_keys: []
 open_in_later_phase:
-  - criterion: adopt refuses a real repository for differences that the owner has accepted
+  - criterion: adopt cannot finish on a TypeScript repository whose internal files changed
     owner: phase 4
-    reason: the pinned trees of hypeman-ts (52) and lumaai-python (10) stop with Adoption/PublicSurfaceDrift, which no flag or setting accepts, while D109, D277 and D279 accept such rows
+    reason: adopt has no test toolchain for the old SDK's tests, so check 1 does not run there and refuses; on the pinned hypeman-ts 2 rows are expected to be left of 52
   - criterion: grid, refused by later-phase keys and unwritten shapes
     owner: phase 4
     reason: D107; 1 key, 1 pagination finding and 45 shapes on 2027-01-02; the refusal is kept (P1)
@@ -328,3 +328,19 @@ run, all green.
   accept such rows by kind, with each one listed in the pull request, needs a decision.
 - **grid**, which is also the third TypeScript SDK in reach of M4.
 - **M4 for Go:** 1 of 5 ([success metric](../00-orientation/success-metric.md)).
+
+**Note, 2027-01-02: `adopt` accepts by kind what the owner accepted (D277, D279).** This supersedes the first point above, and the notes of
+2026-11-14 and 2026-12-04 where they say that every surface change raises `Adoption/PublicSurfaceDrift`.
+- **The judge** is F41's: `BreakingClassifierService` with the target's compatibility rules. What it calls additive or neutral is accepted.
+  `AcceptedDriftService` adds D279's four kinds, each read as the old form and judged again by the same rules. Everything else refuses.
+- **Nothing is silent.** One `Adoption/AcceptedSurfaceDrift` counts them; the report ("Accepted differences"), `drift.acceptedItems` (result schema
+  v9) and the pull request list each one by kind, the four rare kinds first, with a link to the migration guide. The adoption record keeps them,
+  so the pull request that `--resume --push` opens lists them too.
+- **A hole closed.** Check 2's differences hid a check that did not run. Now that they can be accepted, the parity runner gives `adopt` both.
+- **Two readings mended.** The TypeScript surface reader reads `typeof f` of a function as its signature (H-M7 3), so `toFile` is no row: hypeman-ts's check
+  2 is expected at 49 and isaacus-ts's at 22. The Python rules judge an argument that became `Any` additive (honcho's `context`).
+- **Tests:** `accepted-drift.service.spec.ts` (each kind, and what refuses beside it), `adopt.acceptance.spec.ts` ("accepts an added method, and adopts",
+  "the one breaking row among accepted ones"), `parity-runner.typescript.spec.ts`, and "the pinned tree as G0" in `m7-regeneration.spec.ts`.
+- **Expected, not measured:** the pinned lumaai-python is adopted, with 10 rows accepted. The pinned hypeman-ts has its 49 rows accepted and still
+  refuses with 2, both of check 1: the old tests need `iconv-lite` and the custom `src/lib`, and `adopt` installs no test toolchain for TypeScript (task
+  628's carry). Without those two it would refuse as well, since a compile alone does not count as check 1. That is the open point now.

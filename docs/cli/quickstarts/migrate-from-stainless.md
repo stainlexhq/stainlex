@@ -90,9 +90,13 @@ A fresh adoption needs the time you froze Stainless. Run it again with `--frozen
 `generated` baseline in a scratch clone and checks the drift. It never writes to your repository. Add `--push` and
 `--bot-identity` only when you are ready to publish.
 
+Some differences from the last Stainless release are accepted: new names, new optional arguments, and the four rare kinds of the next
+section. The report lists each one under "Accepted differences", and so does the pull request. Any other difference in what your users can see stops the adoption with
+[`Adoption/PublicSurfaceDrift`](https://stainlex.dev/diagnostics/Adoption/PublicSurfaceDrift).
+
 ## What can break your users' code
 
-Ordinary code goes on working in the SDKs that we compared with the old ones: calling the API, reading answers and catching errors. Four rare ways of using an SDK can break. The first three show when your user builds, and the last one while the program runs. If your users may do one of them, name it in the notes of your first release.
+Ordinary code goes on working in the SDKs that we compared with the old ones: calling the API, reading answers and catching errors. Four rare ways of using an SDK can break. The first three show when your user builds, and the last one while the program runs. `adopt` lists every place where your SDK has one of them, first in its report and in the pull request. If your users may do one of them, name it in the notes of your first release.
 
 | Language | What breaks | What to do |
 |---|---|---|
