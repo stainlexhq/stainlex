@@ -1,56 +1,94 @@
 # Changelog
 
-## [0.6.0](https://github.com/stainlexhq/stainlex/compare/v0.5.1...v0.6.0) (2027-01-01)
+## [0.6.0](https://github.com/stainlexhq/stainlex/compare/v0.5.1...v0.6.0) (2027-01-02)
 
+The status page that you host yourself now sends status updates by email, and takes over your page from Atlassian Statuspage.
 
-### Features
+**Which part concerns you?**
 
-* **status:** a browser the person has signed in with keeps sign-in emails of its own ([d20f0a2](https://github.com/stainlexhq/stainlex/commit/d20f0a2aee550d5f481806e7841739280c9c9bd5))
-* **status:** a team moves from Statuspage in one screen or with one command (F50, task 1808) ([0f96211](https://github.com/stainlexhq/stainlex/commit/0f96211a7a9545ece966a347b0af0cfcde6c2515))
-* **status:** the emails of a day keep room for the news of an incident ([51ed563](https://github.com/stainlexhq/stainlex/commit/51ed563083aaaa15f6fe04caa55f9e226a1f2130))
-* **status:** the import from Statuspage shows Statuspage's own mark beside its name (F50, task 1808) ([4f8f2e6](https://github.com/stainlexhq/stainlex/commit/4f8f2e6bce02a5d664734fd49d99ee4f95f4d24b))
-* **status:** the log and the team hear what publishing finds, such as files that somebody else changed (F50) ([62eed82](https://github.com/stainlexhq/stainlex/commit/62eed8278ffe562016d0fd051dcaab287f8893c7))
-* **status:** the team is told what to do about a change without the admin that nobody of it made (F50) ([b2f0c99](https://github.com/stainlexhq/stainlex/commit/b2f0c99f2f08e4a99c593fcdea2a3cd7c8e56e88))
+- **You only build SDKs:** read [SDKs](#sdks). Nothing in your `stainlex.yml` has to change. If you run stainlex with `--fail-on warning` or `--fail-on note`, a run that passed can fail now.
+- **You gave out an MCP server:** build it again with this version. Read [Security](#-security).
+- **You run a status page from 0.5:** read [Upgrade from 0.5](#upgrade-from-05) before you pull the new image.
+- **You are at Statuspage today:** read [New](#-new) and [What is open](#what-is-open).
 
+### Upgrade from 0.5
+
+1. **Make a backup.** Then write `0.6` at both stainlex images in `compose.yml`, and run `docker compose pull` and `docker compose up -d`.
+2. **On the same day, upgrade every computer that writes to the page with `--without-admin`:** `npm i -g @stainlex/cli@latest`. Version 0.6 writes `site.json` in version 3, which 0.5 cannot read. An older command stops with `Status/ModelTooNew` and writes nothing.
+
+Your `status.yml` is read as before.
+
+- **What the first start does to your database.** It keeps a copy beside it, `status.sqlite.schema-1`, and then adds tables. It deletes nothing of yours. The copy needs as much free space as the database has. A new, small page was back in about 5 seconds. A bigger database takes longer, because all of it is copied. If you come from 0.5.0, add about 4 seconds for 200 MB, to clear deleted text from the file. Your readers keep the page meanwhile, if it is in a bucket.
+- **The way back.** If the first start fails, the database is as it was. Write the older version into `compose.yml` and start again. If 0.6 has started, you need the copy and one more step: delete `publish.json` in the store of the page. ⚠️ Everything written since the upgrade is then gone: incidents, updates and subscribers. [The steps](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-care.md#go-back)
+- **A second port, 8081, only if you want sign-ups.** Readers confirm, change and leave there. It opens once `subscriberUrl` is in `status.yml`. It must be public, also when your admin is behind a VPN. Without `subscriberUrl` nothing changes.
+- **Nobody gets an email by the upgrade.** ⚠️ Once you have set the emails up, a script that calls the API tells your subscribers, unless it sends `"deliver_notifications": false`. In 0.5 that field was kept and did nothing.
+- **Uptime figures can change a little.** Today now counts as a whole day in every figure, as at Statuspage. It counted only up to now. The figure of a component that is some days old can jump at midnight. The page `/uptime` leaves today out ([9ccedbb](https://github.com/stainlexhq/stainlex/commit/9ccedbbcdf458f6d19104bc6c902f19cfa4df00c))
+- **While a component is down, its uptime moves every 15 minutes,** not every minute. When the outage is over, the figure is exact. Your updates are published at once, as before ([0f5c10f](https://github.com/stainlexhq/stainlex/commit/0f5c10fc42705da8c5dcb52f3d26f19b50545657))
+
+### ✨ New
+
+- 📬 **Status updates by email.** Readers sign up on your page for status updates about your company, for all of it or for some components. They confirm with a button, and leave with one click. The emails go out through your own mail server or provider, from your own address. Nobody can sign up before a test email has shown that leaving with one click works. The form says how many people will be told before you publish, and the incident shows how many were. [Status updates by email](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-email.md) ([013eaee](https://github.com/stainlexhq/stainlex/commit/013eaeebe5b8693b9f43a5c2091c7e93ba2aef09)) ([394497b](https://github.com/stainlexhq/stainlex/commit/394497b730daee62a76c46db063f88e7b0155d6f)) ([bdac60e](https://github.com/stainlexhq/stainlex/commit/bdac60efae43bb3b5fda02fe455617435c4288bf))
+- 📦 **Move from Atlassian Statuspage,** in the admin under **Import**, or with `stainlex status import statuspage`. You first see what comes over, what waits for a later version and what stays. Then it brings settings, logo, components, uptime, incidents, planned downtime, postmortems, templates and email subscribers. The import itself sends nobody anything. Import again on the day you switch: it brings what is new and leaves alone what you changed here. Your key is never stored. [Move from Statuspage](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/quickstarts/migrate-from-statuspage.md) ([0f96211](https://github.com/stainlexhq/stainlex/commit/0f96211a7a9545ece966a347b0af0cfcde6c2515)) ([72715bf](https://github.com/stainlexhq/stainlex/commit/72715bf43ea12db9b49a53ed4b734766070adf17))
+- 📄 **Subscribers from a CSV file,** with `stainlex status subscribers import`. Whoever has no proof that they agreed is asked once by email, and gets nothing else before they say yes. [The columns](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/commands/status-subscribers-import.md) ([eee2522](https://github.com/stainlexhq/stainlex/commit/eee2522ef3e1b54bdd886aeb21706c8c80ebfa33))
+- 🧭 **Status hub.** Your page can list other status pages, each with its state: your own products, or the services you depend on. A page that gives no answer for five minutes says "No information", never "Operational". [Status hub](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-hub.md) ([4fad22a](https://github.com/stainlexhq/stainlex/commit/4fad22ab39bd7cb21dda1b1e5b58999a73fc0193)) ([c2e2e91](https://github.com/stainlexhq/stainlex/commit/c2e2e918305eae0959842533932453358c937b06))
+- 📝 **Templates and postmortems.** A template fills in the form of an incident or of planned downtime, and publishes nothing. A postmortem stands on a resolved incident, in the feeds and in the JSON, and you can take it back ([7ea4477](https://github.com/stainlexhq/stainlex/commit/7ea44775c08852d0ebba79fece57c425b39c92f7)) ([0608815](https://github.com/stainlexhq/stainlex/commit/06088159df79619cd735e35c162f0a96d1681557))
+- 🎨 **One colour of your own** for links, buttons and emails. The line "Powered by stainlex" can be hidden ([b9d03c4](https://github.com/stainlexhq/stainlex/commit/b9d03c4ef94dcadc19577bbffddf8744650d2c65))
+- 🔌 **The API** lists, adds, changes and deletes subscribers, for a key with the scope Admin. Whoever it adds is asked to confirm ([204e3b4](https://github.com/stainlexhq/stainlex/commit/204e3b4a64e97094e4975009bd59d8e1091951e3))
+
+### 🔒 Security
+
+Update if you run a status page from 0.5, and if you gave out an MCP server with the tool `execute`. We know of nobody who was harmed by these faults.
+
+**Status page**
+
+* **Edited text:** after you corrected an update, the older text could still be read in your store for up to 24 hours. It now goes at once ([c39d40b](https://github.com/stainlexhq/stainlex/commit/c39d40b2e704408dd91e0b0a2eebdb6e58fc9791))
+* **Changes by others:** when somebody changes files of your page with the key of your store, the log and your team's alerts usually say so, at most once an hour. Before, they were put back and nobody was told ([62eed82](https://github.com/stainlexhq/stainlex/commit/62eed8278ffe562016d0fd051dcaab287f8893c7))
+* **Sign-in emails:** a browser that you have signed in with keeps sign-in emails of its own, so others cannot use them up ([d20f0a2](https://github.com/stainlexhq/stainlex/commit/d20f0a2aee550d5f481806e7841739280c9c9bd5))
+* **Sign-up for emails:** in one day the form takes half as many sign-ups as `perDay` in `status.yml` allows, **and 50 if you have not set it.** So there are always emails left for an incident. Your team is told when the form pauses ([51ed563](https://github.com/stainlexhq/stainlex/commit/51ed563083aaaa15f6fe04caa55f9e226a1f2130))
+* **Behind a CDN:** our guide left out a setting, so all your visitors shared one limit for signing in. ⚠️ **If a CDN or another proxy stands in front of the proxy in your `compose.yml`, you have to add its addresses yourself:** `status init` never changes your files. [The lines](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-hosting.md#behind-a-cdn-or-another-proxy). `status doctor` now warns you ([97f7c83](https://github.com/stainlexhq/stainlex/commit/97f7c83175c21503fc2e2a8a98770e6b86a44185))
+* **Your own HTML, cookies, restore:** tags inside the title of a drawing are refused ([6c15ef5](https://github.com/stainlexhq/stainlex/commit/6c15ef5d1eea073b68f6879816eabe666ed70888)), the cookies are read more strictly ([fe834c8](https://github.com/stainlexhq/stainlex/commit/fe834c87a57e98a7ee152757d8d95d2e9c119e80)), and a restore checks emergency files like everything else ([50d8cbc](https://github.com/stainlexhq/stainlex/commit/50d8cbca923adac398eb9bea7c3c8524721612f4))
+
+**MCP server.** ⚠️ **Build your MCP server again with 0.6.0 and publish it.** Servers that are already built do not change.
+
+* **`execute`, methods you blocked:** some APIs read the method of a request from a field in its body. Such a field is now refused, as the tools for single methods did already for forms ([db8bc47](https://github.com/stainlexhq/stainlex/commit/db8bc473f504a72ff3484689c8a379df92be47ef)) ([9d16716](https://github.com/stainlexhq/stainlex/commit/9d167161da134181956a7265d56139f966549ee0))
+* **`execute`, limits:** a request ends after 30 seconds, its answer included, so a longer download is cut off ([f04ed19](https://github.com/stainlexhq/stainlex/commit/f04ed1984fe89d075ca11d8218b3e0a34445e658)). The memory of the whole process is watched, and the code is stopped above about 1 GB ([168bfa1](https://github.com/stainlexhq/stainlex/commit/168bfa1fedb2999cc1bccc00e3154b993b810336))
+* **`execute`, your API key:** it is hidden in compressed answers too ([fe22414](https://github.com/stainlexhq/stainlex/commit/fe22414e0037eb97826bc56d31664b8a109f0225))
 
 ### Bug Fixes
 
-* Go strings and skip reasons are read in linear time, and the tests CodeQL named read HTML without a pattern (F50) ([1a0e19a](https://github.com/stainlexhq/stainlex/commit/1a0e19a3fb4b1321c8c47bca416f63da50c20480))
-* **status:** a chosen group never becomes all of it when something chosen beside it is gone (F50, task 1806) ([9d85a81](https://github.com/stainlexhq/stainlex/commit/9d85a819c2d671ed7aee057e4fc6c9b9c083ce1e))
-* **status:** a note hidden by any style stays out of public, and what readers see comes over (F50, task 1907) ([26fb0ce](https://github.com/stainlexhq/stainlex/commit/26fb0ce6c24a995744ddcc7abb605182c723baba))
-* **status:** a page that the database does not know names a store key in other hands as a possible cause (F50) ([e76c084](https://github.com/stainlexhq/stainlex/commit/e76c08448e2b65159b79aa23372b000c0960c411))
-* **status:** a page that was edited takes its earlier public file away at once (F50) ([c39d40b](https://github.com/stainlexhq/stainlex/commit/c39d40b2e704408dd91e0b0a2eebdb6e58fc9791))
-* **status:** a restore checks the changes made without the admin like every other way in (F50) ([50d8cbc](https://github.com/stainlexhq/stainlex/commit/50d8cbca923adac398eb9bea7c3c8524721612f4))
-* **status:** a restore moves the steps of a downtime with its window, and a second import leaves no old outage behind (F50, task 1805) ([ee0d432](https://github.com/stainlexhq/stainlex/commit/ee0d432a4ede06cd7e81df1b90fd01af23a7fcc3))
-* **status:** a restore takes back the outages that readers saw since the backup, and names what it cannot (F50, §16.2) ([2c2400b](https://github.com/stainlexhq/stainlex/commit/2c2400b48c1a385224352112b170c859f0a49275))
-* **status:** an import brings over nothing of a text that no reader saw there (F50, task 1907) ([660361d](https://github.com/stainlexhq/stainlex/commit/660361d4e2d66d21031e6a1e96dc378bb83e81de))
-* **status:** an import brings over only the page whose preview was open (F50, task 1808) ([526f4d3](https://github.com/stainlexhq/stainlex/commit/526f4d3104c266e58c476794e709352a3a5d400e))
-* **status:** an import checks the id of the page and of updates too (F50, task 1907) ([7f28da7](https://github.com/stainlexhq/stainlex/commit/7f28da702e2c869b0cf409c46651ca7eff1390a0))
-* **status:** an import leaves out all that a browser takes for a comment, and fields that are hidden (F50, task 1907) ([9f5a73f](https://github.com/stainlexhq/stainlex/commit/9f5a73f7dc919009f5e7f3a6625edbde19e5b081))
-* **status:** an import never takes a text or an outage recorded here for its own (F50, task 1807) ([285364f](https://github.com/stainlexhq/stainlex/commit/285364f8f6b95730e79af3b86c332240bf346749))
-* **status:** an import stops at a list without an end, and keeps what it has read (F50, task 1801) ([8e5ad85](https://github.com/stainlexhq/stainlex/commit/8e5ad8513554bc90ee79d3db77876d2724637c25))
-* **status:** behind a CDN each visitor has an address of their own, and status doctor says when addresses are missing (F50, task 1745) ([97f7c83](https://github.com/stainlexhq/stainlex/commit/97f7c83175c21503fc2e2a8a98770e6b86a44185))
-* **status:** Home says that a part works again as soon as it does, whatever the team has heard (F50, task 1799) ([fbcb972](https://github.com/stainlexhq/stainlex/commit/fbcb9723bcd2189e82066e4c4c33cd83f2caa798))
-* **status:** importing again never widens what somebody chose, and follows whoever came back under a new id (F50, task 1807) ([46a130b](https://github.com/stainlexhq/stainlex/commit/46a130bf3d3608655f49d7c32aa6c814f2f97ad4))
-* **status:** longer ids keep their pages, and an import leaves unusable ids behind and names them (F50, task 1907) ([eb2ef96](https://github.com/stainlexhq/stainlex/commit/eb2ef96f66d1270590b1a768f6534f8ec11d545c))
-* **status:** nobody gets the same email twice after a restore (F50, task 1799) ([35048b0](https://github.com/stainlexhq/stainlex/commit/35048b0f2f93360ebe6023c727981ee1a5a515c9))
-* **status:** only a plain space may stand before the name of a cookie of ours ([fe834c8](https://github.com/stainlexhq/stainlex/commit/fe834c87a57e98a7ee152757d8d95d2e9c119e80))
-* **status:** the first publishing writes 32 files at a time, and only a pass that stands still has failed (F50, task 1810) ([8174482](https://github.com/stainlexhq/stainlex/commit/8174482739bbb29f1a4ffc17a5021fd43bfbfc8a))
-* **status:** the forms of incidents say again that Ctrl and Enter send them (F50, task 1796) ([544981b](https://github.com/stainlexhq/stainlex/commit/544981bf5423bb5be1b18daeef1e3a756044d11a))
-* **status:** the import from Statuspage says which planned maintenances start by themselves here, and which somebody has to start (F50, task 1802) ([d2b82dc](https://github.com/stainlexhq/stainlex/commit/d2b82dc059095051f4a4270dd58a2010146f35ec))
-* **status:** the import holds the page back from its first stop only, drops a waiting key, minds its lease and says what it changed (F50, task 1808) ([873fcff](https://github.com/stainlexhq/stainlex/commit/873fcff7fa1fd4a5f53b806327350346d4edae12))
-* **status:** the link to read everything afresh is as high as the other links of the import (F50, task 1808) ([b632f9d](https://github.com/stainlexhq/stainlex/commit/b632f9dfd802b97dbdb0c5db7bb5a3dbb6fcfa77))
-* **status:** the page also waits for an import that is tried again, read afresh or begun during a pass (F50, task 1808) ([bf30496](https://github.com/stainlexhq/stainlex/commit/bf304961aca1154e1d39305501a9f36777a644b8))
-* **status:** the page says that sign-up is open again tomorrow while it is paused for the day ([8e68bba](https://github.com/stainlexhq/stainlex/commit/8e68bba6417708332b19688caeaf9acbaab7e67e))
-* **status:** the screen of the subscribers never says that mail goes out while the provider refuses it (F50, task 1794) ([d41f0cd](https://github.com/stainlexhq/stainlex/commit/d41f0cd0b7a64d167b63b5957d295d96b645bc44))
-* **status:** the title and the description of a drawing in the team's own HTML hold words alone (F50, task 1782) ([6c15ef5](https://github.com/stainlexhq/stainlex/commit/6c15ef5d1eea073b68f6879816eabe666ed70888))
-* **status:** while a component is down, the page is written every quarter of an hour and not every minute (F50, task 1810) ([0f5c10f](https://github.com/stainlexhq/stainlex/commit/0f5c10fc42705da8c5dcb52f3d26f19b50545657))
-* **target-typescript:** the gate of the MCP server's execute tool decodes a compressed answer before it hides the key in it (F31) ([fe22414](https://github.com/stainlexhq/stainlex/commit/fe22414e0037eb97826bc56d31664b8a109f0225))
-* **target-typescript:** the gate of the MCP server's execute tool ends a request after 30 seconds, its answer included (F31) ([f04ed19](https://github.com/stainlexhq/stainlex/commit/f04ed1984fe89d075ca11d8218b3e0a34445e658))
-* **target-typescript:** the gate of the MCP server's execute tool reads a form before it sends it, and refuses a field that chooses another method (F31) ([db8bc47](https://github.com/stainlexhq/stainlex/commit/db8bc473f504a72ff3484689c8a379df92be47ef))
-* **target-typescript:** the MCP server refuses a field that chooses another method in JSON and in every multipart body too, and says when it cuts an answer off (F31) ([9d16716](https://github.com/stainlexhq/stainlex/commit/9d167161da134181956a7265d56139f966549ee0))
-* **target-typescript:** the MCP server sends JSON Lines on, and says when it ends an answer after 30 seconds (F31) ([6d6b3e8](https://github.com/stainlexhq/stainlex/commit/6d6b3e8fc24067a10497aeea5e1f2c065c7c4401))
-* **target-typescript:** the MCP server watches the memory of the whole process that runs code, and stops it above 1 GB (F31) ([168bfa1](https://github.com/stainlexhq/stainlex/commit/168bfa1fedb2999cc1bccc00e3154b993b810336))
+**Versions 0.5.0 and 0.5.1 have the faults of the status page in this list.**
+
+* **status page, restore:** an outage that you set by hand after the backup was lost by a restore, so the uptime was too good. It now comes back from the public page. If the page does not show the uptime of a component, nobody can tell. Home names each component that it is unsure of ([2c2400b](https://github.com/stainlexhq/stainlex/commit/2c2400b48c1a385224352112b170c859f0a49275))
+* **status page, restore:** planned downtime that you moved after the backup kept its old times inside. If these were over, it began and ended at once. It now begins and ends at its new times ([ee0d432](https://github.com/stainlexhq/stainlex/commit/ee0d432a4ede06cd7e81df1b90fd01af23a7fcc3))
+* **status page, publishing:** a mail server that did not answer could hold up publishing for 30 seconds, when there was a message for your team. Publishing no longer waits for messages ([14eb10a](https://github.com/stainlexhq/stainlex/commit/14eb10a42f4dfea8ff01e8d81260cd2ac431685a))
+* **status page, first publishing:** with many files and a slow store it took more than two minutes, and your team was told that it had failed, although it went on and ended well. In our test with 3,240 files and a slow store it now takes 70 seconds, not 249. The alert comes only when the store has given no answer for two minutes ([8174482](https://github.com/stainlexhq/stainlex/commit/8174482739bbb29f1a4ffc17a5021fd43bfbfc8a))
+* **status page, writes during an outage:** the page was written again nearly every minute while a component was down, which costs money at your store. In our test with 10 components, one of them down for a day, that was 11,925 files. Now it is 2,313 ([0f5c10f](https://github.com/stainlexhq/stainlex/commit/0f5c10fc42705da8c5dcb52f3d26f19b50545657))
+
+* **dependencies:** `js-yaml` is at 3.15.3 and 4.3.3, so `npm audit` no longer reports [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j) ([a40762b](https://github.com/stainlexhq/stainlex/commit/a40762bcda318b12683dd0878118129f4868c10b))
+
+### SDKs
+
+Nothing changes until you build again. Then read the diff before you publish.
+
+* **Go, `param_model`:** an SDK whose config sets it now compiles. The params model keeps the name you gave it, `CardParam` and not `CardParamParam` ([4b7d1ef](https://github.com/stainlexhq/stainlex/commit/4b7d1efbf2f92dd644a2e80e44bf7040dfe55979)) ([c18443a](https://github.com/stainlexhq/stainlex/commit/c18443ad1986930e39a98ae9da410dc7c5da8bbd))
+* **Go and the CLI, `skip_test_reason`:** it now skips the generated test of a Go method and of a CLI command, as it did in TypeScript and Python ([2db06c8](https://github.com/stainlexhq/stainlex/commit/2db06c8fc6ed81042c8a15ee6fcc1ffee58a59da)) ([9bd66f6](https://github.com/stainlexhq/stainlex/commit/9bd66f65aad04203e3f0566ad04726715f37cbc7))
+* **Go, generated tests:** they also send objects, lists, enums and dates. Before, such a value was left out, or its test was skipped. So more tests run than before ([29ec0aa](https://github.com/stainlexhq/stainlex/commit/29ec0aa685d4712f7907439191dcf91ca6fa98ca))
+* **All SDKs, lists with `uniqueItems`:** the generated tests send different items when the list needs two or more. They sent the same item again. ⚠️ Where stainlex knows no different items, such as in a list of objects, it leaves the value out or skips the test, and says so with the warning `Test/ValueOmitted`. With `--fail-on warning` such a run now fails ([5e31c65](https://github.com/stainlexhq/stainlex/commit/5e31c65820a17c65d9cd9bdae43cd23b61db2aa8))
+* **README examples:** a key inside an object that your API does not have, such as a misspelled one, is reported with `ReadmeExample/UnknownProperty`. It was dropped in silence. ⚠️ This is a note, so a run fails by it only with `--fail-on note` ([17b72e0](https://github.com/stainlexhq/stainlex/commit/17b72e012e418282ebc29e1ffd938af7a474ed9e))
+
+### What is open
+
+- **No outside person has reviewed the final code of this version for security.** AI agents wrote it, and automated tests check it. Until that is done, let only your team reach the admin, through a VPN or an identity proxy. [What to do](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-hosting.md#before-you-put-the-admin-on-the-internet)
+- **The same holds for the MCP server's `execute` tool.** We recommend that you [turn it off](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/targets/mcp-server.md#turn-off-the-code-tool).
+- **From 0.6 on, the server stores the email addresses of your subscribers,** if you set up emails or import them. Its backups hold them too, for up to 14 days after somebody has left. If you do not want that yet, leave `subscriberUrl` out and import nothing. Readers can still follow the page by RSS and Atom. [What is kept of whom](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/guides/status-page-privacy.md)
+- **If the key of your store gets into other hands,** give the store a new one at once, and then look at your page. Somebody with the key can change the page or hinder publishing. The next release will notice more of such changes, and take them back.
+- **What nobody has tried yet:** status updates through a real email provider, a move with real subscribers, and the page with a screen reader. Our tests use a mail server of their own. Before you invite anybody, send a few updates to mailboxes of yours.
+- **Not there yet:** text messages, webhooks, Slack and Microsoft Teams for subscribers, and private pages. Subscribers by text message or webhook come over from Statuspage and get nothing yet. A private page is not imported.
+- **Emails that your provider reports as undelivered later** are not read. Look for them at your provider.
+
+If you find a security problem, [report it in private](https://github.com/stainlexhq/stainlex/security).
+
+Everything that is new: [What's new in stainlex 0.6](https://github.com/stainlexhq/stainlex/blob/v0.6.0/docs/cli/whats-new-0.6.md).
 
 ## [0.5.1](https://github.com/stainlexhq/stainlex/compare/v0.5.0...v0.5.1) (2026-12-31)
 
