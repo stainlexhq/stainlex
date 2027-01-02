@@ -39,6 +39,7 @@ import {
   parseBuildReport,
   toTypeScriptOnlyConfig,
 } from './parity-workspace.js';
+import { keepFailedJestReports } from './query-encoder-diagnostic.js';
 import { recordSkippedTestFixture } from './skipped-test-fixtures.js';
 import {
   BaselineTestToolchain,
@@ -115,7 +116,7 @@ export function overlayCustomCode(
 /** The parity runner, wired by the migrate module as the composition root wires it. */
 const parityRunnerService = createParityRunner(
   new ToolchainService(envService),
-  childProcessService,
+  keepFailedJestReports(childProcessService, typescriptResultsDirectory),
 );
 
 /**
