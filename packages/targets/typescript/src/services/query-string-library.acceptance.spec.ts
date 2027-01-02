@@ -265,7 +265,7 @@ describe('the vendored qs for non-primitive query parameters in TypeScript (hype
     );
     for (const limit of [[], {}, new Date(0)]) {
       await expect(sendList(files, { limit })).rejects.toThrow(
-        'Cannot encode the query parameter limit',
+        'Cannot stringify type object: the query parameter limit takes',
       );
     }
     expect(compileStrictly(files, temporaryDirectory, packageName)).toEqual({

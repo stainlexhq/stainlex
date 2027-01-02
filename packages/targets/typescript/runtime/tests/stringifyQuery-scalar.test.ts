@@ -24,7 +24,9 @@ describe('stringifyQuery', () => {
 
   for (const value of [[], ['a', 'b'], {}, { a: 1 }, new Date(0)]) {
     it(`refuses ${JSON.stringify(value)}`, () => {
-      expect(() => stringifyQuery({ value })).toThrow('Cannot encode the query parameter value');
+      expect(() => stringifyQuery({ value })).toThrow(
+        `Cannot stringify type ${typeof value}: the query parameter value takes`,
+      );
     });
   }
 });

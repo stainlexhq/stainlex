@@ -46,6 +46,7 @@ const encodeScalar = (name: string, value: unknown): string => {
     return String(value);
   }
   throw new StainlexError(
-    `Cannot encode the query parameter ${name}: only strings, numbers, booleans and null are supported, not ${Array.isArray(value) ? 'an array' : `a ${typeof value}`}. Write the value as a string first.`,
+    // The first words are those of older SDKs, for code and tests that look for them.
+    `Cannot stringify type ${typeof value}: the query parameter ${name} takes a string, number, boolean or null. Write the value as a string first.`,
   );
 };
