@@ -122,8 +122,8 @@ export const typescriptParityExpectations: readonly IParityExpectation[] = [
     // old tests run. Second measurement, the same day, at `34c5a7f32`: [3, 23, 1]. Check 3's row is that the
     // baseline's tests send no request, as isaacus's Python tests do. Check 1's three are
     // `tests/stringifyQuery.test.ts`: the pin throws for a list, an object and a date in the query, and stainlex
-    // wrote them. An SDK whose query parameters are plain values alone refuses them since (F19), so check 1 is
-    // EXPECTED, NOT MEASURED, to pass. Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
+    // wrote them. An SDK whose query parameters are plain values alone refuses them since (F19), so check 1
+    // passes, measured at `e38c25ead` (2027-01-02). Check 2's 23 are measured: 12 `requestID` of the errors, 6 of
     // `APIPromise`, `_options`, `toFile`, `stringifyQuery` and 2 of `__streamClass`.
     refusingCodes: [],
     checkStatuses: [ParityCheckStatus.passed, ParityCheckStatus.failed, ParityCheckStatus.failed],

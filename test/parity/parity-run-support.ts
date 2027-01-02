@@ -62,9 +62,9 @@ export const phase3Owner = 'phase 3';
 export const phase3Reason =
   'Refused by keys a later phase owns; re-owned to phase 3 by user decision D107 (2026-12-04). The refusals are kept as recorded.';
 
-/** Why isaacus's rows (TypeScript and Python) are open: they are the newest runtime's, and the owner's question. */
+/** Why isaacus's rows (TypeScript and Python) are open: they are the newest runtime's, and decide nothing (D276). */
 export const isaacusReason =
-  "Builds since 2027-01-01 (F46 T4), so D107 no longer holds for it. Check 2's rows are members and optional arguments of a newer runtime, and check 3 has no request to compare; whether they may be accepted is an open question for the owner (F46, 2027-01-01).";
+  "Builds since 2027-01-01 (F46 T4), so D107 no longer holds for it. Check 2's rows are members and optional arguments of a newer runtime, and check 3 has no request to compare. They are measured and decide nothing (D276); Python's two are accepted by the owner's decision D277 (2027-01-02).";
 
 /**
  * Why phase 3 owns hypeman's check 3 (TypeScript and Go): its baseline's tests send no request, as

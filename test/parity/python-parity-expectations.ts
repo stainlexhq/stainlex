@@ -3,9 +3,9 @@ import { ParityCheckStatus } from '@stainlex/migrate';
 import type { IParityExpectation } from './interfaces/i-parity-expectation.js';
 import { isaacusReason, phase3Owner } from './parity-run-support.js';
 
-/** Why honcho's check 2 rows are open: whether any may be accepted is the owner's question. */
+/** Why honcho's check 2 rows stay: the owner accepted the optional arguments among them (D277). */
 const honchoSurfaceReason =
-  "Check 2's rows are open. Those that are optional arguments of a newer runtime are lumaai's kind (D109), but D109 accepts lumaai's alone; whether honcho's may be accepted too is an open question for the owner (F46, 2027-01-01).";
+  "Check 2's rows are measured and decide nothing (D276). 16 of the 17 are added optional arguments of a newer runtime, accepted by the owner's decision D277 (2027-01-02); the 17th is the added export `types.MessageSearchOptions`.";
 
 /**
  * Check 1 failed at its compile step (pyright reports errors in the baseline's tests), check 2
