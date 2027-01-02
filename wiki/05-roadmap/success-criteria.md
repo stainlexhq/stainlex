@@ -9,8 +9,8 @@ Stainlex is an open-source SDK generator with the full functionality of Stainles
 `stainless.yml` migration. **v1.0** (phases 1–3 of the [build order](build-order.md)) ships when all ten
 criteria below hold. The metrics behind them are defined in the [success metric](../00-orientation/success-metric.md).
 
-1. **Zero breaking changes on migration.** For at least three reference SDKs in each of TypeScript,
-   Python and Go, the previous Stainless release's public-API tests compile and pass against stainlex
+1. **Zero breaking changes on migration.** For at least three reference SDKs in each of TypeScript
+   and Python, and for every verifiable one in Go (D275), the previous Stainless release's public-API tests compile and pass against stainlex
    output after `stainlex migrate` and `stainlex adopt` ([output parity](../04-migration/output-parity.md)).
 2. **Config acceptance.** Every documented `stainless.yml` key in the [key mapping](../04-migration/key-mapping.md)
    is either honoured, or (for targets after v1) accepted with a `Config/NotYetHonoured` Warning that

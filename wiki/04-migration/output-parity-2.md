@@ -96,3 +96,24 @@ owner ([F46](../02-spec/f46-stainless-migration.md), the note of this date).
 none different; honcho `[0, 17, 0]`; isaacus-py `[0, 2, 1]`; isaacus-ts `[2, 23, not run]`, whose 2 were the harness's own. After the mends
 of that day, at `34c5a7f32`, hypeman-ts is `[0, 50, 1]` and isaacus-ts `[3, 23, 1]`, whose 3 are mended since (`[0, 23, 1]` is expected)
 ([F46](../02-spec/f46-stainless-migration.md), the last note).
+
+## Note (2027-01-02, F46): the verdicts at `e38c25ead`, after the owner's rulings
+
+GitHub's Parity job is green on this commit ([run 53286743684](https://github.com/stainlexhq/stainlex/actions/runs/53286743684): 223 passed, 1 skipped),
+so every count below is measured, also isaacus-ts's `[0, 23, 1]`, which was only expected until now.
+
+| Language | Fixture (tier) | Verdict | How it is judged |
+|---|---|---|---|
+| TypeScript | hypeman-ts (A) | `[0, 50, 1]`; switched on, its tests send 81 requests and none differs | Passes check 1, which decides (D276) |
+| TypeScript | isaacus-ts (A) | `[0, 23, 1]` | Passes check 1 |
+| TypeScript | grid (A) | refused, 47 findings | Open |
+| Python | lumaai-python (A) | `[0, 10, 0]` | Passes check 1; the rows by D109 |
+| Python | honcho (A) | `[0, 17, 0]` | Passes check 1; 16 of the rows by D277, the 17th is an added export |
+| Python | isaacus-py (A) | `[0, 2, 1]` | Passes check 1; the rows by D277 |
+| Go | hypeman-go (A) | `[0, 0, 1]`; switched on, none of its requests differs | Passes check 1 |
+| All | anthropic-ts, -py (B) | `[39, 1960, 0]`, `[48, 1102, 0]` | Measured, no condition (D278) |
+| Go | anthropic-go (B) | refused, 71 findings | Measured, no condition (D278) |
+| Python, Go | onebusaway-python, -go (C) | `[0, 0, 0]`, check 3 not run | Measured; paired by date |
+
+**Criterion 1 (metric M4):** met for Python (3 of 3), not met for TypeScript (2 of 3) and Go (1 of 5). The list for Go and the reasons are on
+[the metric's page](../00-orientation/success-metric.md).

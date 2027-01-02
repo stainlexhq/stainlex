@@ -86,8 +86,8 @@ On 2026-12-08, at the end of phase 2, it was 24 of 46 done and 8 in use.
     v1 and v2; Go 1.22 and 1.27 × both surfaces.
 - **Against the field.** No alternative publishes a parity check against Stainless's own output. Ferrule diffs the
   public API against the last Stainless release, for Python only.
-- **Limit.** Success metric M4 (three zero-difference reference SDKs per language) is not met (D121). hypeman-ts's 61
-  check 2 rows (D124) are open ([F46](../02-spec/f46-stainless-migration.md)).
+- **Limit.** Success metric M4 (0 failures of the old SDK's own tests, D276) is met for Python, 3 of 3. It is not met for TypeScript, 2 of 3, or for
+  Go, 1 of 5 ([success metric](success-metric.md)).
 
 ### 4. The SDKs you generate are yours
 

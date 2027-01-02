@@ -155,7 +155,7 @@ at the start of phase 3, together with build vs buy.
 - [F14](../02-spec/f14-streaming-and-websockets.md): `webSocketPathParameter`; the upgrade 401 replay; the four `streamingMethodShape` refusals.
 - [F15](../02-spec/f15-file-uploads.md): a file inside a declared model; Go NDJSON request bodies.
 - [F19](../02-spec/f19-serialisation-and-presence.md): path, header and cookie parameters and the `+json` request media type (task 490).
-- [F21](../02-spec/f21-typescript.md): `nullable-model-alias`; `resource-namespace-omits-model`; acceptance 4 (D108, no adopted tier A TypeScript fixture).
+- [F21](../02-spec/f21-typescript.md): `nullable-model-alias`; `resource-namespace-omits-model`; acceptance 4 (D108, no adopted tier A TypeScript fixture). *2027-01-02: all three are settled (D272, D276).*
 - [F22](../02-spec/f22-python.md): the M5a unsourced items and the lumaai-python check 2 rows (D109).
 - [F23](../02-spec/f23-go.md): the M5b refusals, the four `NotYetHonoured` options (460-K) and hypeman's wire equality (D108).
 - [F34](../02-spec/f34-readme-and-repo-scaffolding.md): `readme.example_types`.

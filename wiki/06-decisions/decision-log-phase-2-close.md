@@ -1,6 +1,6 @@
 ---
 title: Decision log — phase 2, close
-count: 15
+count: 22
 date: 2026-12-08
 ---
 
@@ -32,6 +32,8 @@ pages can be read against each other.
 - **D126** accepts the local parity run as the parity check when CI cannot fetch the archived Anthropic spec (2026-12-08).
 - **D127** is the phase 2 sign-off, **signed by the user** on 2026-12-09 (drafted 2026-12-08).
 - **D128** relicenses stainlex under AGPL-3.0-or-later, with a generated-output exception (2026-12-08).
+- **D275 to D279** (the owner, 2027-01-02) settle what the move from Stainless has to prove: how many Go SDKs success metric M4 asks for (D275),
+  which check it counts (D276), the added optional arguments of a newer runtime (D277), Anthropic's SDKs (D278) and the four rare breaks (D279).
 
 ---
 
@@ -281,3 +283,67 @@ Ruled by the controller on 2027-01-01, for [F37](../02-spec/f37-custom-code-pres
 
 **Options.** `rerere`; a record of solutions; asking again each time. The first two could bring back code that the parent had deleted (ON-63, ON-64).
 **Cost if wrong.** Medium: a line lands that nobody looked at again. The type check and the custom-code invariant run on it, as on every pick.
+
+### D275 — Success metric M4 for Go: every public SDK whose spec and config can both be verified
+
+Ruled by the owner on 2027-01-02, for [the success metric](../00-orientation/success-metric.md). It replaces "at least three" for Go and amends
+the Go row of [D121](#d121--success-metric-m4-is-not-met-at-phase-2). TypeScript and Python keep three.
+
+- **Which SDKs count.** A public Go SDK with a release whose `.stats.yml` names the MD5 of a public `stainless.yml` and of a public OpenAPI file
+  (tier A). Each is named on the metric's page, and M4 for Go is met when check 1 is at zero on every one of them.
+- **The fresh search the owner asked for changed the picture.** The question was put when one such SDK was known, hypeman-go (ON-12). The search of
+  2027-01-02 found **four more**: imagekit-go, stagehand-go, ogx-client-go and OneBusAway's go-sdk
+  ([reference SDKs v5](../03-stainless-reference/reference-sdks-v5.md)). So M4 for Go is at **1 of 5 and not met**, and "three" could be reached too.
+
+**Options.** Keep three; every verifiable one; drop Go from the metric. **Cost if wrong.** Low: the metric's text changes back. Until the four are
+measured, nobody may say that Go meets M4.
+
+### D276 — Success metric M4 counts the old SDK's own tests (check 1)
+
+Ruled by the owner on 2027-01-02. It settles the two readings of M4: the metric's own sentence (check 1) and D121's count (zero on all three checks).
+
+- **Check 1 decides:** the old SDK's own public-API tests compile and pass against stainlex's output, with zero failures.
+- **Checks 2 and 3 are published beside it** and don't decide: the differences of the public surface and of the requests sent. They stay pinned in
+  `test/parity/*-parity-expectations.ts`, so one that moves still fails the Parity job.
+- [F21](../02-spec/f21-typescript.md) acceptance 4 and [F46](../02-spec/f46-stainless-migration.md) acceptance 3 are judged the same way.
+
+**Options.** Check 1; all three at zero; checks 1 and 3. **Cost if wrong.** Medium: a difference that no old test touches can reach a user. That
+is why every row is read, classed and published, and why the rare ones are in the migration guide (D279).
+
+### D277 — Added optional arguments of a newer runtime are accepted
+
+Ruled by the owner on 2027-01-02. It extends [D109](decision-log-phase-2.md), which accepted them for lumaai-python alone.
+
+- **Honcho:** 16 of its 17 rows of check 2 are of this kind: 8 of the client's own methods (`content`, `files`), 2 of the stream classes
+  (`options`), 6 of `model_dump` and `model_dump_json`. The 17th, the added export `types.MessageSearchOptions`, is no argument: it is published and
+  decides nothing (D276).
+- **isaacus-python:** its 2 rows are the same `options` of the stream classes.
+- **Only what is added and optional.** An argument that is removed, renamed, made required or given another type is never accepted by this ruling.
+
+**Options.** Accept the kind; write the older runtime for SDKs of that age; keep the rows open. No config key names the older runtime. **Cost if
+wrong.** Low: a user's own stream class can fail (D279).
+
+### D278 — Anthropic's SDKs are no condition of F46
+
+Ruled by the owner on 2027-01-02. [D111 and D112](decision-log-phase-2.md) stay as the record of why.
+
+- The config of anthropic-sdk-typescript, -python and -go is private (tier B, a config that we derived), and hand edits inside generated files fail
+  check 1 whatever stainlex writes. Zero cannot be reached there.
+- They go on being measured by the Parity job and published in [output parity, 2](../04-migration/output-parity-2.md).
+
+**Options.** Take them out; keep them as a condition that nothing can meet. **Cost if wrong.** Low: nothing is measured less.
+
+### D279 — Four rare ways in which a move can break code are accepted, and named in the migration guide
+
+Ruled by the owner on 2027-01-02, for the differences that hypeman, isaacus and honcho show against their last Stainless release.
+
+1. **TypeScript:** an error of the SDK built by hand, or a class of the user's own with a `requestID` of another type, because errors now carry one.
+2. **TypeScript:** the SDK's own `APIPromise` built by hand for any type `T`, because its value now carries `_request_id`.
+3. **TypeScript:** a type whose name ends in `Param`, used with a field that the API marks as read-only.
+4. **Python:** a stream class of the user's own whose `__init__` takes only the old arguments, because the SDK now passes `options`.
+
+The first three show when the user builds, and the last one while the program runs. Ordinary calls, answers and errors go on working. The guide says
+what to do for each: [Migrate from Stainless](../../docs/cli/quickstarts/migrate-from-stainless.md), "What can break your users' code".
+
+**Options.** Accept and name them; go back to the older forms. Going back would change these forms for every SDK that follows the newest version of
+Stainless's generator. **Cost if wrong.** Medium: a user's build fails on a minor version, with the remedy in the guide.
