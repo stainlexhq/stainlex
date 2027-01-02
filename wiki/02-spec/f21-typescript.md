@@ -1,7 +1,7 @@
 ---
 id: F21
 title: TypeScript target
-status: in-progress
+status: built
 area: target
 phase: 1
 depends_on: [F3, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20]

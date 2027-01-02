@@ -120,7 +120,7 @@ documented key at exactly one owning feature.
 | **F18** | [Escape hatches: raw responses, undocumented requests, custom HTTP client, logging, platform headers](f18-escape-hatches.md) | runtime | 1 | built |
 | **F19** | [Serialisation and field presence (query, multipart, nullable vs omitted)](f19-serialisation-and-presence.md) | runtime | 1 | built |
 | **F20** | [Target contract and conformance suite](f20-target-contract.md) | target | 1 | built |
-| **F21** | [TypeScript target](f21-typescript.md) | target | 1 | in-progress |
+| **F21** | [TypeScript target](f21-typescript.md) | target | 1 | built |
 | **F22** | [Python target](f22-python.md) | target | 2 | built |
 | **F23** | [Go target](f23-go.md) | target | 2 | built |
 | **F24** | [Java target](f24-java.md) | target | 5 | specified |

@@ -199,8 +199,8 @@ stainlex is young, and we count in the open. In version 0.6, of the 50 features 
 
 | | Features | What they are |
 |---|---:|---|
-| **Done** | **34** | Every acceptance test passes. The core, the SDK runtime, Python, Go, the shared test suite, custom code, publishing, breaking changes, the CLI, the docs site, `stainlex mcp`, code samples, Postman collections |
-| **In use, not finished** | **7** | The TypeScript SDK, the MCP server, the monitor, releases, previews, the move from Stainless, the status page. Each has open items on its page |
+| **Done** | **35** | Every acceptance test passes. The core, the SDK runtime, TypeScript, Python, Go, the shared test suite, custom code, publishing, breaking changes, the CLI, the docs site, `stainlex mcp`, code samples, Postman collections |
+| **In use, not finished** | **6** | The MCP server, the monitor, releases, previews, the move from Stainless, the status page. Each has open items on its page |
 | **Not started** | **9** | SDKs in Java, Kotlin, Ruby, PHP and C#, a Terraform provider, a SQL extension, a self-hosted web app, an editor language server |
 
 **Next:** security reviews by outside people, of `execute` and of the status page; then the web app and the language
